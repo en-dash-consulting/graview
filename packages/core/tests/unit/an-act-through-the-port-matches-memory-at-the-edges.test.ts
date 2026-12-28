@@ -4,6 +4,8 @@ import { formatKey } from "../../src/storage/port.js";
 import { encodeNumber } from "../../src/storage/key.js";
 import { openPortStore, ReadsPastItsWorkingSet, type PortStore } from "../../src/storage/port-store.js";
 import { memoryPort } from "../../src/storage/memory.js";
+import { stepIndexRebuild } from "../../src/storage/format-steps.js";
+import { PortNotReady } from "../../src/storage/not-ready.js";
 import type { StoragePort } from "../../src/storage/port.js";
 
 /*
@@ -156,12 +158,18 @@ describe("a link that carries its own id, through the port", () => {
     expect(reused.port).toMatch(/^ok/);
   });
 
-  it("is judged among the links an act reads on a port whose links were kept before ids were, which still opens", () => {
+  it("waits, on a port whose links were kept before ids were, which still opens, until its links are kept by id, and is then made", () => {
     const stores = both([node("a"), node("b")]);
     stores.kept.batch([{ put: formatKey("E"), value: encodeNumber(3) }]);
-    const reopened = openPortStore<AnySchema>({ port: stores.kept, app: { schema: createSchema([task, secret]), mutations: MUTATIONS as never, policy }, seatMarks, ...options() });
+    const reopen = () => openPortStore<AnySchema>({ port: stores.kept, app: { schema: createSchema([task, secret]), mutations: MUTATIONS as never, policy }, seatMarks, ...options() });
+    const reopened = reopen();
     expect(reopened.keepsLinkIds()).toBe(false);
-    expect(reopened.apply({ name: "chain", args: { id: "a", after: "b", linkId: mine("shift-4") } }, { author: sam }).ok).toBe(true);
+    const waited = reopened.apply({ name: "chain", args: { id: "a", after: "b", linkId: mine("shift-4") } }, { author: sam });
+    expect(waited.ok).toBe(false);
+    expect((waited as { error: unknown }).error).toBeInstanceOf(PortNotReady);
+    while (!stepIndexRebuild(reopen()).done);
+    expect(reopen().keepsLinkIds()).toBe(true);
+    expect(reopen().apply({ name: "chain", args: { id: "a", after: "b", linkId: mine("shift-4") } }, { author: sam }).ok).toBe(true);
   });
 });
 

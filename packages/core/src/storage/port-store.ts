@@ -39,6 +39,7 @@ import { compareKeys, decodeKey, decodeNumber, encodeKey, prefixRange, stringPre
 import { decodeRecord, decodeTotals, writerBefore, writerNow, totalsIn, hexOf, MODULES_KEY, SHAPE_KEY, EVERY_SEAT, EVERY_UNKEPT, formatWrites, goneKey, idShaped, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming } from "./kept.js";
 import { indexedFields, indexedPart, leadingTest, onlyWhere, scopedField, scopedOf } from "./field-index.js";
 import { reachOf, type RankedReach, type ReachContext } from "./sight-reach.js";
+import { formatPathOf, notReady } from "./format-steps.js";
 import { INDEX_FORMATS as layoutFormats, layout, type IndexedValue, type LinkDirection } from "./layouts.js";
 import { formatsOf, keptHead, type ScanRange, type StoragePort, type Write } from "./port.js";
 import { cursorAfter, cursorKey, type Count, type Cursor, type EdgeRef, type Page, type PagedAsk, type SeamAsk, type StorageSeams } from "./windows.js";
@@ -345,6 +346,12 @@ function choicesIn(field: unknown): ReadonlySet<string> | undefined {
     at = defOf(next);
   }
   return undefined;
+}
+
+/** @internal What the kept indexes read of an app's declaration, as a store opened under it reads it: what `portShapeOf` says. */
+export function keptShapeOf(app: { readonly schema: AnySchema; readonly policy?: unknown }): KeptShape {
+  const optional = optionalIn(app.schema as never);
+  return shapeOf(app.schema, app.policy as { readonly sees?: readonly Sight[] } | undefined, (kind, field) => !optional(kind, field));
 }
 
 /** What the kept indexes read of an app's declaration (`KeptShape`). */
@@ -1073,6 +1080,11 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   /** What the kept indexes read of the declaration: which fields a record cannot do without, their choices, the people kinds (`kept.ts`). */
   /** @internal */ get shape(): KeptShape {
     return (this.keptShape ??= shapeOf(this.options.app.schema, this.policy as { readonly sees?: readonly Sight[] } | undefined, (kind, field) => !this.optionalField(kind, field)));
+  }
+
+  /** @internal What the port keeps was built further (`stepIndexRebuild`): what turns on its formats is read again. */
+  formatsMoved(): void {
+    this.keptAside = undefined;
   }
 
   /**
@@ -2300,6 +2312,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
           // Both ends are read: whether each is there is the graph's to judge, on the records the working set holds.
           for (const end of [edge.from, edge.to]) if (!set.ids.has(end)) walked.add(end);
           // A link that carries an id: one that holds it already is read by it, and the act run again with it where this run did not hold it.
+          // Without E built, whether another link holds the id is not the working set's to say: the act waits for it rather than answer wrong.
+          if (primitive.op === "add-edge" && edge.id !== undefined && !linkIds) throw notReady(this as never, "E");
           if (edge.id !== undefined && linkIds) {
             const { link, fresh } = read.linkById(edge.id);
             if (link && fresh) walked.add(link.edge.from);
@@ -3641,13 +3655,8 @@ export function openPortStore<S extends AnySchema>(options: PortStoreOptions<S>)
   for (const [index, version] of Object.entries(formats)) {
     const known = (layoutFormats as Record<string, number>)[index];
     if (known !== undefined && version > known) throw new RangeError(`This port keeps ${index} in format ${version}, which this version of Graview does not read (it reads ${known}).`);
-    // N in format 1 lacks only the app's totals, which only its limits read: it is read as it was, and refused limits (`keepsTotals`).
-    if (index === "N" && version === 1) continue;
-    // E in format 3 lacks only the links kept by their own ids: it is read as it was, a link's own id judged among the links an act reads (`keepsLinkIds`).
-    if (index === "E" && version === 3) continue;
-    // K and C in format 1, and F in format 2, lack only the records set aside, kept apart: each is read as it was, and a sight that follows a record set aside judged whole (`keepsAside`).
-    if ((index === "K" || index === "C") && version === 1) continue;
-    if (index === "F" && version === 2) continue;
+    // The format right before this version's, read as it was, by the path it declares (`FORMAT_PATHS`): what it lacks is built in steps (`stepIndexRebuild`) or from the log.
+    if (known !== undefined && version === known - 1 && formatPathOf(index, version) !== undefined) continue;
     // An index this version keeps, written in an earlier format, lacks what this version reads from it: built again from the log, not read (D10).
     if (known !== undefined && version < known && KEPT_INDEXES.includes(index as never)) throw new RangeError(`This port keeps ${index} in format ${version}, written by an earlier version of Graview; this version keeps format ${known}. Build the port again from the app's log.`);
   }
