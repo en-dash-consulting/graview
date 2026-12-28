@@ -213,12 +213,36 @@ export function useTopLayer(pane: RefObject<HTMLElement | null>, open: boolean, 
         if (typeof anchor === "function" && Number.isFinite(kept) && kept + element.getBoundingClientRect().height <= innerHeight - MARGIN) element.style.top = was;
       });
     };
+    /*
+     * CLOSED BY THE BROWSER, OPENED AGAIN. An element taken out of the
+     * page leaves the top layer, and the browser says so with a `toggle`
+     * and tells nobody else: a menu whose page moved (`keepTopLayerAcross`)
+     * stood closed while its owner, and its trigger's `aria-expanded`,
+     * said open. While its owner says open, a pane the browser closed and
+     * that is in the page again is shown again, and placed where it now
+     * hangs from.
+     */
+    const reconcile = () => {
+      if (!element.isConnected) return;
+      if (supportsTopLayer(element) && !inTopLayer(element)) {
+        try {
+          element.showPopover();
+          raiseAgain();
+        } catch {
+          // Shown already, or not to be shown: placed all the same.
+        }
+      }
+      place();
+    };
+    element.addEventListener("toggle", reconcile);
     addEventListener("resize", place);
     addEventListener("scroll", place, true);
     const watch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => steady());
     watch?.observe(element);
     return () => {
       cancelAnimationFrame(frame);
+      // First, so its own closing below is not opened again.
+      element.removeEventListener("toggle", reconcile);
       removeEventListener("resize", place);
       removeEventListener("scroll", place, true);
       watch?.disconnect();
@@ -233,6 +257,64 @@ export function useTopLayer(pane: RefObject<HTMLElement | null>, open: boolean, 
     // The anchor is read when placing, not watched: a new function each render is the same anchor.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, pane, align]);
+}
+
+/** What stood in the top layer under an element, and how: a popover, or a dialog shown modal. */
+type Standing = { readonly element: HTMLElement; readonly modal: boolean };
+
+function standingIn(subtree: Element): Standing[] {
+  const stood: Standing[] = [];
+  const candidates = [subtree, ...subtree.querySelectorAll("[popover], dialog")];
+  for (const element of candidates) {
+    if (!(element instanceof HTMLElement)) continue;
+    if (element.localName === "dialog") {
+      let modal = false;
+      try {
+        modal = element.matches(":modal");
+      } catch {
+        modal = false;
+      }
+      if (modal) stood.push({ element, modal: true });
+    } else if (inTopLayer(element)) stood.push({ element, modal: false });
+  }
+  return stood;
+}
+
+/**
+ * WHAT STOOD OVER THE PAGE STILL STANDS AFTER IT MOVES. A browser without
+ * `moveBefore` moves an element by taking it out of the page and putting
+ * it back, and whatever under it stood in the top layer — the app menu,
+ * the inbox, a dialog — leaves it as it goes, closed without its owner
+ * being told: the menu's mark still said open, its pane was nowhere, and
+ * the keyboard fell to `<body>`. `move` runs here, and what stood in the
+ * top layer under `subtree` before it and does not after is shown again,
+ * in the order it stands in the page, with the notices over it still. The
+ * keyboard is the mover's to put back, after this: it can land only on
+ * what is shown.
+ */
+export function keepTopLayerAcross(subtree: Element, move: () => void): void {
+  const stood = standingIn(subtree);
+  move();
+  let shown = false;
+  for (const { element, modal } of stood) {
+    if (!element.isConnected) continue;
+    try {
+      if (modal) {
+        if (element.matches(":modal")) continue;
+        const dialog = element as HTMLDialogElement;
+        // Still `open`, as a dialog taken out of the page is: showModal() refuses one that is.
+        if (dialog.open) dialog.removeAttribute("open");
+        dialog.showModal();
+      } else {
+        if (inTopLayer(element)) continue;
+        element.showPopover();
+      }
+      shown = true;
+    } catch {
+      // Not to be shown again here: its owner's own reconciling (`useTopLayer`) is the rest.
+    }
+  }
+  if (shown) raiseAgain();
 }
 
 /**

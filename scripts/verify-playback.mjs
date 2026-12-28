@@ -38,7 +38,7 @@ import { fileURLToPath } from "node:url";
 import { arriveWithoutWebfonts, ENGINES, launchEngine } from "./lib/engine.mjs";
 import { serving } from "./lib/serve.mjs";
 import { at, portFor } from "./lib/ports.mjs";
-import { openActivity } from "./lib/bar.mjs";
+import { oneFaceArrived, openActivity } from "./lib/bar.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const asked = process.argv.find((arg) => arg.startsWith("--engine="))?.slice("--engine=".length);
@@ -79,6 +79,8 @@ const KEEP_THE_STORE = () => {
 
 const ready = async (page) => {
   await page.waitForFunction(() => "__todoReady" in window && (window.__playbackStores ?? []).some((store) => store.schema.kinds.includes("task")), undefined, { timeout: 120_000 });
+  // The routed page's bar is pressed next: where it stays, once the one face has come.
+  await oneFaceArrived(page);
   await page.waitForTimeout(600);
 };
 
