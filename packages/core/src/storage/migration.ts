@@ -985,6 +985,7 @@ function applyingStep(port: StoragePort, was: Marker, hooks: Partial<PortMigrati
 
   // An undo, at every step from applying to its flip: an op landed past what its planning read and its own ops (a writer that read the head before the hold). With nothing taken back yet, it is refused as any change since refuses it; after, no writer held to an earlier head can land, since the undo's ops moved it.
   if (was.undoes !== undefined && was.fence !== undefined && head !== was.fence + (was.ops ?? 0)) {
+    // Not reached: an undo takes back at least one op (`undoPortMigration`), and its first moves the head past any writer held to an earlier one.
     if ((was.ops ?? 0) > 0) throw new RangeError(`The log of this app moved past the undo ${was.id} while it took the change back: nothing more is written.`);
     const marker: Marker = { ...withoutHold(was), phase: "abandoned", stage: "sweep", cursor: {}, refused: changedSinceWords(was.undoes.batch, 0, head - was.fence), taken };
     port.batch([{ put: MIGRATION_KEY, value: json(marker) }], { head });
@@ -1204,6 +1205,8 @@ export function undoPortMigration(port: StoragePort, ask: PortMigrationUndo): Mi
   const last = lastPortMigration(port);
   if (last?.undoes === batch) throw new RangeError(`The change ${batch} is already taken back. To make it again, begin it again as a new change, at version ${last.version + 1} or later: a version the app has had is never made again.`);
   if (last === undefined || last.batch !== batch || last.undoes !== undefined) throw new RangeError(`The change ${batch} is not the last change made to this app's declaration, so it is not taken back on its own: make a new change back instead.`);
+  // A change that wrote no record changed only what the app declares: a change back is the way to take it back, with nothing of the log to put back and nothing to hold the log to.
+  if (last.to === last.from) throw new RangeError(`The change ${batch} wrote no record, so there is nothing of it to take back: make a new change back to the declaration before instead.`);
   holdIndexesWhole(port);
   const migrated = parsed<Migrated>(port.get([MIGRATED_KEY])[0]!);
   const beforeStore = storeUnder(port, beforeApp, talk);
@@ -1215,7 +1218,7 @@ export function undoPortMigration(port: StoragePort, ask: PortMigrationUndo): Mi
     throw new RangeError(`The apps handed are not the ones the change ${batch} was made between: hand the app as it was before it, and as it is open now.`);
   // Behind the horizon, the change's ops are the host's archive's and no longer the port's: refused as any undo there is.
   const start = logStartOf(port);
-  if (last.to > last.from && start.seq > last.from) throw new UndoBlockedError({ ok: false, ops: [], blockedBy: [], includeBatches: [], reason: "missing", message: `Cannot undo batch ${batch}: it is not after the undo horizon at op ${start.seq}${start.at ? ` (${start.at})` : ""}. What was done before the horizon is archived, and undo does not reach behind it.` });
+  if (start.seq > last.from) throw new UndoBlockedError({ ok: false, ops: [], blockedBy: [], includeBatches: [], reason: "missing", message: `Cannot undo batch ${batch}: it is not after the undo horizon at op ${start.seq}${start.at ? ` (${start.at})` : ""}. What was done before the horizon is archived, and undo does not reach behind it.` });
   const at = now();
   const replans = replanned(port, limits, at);
   const marker: Marker = {
@@ -1339,7 +1342,7 @@ function undoPlanningStep(port: StoragePort, was: Marker, { limit, wallMs, now }
     marker = { ...withoutHold(was), ...common, phase: "abandoned", stage: "sweep", cursor: {}, refused };
   } else if (stage === "said") {
     // Nothing changed since: straight on to taking it back, part by part, writes still held.
-    const runs: UndoRun[] = from === to ? [] : parts.mixed ? [[from, to - 1, false]] : [...parts.runs].reverse().map(([part, lo, hi]) => [lo!, hi!, PUT_BACK_IN_ORDER.has(part!)] as const);
+    const runs: UndoRun[] = parts.mixed ? [[from, to - 1, false]] : [...parts.runs].reverse().map(([part, lo, hi]) => [lo!, hi!, PUT_BACK_IN_ORDER.has(part!)] as const);
     marker = { ...was, ...common, phase: "applying", stage: "pages", cursor: {}, runs, fence: head, applied: 0, ops: 0 };
   } else marker = { ...was, ...common, stage, cursor };
   step.set(MIGRATION_KEY, json(marker));

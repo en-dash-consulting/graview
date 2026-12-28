@@ -4,7 +4,7 @@ import type { AnyGraphNode, GraphSnapshot } from "../../src/graph/types.js";
 import type { Operation } from "../../src/ops/types.js";
 import { UndoBlockedError } from "../../src/ops/undo.js";
 import type { Principal } from "../../src/permissions/types.js";
-import { decodeRecord, parsed, SHAPE_KEY, text } from "../../src/storage/kept.js";
+import { decodeRecord, SHAPE_KEY, text } from "../../src/storage/kept.js";
 import { encodeKey, encodeNumber } from "../../src/storage/key.js";
 import { layout } from "../../src/storage/layouts.js";
 import { logStartOf } from "../../src/storage/log-horizon.js";
@@ -108,6 +108,13 @@ function undoesWhole(world: MigrationWorld, seed: number, keptOf: () => Kept): b
     seeded(world, hazarded.port, before);
     migrated(world, hazarded.port, apps);
     expect(entries(hazarded.port)).toEqual(entries(clean.port));
+    // A change that wrote no record is refused, writing nothing: a change back takes it back.
+    if (change.length === 0) {
+      const was = entries(clean.port);
+      expect(() => undoPortMigration(clean.port, { batch: "migration:v7", beforeApp: before, afterApp: after, ...talkOf(world) }), `world ${seed}`).toThrow(/wrote no record/);
+      expect(entries(clean.port)).toEqual(was);
+      return true;
+    }
     undone(world, clean, apps, { on: false });
     undone(world, hazarded, apps, { on: true, holds: (port) => holdsEverything(port, after, world) });
     expect(entries(hazarded.port), `world ${seed}: hazards`).toEqual(entries(clean.port));
@@ -297,24 +304,19 @@ describe("a migration undone in pages over a port gives back the app before it",
     expect(text(port.get([SHAPE_KEY])[0]!)).toBe(portShapeOf(after));
   });
 
-  it("an undo of a change that wrote no op is refused by a write that lands while it builds the shape back, or before its flip", () => {
+  it("a change that wrote no record is not taken back on its own, and asking writes nothing", () => {
     // A choice made required with every record holding it: the shape changes and no record is written.
     const loose = { format: "graview-document", formatVersion: 2, name: "Tasks", kinds: { task: { fields: { title: { type: "string" }, state: { type: "enum", options: ["open", "done"] } } } } } as unknown as GraviewDocument;
     const strict = { format: "graview-document", formatVersion: 2, name: "Tasks", kinds: { task: { fields: { title: { type: "string" }, state: { type: "enum", options: ["open", "done"], required: true, default: "open" } } } } } as unknown as GraviewDocument;
-    const world: MigrationWorld = { before: loose, after: strict, graph: { nodes: [{ id: "task:1", kind: "task", title: "A", state: "open" }], edges: [] }, options: {} };
+    const world: MigrationWorld = { before: loose, after: strict, graph: { nodes: [{ id: "task:1", kind: "task", title: "A", state: "open" }, { id: "open", kind: "task", title: "B", state: "done" }], edges: [] }, options: {} };
     const apps = { before: compiled(loose)!, after: compiled(strict)! };
-    for (const when of ["indexes", "flip"] as const) {
-      const port = memoryPort();
-      seeded(world, port, apps.before);
-      migrated(world, port, apps, 2);
-      expect(lastPortMigration(port)).toMatchObject({ from: 1, to: 1 });
-      const head = keptHead(port);
-      undoPortMigration(port, UNDO(apps.before, apps.after));
-      for (let n = 0; parsed<{ stage: string }>(port.get([MIGRATION_KEY])[0]!).stage !== when && n < 1000; n++) stepPortMigration(port, { limit: 3, afterApp: apps.before });
-      port.batch([{ put: layout.log.entry(head), value: new TextEncoder().encode(JSON.stringify(op(port, "late", []))) }, { put: HEAD_KEY, value: encodeNumber(head + 1) }], { head });
-      expect(stepToEnd(port, apps.before).refused, when).toMatch(/: 1 change has been made to the app since it was made/);
-      expect(text(port.get([SHAPE_KEY])[0]!)).toBe(portShapeOf(apps.after));
-    }
+    const port = memoryPort();
+    seeded(world, port, apps.before);
+    migrated(world, port, apps, 2);
+    expect(lastPortMigration(port)).toMatchObject({ from: 1, to: 1 });
+    const was = entries(port);
+    expect(() => undoPortMigration(port, UNDO(apps.before, apps.after))).toThrow("The change migration:v2 wrote no record, so there is nothing of it to take back: make a new change back to the declaration before instead.");
+    expect(entries(port)).toEqual(was);
   });
 
   it("a renamed kind's records come back written by whoever wrote them before the change, not by whoever asked for it", () => {

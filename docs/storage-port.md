@@ -309,7 +309,8 @@ such records each kind holds, and the kind of a record taken out.
   primitive by primitive.
 - **The last change to the app is taken back as a job**
   (`undoPortMigration(port, { batch, author, beforeApp, afterApp })`), for
-  an app nobody wrote to since. It holds writes from the call to its flip,
+  an app nobody wrote to since (a change that wrote no record is taken
+  back by a change back, and refused here). It holds writes from the call to its flip,
   and counts among the plans made with writes held in an hour. Its steps,
   each handed `afterApp` = the app the undo gives back, read the change's
   ops from the log (`from` to `to`, as `lastPortMigration` says them), then
