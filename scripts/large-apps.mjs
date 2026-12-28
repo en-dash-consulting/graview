@@ -46,6 +46,7 @@ import { spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { timedBestOf } from "./lib/best-of.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const here = fileURLToPath(import.meta.url);
@@ -69,6 +70,10 @@ const STEP = 50;
 const REFERENCE_MS = 75;
 const PACE_CEILING = 4;
 function reference() {
+  return referenceRounds().sort((a, b) => a - b)[3];
+}
+/** The reference's seven rounds, each in milliseconds to a tenth, in the order run. */
+function referenceRounds() {
   const times = [];
   for (let round = 0; round < 7; round++) {
     const began = performance.now();
@@ -76,9 +81,9 @@ function reference() {
     let seed = 7;
     for (let i = 0; i < 200_000; i++) kept.set(`k${i}`, (seed = (seed * 16807) % 2147483647));
     [...kept.values()].sort((a, b) => a - b);
-    times.push(performance.now() - began);
+    times.push(Math.round((performance.now() - began) * 10) / 10);
   }
-  return times.sort((a, b) => a - b)[3];
+  return times;
 }
 
 /*
@@ -128,6 +133,9 @@ const STEPS = {
   longLog: ["openLongLog", "logSeenByLongLog", "findLongLog"],
 };
 
+/** How many times each count is taken, the best of them kept. */
+const COUNTS = 5;
+
 const SIZES = { "1k": 1_000, "20k": 20_000, "100k": 100_000, "1m": 1_000_000 };
 
 if (args[0] === "--child") await child(args[1], args[2]);
@@ -140,7 +148,8 @@ async function parent() {
   const scale = Number(option("deadline-scale", "1"));
   const groups = String(option("groups", Object.keys(GROUPS).join(","))).split(",");
   const out = resolve(root, option("out", "docs/large-apps.json"));
-  const ms = reference();
+  const rounds = referenceRounds();
+  const ms = [...rounds].sort((a, b) => a - b)[3];
   const factor = Math.min(PACE_CEILING, Math.max(1, Math.round((ms / REFERENCE_MS) * 100) / 100));
   console.log(`the reference took ${ms.toFixed(1)} ms here, ${REFERENCE_MS} ms on the machine the budgets were measured on: budgets × ${factor}`);
   const began = Date.now();
@@ -161,7 +170,7 @@ async function parent() {
   const verdict = {
     at: new Date().toISOString(),
     about: "The large-app suite (scripts/large-apps.mjs): the made-up app of scripts/lib/large-app.mjs, kept as a host keeps it, timed at each size. A claim not ok and known is a D6 target main does not meet yet; one not ok and not known is a regression.",
-    machine: { referenceMs: Math.round(ms * 10) / 10, referenceMsWhereMeasured: REFERENCE_MS, factor },
+    machine: { referenceMs: Math.round(ms * 10) / 10, referenceRounds: rounds, referenceMsWhereMeasured: REFERENCE_MS, factor },
     tail: TAIL,
     step: STEP,
     minutes: Math.round(((Date.now() - began) / 60_000) * 10) / 10,
@@ -241,6 +250,7 @@ async function child(size, group) {
   const records = SIZES[size];
   const dist = (path) => import(pathToFileURL(resolve(root, "packages/core/dist", path)).href);
   const { Store, logSeenBy } = await dist("index.js");
+  const { forgetSeatView } = await dist("seat.js");
   await dist("field-sight.js");
   const { compileDocument } = await dist("check.js");
   const { search } = await dist("search.js");
@@ -313,10 +323,12 @@ async function child(size, group) {
   let most = process.memoryUsage().heapUsed;
   const sample = () => (most = Math.max(most, process.memoryUsage().heapUsed));
   const count = () => store.seenBy(staff).graph.count("task");
-  const [countFirst] = timed(count);
-  const [countAgain] = timed(count);
+  // Each count the best of COUNTS (scripts/lib/best-of.mjs), so one slow sample on a runner cannot stand for the run. The first is a seat's first count of a view made anew: the view let go of before each sample after the first (`forgetSeatView`).
+  const first = timedBestOf(COUNTS, count, { before: () => forgetSeatView(store, staff) });
   sample();
-  say({ countFirst, countAgain });
+  const again = timedBestOf(COUNTS, count);
+  sample();
+  say({ countFirst: first.best, countAgain: again.best, countFirstSamples: first.samples, countAgainSamples: again.samples, referenceHereMs: reference() });
   const [list] = timed(() => {
     const seen = store.seenBy(staff);
     const shown = shownList({ schema: seen.schema, graph: seen.graph, kind: "task", nodes: seen.graph.nodesOfKind("task"), arrangement: { sort: { by: "due", direction: "asc" } }, offers: arrangeable(seen.schema, "task"), today: "2026-12-01" });
@@ -332,7 +344,9 @@ async function child(size, group) {
   const acts = [];
   for (const status of ["done", "todo", "doing", "done", "todo"]) acts.push(timed(() => store.apply({ name: "set-status", args: { id: theirs, status } }, { author: staff }))[0]);
   sample();
-  const [countAfterAct] = timed(count);
+  // A count after each of COUNTS acts, the best of them: the acts after the five timed above are not timed.
+  const statuses = ["doing", "done", "todo", "doing", "done"];
+  const afterAct = timedBestOf(COUNTS, count, { before: (at) => store.apply({ name: "set-status", args: { id: theirs, status: statuses[at % statuses.length] } }, { author: staff }) });
   sample();
-  say({ act: [...acts].sort((a, b) => a - b)[2], actSlowest: Math.max(...acts), countAfterAct, heapMost: Math.round(most / 1e6) });
+  say({ act: [...acts].sort((a, b) => a - b)[2], actSlowest: Math.max(...acts), countAfterAct: afterAct.best, countAfterActSamples: afterAct.samples, heapMost: Math.round(most / 1e6) });
 }
