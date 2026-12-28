@@ -472,13 +472,11 @@ function findingsKeptFrom(host: Store<AnySchema>, principal: Principal, findings
     return primitives.length === 0 ? [] : [{ ...finding, repair: { ...finding.repair, primitives } }];
   });
 }
-const seenByOf = store.seenBy;
-store.seenBy = function (this: Store<AnySchema>, principal, options) {
-  const view = seenByOf.call(this, principal, options);
-  if (partialKinds(this.policy).size === 0 || isSystem(principal)) return view;
+/** A seat's view as the seat is served it here: its problems without what its sight keeps. */
+function heldView(host: Store<AnySchema>, view: object, principal: Principal): object {
+  if (view === host || partialKinds(host.policy).size === 0 || isSystem(principal)) return view;
   let held = VIEWS.get(view);
   if (!held) {
-    const host = this;
     held = new Proxy(view, {
       get(target, prop) {
         const value = Reflect.get(target, prop, target) as unknown;
@@ -488,10 +486,15 @@ store.seenBy = function (this: Store<AnySchema>, principal, options) {
     });
     VIEWS.set(view, held);
     // Whose view it is, as the view it wraps says (`seatOf`).
-    const seat = seatOf(view);
+    const seat = seatOf(view as Store<AnySchema>);
     if (seat) markSeat(held, seat.store, seat.principal);
   }
-  return held as Store<AnySchema>;
+  return held;
+}
+FIELD_SIGHT.held = (host, view, principal) => heldView(host as Store<AnySchema>, view, principal);
+const seenByOf = store.seenBy;
+store.seenBy = function (this: Store<AnySchema>, principal, options) {
+  return heldView(this, seenByOf.call(this, principal, options) as object, principal) as Store<AnySchema>;
 };
 const resolveRef = store.resolveRef;
 store.resolveRef = function (this: Store<AnySchema>, arg, given, principal = { kind: "human" }) {

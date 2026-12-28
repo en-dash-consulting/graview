@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import "../../src/field-sight.js";
+import { Store, type AnySchema, type Principal } from "../../src/index.js";
+import { member, MUTATIONS, policy, schema, visitor } from "../support/kept-billing.js";
+
+/**
+ * A VIEW HANDED ON IS SERVED AS ITS SEAT IS. A seat's view asked for a
+ * seat's view again, or for the store it is judged on, answers what the
+ * store's own view of that seat answers: a field the seat's sight keeps is
+ * no more said through the view than through the store.
+ */
+function misfit(billing: number): Store<AnySchema> {
+  return new Store<AnySchema>({ schema: schema as never, mutations: MUTATIONS as never, policy, snapshot: { nodes: [{ id: "workspace:acme", kind: "workspace", name: "Acme", slug: "acme", billing }], edges: [] } as never });
+}
+
+/** What each way of reaching the visitor's view says of the store's problems. */
+function said(store: Store<AnySchema>, seat: Principal): Record<string, string> {
+  const viewOf = (view: Store<AnySchema>) => JSON.stringify(view.findings());
+  return {
+    store: viewOf(store.seenBy(seat)),
+    again: viewOf(store.seenBy(seat).seenBy(seat)),
+    fromMember: viewOf(store.seenBy(member).seenBy(seat)),
+    judged: viewOf(store.seenBy(seat).judgedAs(seat) as Store<AnySchema>),
+    judgedUnnamed: viewOf(store.seenBy(seat).judgedAs() as Store<AnySchema>),
+    judgedAgain: viewOf(store.seenBy(seat).seenBy(seat).judgedAs(seat) as Store<AnySchema>),
+  };
+}
+
+describe("a view handed on is served as its seat is", () => {
+  it("says the visitor's problems through a view of a view, or the store it is judged on, as the store's own view of the visitor says them", () => {
+    const one = said(misfit(4040), visitor);
+    for (const [way, text] of Object.entries(one)) {
+      expect({ way, text }).toEqual({ way, text: one.store });
+      expect(text).not.toContain("4040");
+    }
+    expect(one).toEqual(said(misfit(5050), visitor));
+  });
+
+  it("still tells the member, who sees the field, of the problem through a view of a view", () => {
+    const store = misfit(4040);
+    expect(store.seenBy(member).seenBy(member).findings()).toContainEqual(expect.objectContaining({ detail: "billing" }));
+  });
+});

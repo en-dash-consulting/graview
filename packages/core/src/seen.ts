@@ -1401,6 +1401,9 @@ const boundWithin = (seat: Principal, by: Principal): Principal => ({ ...seat, b
 /** The records a primitive writes or links. */
 const primitiveIds = (one: Primitive): readonly string[] => ("node" in one ? [one.node.id] : "edge" in one ? [one.edge.from, one.edge.to] : [one.id]);
 
+/** A view handed on from a seat's view, as the store's own `seenBy` serves that seat (`FIELD_SIGHT.held`). */
+const heldBy = <V extends object>(store: object, view: V, principal: Principal): V => (FIELD_SIGHT.held?.(store, view, principal) as V | undefined) ?? view;
+
 function seenWithin(principal: Principal, other: Principal): Principal {
   if (other === principal || seatKey(other) === seatKey(principal)) return other;
   // The host's own seat is no seat's to take: asked of a seat's view, it is that seat's.
@@ -1449,7 +1452,7 @@ function seatActs(principal: Principal, self: () => object): Partial<Record<Prop
     // The store this seat's call is judged on, as this seat is served it: never the store itself.
     judgedAs: (target) => (other?: Principal) => {
       const judged = target.judgedAs(as(other));
-      return judged === (target as unknown) ? self() : seenBy(judged as unknown as Viewed, principal);
+      return judged === (target as unknown) ? heldBy(target, self(), principal) : heldBy(judged as object, seenBy(judged as unknown as Viewed, principal), principal);
     },
     // Rehearsed to say whether the seat's call would be refused, as the store rehearses it.
     wouldApply: (target) => (call: never, author: Principal, land: unknown, seen?: unknown) => {
@@ -1463,7 +1466,10 @@ function seatActs(principal: Principal, self: () => object): Partial<Record<Prop
     // An act asked about through the view runs under its sight, as it would when applied.
     wouldChange: (target) => (call: never, other?: Principal) => target.wouldChange(call, as(other)),
     preview: (target) => (call: never, context?: never, options?: object) => target.preview(call, context, asSeat(options as { readonly author?: unknown } | undefined)),
-    seenBy: (target) => (other: Principal, options?: SeenOptions) => seenBy(target as unknown as Viewed, seenWithin(principal, other), options),
+    seenBy: (target) => (other: Principal, options?: SeenOptions) => {
+      const seat = seenWithin(principal, other);
+      return heldBy(target, seenBy(target as unknown as Viewed, seat, options), seat);
+    },
     seenFor: () => principal,
     // A record by its id, as this seat is served it.
     readNode: () => (id: string) => (self() as Viewed).graph.getNode(id),
@@ -1863,7 +1869,7 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
               return ids.every((id) => !full.has(id) || seenId(id)) && !namesUnseen(finding, lens.sees);
             });
         case "seenBy":
-          return (other: Principal, options?: SeenOptions) => seenBy(target, other, options);
+          return (other: Principal, options?: SeenOptions) => heldBy(target, seenBy(target, other, options), other);
         // Where what this seat is served ends: the store's own (`servedSeq`) — its head, or a past's seq; never set through the view.
         case "servedSeq":
           return (target as unknown as { servedSeq: number }).servedSeq;
