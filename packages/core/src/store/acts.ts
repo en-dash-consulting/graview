@@ -32,7 +32,7 @@ import { FIELD_SIGHT, mayKeepField, recordsOf } from "../permissions/sight.js";
 import { type HeldIn, PermissionDeniedError, type Principal, type Refusal } from "../permissions/types.js";
 import { holdsIn } from "../permissions/conditions/held-in.js";
 import type { AnySchema } from "../schema/schema.js";
-import { PUBLISH, PUBLISHING } from "../publish.js";
+import { PUBLISH, PUBLISHING, readsPublished } from "../publish.js";
 import type { Store } from "../store.js";
 import { HUMAN, SYSTEM, UNMAKING, UnknownMutationError, canonicalArgs, given, inDevelopment, isFarBatch, keptAuthor, ownBatchCount, readOnlyRefusal } from "./common.js";
 
@@ -593,6 +593,13 @@ export const ACTS_METHODS = {
       // The host's own may ask for an id a seat may not: it could write the same through `applyPrimitives`.
       ...(author && isSystem(author) ? { hostsOwn: true } : {}),
     };
+    // A reader of an app that publishes mints as one that may not see every record: its own ids, stepped past what it was served, never past what waits to be published.
+    if (author !== undefined && readsPublished(this.publishing, author) && PUBLISHING.served) return { ...this.sightedAtHead(author, me), seen: seenBy(this, author).graph as never, seesInFull: () => false };
+    return this.sightedAtHead(author, me);
+  },
+
+  /** @internal */
+  sightedAtHead<S extends AnySchema>(this: Store<S>, author: Principal | undefined, me: NonNullable<Parameters<typeof compileMutation<S>>[3]>): NonNullable<Parameters<typeof compileMutation<S>>[3]> {
     if (author === undefined || !hidesFrom(this, author)) return this.servedLacking().mayLack ? { ...me, check: this.keptOnServed() } : me;
     // And a seat that writes a value naming what it may not see has written its own words, though the store held them already.
     const hidden = seesId(this, author);
@@ -746,4 +753,4 @@ export const ACTS_METHODS = {
     if (!isSystem(principal) && !seenBy(this, principal).graph.has(id)) return undefined;
     return this.graph.getNode(id)?.kind as string | undefined;
   },
-} satisfies Pick<Store<AnySchema>, "mutation" | "spelled" | "heldLineage" | "ownBatch" | "answersSuggestion" | "spelledCall" | "viaOf" | "writesBack" | "permits" | "refusedOncePersonMade" | "judged" | "mayPropose" | "proposal" | "permitsProposal" | "repeatMakes" | "madeBy" | "holdsAcross" | "namedIn" | "refusesAgent" | "namesTurnedOff" | "keepsToItsKinds" | "ofKinds" | "seatMarkOf" | "sighted" | "keptOnServed" | "asSplices" | "missingFor" | "mayAdminister" | "resolveRef" | "offeredTo" | "subjectKindOf">;
+} satisfies Pick<Store<AnySchema>, "mutation" | "spelled" | "heldLineage" | "ownBatch" | "answersSuggestion" | "spelledCall" | "viaOf" | "writesBack" | "permits" | "refusedOncePersonMade" | "judged" | "mayPropose" | "proposal" | "permitsProposal" | "repeatMakes" | "madeBy" | "holdsAcross" | "namedIn" | "refusesAgent" | "namesTurnedOff" | "keepsToItsKinds" | "ofKinds" | "seatMarkOf" | "sighted" | "sightedAtHead" | "keptOnServed" | "asSplices" | "missingFor" | "mayAdminister" | "resolveRef" | "offeredTo" | "subjectKindOf">;

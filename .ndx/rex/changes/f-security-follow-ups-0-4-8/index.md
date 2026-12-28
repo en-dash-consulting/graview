@@ -17,6 +17,7 @@ acceptanceCriteria:
   - "A reader's view of an app that publishes is told a new version when what it is served moves, and not for a change only the head holds (unit)"
   - "A preview, a batch's preview, an apply and an undo asked through a seat's view hold none of the fields that seat's sight keeps, nor a sentence that read one (unit)"
   - "Over the wire, a reader of an app that publishes is told a stale write only where a published write moved the field, in the value, writer and revision it was served, and the op its own write is answered with says each record as it was served it (unit)"
+  - "A reader of an app that publishes acts as itself more than once between two publishes, mints ids of its own stepped past what it was served, and the host's caps are asked once a change (unit, over the wire)"
 priority: "high"
 tags:
   - "core"

@@ -20,7 +20,8 @@
  */
 import type { GraphDiff } from "./graph/diff.js";
 import type { Primitive } from "./graph/primitives.js";
-import { isTouchedField } from "./graph/touched.js";
+import { CREATED_BY, isTouchedField } from "./graph/touched.js";
+import { PERSON_SEAT } from "./graph/archived.js";
 import { ActRefusal } from "./refused.js";
 import type { AnyMutationDefinition } from "./mutations/types.js";
 import type { Epoch, OperationLog } from "./ops/log.js";
@@ -217,6 +218,19 @@ const effect = (done: { readonly ops: readonly Operation[]; readonly minted?: re
  * refused in the words of any change that came too late, which say
  * nothing of what is waiting to be published.
  */
+/** A change's answer with the ids it minted said as `to`, one for one: each value, and each key, that is one of them whole. */
+const renamed = <T extends { readonly minted?: readonly unknown[] }>(done: T, to: readonly unknown[] | undefined): T => {
+  const from = done.minted ?? [];
+  if (!to || to.length !== from.length || from.every((id, at) => id === to[at])) return done;
+  const as = new Map(from.flatMap((id, at) => (typeof id === "string" && typeof to[at] === "string" && id !== to[at] ? [[id, to[at] as string] as const] : [])));
+  const walk = (value: unknown): unknown => {
+    if (typeof value === "string") return as.get(value) ?? value;
+    if (Array.isArray(value)) return value.map(walk);
+    if (value === null || typeof value !== "object" || Object.getPrototypeOf(value) !== Object.prototype) return value;
+    return Object.fromEntries(Object.entries(value).map(([key, one]) => [as.get(key) ?? key, walk(one)]));
+  };
+  return walk(done) as T;
+};
 const tooLate = (): ActRefusal => new ActRefusal("This change can't be made now: what it acts on has changed since you last saw it. Nothing changed.", "invalid");
 
 /**
@@ -296,14 +310,24 @@ function servedBehind<T extends Viewed>(store: T, principal: Principal): T {
     const own = store as unknown as Judging;
     if (judging?.of !== of || judging.at !== own.version) {
       const twin = own.rehearsal(of);
+      // The seat's own person, made at the head by its own first act and not yet published, is there for it too (one the host bound it to is not, until it is published): `$me` is the same record over both readings.
+      const person = (store as unknown as { personOf(principal: Principal): string | undefined }).personOf(principal);
+      const graphOf = (one: object) => (one as unknown as { graph: { getNode(id: string): object | undefined; applyPrimitives(primitives: readonly Primitive[]): unknown } }).graph;
+      const record = person === undefined ? undefined : graphOf(store).getNode(person);
+      if (record && (record as Record<string, unknown>)[CREATED_BY] === (record as Record<string, unknown>)[PERSON_SEAT] && !graphOf(twin).getNode(person!)) graphOf(twin).applyPrimitives([{ op: "add-node", node: record } as Primitive]);
       judging = { at: own.version, of, on: new Proxy(twin, { get: (target, prop) => (typeof prop === "string" && Object.hasOwn(LANDS, prop) ? (...args: unknown[]) => landed(twin, LANDS[prop]!, prop === "apply" ? [[args[0]], ...args.slice(1)] : args) : bound(target, prop)) }) };
     }
     return judging.on;
   };
   const landed = (twin: Judging, method: "applyAll" | "undo" | "redo", given: unknown[]): unknown => {
     // Under a batch of its own, minted apart from the store's count, unless the call names one: the head's next would say how many came before it.
-    const options = (given[1] ?? {}) as { readonly batch?: string };
-    const args = [given[0], { ...options, batch: options.batch ?? `batch:${globalThis.crypto.randomUUID()}` }, ...given.slice(2)];
+    const options = (given[1] ?? {}) as { readonly batch?: string; readonly admit?: (planned: unknown) => void };
+    // The host's caps are asked once, of what the head would keep, and its answer is its own: a cap says nothing of what is waiting to be published.
+    const { admit, ...judgedOptions } = options;
+    let capped: unknown;
+    const admitted = admit ? { admit: (planned: unknown) => { try { admit(planned); } catch (error) { capped = error; throw error; } } } : {};
+    const args = [given[0], { ...judgedOptions, batch: options.batch ?? `batch:${globalThis.crypto.randomUUID()}` }, ...given.slice(2)];
+    const asMade = [args[0], { ...(args[1] as object), ...admitted }, ...args.slice(2)];
     const own = store as unknown as Judging;
     // At one instant, so what an act stamps with the time is the same over both readings and at the head.
     const instant = own.now();
@@ -314,13 +338,17 @@ function servedBehind<T extends Viewed>(store: T, principal: Principal): T {
       const there = twin.rehearsal()[method](...args);
       let made: ReturnType<Judging[typeof method]>;
       try {
-        if (effect(own.rehearsal()[method](...args)) !== effect(there)) throw tooLate();
-        made = own[method](...args);
-      } catch {
+        // The ids it mints are its own (`room:green.<mark>`), stepped past what it was served: where its own unpublished record holds one, the head's is another of its own.
+        const rehearsed = own.rehearsal()[method](...args);
+        if (effect(rehearsed) !== effect(renamed(there, rehearsed.minted))) throw tooLate();
+        made = own[method](...asMade);
+      } catch (error) {
+        if (capped !== undefined && error === capped) throw error;
         throw tooLate();
       }
-      // Its answer as judged, under its batch; each op named within it, never by the head's count, nor placed by it (its seq is where it would stand in what was published).
-      return { ...there, batch: made.batch, ops: there.ops.map((op, at) => ({ ...op, id: `${made.batch}:${at}`, batch: made.batch })) };
+      // Its answer as judged, under its batch, the ids it minted as the head holds them; each op named within it, never by the head's count, nor placed by it (its seq is where it would stand in what was published).
+      const answer = renamed(there, made.minted);
+      return { ...answer, batch: made.batch, ops: answer.ops.map((op, at) => ({ ...op, id: `${made.batch}:${at}`, batch: made.batch })) };
     } finally {
       for (const [one, now] of held) (one as { now: () => string }).now = now;
     }

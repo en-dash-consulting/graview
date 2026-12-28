@@ -141,3 +141,65 @@ describe("a reader's change over the wire", () => {
     expect(JSON.stringify(answer.body)).not.toContain("Pat");
   });
 });
+
+/** A reader that acts as itself, and makes records named as it likes, between two publishes. */
+const entry = defineNode("entry", { fields: z.object({ label: z.string().min(1), owner: z.string().optional() }) });
+const member = defineNode("member", { fields: z.object({ label: z.string().min(1) }), label: (node) => node.label, people: true });
+const entries = createSchema([entry, member]);
+const add = defineMutation("add", {
+  title: "Add an entry",
+  creates: ["entry"],
+  input: z.object({ label: z.string().min(1) }),
+  apply(ctx, args) {
+    ctx.addNode({ id: ctx.freshId(args.label, "entry"), kind: "entry", label: args.label });
+  },
+});
+const mine = defineMutation("mine", { title: "Take it", subject: { kinds: ["entry"], arg: "id" }, writes: ["owner"], input: z.object({ id: z.string() }), apply: (ctx, args) => ctx.patchNode(args.id, { owner: ctx.me }) });
+const entryPolicy = { grants: [{ roles: ["editor"], mutations: "*" as const }, { roles: ["reader"], mutations: ["add", "mine"] }], sees: [{ roles: "*" as const, kinds: ["entry", "member"] }] };
+const signedUp: Principal = { ...rae, profile: { id: "prf_rae", name: "Rae" } } as Principal;
+
+function entered(admit?: () => void) {
+  const store = new Store({
+    schema: entries,
+    mutations: [add, mine] as never,
+    policy: entryPolicy,
+    publishing: { mode: "on-publish", working: ["editor"] },
+    snapshot: { nodes: [{ id: "e0", kind: "entry", label: "First" }, { id: "e1", kind: "entry", label: "Second" }], edges: [] } as never,
+  });
+  store.apply({ name: PUBLISH, args: {} }, { author: pat });
+  store.apply({ name: "add", args: { label: "Kept back" } }, { author: pat });
+  const live = liveProtocol({ store, ...(admit ? { admit: () => (admit(), undefined) } : {}) });
+  return { store, post: (body: object) => live.post(JSON.stringify(body), { seat: signedUp, via: "web" }) };
+}
+
+describe("a reader acting between two publishes", () => {
+  it("acts as itself more than once", async () => {
+    const { store, post } = entered();
+    expect((await post({ calls: [{ name: "mine", args: { id: "e0" } }], batch: "batch:raetab:20" })).status).toBe(200);
+    expect((await post({ calls: [{ name: "mine", args: { id: "e1" } }], batch: "batch:raetab:21" })).status).toBe(200);
+    const owner = (id: string) => (store.graph.getNode(id) as unknown as { owner?: string }).owner;
+    expect(owner("e1")).toBe(owner("e0"));
+    expect(owner("e0")).toBe(store.personOf(signedUp));
+  });
+
+  it("makes a record named as one waiting to be published as it makes any other, and two of one name", async () => {
+    const { store, post } = entered();
+    const kept = await post({ calls: [{ name: "add", args: { label: "Kept back" } }], batch: "batch:raetab:22" });
+    const other = await post({ calls: [{ name: "add", args: { label: "Nothing" } }], batch: "batch:raetab:23" });
+    const again = await post({ calls: [{ name: "add", args: { label: "Nothing" } }], batch: "batch:raetab:24" });
+    expect([kept.status, other.status, again.status]).toEqual([200, 200, 200]);
+    const madeOf = (answer: { body: unknown }) => (answer.body as { ops: { primitives: { op: string; node?: { id: string } }[] }[] }).ops.flatMap((op) => op.primitives.filter((one) => one.op === "add-node" && one.node!.id.startsWith("entry:")).map((one) => one.node!.id));
+    const [keptId] = madeOf(kept);
+    const [otherId] = madeOf(other);
+    expect(keptId!.replace("kept-back", "")).toBe(otherId!.replace("nothing", ""));
+    expect(store.graph.getNode(madeOf(again)[0]!)).toBeDefined();
+    expect(madeOf(again)[0]).not.toBe(otherId);
+  });
+
+  it("is asked of the host's caps once a change", async () => {
+    let asked = 0;
+    const { post } = entered(() => void asked++);
+    await post({ calls: [{ name: "add", args: { label: "Nothing" } }], batch: "batch:raetab:25" });
+    expect(asked).toBe(1);
+  });
+});
