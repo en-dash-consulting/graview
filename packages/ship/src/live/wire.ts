@@ -1,5 +1,5 @@
 import { argumentWords, lowerFirst } from "@graview/core/words";
-import { type AnySchema, type Author, type FieldConflict, type FieldRevision, FieldRevisions, InvalidArguments, type MutationCall, type Operation, type Presence, type Principal, type SeatLens, type Store, TYPE_TEXT, UnknownMutationError, type WireRefusal, hidesFrom, isUnset, namedAuthors, namesUnseen, redact, refusalOf, seatLens, seenBy, sha256Hex, toldTouches, visitorsApart } from "@graview/core";
+import { type AnySchema, type Author, type Primitive, type FieldConflict, type FieldRevision, FieldRevisions, InvalidArguments, type MutationCall, type Operation, type Presence, type Principal, type SeatLens, type Store, TYPE_TEXT, UnknownMutationError, type WireRefusal, hidesFrom, isUnset, namedAuthors, namesUnseen, redact, refusalOf, seatLens, seenBy, sha256Hex, toldTouches, visitorsApart } from "@graview/core";
 import { type ServedHeld, heldServedTo } from "@graview/core/seat";
 import { ownServedTo } from "@graview/core/field-sight";
 import { type ServedStops, servedStops } from "@graview/core/tidying";
@@ -123,10 +123,44 @@ export function wireOf<S extends AnySchema>(store: Store<S>, withheldKey?: strin
    * Withheld in place (FR-16), no id the seat may not see in any of them (FR-55), and no session it may not see —
    * and an author bound to a person said as that record, never as the account (Roadmap f-invite-binds-existing-person).
    */
-  const shown = (principal: Principal, ops: readonly Operation[]): Operation[] => {
+  const shownAtHead = (principal: Principal, ops: readonly Operation[]): Operation[] => {
     if (!sighted(principal)) return visitorsKept(principal, ops);
     const lens = seatLens(store, principal);
     return visitorsKept(principal, [...namedAuthors(store, lens, unattributed(principal, redact(ops, lens), (_op, at) => ops[at]?.author))]);
+  };
+  /*
+   * AND TO A SEAT SERVED BEHIND THE HEAD (a reader of an app that
+   * publishes), its own ops past where it is served say what each record
+   * was as it was served it: never a value only the head holds.
+   */
+  const shown = (principal: Principal, ops: readonly Operation[]): Operation[] => {
+    const out = shownAtHead(principal, ops);
+    const served = servedTo(principal);
+    if (served >= store.log.length || !out.some((op) => op.seq >= served)) return out;
+    const seen = seenBy(store, principal).graph;
+    const was = (id: string): Record<string, unknown> | undefined => seen.getNode(id) as Record<string, unknown> | undefined;
+    const asServed = (primitive: Primitive, side: "before" | "after"): Primitive => {
+      if (primitive.op === "patch-node") {
+        const node = was(primitive.id);
+        const fields = Object.fromEntries(Object.keys(primitive[side]).map((field) => [field, node?.[field]]).filter(([, value]) => value !== undefined));
+        return { ...primitive, [side]: fields };
+      }
+      if ((primitive.op === "remove-node" && side === "before") || (primitive.op === "add-node" && side === "after")) return { ...primitive, node: (was(primitive.node.id) ?? { id: primitive.node.id, kind: primitive.node.kind }) as never };
+      return primitive;
+    };
+    const made = (op: Operation): Set<string> => new Set(op.primitives.flatMap((one) => (one.op === "add-node" ? [one.node.id] : [])));
+    const named = (op: Operation, ids: readonly string[]): readonly string[] => ids.filter((id) => was(id) !== undefined || made(op).has(id));
+    return out.map((op) =>
+      op.seq < served
+        ? op
+        : {
+            ...op,
+            primitives: op.primitives.map((one) => asServed(one, "before")),
+            ...(op.inverse ? { inverse: op.inverse.map((one) => asServed(one, "after")) } : {}),
+            reads: named(op, op.reads),
+            writes: named(op, op.writes),
+          },
+    );
   };
   /** Who wrote one op, as this seat is told it: by name, else by id as it is served, else "Someone". */
   const writerOf = (lens: SeatLens | undefined, wrote: Operation | undefined): string => {
@@ -194,12 +228,14 @@ export function wireOf<S extends AnySchema>(store: Store<S>, withheldKey?: strin
       if (typeof node !== "string" || typeof field !== "string" || typeof rev !== "number" || rev >= floor) continue;
       const lens = sighted(author) ? seatLens(store, author) : undefined;
       if (lens && (!lens.shows(node) || keptField(lens, node, field))) continue;
-      const at = current().of(node, field);
+      const served = servedTo(author);
+      const servedBehind = served < store.log.length;
+      const at = (servedBehind ? revsServedTo(served) : current()).of(node, field);
       const wrote = at >= store.log.horizon ? store.log.opsFrom(at)[0] : undefined;
       out.push({
         node,
         field,
-        theirs: ((lens ? seenBy(store, author) : store).graph.getNode(node) as Record<string, unknown> | undefined)?.[field],
+        theirs: ((lens || servedBehind ? seenBy(store, author) : store).graph.getNode(node) as Record<string, unknown> | undefined)?.[field],
         yours: undefined,
         by: writerOf(lens, wrote),
         rev: at,
@@ -217,6 +253,17 @@ export function wireOf<S extends AnySchema>(store: Store<S>, withheldKey?: strin
   };
   // Where a seat is served through: the head in a live app, without judging its sight; what was published, for a reader of one that publishes.
   const servedTo = (principal: Principal): number => (store.publishing?.mode === "on-publish" ? seenBy(store, principal).servedSeq : store.log.length);
+  /*
+   * WHERE A SEAT IS SERVED BEHIND THE HEAD (a reader of an app that
+   * publishes), each field's revision as it was served: the last write
+   * before where it is served. Read once for each place it may be served.
+   */
+  let servedRevs: { readonly key: string; readonly revs: FieldRevisions } | undefined;
+  const revsServedTo = (served: number): FieldRevisions => {
+    const key = `${served}:${store.log.horizon}`;
+    if (servedRevs?.key !== key) servedRevs = { key, revs: FieldRevisions.of(served > store.log.horizon ? store.log.opsFrom(store.log.horizon).filter((op) => op.seq < served) : [], { horizon: store.log.horizon }) };
+    return servedRevs.revs;
+  };
   return {
     store,
     lastSeq: () => store.log.length - 1,
@@ -306,7 +353,16 @@ export function wireOf<S extends AnySchema>(store: Store<S>, withheldKey?: strin
           (!lens || (lens.shows(entry.node) && !keptField(lens, entry.node, entry.field))),
       );
       const revs = current();
-      const stale = revs.stale(claimed);
+      /*
+       * WHERE THE SEAT IS SERVED BEHIND THE HEAD (a reader of an app that
+       * publishes): stale against what it was served, the write that made
+       * it so one it was served, and theirs as it was served it. A field
+       * written only since is no conflict with what it read.
+       */
+      const served = servedTo(author);
+      const servedBehind = served < store.log.length;
+      const asServed = servedBehind ? revsServedTo(served) : revs;
+      const stale = asServed.stale(claimed);
       if (stale.length === 0) return [];
       /*
        * A conflict is a choice — keep theirs, or put yours over it — and only
@@ -319,17 +375,17 @@ export function wireOf<S extends AnySchema>(store: Store<S>, withheldKey?: strin
        */
       const yours = new Map<string, unknown>();
       try {
-        for (const primitive of store.previewAll(calls, { author, ...(via !== undefined ? { via } : {}) }).primitives) {
+        for (const primitive of (servedBehind ? seenBy(store, author) : store).previewAll(calls, { author, ...(via !== undefined ? { via } : {}) }).primitives) {
           if (primitive.op === "patch-node") for (const [field, value] of Object.entries(primitive.after)) yours.set(`${primitive.id}\u0000${field}`, isUnset(value) ? undefined : value);
         }
       } catch {
         return [];
       }
       return stale.map((entry) => {
-        const rev = revs.of(entry.node, entry.field);
+        const rev = asServed.of(entry.node, entry.field);
         const wrote = rev >= store.log.horizon ? store.log.opsFrom(rev)[0] : undefined;
         // Theirs as the seat's view serves the record: a field naming what it may not see is cleared there too (FR-55).
-        const theirs = ((lens ? seenBy(store, author) : store).graph.getNode(entry.node) as Record<string, unknown> | undefined)?.[entry.field];
+        const theirs = ((lens || servedBehind ? seenBy(store, author) : store).graph.getNode(entry.node) as Record<string, unknown> | undefined)?.[entry.field];
         const mine = yours.get(`${entry.node}\u0000${entry.field}`);
         return {
           node: entry.node,

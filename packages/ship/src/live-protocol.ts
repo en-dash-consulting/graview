@@ -1,5 +1,5 @@
 import { askLinks, checksLinks, linksTheHost, refuseHostLinksJudgedElsewhere } from "@graview/core/linked";
-import { participantKey, readsPublished, mayLeadDeck, WIRE_PROTOCOL, type AnySchema, type FieldRevision, type MutationCall, type Operation, type PlannedChange, type Presence, type Principal, type Store, type Lineage, type LinkAnswers, toldTouches, rowsTouchedBy, isBounded, movedElsewhere, readsSightClock, deferLongText, defersField, DEFERRED_PREVIEW_CHARS, type DeferredFields } from "@graview/core";
+import { participantKey, readsPublished, seenBy, mayLeadDeck, WIRE_PROTOCOL, type AnySchema, type FieldRevision, type MutationCall, type Operation, type PlannedChange, type Presence, type Principal, type Store, type Lineage, type LinkAnswers, toldTouches, rowsTouchedBy, isBounded, movedElsewhere, readsSightClock, deferLongText, defersField, DEFERRED_PREVIEW_CHARS, type DeferredFields } from "@graview/core";
 import type { GraphSnapshot } from "./snapshot.js";
 import { holdToLimits, LimitError, limitsHeldBy } from "@graview/core/limits";
 import { actOnHost, hostLinkJudge, HostBusy, HostUnreached, isHostAct, readHostWindow, type HostBinding } from "@graview/core/host";
@@ -401,7 +401,18 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
         ...(base.length > 0 ? { base } : {}),
         ...(links ? { links } : {}),
       };
-      result = change.t === "undo" ? store.undo(change.batches, applying) : store.applyAll(change.calls, applying);
+      /*
+       * A SEAT SERVED BEHIND THE HEAD (a reader of an app that publishes)
+       * lands through the app as it is served: judged over what was
+       * published, made at the head only where the head does the same, and
+       * refused otherwise. What is kept is what the head made.
+       */
+      const reader = wire.servedSeq(seat) < store.log.length ? seenBy(store as unknown as Store<AnySchema>, seat) : undefined;
+      if (reader) {
+        const from = store.log.length;
+        const told = change.t === "undo" ? reader.undo(change.batches, applying) : reader.applyAll(change.calls, applying);
+        result = { batch: told.batch, ops: store.log.opsFrom(from).filter((op) => op.batch === told.batch) };
+      } else result = change.t === "undo" ? store.undo(change.batches, applying) : store.applyAll(change.calls, applying);
     } catch (error) {
       taking = undefined;
       if (error instanceof NotAdmitted) return { limited: error.answer };
