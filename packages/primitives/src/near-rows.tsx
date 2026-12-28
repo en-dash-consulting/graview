@@ -131,9 +131,12 @@ export function NearRows({
   draw,
   children,
   rowAttribute = "data-graview-record",
+  firstRows = FIRST_SCREEN,
 }: {
   /** The attribute a drawn row names its record by. */
   readonly rowAttribute?: string;
+  /** How many rows are drawn before the window is measured: `FIRST_SCREEN`, or fewer where a row stands taller than a list's. */
+  readonly firstRows?: number;
   readonly blocks: readonly RowBlockSaid[];
   readonly windowed: boolean;
   readonly growing: string;
@@ -177,12 +180,12 @@ export function NearRows({
     const keys = new Set<string>();
     let rows = 0;
     for (const block of blocks) {
-      if (rows >= FIRST_SCREEN) break;
+      if (rows >= firstRows) break;
       keys.add(block.key);
       rows += block.ids.length;
     }
     return keys;
-  }, [blocks]);
+  }, [blocks, firstRows]);
   const drawnKeys = useMemo(() => {
     if (all) return null;
     const keys = new Set(near ?? first);
