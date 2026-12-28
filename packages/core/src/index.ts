@@ -230,7 +230,7 @@ export { isWithheld, namesUnseen, redact, touchedBy, touchesUnseen, withhold, WI
 export { FieldRevisions, fieldsWritten, NEVER_WRITTEN, writtenBy } from "./ops/revisions.js";
 export type { FieldConflict, FieldRevision } from "./ops/revisions.js";
 export { checkUndo, undoPrimitives, UndoBlockedError } from "./ops/undo.js";
-export type { UndoBlock, UndoCheck, UndoRefused } from "./ops/undo.js";
+export type { UndoBlock, UndoCheck, UndoCheckOptions, UndoRefused } from "./ops/undo.js";
 export type { Author, AuthorKind, Batch, HostActedOp, Operation, SentOut, Via } from "./ops/types.js";
 export { AUTHOR_KINDS, authorKindOf } from "./ops/types.js";
 export { LINEAGE_BASIS_LIMIT, LINEAGE_EVIDENCE_LIMIT, LINEAGE_LIMIT, LINEAGE_MODEL_LIMIT, lineageOf, type Lineage } from "./ops/lineage.js";

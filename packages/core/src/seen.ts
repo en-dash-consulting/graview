@@ -6,7 +6,7 @@ import type { AnySchema } from "./schema/schema.js";
 import type { AnyGraphNode, GraphEdge, GraphNodeBase, GraphReader, GraphSnapshot } from "./graph/types.js";
 import type { Violation } from "./invariants/types.js";
 import { batchesOf, undoneIn, type Epoch, type LogReading, type OperationLog } from "./ops/log.js";
-import { checkUndo } from "./ops/undo.js";
+import { checkUndo, type UndoCheckOptions } from "./ops/undo.js";
 import type { Author, Batch, Operation } from "./ops/types.js";
 import type { FieldWriter, Timeline } from "./ops/served.js";
 import { writersOf, type Writers } from "./ops/writers.js";
@@ -1665,7 +1665,7 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
           return subscribe;
         // Judged over what this seat sees, so the sentence never names a change it may not (FR-16).
         case "canUndo":
-          return (batchIds: string | readonly string[]) => checkUndo(reading(), typeof batchIds === "string" ? [batchIds] : batchIds);
+          return (batchIds: string | readonly string[]) => checkUndo(reading(), typeof batchIds === "string" ? [batchIds] : batchIds, (store as { undoChecking?(): UndoCheckOptions }).undoChecking?.());
         /*
          * JUDGED OVER WHAT THIS SEAT SEES, its lines and its facts with it,
          * as a page served only what its seat sees judges (FR-55): over the

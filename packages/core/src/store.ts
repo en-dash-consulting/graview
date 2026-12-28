@@ -42,7 +42,7 @@ import { nounOf } from "./schema/define-node.js";
 import { FIELD_SIGHT, mayKeepField, readsSightClock, servedToSeat, type SightClock } from "./permissions/sight.js";
 import type { UniqueAsk, UniqueReader } from "./unique.js";
 import { PermissionDeniedError, type HeldIn, type Policy, type Principal, type Refusal } from "./permissions/types.js";
-import { checkUndo, type UndoCheck } from "./ops/undo.js";
+import { checkUndo, type UndoCheck, type UndoCheckOptions } from "./ops/undo.js";
 import type { AnySchema, NodeOfSchema } from "./schema/schema.js";
 import { type GraphFinding } from "./validate-graph.js";
 import { tellTheWatchOfAStore, tellTheWatchOfARefusal } from "./watched.js";
@@ -1346,7 +1346,14 @@ export class Store<S extends AnySchema> {
 
   /** Whether a batch can come out on its own, and what blocks it if not. */
   canUndo(batchIds: string | readonly string[]): UndoCheck {
-    return checkUndo(this.log, typeof batchIds === "string" ? [batchIds] : batchIds);
+    return checkUndo(this.log, typeof batchIds === "string" ? [batchIds] : batchIds, this.undoChecking());
+  }
+
+  /** @internal What an undo check is told of the declaration: which fields are typed together, where `@graview/core/typing` is loaded to say. */
+  undoChecking(): UndoCheckOptions {
+    const collaborative = TYPING.collaborative;
+    if (!collaborative) return {};
+    return { typedTogether: (id, field) => collaborative(this.schema, this.graph.getNode(id)?.kind, field) };
   }
 
   /**

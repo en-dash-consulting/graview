@@ -58,7 +58,7 @@ describe("a long text edit reaches every reader as it reads it", () => {
     }
   });
 
-  it("keeps a client copy in step with the server, and the copy undoes it", async () => {
+  it("keeps a client copy in step with the server", async () => {
     const server = new Store({ schema, mutations: app.mutations ?? [], snapshot: SEED as never });
     const handler = await createStoreHandler({ app, store: server, seatOf: () => kim });
     const fetcher = ((url: string, init?: RequestInit) => handler.handle(new Request(url, init))) as typeof fetch;

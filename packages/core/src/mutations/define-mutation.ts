@@ -266,7 +266,12 @@ function unguessable(base: string, held: (id: string) => boolean): string {
  * HQ feature:f-long-text-edit-keeps-the-change).
  */
 const SAID_WHOLE = 200;
-const shortened = (_key: string, value: unknown): unknown => (typeof value === "string" && value.length > SAID_WHOLE ? `${value.slice(0, SAID_WHOLE / 2)}…` : value);
+const shortened = (_key: string, value: unknown): unknown => {
+  if (typeof value !== "string" || value.length <= SAID_WHOLE) return value;
+  // Never half of a surrogate pair: an emoji at the cut is left out whole.
+  const cut = /[\ud800-\udbff]/.test(value.charAt(SAID_WHOLE / 2 - 1)) ? SAID_WHOLE / 2 - 1 : SAID_WHOLE / 2;
+  return `${value.slice(0, cut)}…`;
+};
 
 /**
  * Runs a mutation against the graph WITHOUT applying it, returning the

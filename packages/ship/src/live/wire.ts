@@ -1,5 +1,5 @@
 import { argumentWords, lowerFirst } from "@graview/core/words";
-import { type AnySchema, type Author, type FieldConflict, type FieldRevision, FieldRevisions, InvalidArguments, type MutationCall, type Operation, type Presence, type Principal, type SeatLens, type Store, TYPE_TEXT, UnknownMutationError, type WireRefusal, hidesFrom, isUnset, namedAuthors, namesUnseen, redact, refusalOf, seatLens, seenBy, sha256Hex, toldTouches, visitorsApart } from "@graview/core";
+import { type AnySchema, type Author, type FieldConflict, type FieldRevision, FieldRevisions, InvalidArguments, type MutationCall, type Operation, type Presence, type Principal, type SeatLens, type Store, TYPE_TEXT, UnknownMutationError, type WireRefusal, applySplice, hidesFrom, isUnset, namedAuthors, namesUnseen, redact, refusalOf, seatLens, seenBy, sha256Hex, toldTouches, visitorsApart } from "@graview/core";
 import { type ServedHeld, heldServedTo } from "@graview/core/seat";
 import { ownServedTo } from "@graview/core/field-sight";
 import { type ServedStops, servedStops } from "@graview/core/tidying";
@@ -321,6 +321,16 @@ export function wireOf<S extends AnySchema>(store: Store<S>, withheldKey?: strin
       try {
         for (const primitive of store.previewAll(calls, { author, ...(via !== undefined ? { via } : {}) }).primitives) {
           if (primitive.op === "patch-node") for (const [field, value] of Object.entries(primitive.after)) yours.set(`${primitive.id}\u0000${field}`, isUnset(value) ? undefined : value);
+          // A long text rewritten in part is a splice (`longTextAsSplices`): yours is the text it leaves.
+          else if (primitive.op === "splice-text") {
+            const key = `${primitive.id}\u0000${primitive.field}`;
+            const text = yours.has(key) ? yours.get(key) : (store.graph.getNode(primitive.id) as Record<string, unknown> | undefined)?.[primitive.field];
+            try {
+              yours.set(key, typeof text === "string" ? applySplice(text, primitive) : undefined);
+            } catch {
+              yours.set(key, undefined);
+            }
+          }
         }
       } catch {
         return [];

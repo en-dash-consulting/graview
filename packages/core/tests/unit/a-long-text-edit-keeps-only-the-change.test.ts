@@ -12,12 +12,14 @@ import {
   writtenField,
   z,
   type AnySchema,
+  type GraviewApp,
   type Operation,
   type Author,
   type Primitive,
   type Principal,
 } from "../../src/index.js";
 import { declined } from "../../src/tidying.js";
+import { compileDocument } from "../../src/check.js";
 import { openPortStore } from "../../src/storage/port-store.js";
 import { memoryPort } from "../../src/storage/memory.js";
 
@@ -214,5 +216,58 @@ describe("a long text rewrite a person took back", () => {
     expect(() => store.apply(call, { author: actor, lineage: { basis: "Shorter", confidence: 0.9 } })).toThrow(/declined/);
     // Another rewrite is not the one declined.
     expect(declined(store, [{ name: "rewrite", args: { id: "d1", summary: `${EDITED}!` } }])).toBeUndefined();
+  });
+});
+
+describe("what reads a long text rewrite as a change", () => {
+  it("a change written since without reading the record stands in the way of its undo, rather than an undo offered and refused", () => {
+    const store = seeded();
+    const { batch } = store.apply({ name: "rewrite", args: { id: "d1", summary: EDITED } }, { author: sam });
+    // A host's repair, an import: written whole, reading nothing.
+    store.applyPrimitives([{ op: "patch-node", id: "d1", before: { summary: EDITED }, after: { summary: `${LONG}.` } }], { author: { kind: "system" } });
+    expect(store.canUndo(batch).ok).toBe(false);
+    expect(() => store.undo(batch, { author: sam })).toThrow(/Cannot undo/);
+    expect(summaryOf(store)).toBe(`${LONG}.`);
+  });
+
+  it("the port finds a person's decline of a long text rewrite, and the app's own actor does not make it again", () => {
+    const memory = seeded();
+    const port = openPortStore<AnySchema>({ port: memoryPort(), app: { schema, mutations: MUTATIONS as never, policy }, ...options("port") });
+    port.commitOps(memory.log.all());
+    const actor: Author = { kind: "system", id: "tidying", name: "Graview, tidying", automated: true };
+    const call = { name: "rewrite", args: { id: "d1", summary: EDITED } };
+    const made = port.apply(call, { author: actor as never, lineage: { basis: "Shorter", confidence: 0.9 } } as never);
+    if (!made.ok) throw made.error;
+    const back = port.undo(made.ops[0]!.batch, { author: sam });
+    if (!back.ok) throw back.error;
+    const again = port.apply(call, { author: actor as never, lineage: { basis: "Shorter", confidence: 0.9 } } as never);
+    expect(again.ok).toBe(false);
+    expect(again.ok ? "" : String((again.error as Error).message)).toMatch(/declined/);
+  });
+
+  it("a record that follows a long text takes the rewrite", () => {
+    const result = compileDocument({
+      format: "graview-document",
+      formatVersion: 2,
+      name: "Plans",
+      kinds: {
+        "plan-item": { fields: { name: { type: "string", required: true }, notes: { type: "text" } } },
+        event: { fields: { title: { type: "string", required: true }, notes: { type: "text" } }, edges: { source: { to: ["plan-item"], cardinality: "one" } }, derives: { from: "plan-item", via: "source", set: { title: { expr: "name" }, notes: { expr: "notes" } } } },
+      },
+      acts: { "add-plan-item": { creates: "plan-item" } },
+    });
+    if (!result.ok) throw new Error("the document does not compile");
+    const app = result.app as GraviewApp<AnySchema>;
+    const store = new Store<AnySchema>({
+      schema: app.schema,
+      mutations: app.mutations ?? [],
+      snapshot: { nodes: [{ id: "i1", kind: "plan-item", name: "Trip", notes: LONG }, { id: "e1", kind: "event", title: "Trip", notes: LONG }], edges: [{ kind: "source", from: "e1", to: "i1" }] } as never,
+    });
+    const { ops } = store.apply({ name: "edit-plan-item", args: { id: "i1", notes: EDITED } });
+    expect(ops[0]!.primitives[0]!.op).toBe("splice-text");
+    expect((store.graph.getNode("e1") as { notes?: string }).notes).toBe(EDITED);
+    // And back: the follower's own rewrite goes to the record it follows.
+    store.apply({ name: "edit-event", args: { id: "e1", notes: LONG } });
+    expect((store.graph.getNode("i1") as { notes?: string }).notes).toBe(LONG);
   });
 });
