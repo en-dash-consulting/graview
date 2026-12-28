@@ -112,3 +112,8 @@ export type { AffordancesAsked } from "./affordances.js";
 // The app as it was (Roadmap f-playback): the moment a face draws instead of now, held by its outermost provider.
 export { createHistoryDoor, HistoryDoorContext, PlaybackContext, useLiveStore, useOwnPlayback, usePlayback, useReadersServed } from "./past.js";
 export type { HistoryDoor, PastShown, Playback } from "./past.js";
+// A kind read a page at a time as the seat sees it, the same on a page that opens on windows (Graview HQ feature:f-page-opens-on-windows, piece 8).
+export { storeWindows, useCount, useKind, useRecord, WindowSourceContext } from "./windowed.js";
+export type { CountRead, KindPage, RecordRead, WindowAsk, WindowHandle, WindowSource, WindowState } from "./windowed.js";
+export { countKind, judgeKindAsk, kindsKeptFromSeat, readKind, WINDOW_PAGE_MOST } from "./kind-pages.js";
+export type { KindAsk, KindAskJudged, KindCount, KindOrder, KindRead, KindWhere, WhereValue } from "./kind-pages.js";

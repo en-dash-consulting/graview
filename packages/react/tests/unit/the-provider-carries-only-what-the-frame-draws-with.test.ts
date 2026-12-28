@@ -47,6 +47,17 @@ const DRAWN_ONLY = [
   "useReached",
   "useTextMeasure",
   "ViewBoundary",
+  // A kind read a page at a time, as the seat sees it, and the windows it is read through (Graview HQ feature:f-page-opens-on-windows): read once a view draws.
+  "countKind",
+  "judgeKindAsk",
+  "kindsKeptFromSeat",
+  "readKind",
+  "storeWindows",
+  "useCount",
+  "useKind",
+  "useRecord",
+  "WINDOW_PAGE_MOST",
+  "WindowSourceContext",
 ];
 
 describe("@graview/react/provider", () => {
