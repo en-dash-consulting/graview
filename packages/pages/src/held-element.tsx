@@ -1,3 +1,4 @@
+import { keepTopLayerAcross } from "@graview/react/provider";
 import { useCallback, useLayoutEffect, useRef } from "react";
 
 /*
@@ -8,7 +9,8 @@ import { useCallback, useLayoutEffect, useRef } from "react";
  * Nothing in it is drawn again: the keyboard stays where it was, a word
  * typed is kept, and a press on its way lands on what it was meant for.
  * Where the browser can move a node without taking it out of the page
- * (`moveBefore`) it does; elsewhere the keyboard is put back.
+ * (`moveBefore`) it does; elsewhere the keyboard is put back, and what
+ * stood open in the top layer under it is shown again (`keepTopLayerAcross`).
  */
 
 /** An element of no box of its own, for a portal to draw into. */
@@ -33,13 +35,16 @@ export function moveInto(to: HTMLElement, host: HTMLElement): void {
     caret = null;
   }
   const keeping = to as HTMLElement & { moveBefore?: (node: Node, child: Node | null) => void };
-  if (typeof keeping.moveBefore === "function" && host.isConnected && to.isConnected) {
-    try {
-      keeping.moveBefore(host, null);
-    } catch {
-      to.appendChild(host);
-    }
-  } else to.appendChild(host);
+  // What stood open under it — the app menu, the inbox, a dialog — still stands open after it, before the keyboard goes back into it.
+  keepTopLayerAcross(host, () => {
+    if (typeof keeping.moveBefore === "function" && host.isConnected && to.isConnected) {
+      try {
+        keeping.moveBefore(host, null);
+      } catch {
+        to.appendChild(host);
+      }
+    } else to.appendChild(host);
+  });
   if (held && held.isConnected && document.activeElement !== held) {
     held.focus({ preventScroll: true });
     if (field && caret && caret[0] !== null && caret[1] !== null) {
