@@ -504,6 +504,9 @@ function inTurns(asked: readonly PortActAsked[]): number[] {
  * THE STORE OVER A PORT. `openPortStore` reads the head and the formats;
  * every other read is a page, a record or a count.
  */
+/** The batch a change to the app's declaration commits its ops in (`migration:v<version>`), and its undo's (`…:undo`). */
+const MIGRATION_BATCH = /^migration:v\d+(:undo)?$/;
+
 export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams {
   readonly rows: CountedRows = { read: 0, written: 0 };
   readonly port: StoragePort;
@@ -1865,6 +1868,9 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   undo(batchIds: string | readonly string[], by: { readonly author: Principal }): PortActResult {
     this.holdWrites(by.author);
     const batches = typeof batchIds === "string" ? [batchIds] : [...batchIds];
+    // A change to the app's declaration is taken back whole, as a job of its own: never here, at an act's size.
+    const changes = batches.filter((batch) => MIGRATION_BATCH.test(batch));
+    if (changes.length > 0) return { ok: false, error: new UndoBlockedError({ ok: false, ops: [], blockedBy: [], includeBatches: [], message: `Cannot undo ${changes.map((batch) => `batch ${batch}`).join(", ")} here: a change to the app's declaration is taken back as a job of its own (\`undoPortMigration\`).` }) };
     const pending = new Pending(this.port, this.shape);
     const head = this.head;
     this.targetsFor(pending, head);
@@ -2114,6 +2120,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * decline and what the app's own actor is held to are judged as before.
    */
   trimLog(ask: LogTrimAsk): LogTrimmed {
+    // Nothing of the log goes while a change to the app holds writes: an undo of one reads its ops from the log.
+    this.holdWrites();
     const { below, archived, pins, step, steps, budgetMs } = checkedAsk(ask);
     // A port that keeps no suggestions by key cannot say which ops its declines need: it is refused, as an act that reads them is, before anything goes.
     if (this.head > 0 && this.port.get([layout.format("S")])[0] === undefined) throw new RangeError("This port was written by an earlier version of Graview, which kept no suggestions by key, so its log is not trimmed. Build the port again from the app's log.");
@@ -2121,6 +2129,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     let deleted = 0;
     let kept = 0;
     for (let taken = 0; ; taken++) {
+      // Held again at every step: a change to the app that began holding writes while the trim ran stops it there.
+      if (taken > 0) this.holdWrites();
       const head = this.head;
       const start = logStartOf(this.port);
       const { to, heldBy } = this.trimHorizon(head, start, below, archived, pins);

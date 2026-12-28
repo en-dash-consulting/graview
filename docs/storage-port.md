@@ -307,6 +307,33 @@ such records each kind holds, and the kind of a record taken out.
   key range is byte-equal to a port built under the new declaration from
   the first op. The hooks may be handed a page in parts, so they work
   primitive by primitive.
+- **The last change to the app is taken back as a job**
+  (`undoPortMigration(port, { batch, author, beforeApp, afterApp })`), for
+  an app nobody wrote to since (a change that wrote no record is taken
+  back by a change back, and refused here). It holds writes from the call to its flip,
+  and counts among the plans made with writes held in an hour. Its steps,
+  each handed `afterApp` = the app the undo gives back, read the change's
+  ops from the log (`from` to `to`, as `lastPortMigration` says them), then
+  every op since. Any op since (one that writes no record, a vote or a
+  module turned on, among them) refuses the undo before it writes anything
+  live: the job is abandoned, writes open, and its
+  `refused` words say how many records changed and offer a new change back.
+  Otherwise each op of the change is turned round and committed as one op
+  that `undoes` it, `migration:v<version>:undo:<n>` in batch
+  `migration:v<version>:undo`, with no host rewrite or judge, since what it
+  puts back was there: the plan's parts last first, so what the change took
+  out comes back listed in the order it was. What the shape changed is built
+  again toward the app before, and the flip writes it back, with
+  `["meta", "migrated"]` naming the undo, so the port then opens under the
+  app before alone. The apps handed are held to the ones the change was made
+  between, by what they name and the shape the port kept before it. A change
+  whose ops are behind the log's horizon is refused when asked, in the
+  horizon's words; `store.undo` refuses a change's batch with a pointer to
+  the job; a version the app has had is never begun again (after an
+  undo of version N, the next change is N+1 or later); what the change took
+  out comes back after the records and links it kept, in its own order; a
+  renamed kind's fields come back written by whoever wrote them before; and the trim is
+  held while a change holds writes.
 - **What a count leaves out is read no further than its budget.** The
   records past it are left out unjudged, as many as the kept count says, and
   the count is not exact.

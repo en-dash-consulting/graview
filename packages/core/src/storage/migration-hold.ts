@@ -48,6 +48,8 @@ interface Held {
   readonly of?: number;
   readonly applied?: number;
   readonly preview?: { readonly estimate: { readonly primitives: number } };
+  /** An undo: the primitives it commits. */
+  readonly total?: number;
   readonly beforeShape?: string;
   readonly beforePrint?: string;
 }
@@ -59,8 +61,12 @@ export interface Migrated {
   readonly from: number;
   readonly to: number;
   readonly batch: string;
+  /** For an undo: the batch it took back. */
+  readonly undoes?: string;
   readonly beforePrint?: string;
   readonly afterPrint?: string;
+  /** The shape the port was kept under before it: what an undo of it is held to. */
+  readonly beforeShape?: string;
 }
 
 /**
@@ -98,7 +104,7 @@ function notReady(marker: Held, seat: Principal | undefined): PortNotReady {
   if (!toldProgress(seat)) return new PortNotReady({ phase, retryAfter: RETRY_MS });
   const applying = marker.phase === "applying" || marker.phase === "indexing";
   const done = applying ? (marker.applied ?? 0) : marker.records;
-  const of = applying ? marker.preview?.estimate.primitives : marker.of;
+  const of = applying ? (marker.preview?.estimate.primitives ?? marker.total) : marker.of;
   return new PortNotReady({ phase, done, ...(of !== undefined ? { of } : {}), retryAfter: RETRY_MS });
 }
 
