@@ -282,7 +282,8 @@ describe("a hosted page", () => {
     // 1408 KB with the 0.4.6 release (2026-12-27): security and reliability fixes for a seat's view, the pages face measured 1_440_220 B, 477 over the 1406 KB ceiling before it.
     // 1416 KB with the 0.4.7 batch (2026-12-27): a port write across a quarter hour kept to its working set (#1137), a keystroke after a withheld change taken (#1142), and security and reliability fixes (#1136, #1139, #1140, #1141): the pages face measured 1_448_393 B, 6_602 over the 1408 KB ceiling before it.
     // 1421 KB with the 0.4.9 batch (2026-12-27): security and reliability fixes (#1150, #1152): the pages face measured 1_453_539 B, 3_556 over the 1416 KB ceiling before it.
-    for (const [face, one] of Object.entries(measured.beforeDrawn)) expect(holdBytes({ name: `a hosted page before its ${face} face draws`, minified: one.minified, budget: { minified: 1421 * 1024 - 1 } })).toEqual([]);
+    // 1431 KB with the 0.4.10 batch (2026-12-28): a long text edit kept as only what changed (#1160), a checkpoint that says which records it changed (#1153), add acts that link what they make (#1158), a refusal that says what your own grant asks for (#1156), the app's places as one list (#1157), an app's history said when it is nearly full (#1166), and security and reliability fixes (#1159, #1162): the pages face measured 1_464_330 B, 9_227 over the 1421 KB ceiling before it.
+    for (const [face, one] of Object.entries(measured.beforeDrawn)) expect(holdBytes({ name: `a hosted page before its ${face} face draws`, minified: one.minified, budget: { minified: 1431 * 1024 - 1 } })).toEqual([]);
   });
 
   it("fetches the inspector's pane, and the seat's tools behind it, when an act is first wanted or the page is idle, not with the scene", () => {
