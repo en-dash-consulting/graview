@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.4.11`](https://graview.dev/docs/releases.html#v0-4-11)
 - [`0.4.10`](https://graview.dev/docs/releases.html#v0-4-10)
 - [`0.4.9`](https://graview.dev/docs/releases.html#v0-4-9)
 - [`0.4.8`](https://graview.dev/docs/releases.html#v0-4-8)
@@ -150,9 +151,28 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.4.10
+## 0.4.11
 
 Published December 28, 2026 · the current version
+
+A large app moves onto a storage port and changes there in steps, a view reads a kind a page at a time, and every date reads the same on every machine.
+
+- **A change to an app kept in a storage port runs in steps.** `beginPortMigration` plans it over the port and shows a preview, `applyPortMigration` and `stepPortMigration` apply it under held writes, build again what it changed of the indexes, and flip to the new declaration in one batch, and `undoPortMigration` takes the last one back while nobody has written since. A migration is planned record by record (`migrationPlanner`).
+- **A port keeps less and opens more.** `store.trimLog` deletes the log below a horizon once the host's archive holds it. `store.fillFromCheckpoint` fills a fresh port from a compacted store's checkpoint and the ops after it, and names what the checkpoint does not carry. A port in the format before this version's opens and builds its indexes in steps. `portShapeOf` and `comparePortShapes` say from two declarations whether a port opens under the other, and a port that does not open is told what differs.
+- **A window answers only what its seat sees,** held to the app's limits, through one door, `windowAskOf`.
+- **A view reads a kind a page at a time, as its seat sees it** (`useKind` and `useCount`, and `graview.kind` and `graview.count` in a worker view), and draws the same on a page that opens on windows.
+- **Every date reads the same on every machine.** A date or a date and time a person wrote and a value a change retypes into one are read on the app's own clock, never the machine's.
+- **An app menu, the inbox or a panel open while the routed page arrives stays open.**
+- A hosted page carries 5.0 KB more up front.
+- Security and reliability fixes.
+
+**Before you upgrade:** Breaks: a `datetime` field holds only what every date reader reads alike: an instant with a `Z` or an offset, a date and time with no zone, or a day, a month or a year alone, its year from 1000 to 9999. A number alone, words `Date.parse` happened to take, a day not on the calendar and an hour of 24 are no longer dates, and a change that retypes a value into a date clears them; a date and time written with no zone is read on the app's `brand.timeZone`, else UTC. `PortNotReady.done` may be undefined where the one asking is not told how far along a change is. A port's E index is written in format 5: a port with E in format 4 opens and builds its far ends again in steps (`stepIndexRebuild`, or `rebuildFarEnds` for E alone), and a port with E in format 3 is built again from its log. A port's first trim writes S in format 2, which an earlier version refuses: trim only once every writer runs this version. `fillFromCheckpoint` refuses a checkpoint that keeps changes from other apps or what readers were served without `incomplete: true`. A store over a port refuses its reads and writes once a change has flipped the port since it opened. A host passing `cursorKey` to `windowAskOf` passes `cursorScope` too; a window's `WindowPage.cursor` and an ask's `after` are sealed text rather than a `Cursor`, and `asOf` is the socket's own count of the changes it was told. `limitsUsage().tailOps` counts the log from its horizon, and a log page asked from before it answers from it. A hosted page carries 5.0 KB more up front. Gains: on `@graview/core/storage`, `beginPortMigration`, `stepPortMigration`, `applyPortMigration`, `undoPortMigration`, `abandonPortMigration`, `portMigrationOf`, `lastPortMigration`, `migrationProgressSeenBy`, `PortStore.trimLog`, `PortStore.fillFromCheckpoint`, `PortStore.checkpointGaps`, `PortStore.indexBuilt`, `stepIndexRebuild`, `rebuildFarEnds`, `FORMAT_PATHS`, `portShapeOf`, `comparePortShapes` and `windowAskOf`, with their types; on `@graview/core`, `STORE_ONLY_EPOCH_FIELDS`, `epochForExport` and `Epoch.whole`; on `@graview/core/document`, `migrationPlanner` and `MIGRATION_PARTS`; `AppLimits` gains `migrationReplans` and the window limits; `@graview/core/kind-pages`, `useKind` and `useCount` on `@graview/react/windowed`, and `graview.kind` and `graview.count` in a worker view; `keepTopLayerAcross`, `TOP_LAYER_KEPT` and `TOP_LAYER_LOST` on `@graview/react`. The declaration and the check finding codes are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.4.11) · [The full changelog for 0.4.11](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0411)
+
+## 0.4.10
+
+Published December 28, 2026
 
 A long text edit is kept as only what changed, an add act links the record it makes, and the nav is one list of views.
 

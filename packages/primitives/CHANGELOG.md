@@ -1,5 +1,37 @@
 # @graview/primitives
 
+## 0.4.11
+
+### Patch Changes
+
+- Updated dependencies [c7d9d31]
+- Updated dependencies [c7d9d31]
+- Updated dependencies [c7d9d31]
+- Updated dependencies [c7d9d31]
+- Updated dependencies [c7d9d31]
+- Updated dependencies [c7d9d31]
+- Updated dependencies [c7d9d31]
+- Updated dependencies [c7d9d31]
+- Updated dependencies [c7d9d31]
+- Updated dependencies [c7d9d31]
+- Updated dependencies [9ffcbb0]
+- Updated dependencies [c7d9d31]
+- Updated dependencies [c7d9d31]
+- Updated dependencies [c7d9d31]
+- Updated dependencies [c7d9d31]
+- Updated dependencies [c7d9d31]
+- Updated dependencies [1a23d09]
+- Updated dependencies [c7d9d31]
+- Updated dependencies [c7d9d31]
+- Updated dependencies [c7d9d31]
+- Updated dependencies [c7d9d31]
+- Updated dependencies [c7d9d31]
+  - @graview/core@0.4.11
+  - @graview/react@0.4.11
+  - @graview/layout@0.4.11
+  - @graview/render@0.4.11
+  - @graview/tools@0.4.11
+
 ## 0.4.10
 
 ### Patch Changes
