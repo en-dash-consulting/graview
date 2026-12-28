@@ -17,14 +17,14 @@ export function bestOf(samples) {
 
 /**
  * Times `work` `times` times, rounding each to the millisecond, and says
- * the best. `before`, if given, runs untimed before each sample after the
- * first (what makes the next sample a fresh one, such as a view let go of).
+ * the best. `before`, if given, runs untimed before each sample (what makes
+ * it a fresh one, such as a view let go of).
  */
 export function timedBestOf(times, work, { before, clock = () => performance.now() } = {}) {
   if (!Number.isInteger(times) || times < 1) throw new Error(`Time the work at least once, not ${times} times.`);
   const samples = [];
   for (let at = 0; at < times; at++) {
-    if (at > 0) before?.(at);
+    before?.(at);
     const began = clock();
     work(at);
     samples.push(Math.round(clock() - began));

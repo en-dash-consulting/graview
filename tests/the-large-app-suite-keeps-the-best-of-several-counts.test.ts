@@ -21,7 +21,7 @@ describe("the best of several timings", () => {
     expect(bestOf([Number.NaN, 30, undefined as never]).samples).toEqual([30]);
   });
 
-  it("times the work as many times as asked, makes each sample after the first a fresh one, and keeps the least", () => {
+  it("times the work as many times as asked, makes each sample a fresh one untimed, and keeps the least", () => {
     const ticks = [0, 50, 50, 70, 70, 75, 75, 140];
     let at = 0;
     const clock = () => ticks[at++]!;
@@ -29,7 +29,7 @@ describe("the best of several timings", () => {
     const fresh: number[] = [];
     const timed = timedBestOf(4, (n: number) => done.push(n), { before: (n: number) => fresh.push(n), clock });
     expect(done).toEqual([0, 1, 2, 3]);
-    expect(fresh).toEqual([1, 2, 3]);
+    expect(fresh).toEqual([0, 1, 2, 3]);
     expect(timed).toEqual({ best: 5, samples: [50, 20, 5, 65], spread: 13 });
   });
 
@@ -40,11 +40,28 @@ describe("the best of several timings", () => {
 
 describe("the large-app suite", () => {
   const suite = readFileSync(resolve(__dirname, "../scripts/large-apps.mjs"), "utf8");
+  const reads = suite.slice(suite.indexOf("  // The reads, a live act among them."));
 
-  it("takes every count as the best of several, the first of a view made anew each time", () => {
+  it("takes every count as the best of several: the first of a view made anew each time, again, and after an act", () => {
     expect(suite).toMatch(/const COUNTS = [3-9];/);
-    expect(suite).toMatch(/timedBestOf\(COUNTS, count, \{\s*before: \(\) => \{\s*forgetSeatView\(store, staff\);\s*globalThis\.gc\?\.\(\);/);
-    expect(suite).toContain("timedBestOf(COUNTS, count)");
-    expect(suite).toMatch(/timedBestOf\(COUNTS, count, \{ before: \(at\) => store\.apply\(/);
+    expect(reads).toMatch(/const fresh = timedBestOf\(COUNTS - 1, count, \{\s*before: \(\) => \{\s*forgetSeatView\(store, staff\);/);
+    expect(reads).toContain("const cached = timedBestOf(COUNTS - 1, count);");
+    expect(reads).toMatch(/const acted = timedBestOf\(COUNTS - 1, count, \{\s*before: \(at\) => \{\s*store\.apply\(/);
+    expect(reads).toContain("say({ countFirst: first.best, countAgain: again.best, countAfterAct: after.best");
+  });
+
+  it("takes the samples past the first only once the most heap held is said, so the views they make do not move it", () => {
+    expect(reads.indexOf("heapMost: Math.round(most / 1e6)")).toBeGreaterThan(0);
+    expect(reads.indexOf("heapMost: Math.round(most / 1e6)")).toBeLessThan(reads.indexOf("const fresh = timedBestOf("));
+    expect(reads.slice(reads.indexOf("const fresh = timedBestOf("))).not.toContain("sample()");
+  });
+
+  it("budgets each count at both sizes from what runners took, with room for their measured spread and no more", () => {
+    const table = suite.slice(suite.indexOf("const RUNNER_COUNTS = {"), suite.indexOf("const COUNT_ROOM"));
+    for (const size of ['"100k"', '"1m"']) expect(table).toMatch(new RegExp(`${size}: \\{ countFirst: [\\d_]+, countAgain: [\\d_]+, countAfterAct: [\\d_]+ \\}`));
+    const room = Number(/const COUNT_ROOM = ([\d.]+);/.exec(suite)?.[1]);
+    expect(room).toBeGreaterThan(1);
+    expect(room).toBeLessThan(1.2);
+    expect(suite).toContain("onARunner !== undefined ? onARunner * COUNT_ROOM * factor : measured[step] * MARGIN * factor");
   });
 });
