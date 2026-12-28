@@ -65,6 +65,8 @@ export interface Migrated {
   readonly undoes?: string;
   readonly beforePrint?: string;
   readonly afterPrint?: string;
+  /** The shape the port was kept under before it: what an undo of it is held to. */
+  readonly beforeShape?: string;
 }
 
 /**

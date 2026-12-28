@@ -112,14 +112,18 @@ function undoesWhole(world: MigrationWorld, seed: number, keptOf: () => Kept): b
     undone(world, hazarded, apps, { on: true, holds: (port) => holdsEverything(port, after, world) });
     expect(entries(hazarded.port), `world ${seed}: hazards`).toEqual(entries(clean.port));
 
-    // One undo op for each op of the change, newest first, each under `undoes` it, in one batch.
+    // One undo op for each op of the change, each under `undoes` it, in one batch.
     const undo = logOf(clean.port, changeHead);
-    expect(undo.map((op) => op.undoes), `world ${seed}: the undo's ops`).toEqual(change.map((op) => op.id).reverse());
+    expect(undo.map((op) => op.undoes).sort(), `world ${seed}: the undo's ops`).toEqual(change.map((op) => op.id).sort());
     expect(undo.map((op) => op.id)).toEqual(undo.map((_, n) => `migration:v7:undo:${n}`));
     expect(new Set(undo.map((op) => op.batch))).toEqual(new Set(change.length > 0 ? ["migration:v7:undo"] : []));
 
     // The graph before the change, through the port and as a client folds the change and its undo.
     expect(keptCanonical(clean.port), `world ${seed}: the graph before the change`).toBe(graphBefore);
+    // What the change took out comes back in the order it was listed in: among themselves, each kind's records in the order they were.
+    const putBack = new Set(change.flatMap((op) => op.primitives.flatMap((primitive) => (primitive.op === "remove-node" ? [primitive.node.id] : []))));
+    const listed = (graph: { readonly nodes: readonly Record<string, unknown>[] }) => graph.nodes.filter((node) => putBack.has(node["id"] as string)).map((node) => `${String(node["kind"])} ${String(node["id"])}`);
+    expect(listed(keptGraph(clean.port)), `world ${seed}: the order put back`).toEqual(listed(start));
     // As a client folds the change under the app after it and then its undo under the app before: the graph before, in every world whose change a client takes and whose records no two of which are bound to one account (a client puts one such back unbound).
     const from = { nodes: start.nodes, edges: start.edges } as unknown as GraphSnapshot;
     const seats = start.nodes.flatMap((node) => (typeof node["$seat"] === "string" ? [node["$seat"]] : []));
@@ -216,7 +220,7 @@ describe("a migration undone in pages over a port gives back the app before it",
     expect(store.countSeen(OWNER, "task").count).toBe(12);
     const said = stepToEnd(port, before);
     expect(said).toMatchObject({ phase: "abandoned", direction: "undo", swept: true });
-    expect(said.refused).toBe("This change (migration:v2) cannot be taken back: 1 record it changed has changed since, and taking it back would leave that record half one declaration and half the other. Nothing was changed. Make a new change back to the declaration before instead.");
+    expect(said.refused).toBe("This change (migration:v2) cannot be taken back: 1 record has changed since it was made, and taking it back now would leave the app neither as it was before the change nor as it is. Nothing was changed. Make a new change back to the declaration before instead.");
     expect(migrationProgressSeenBy(said, OWNER).words).toBe(said.refused);
     expect(migrationProgressSeenBy(said, MEMBER).words).toBe("The app is changing.");
     // Nothing live was written, and writes are open again.
@@ -232,7 +236,7 @@ describe("a migration undone in pages over a port gives back the app before it",
     store.commitOps([op(port, "gone", [{ op: "remove-node", node }])]);
     store.commitOps([op(port, "new", [{ op: "add-node", node: { id: "task:new", kind: "task", title: "N" } as unknown as AnyGraphNode }])]);
     undoPortMigration(port, UNDO(before, after));
-    expect(stepToEnd(port, before).refused).toMatch(/^This change \(migration:v2\) cannot be taken back: 1 record it changed has changed since/);
+    expect(stepToEnd(port, before).refused).toMatch(/^This change \(migration:v2\) cannot be taken back: 2 records have changed since it was made/);
 
     // Two rekinded and one put back: a change that takes a kind out, then a record of the kind made again.
     const notesBefore = { format: "graview-document", formatVersion: 2, name: "Notes", kinds: { note: { fields: { title: { type: "string" } } }, tag: { fields: { name: { type: "string" } } } } } as unknown as GraviewDocument;
@@ -244,7 +248,51 @@ describe("a migration undone in pages over a port gives back the app before it",
     migrated(world, notes, apps, 2);
     openPortStore({ app: apps.after as never, port: notes }).commitOps([op(notes, "again", [{ op: "add-node", node: { id: "tag:1", kind: "note", title: "Made again" } as unknown as AnyGraphNode }])]);
     undoPortMigration(notes, { ...UNDO(apps.before, apps.after) });
-    expect(stepToEnd(notes, apps.before).refused).toMatch(/1 record it changed has changed since/);
+    expect(stepToEnd(notes, apps.before).refused).toMatch(/1 record has changed since it was made/);
+  });
+
+  it("a record the change never wrote, of a kind or with a value only the declaration after has, or one made and taken out again since, refuses the undo", () => {
+    const tagged = { format: "graview-document", formatVersion: 2, name: "Tasks", kinds: { task: { fields: { title: { type: "string" } } }, tag: { fields: { name: { type: "string" } } } } } as unknown as GraviewDocument;
+    const before = compiled(TASKS_BEFORE)!;
+    const after = compiled(tagged)!;
+    const make = () => {
+      const port = memoryPort();
+      seeded(TASKS, port, before);
+      migrated({ ...TASKS, after: tagged }, port, { before, after }, 2);
+      return { port, store: openPortStore({ app: after as never, port }) };
+    };
+    const one = make();
+    one.store.commitOps([op(one.port, "tag", [{ op: "add-node", node: { id: "tag:1", kind: "tag", name: "x" } as unknown as AnyGraphNode }])]);
+    undoPortMigration(one.port, UNDO(before, after));
+    expect(stepToEnd(one.port, before).refused).toMatch(/1 record has changed since it was made/);
+    const two = make();
+    two.store.commitOps([op(two.port, "tag", [{ op: "add-node", node: { id: "tag:1", kind: "tag", name: "x" } as unknown as AnyGraphNode }])]);
+    two.store.commitOps([op(two.port, "untag", [{ op: "remove-node", node: openPortStore({ app: after as never, port: two.port }).node("tag:1")! }])]);
+    undoPortMigration(two.port, UNDO(before, after));
+    expect(stepToEnd(two.port, before).refused).toMatch(/1 record has changed since it was made/);
+  });
+
+  it("what the change took out comes back listed in the order it was", () => {
+    const notesBefore = { format: "graview-document", formatVersion: 2, name: "Notes", kinds: { note: { fields: { title: { type: "string" } } }, tag: { fields: { name: { type: "string" } }, edges: { on: { to: ["note"], cardinality: "many" } } } } } as unknown as GraviewDocument;
+    const notesAfter = { format: "graview-document", formatVersion: 2, name: "Notes", kinds: { note: { fields: { title: { type: "string" } } } } } as unknown as GraviewDocument;
+    const world: MigrationWorld = { before: notesBefore, after: notesAfter, graph: { nodes: [{ id: "note:1", kind: "note", title: "A" }, ...[1, 2, 3, 4, 5].map((n) => ({ id: `tag:${n}`, kind: "tag", name: `t${n}` }))], edges: [1, 2, 3, 4, 5].map((n) => ({ kind: "on", from: `tag:${n}`, to: "note:1" })) }, options: {} };
+    const apps = { before: compiled(notesBefore)!, after: compiled(notesAfter)! };
+    for (const perOp of [1, 2, 100]) {
+      const port = memoryPort();
+      seeded(world, port, apps.before);
+      const listOf = () => openPortStore({ app: apps.before as never, port }).listPage(OWNER, { kind: "tag", limit: 10 }).items.map((one) => (one as { id: string }).id);
+      const linksOf = () => openPortStore({ app: apps.before as never, port }).edgesOf("note:1", { reason: "list", limit: 10, direction: "in" } as never).items;
+      const was = { list: listOf(), links: JSON.stringify(linksOf()) };
+      beginPortMigration(port, { version: 2, before: notesBefore, after: notesAfter, now: () => ACKNOWLEDGED });
+      while (portMigrationOf(port)!.phase !== "planned") stepPortMigration(port);
+      applyPortMigration(port, { head: keptHead(port), beforeApp: apps.before, afterApp: apps.after, now: () => ACKNOWLEDGED });
+      while (portMigrationOf(port)) stepPortMigration(port, { afterApp: apps.after, limits: { perOp: { primitives: perOp } } });
+      undoPortMigration(port, UNDO(apps.before, apps.after));
+      stepToEnd(port, apps.before, 2);
+      expect(listOf(), `${perOp} a page`).toEqual(was.list);
+      expect(listOf()).toEqual(["tag:1", "tag:2", "tag:3", "tag:4", "tag:5"]);
+      expect(JSON.stringify(linksOf()), `${perOp} a page`).toBe(was.links);
+    }
   });
 
   it("a change whose ops are behind the log's horizon is refused when asked, in the horizon's words, and writes nothing", () => {
@@ -271,6 +319,9 @@ describe("a migration undone in pages over a port gives back the app before it",
     expect(() => undoPortMigration(port, { ...UNDO(before, after), batch: "migration:v1" })).toThrow(/not the last change/);
     expect(() => undoPortMigration(port, UNDO(after, after))).toThrow(/not the ones the change migration:v2 was made between/);
     expect(() => undoPortMigration(port, UNDO(before, before))).toThrow(/not the ones the change migration:v2 was made between/);
+    // Handed an app before that names what the one before named and keeps another shape (its size not required): refused too.
+    const loose = compiled({ ...TASKS_BEFORE, kinds: { task: { fields: { title: { type: "string" }, size: { type: "number" } } } } } as unknown as GraviewDocument)!;
+    expect(() => undoPortMigration(port, UNDO(loose, after))).toThrow(/not the ones the change migration:v2 was made between/);
     expect(entries(port)).toEqual(was);
     const job = undoPortMigration(port, UNDO(before, after));
     expect(undoPortMigration(port, UNDO(before, after))).toEqual(job);
@@ -292,6 +343,9 @@ describe("a migration undone in pages over a port gives back the app before it",
     // Given back: the records before, and the port opens under the app before alone.
     expect(store.listPage(OWNER, { kind: "task", limit: 50 }).items.map((one) => (one as { size?: number }).size)).toEqual(Array.from({ length: 12 }, (_, i) => i));
     expect(() => openPortStore({ app: after as never, port })).toThrow(/was changed/);
+    // The version the change made is never made again, so its ops' ids are never the log's twice.
+    expect(() => beginPortMigration(port, { version: 2, before: TASKS_BEFORE, after: TASKS_AFTER })).toThrow(/version 2 already: a change makes a version past it, 3 or later/);
+    expect(beginPortMigration(port, { version: 3, before: TASKS_BEFORE, after: TASKS_AFTER }).phase).toBe("planning");
   });
 
   it("an undo is counted among the plans made with writes held in an hour, and abandoned while it plans it writes nothing live", () => {
@@ -299,7 +353,7 @@ describe("a migration undone in pages over a port gives back the app before it",
     expect(() => undoPortMigration(port, { ...UNDO(before, after), limits: { migrationReplans: 1 } })).toThrow(MigrationReplansSpent);
     const was = live(port);
     undoPortMigration(port, UNDO(before, after));
-    stepPortMigration(port, { limit: 2 });
+    stepPortMigration(port, { limit: 1 });
     expect(portMigrationOf(port)).toMatchObject({ phase: "planning", held: true });
     expect(abandonPortMigration(port)).toBe(true);
     expect(live(port)).toEqual(was);

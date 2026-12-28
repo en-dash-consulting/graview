@@ -5,6 +5,7 @@ import type { GraviewApp } from "../app.js";
 import { jsonBytes, limitsOf } from "../limits.js";
 import type { AppLimitsTier } from "../limits-hook.js";
 import { inverted } from "../ops/inverse.js";
+import { invert, normalize, writesOf } from "../graph/primitives.js";
 import type { Operation } from "../ops/types.js";
 import { UndoBlockedError } from "../ops/undo.js";
 import type { Primitive } from "../graph/primitives.js";
@@ -14,7 +15,7 @@ import type { TalkSwitch } from "../rooms/talk-shape.js";
 import type { FileValue } from "../schema/files.js";
 import { scopedGroups, sharedGroupsSaid, type ScopedValue, type SharedGroupOf, type SharedValueKeep } from "../unique.js";
 import { indexesToRebuild, STEP_ROWS, STEP_WALL_MS, stepShapeRebuild, type ShapeCursor } from "./format-steps.js";
-import { bytesOf, decodeRecord, decodeTotals, goneKey, json, parsed, Pending, SHAPE_KEY, text, writeOp, type KeptShape } from "./kept.js";
+import { bytesOf, decodeRecord, decodeTotals, json, parsed, Pending, SHAPE_KEY, text, writeOp, type KeptShape } from "./kept.js";
 import { compareKeys, decodeKey, encodeKey, prefixRange, type Bytes, type Key, type KeyPart, type KeyRange } from "./key.js";
 import { layout } from "./layouts.js";
 import { logStartOf } from "./log-horizon.js";
@@ -336,6 +337,9 @@ interface Marker {
   readonly refused?: string;
   /** An undo: the primitives it commits, which applying counts toward. */
   readonly total?: number;
+  /** An undo planning: the part of the plan each op of the change is of, as runs of seqs (`[part, from, to]`), or `mixed` where they do not keep to the parts; and then the runs it takes back, in order. */
+  readonly parts?: { readonly runs: readonly (readonly number[])[]; readonly mixed: boolean };
+  readonly runs?: readonly UndoRun[];
   readonly author?: string;
   readonly began: string;
   readonly of?: number;
@@ -452,6 +456,9 @@ export function beginPortMigration(port: StoragePort, ask: PortMigrationAsk): Mi
     if (running.id === id && kept !== undefined && canonicalize(parsed<KeptChange>(kept)) === canonicalize(change)) return jobOf(running);
     throw new MigrationUnderway(running.id);
   }
+  // A version the app has had is never made again: its ops would take ids the log already holds.
+  const last = lastPortMigration(port);
+  if (last !== undefined && version <= last.version) throw new RangeError(`This app has been at version ${last.version} already: a change makes a version past it, ${last.version + 1} or later.`);
   holdIndexesWhole(port);
   const head = keptHead(port);
   const totals = totalsOf(port);
@@ -978,7 +985,7 @@ function applyingStep(port: StoragePort, was: Marker, hooks: Partial<PortMigrati
     const meta = hooks.flipMeta?.(finished) ?? [];
     const swept = sweepWrites(port, limit);
     const marker: Marker = { ...withoutHold(was), phase: "flipped", stage: "sweep", cursor: {}, finished, taken };
-    port.batch([{ put: SHAPE_KEY, value: bytesOf(shape.said) }, { put: MIGRATED_KEY, value: json({ ...finished, ...(was.beforePrint !== undefined ? { beforePrint: was.beforePrint } : {}), ...(was.afterPrint !== undefined ? { afterPrint: was.afterPrint } : {}) } satisfies Migrated) }, ...meta, ...swept.writes, ...(swept.done ? [] : [{ put: MIGRATION_KEY, value: json(marker) }])], { head });
+    port.batch([{ put: SHAPE_KEY, value: bytesOf(shape.said) }, { put: MIGRATED_KEY, value: json({ ...finished, ...(was.beforePrint !== undefined ? { beforePrint: was.beforePrint } : {}), ...(was.afterPrint !== undefined ? { afterPrint: was.afterPrint } : {}), ...(was.beforeShape !== undefined ? { beforeShape: was.beforeShape } : {}) } satisfies Migrated) }, ...meta, ...swept.writes, ...(swept.done ? [] : [{ put: MIGRATION_KEY, value: json(marker) }])], { head });
     return { ...progressOf(marker, swept.read), ...(swept.done ? { swept: true as const } : {}) };
   }
 
@@ -1088,25 +1095,37 @@ export function stagedMigrationPages(port: Pick<StoragePort, "scan">, id: string
 /*
  * A CHANGE TAKEN BACK AS A JOB (design section 3, rulings 8.2 and 9): the
  * last change that flipped the port, undone through the same phases with
- * the two declarations the other way round. Its ops are the change's own,
- * read from the log (`from` up to `to`, as `lastPortMigration` says them)
- * and each turned round (`inverted`), committed newest first, one undo op
- * for each op of the change, under `undoes`; then what the shape changed is
- * built again toward the declaration before, and one batch flips the port
- * back. Writes are held from the moment it begins, so what it reads stays
- * what it takes back.
+ * the two declarations the other way round, for an app nobody wrote to
+ * since. Its ops are the change's own, read from the log (`from` up to
+ * `to`, as `lastPortMigration` says them), each turned round (`inverted`)
+ * and committed as one undo op under `undoes`; then what the shape changed
+ * is built again toward the declaration before, and one batch flips the
+ * port back. Writes are held from the moment it begins, so what it reads
+ * stays what it takes back.
+ *
+ * IN AN ORDER THAT GIVES BACK THE ORDER BEFORE. The change's ops each hold
+ * one part of its plan, in the plan's order (patches, links taken out,
+ * records taken out, records made again, links made): the undo takes the
+ * parts back last first, and within each, the ops and their primitives
+ * newest first, but for the records and links the change took out, which
+ * it puts back in the order they were taken out, so they keep among
+ * themselves the order they were listed in. Where the ops do not keep to
+ * the parts (a host's rewrite mixed them), every op is taken back newest
+ * first.
  *
  * REFUSED BEFORE IT WRITES ANYTHING LIVE. Planning reads every op of the
- * change and every record those ops wrote: a record there now whose last op
- * is past the change (`KeptRecord.seq` from `to` on), one the change left
- * there that is gone now, or a link's end the change left alone that was
- * taken out since, has changed since, and an undo would leave it half one
- * declaration and half the other. Any such record refuses the undo: the job
- * is abandoned, writes open again, and its words say how many records
- * changed and offer a new change back instead. A record the change took out
- * that is out now is put back as it stood. A change any op of which is
- * behind the log's horizon is refused when it is asked, in the horizon's
- * words.
+ * change, and then every op since it (from `to` to the head): a record any
+ * op since wrote (a `KeptRecord.seq` from `to` on, one taken out or made
+ * since, either end of a link made or taken out since) has changed since,
+ * and taking the change back over it would leave the app neither the one
+ * before nor the one after (a record of a kind the declaration before has
+ * not, a value it does not take, a record the change wrote half of each).
+ * Any such record refuses the undo: the job is abandoned, writes open
+ * again, and its words say how many records changed and offer a new change
+ * back instead (ruling 8.2). So the undo is for a change taken back before
+ * the app is used again; past that, a change back. A change any op of
+ * which is behind the log's horizon is refused when it is asked, in the
+ * horizon's words.
  */
 
 /** What `undoPortMigration` is handed: the batch to take back, who asks, and the two apps the change was made between. */
@@ -1178,7 +1197,9 @@ export function undoPortMigration(port: StoragePort, ask: PortMigrationUndo): Mi
   const beforeStore = storeUnder(port, beforeApp, talk);
   const afterStore = storeUnder(port, afterApp, talk);
   const shapeKept = port.get([SHAPE_KEY])[0];
-  if (shapeKept === undefined || text(shapeKept) !== afterStore.shape.said || (migrated.afterPrint !== undefined && migrated.afterPrint !== afterStore.print) || (migrated.beforePrint !== undefined && migrated.beforePrint !== beforeStore.print))
+  // The apps the change was made between, by what each names and the shape each keeps: the flip kept both.
+  if (migrated.beforeShape === undefined || migrated.beforePrint === undefined || migrated.afterPrint === undefined) throw new RangeError(`The change ${batch} was made by an earlier version of Graview, which kept no record of the declaration it changed from, so it is not taken back on its own: make a new change back instead.`);
+  if (shapeKept === undefined || text(shapeKept) !== afterStore.shape.said || migrated.afterPrint !== afterStore.print || migrated.beforePrint !== beforeStore.print || migrated.beforeShape !== beforeStore.shape.said)
     throw new RangeError(`The apps handed are not the ones the change ${batch} was made between: hand the app as it was before it, and as it is open now.`);
   // Behind the horizon, the change's ops are the host's archive's and no longer the port's: refused as any undo there is.
   const start = logStartOf(port);
@@ -1218,39 +1239,27 @@ export function undoPortMigration(port: StoragePort, ask: PortMigrationUndo): Mi
   return jobOf(marker);
 }
 
-/** What the change left of a record it wrote: there (`p`), taken out (`a`), or only a link's end, which it neither made nor took out (`e`). */
-type LeftAs = "p" | "a" | "e";
+/** Which part of a plan an op's primitives are of, in the plan's order (`MIGRATION_PARTS`): patches, links taken out, records taken out, records made again, links made. */
+const PART_OF: Readonly<Record<Primitive["op"], number>> = { "patch-node": 0, "splice-text": 0, "remove-edge": 1, "remove-node": 2, "add-node": 3, "add-edge": 4 };
 
-/** Each id a primitive writes, and what the primitive leaves of it. */
-function leftBy(primitive: Primitive): readonly (readonly [string, LeftAs])[] {
-  switch (primitive.op) {
-    case "add-node":
-      return [[primitive.node.id, "p"]];
-    case "remove-node":
-      return [[primitive.node.id, "a"]];
-    case "patch-node":
-    case "splice-text":
-      return [[primitive.id, "p"]];
-    case "add-edge":
-    case "remove-edge":
-      return [
-        [primitive.edge.from, "e"],
-        [primitive.edge.to, "e"],
-      ];
-  }
-}
+/** The parts an undo puts back in the order they were taken out: records and links the change took out, which keep their order among themselves. */
+const PUT_BACK_IN_ORDER = new Set([1, 2]);
 
-/** The words an undo is refused in where records the change wrote changed since (ruling 8.2). */
+/** A run of the change's ops an undo takes back together: `from` to `to` (inclusive), oldest first where `forward`. */
+type UndoRun = readonly [from: number, to: number, forward: boolean];
+
+/** The words an undo is refused in where records changed since the change (ruling 8.2). */
 const changedSinceWords = (batch: string, changed: number): string =>
-  `This change (${batch}) cannot be taken back: ${changed === 1 ? "1 record it changed has" : `${changed} records it changed have`} changed since, and taking it back would leave ${changed === 1 ? "that record" : "them"} half one declaration and half the other. Nothing was changed. Make a new change back to the declaration before instead.`;
+  `This change (${batch}) cannot be taken back: ${changed === 1 ? "1 record has" : `${changed} records have`} changed since it was made, and taking it back now would leave the app neither as it was before the change nor as it is. Nothing was changed. Make a new change back to the declaration before instead.`;
+
+const notWhole = (batch: string, from: number, to: number): string => `This change (${batch}) cannot be taken back: the log does not hold its ops whole from op ${from} to op ${to}. Nothing was changed. Make a new change back to the declaration before instead.`;
 
 /**
  * ONE STEP OF PLANNING AN UNDO, writes held: the change's ops read from the
- * log in seq order, and what each leaves of each record it writes kept
- * under the job (`w`, the last op's say standing); then each of those
- * records read, and counted where it changed since. At the end, refused
- * (abandoned, writes open, nothing live written) where any did; else
- * straight on to applying.
+ * log in seq order, each one's part of the plan noted (`runs`); then every
+ * op since the change, each record it wrote counted once (`c`). At the end,
+ * refused (abandoned, writes open, nothing live written) where any was;
+ * else straight on to applying, in the order the parts say.
  */
 function undoPlanningStep(port: StoragePort, was: Marker, { limit, wallMs, now }: { readonly limit: number; readonly wallMs: number; readonly now: () => number }): MigrationProgress {
   const started = now();
@@ -1263,104 +1272,114 @@ function undoPlanningStep(port: StoragePort, was: Marker, { limit, wallMs, now }
   let records = was.records;
   let changed = was.changed ?? 0;
   let total = was.total ?? 0;
+  // The part each op of the change is of, in seq order: where they rise, the parts' runs; where they fall, none.
+  let parts = was.parts ?? { runs: [] as number[][], mixed: false };
   let refused: string | undefined;
   const budget = () => limit - step.rows;
   const timeLeft = () => now() - started < wallMs;
   const ask = () => Math.max(1, Math.min(STEP_PAGE, budget()));
-  // The records are read in a step of their own once every op's say of them is written: a step reads the port, not what it has yet to write.
-  const begun = stage;
-  for (let ran = 0; stage !== "said" && refused === undefined && stage === begun && (ran === 0 || (budget() > 0 && timeLeft())); ran++) {
-    if (stage === "log") {
-      const next = cursor.seq ?? from;
-      if (next >= to) {
-        stage = "since";
-        cursor = {};
-        continue;
-      }
-      const page = step.scan(layout.log.between(next, Math.min(to, next + ask())), ask());
-      let seq = next;
-      for (const [, value] of page) {
-        const op = parsed<Operation>(value);
-        // Every op from `from` to `to` is the change's, one after another: writes were held from its acknowledgment to its flip.
-        if (op.seq !== seq || op.batch !== batch) {
-          refused = `This change (${batch}) cannot be taken back: the log does not hold its ops whole from op ${from} to op ${to}. Nothing was changed. Make a new change back to the declaration before instead.`;
-          break;
+  for (let ran = 0; stage !== "said" && refused === undefined && (ran === 0 || (budget() > 0 && timeLeft())); ran++) {
+    const next = cursor.seq ?? (stage === "log" ? from : to);
+    const end = stage === "log" ? to : head;
+    if (next >= end) {
+      if (stage === "log") stage = "since";
+      else stage = "said";
+      cursor = {};
+      continue;
+    }
+    const page = step.scan(layout.log.between(next, Math.min(end, next + ask())), ask());
+    let seq = next;
+    for (const [, value] of page) {
+      const op = parsed<Operation>(value);
+      if (op.seq !== seq || (stage === "log" && op.batch !== batch)) break;
+      if (stage === "log") {
+        const of = new Set(op.primitives.map((primitive) => PART_OF[primitive.op]));
+        const last = parts.runs.at(-1);
+        if (of.size > 1 || (of.size === 1 && last !== undefined && [...of][0]! < last[0]!)) parts = { runs: [], mixed: true };
+        else if (!parts.mixed) {
+          // An op of no primitives keeps to the part before it.
+          const part = of.size === 1 ? [...of][0]! : (last?.[0] ?? 0);
+          parts = { runs: last !== undefined && last[0] === part ? [...parts.runs.slice(0, -1), [part, last[1]!, seq]] : [...parts.runs, [part, seq, seq]], mixed: false };
         }
-        for (const primitive of op.primitives) for (const [id, left] of leftBy(primitive)) if (left !== "e" || step.get(jobKey(space, "w", id)) === undefined) step.set(jobKey(space, "w", id), bytesOf(left));
         total += op.primitives.length;
         records++;
-        seq++;
+      } else {
+        // Each record an op since wrote, counted once.
+        for (const id of new Set(op.primitives.flatMap(writesOf))) {
+          if (step.get(jobKey(space, "c", id)) !== undefined) continue;
+          step.set(jobKey(space, "c", id), EMPTY);
+          changed++;
+        }
       }
-      if (refused === undefined && page.length === 0) refused = `This change (${batch}) cannot be taken back: the log does not hold its ops whole from op ${from} to op ${to}. Nothing was changed. Make a new change back to the declaration before instead.`;
-      cursor = { seq };
-    } else if (stage === "since") {
-      const asked = ask();
-      const range = jobRange(space, "w");
-      const page = step.scan({ from: cursor.after === undefined ? range.from : past(unhex(cursor.after)), to: range.to }, asked);
-      for (const [key, value] of page) {
-        const id = decodeKey(key)[3] as string;
-        const left = text(value) as LeftAs;
-        const kept = step.get(layout.records.entry(id));
-        // There now: changed where an op past the change wrote it, as one that put it back after the change took it out did.
-        if (kept !== undefined) {
-          if (decodeRecord(kept).seq >= to) changed++;
-        } else if (left === "p") changed++;
-        // A link's end that was a record here and is gone now: taken out since, or before the change and so not the change's to put back a link to.
-        else if (left === "e" && step.get(goneKey(id)) !== undefined) changed++;
-      }
-      if (page.length > 0) cursor = { after: hex(page.at(-1)![0]) };
-      if (page.length < asked) {
-        stage = "said";
-        cursor = {};
-      }
+      seq++;
     }
+    if (seq === next || (page.length > 0 && seq < next + page.length)) refused = notWhole(batch, from, to);
+    cursor = { seq };
   }
   if (refused === undefined && stage === "said" && changed > 0) refused = changedSinceWords(batch, changed);
   const taken = (was.taken ?? 0) + 1;
-  const common = { records, changed, total, steps: was.steps + 1, rows: was.rows + step.rows, spentMs: was.spentMs + (now() - started), taken };
+  const common = { records, changed, total, parts, steps: was.steps + 1, rows: was.rows + step.rows, spentMs: was.spentMs + (now() - started), taken };
   let marker: Marker;
   if (refused !== undefined) {
     // Refused: nothing live was written. The job is abandoned and holds nothing; its rows are swept by the steps after.
     marker = { ...withoutHold(was), ...common, phase: "abandoned", stage: "sweep", cursor: {}, refused };
   } else if (stage === "said") {
-    // Nothing changed since: straight on to taking it back, newest op first, writes still held.
-    marker = { ...was, ...common, phase: "applying", stage: "pages", cursor: { seq: to - 1 }, applied: 0, ops: 0 };
+    // Nothing changed since: straight on to taking it back, part by part, writes still held.
+    const runs: UndoRun[] = from === to ? [] : parts.mixed ? [[from, to - 1, false]] : [...parts.runs].reverse().map(([part, lo, hi]) => [lo!, hi!, PUT_BACK_IN_ORDER.has(part!)] as const);
+    marker = { ...was, ...common, phase: "applying", stage: "pages", cursor: {}, runs, applied: 0, ops: 0 };
   } else marker = { ...was, ...common, stage, cursor };
   step.set(MIGRATION_KEY, json(marker));
   port.batch(step.writes, { head });
   return progressOf(marker, step.rows);
 }
 
+/** Where an undo is in its runs: the run, and the next seq of it to take back; none past the last. */
+function undoAt(runs: readonly UndoRun[], cursor: Cursor): { readonly run: number; readonly seq: number } | undefined {
+  const run = cursor.part ?? 0;
+  const one = runs[run];
+  if (one === undefined) return undefined;
+  return { run, seq: cursor.seq ?? (one[2] ? one[0] : one[1]) };
+}
+
+/** The place after `at` in the runs. */
+function undoAfter(runs: readonly UndoRun[], at: { readonly run: number; readonly seq: number }): Cursor {
+  const [from, to, forward] = runs[at.run]!;
+  const seq = forward ? at.seq + 1 : at.seq - 1;
+  return seq < from || seq > to ? { part: at.run + 1 } : { part: at.run, seq };
+}
+
 /**
- * ONE STEP OF TAKING A CHANGE BACK: the change's ops read from the log
- * newest first, from where the last step stopped, each turned round and
- * committed as one undo op (`undoes` it), their index entries under the
- * shape the undo gives back, at least one a step and more while about
- * `limit` rows and `wallMs` allow. The ops are the change's own, so they
- * pass through no host rewrite and no judge of misfits: what they put back
- * was there. One batch held to the head, the job's cursor in it.
+ * ONE STEP OF TAKING A CHANGE BACK: the change's ops read from the log in
+ * the order the runs say, from where the last step stopped, each turned
+ * round and committed as one undo op (`undoes` it), their index entries
+ * under the shape the undo gives back, at least one a step and more while
+ * about `limit` rows and `wallMs` allow. The ops are the change's own, so
+ * they pass through no host rewrite and no judge of misfits: what they put
+ * back was there. One batch held to the head, the job's cursor in it.
  */
 function undoPagesStep(port: StoragePort, was: Marker, shape: KeptShape, { limit, wallMs, now, started, head, taken }: { readonly limit: number; readonly wallMs: number; readonly now: () => number; readonly started: number; readonly head: number; readonly taken: number }): MigrationProgress {
-  const { from } = was.undoes!;
+  const runs = was.runs ?? [];
   const pending = new Pending(port, shape);
   // The op each undo takes back, as the store's own undo finds it: what it was kept under for declines is read from it.
   const targets = new Map<string, Operation>();
   findTargetsIn(pending, (id) => targets.get(id));
   const author = migrationAuthor(was.author);
   const at = was.appliedAt ?? new Date(started).toISOString();
-  let seq = was.cursor.seq ?? from - 1;
+  let cursor = was.cursor;
   let applied = was.applied ?? 0;
   let ops = was.ops ?? 0;
   let firstSeq = was.firstSeq;
   let read = 0;
   const used = () => read + pending.read + pending.size;
-  for (let ran = 0; seq >= from && (ran === 0 || (used() < limit && now() - started < wallMs)); ran++) {
-    const kept = port.get([layout.log.entry(seq)])[0];
+  for (let ran = 0, place = undoAt(runs, cursor); place !== undefined && (ran === 0 || (used() < limit && now() - started < wallMs)); ran++, place = undoAt(runs, cursor)) {
+    const kept = port.get([layout.log.entry(place.seq)])[0];
     read++;
     const target = kept === undefined ? undefined : parsed<Operation>(kept);
-    if (target === undefined || target.seq !== seq || target.batch !== was.undoes!.batch) throw new RangeError(`The log no longer holds op ${seq} of ${was.undoes!.batch}, which this undo takes back: it was trimmed while the undo ran.`);
+    if (target === undefined || target.seq !== place.seq || target.batch !== was.undoes!.batch) throw new RangeError(`The log no longer holds op ${place.seq} of ${was.undoes!.batch}, which this undo takes back: it was trimmed while the undo ran.`);
     targets.set(target.id, target);
-    const primitives = inverted(target.primitives);
+    // Each primitive turned round: newest first, but for what the change took out, put back in the order it went.
+    const forward = runs[place.run]![2];
+    const primitives = forward ? target.primitives.map(normalize).map(invert) : inverted(target.primitives);
     const op: Operation = {
       id: `${was.id}:${ops}`,
       seq: pending.number(HEAD_KEY),
@@ -1379,12 +1398,12 @@ function undoPagesStep(port: StoragePort, was: Marker, shape: KeptShape, { limit
     firstSeq ??= op.seq;
     ops++;
     applied += primitives.length;
-    seq--;
+    cursor = undoAfter(runs, place);
   }
-  const ended = seq < from;
+  const ended = undoAt(runs, cursor) === undefined;
   const marker: Marker = {
     ...was,
-    ...(ended ? { phase: "indexing" as const, stage: "indexes" as const, cursor: {} } : { cursor: { seq } }),
+    ...(ended ? { phase: "indexing" as const, stage: "indexes" as const, cursor: {} } : { cursor }),
     applied,
     ops,
     ...(firstSeq !== undefined ? { firstSeq } : {}),
