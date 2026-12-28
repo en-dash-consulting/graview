@@ -15,7 +15,7 @@
   "oracleTest": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts",
   "counts": {
     "design": 88,
-    "census": 406,
+    "census": 407,
     "heldByTheOracle": 9
   },
   "rows": [
