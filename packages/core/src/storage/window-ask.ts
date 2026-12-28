@@ -171,6 +171,8 @@ const INVALID_KIND = "This is not a kind a count can be asked of.";
 const MOST_NAME = 256;
 /** The most records one read of a kind a host shows a seat whole judges: past it, the page ends and its count is "at least". */
 const HELD_BUDGET = 2_000;
+/** The most rounds the held windows are told within one change, where their listeners keep changing them. */
+const MOST_ROUNDS = 16;
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
 const isCount = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER;
@@ -297,6 +299,8 @@ interface HeldList {
   readonly cut: boolean;
   /** The sight clock's instant it was read at: once the clock moves it is read again. */
   readonly instant: number | undefined;
+  /** The seq it was read at: what a page of it says it is as of. */
+  readonly asOf: number;
 }
 
 /** A seat as its windows are counted: who it is, not whatever else its host put in it. */
@@ -400,7 +404,8 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
     const instant = fixed ? fixed.instant : store.sightInstant;
     const kept = heldLists.get(asked);
     if (kept && kept.instant === instant) return kept;
-    let list: HeldList = { entries: [], cut: false, instant };
+    const asOf = store.head;
+    let list: HeldList = { entries: [], cut: false, instant, asOf };
     if (store.isUnsighted(kind)) {
       const ids: string[] = [];
       let cut = false;
@@ -424,7 +429,7 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
         const key = layout.K.entry(kind, record.rank, record.node.id);
         entries.push({ node, key, after: cursorAfter(key, 0).after });
       }
-      list = { entries, cut, instant };
+      list = { entries, cut, instant, asOf };
     }
     heldLists.set(asked, list);
     return list;
@@ -437,8 +442,7 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
    * record's; the count every record it is served.
    */
   const heldPage = (seat: Principal, ask: SeatPageAsk, exact: boolean): WindowPage | undefined => {
-    const { entries, cut } = heldList(seat, ask.kind);
-    const asOf = store.head;
+    const { entries, cut, asOf } = heldList(seat, ask.kind);
     let start = 0;
     if (ask.after) {
       const after = ask.after.after;
@@ -498,16 +502,33 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
   let again = false;
   const stopMatched = store.onMatched(() => {
     if (passing) {
+      // What the pass read is as of before this change: read again from here, and the change told once the pass is done.
       again = true;
+      heldLists.clear();
+      return;
+    }
+    if (![...shared.values()].some((one) => one.shown)) {
+      heldLists.clear();
       return;
     }
     passing = true;
     try {
-      do {
+      // A listener that changes the kind on every change it hears is told so many rounds, and the rest is told to `onError`: no change it makes holds the host.
+      for (let round = 0; ; round++) {
         again = false;
         heldLists.clear();
-        atOneInstant(pass);
-      } while (again);
+        try {
+          atOneInstant(pass);
+        } catch (error) {
+          reported(error);
+        }
+        if (!again) break;
+        if (round >= MOST_ROUNDS) {
+          reported(new Error(`A listener changed what its windows show on each of ${MOST_ROUNDS} rounds; what it changed since is told with the next change.`));
+          heldLists.clear();
+          break;
+        }
+      }
     } finally {
       passing = false;
     }

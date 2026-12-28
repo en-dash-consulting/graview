@@ -117,11 +117,11 @@ interface Fixture {
 }
 
 /** The ledger with `TASKS` tasks, every other one closed, and three secrets, kept through a port. */
-function ledger(port: StoragePort, { clocked = false }: { readonly clocked?: boolean } = {}): Fixture {
+function ledger(port: StoragePort, { clocked = false, clock: sightClock }: { readonly clocked?: boolean; readonly clock?: () => number } = {}): Fixture {
   const memory = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations as never, policy: app.policy, now: () => NOW });
   // Clocked, the app's sights read the clock and the host's clock moves on every reading.
   let tick = Date.parse(NOW);
-  const store = clocked ? openPortStore<AnySchema>({ port, app: clockedApp as never, now: () => NOW, sightClock: () => ++tick }) : openPortStore<AnySchema>({ port, app: app as never, now: () => NOW });
+  const store = clocked ? openPortStore<AnySchema>({ port, app: clockedApp as never, now: () => NOW, sightClock: sightClock ?? (() => ++tick) }) : openPortStore<AnySchema>({ port, app: app as never, now: () => NOW });
   const act = (name: string, args: Record<string, unknown>) => {
     // A kind no sight names is changed as the system changes it: no seat sees it to act on it.
     const author: Principal = name === "point" || name === "relabel-note" ? { kind: "system" } : keeper;
@@ -794,5 +794,29 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
     const [held, bare] = [windowAskOf(store).connect(bounded, { heldKinds: ["orphan"] }), windowAskOf(store).connect(bounded)];
     expect(said(held.open({ kind: "orphan", limit: 20 }))).toBe(said(bare.open({ kind: "orphan", limit: 20 })));
     expect(opened(held.open({ kind: "orphan", limit: 20 })).items).toEqual([]);
+  });
+
+  it("stops telling a listener that changes the kind on every change it hears, and tells the host", () => {
+    const { store, act } = ledger(makePort());
+    const errors: unknown[] = [];
+    const socket = windowAskOf(store, { onError: (error) => errors.push(error) }).connect(reader, { heldKinds: ["orphan"] });
+    opened(socket.open({ kind: "orphan", limit: 200 }));
+    let made = 0;
+    socket.onUpdate(() => act("add-orphan", { id: `orphan-echo-${++made}`, label: "Echo" }));
+    act("add-orphan", { id: "orphan-start", label: "Start" });
+    expect(made).toBeLessThan(40);
+    expect(errors.length).toBeGreaterThan(0);
+  });
+
+  it("keeps a sight clock that fails out of every change while no window shows a seat a kind whole", () => {
+    let fails = false;
+    const { store, act } = ledger(makePort(), { clocked: true, clock: () => {
+      if (fails) throw new Error("the clock failed");
+      return Date.parse(NOW);
+    } });
+    // The door hears the store, and no window is open on it.
+    windowAskOf(store).connect(reader);
+    fails = true;
+    expect(() => act("relabel", { id: "task-0000", label: "Changed while the clock failed" })).not.toThrow();
   });
 });
