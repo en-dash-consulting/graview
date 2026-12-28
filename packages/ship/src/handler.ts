@@ -1323,7 +1323,7 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
     };
     const tell = (all: readonly Subscription[]) => {
       // Asked only where a message was said; a directory that fails keeps nobody from what they subscribed to.
-      const talk = ops.some((op) => op.primitives.some((one) => (one.op === "add-node" ? one.node.kind === "message" : one.op === "patch-node" && "body" in one.after)));
+      const talk = ops.some((op) => op.primitives.some((one) => (one.op === "add-node" ? one.node.kind === "message" : (one.op === "patch-node" && "body" in one.after) || (one.op === "splice-text" && one.field === "body"))));
       if (!talk || options.people === undefined) return tellAs(all, undefined);
       const without = (error: unknown) => {
         report(error);

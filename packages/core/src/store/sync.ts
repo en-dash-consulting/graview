@@ -4,6 +4,7 @@ import { diffSnapshots } from "../graph/diff.js";
 import { bareOp, inverseOf } from "../ops/inverse.js";
 import type { MutationCall } from "../mutations/types.js";
 import type { Operation } from "../ops/types.js";
+import { callOf } from "../ops/kept-call.js";
 import { TYPING, type TypingGap } from "../text/typing-hook.js";
 import type { AnySchema } from "../schema/schema.js";
 import type { Adopt, AdoptResult, ApplyOptions, Rebase, RebaseResult, Store } from "../store.js";
@@ -265,8 +266,10 @@ export const SYNC_METHODS = {
       return this.undoing([...new Set(targets as string[])], options).ops;
     }
     if (calls) return this.applying(calls, options).ops;
-    if (ops.every((op) => op.mutation !== null)) {
-      return this.applying(ops.map((op) => op.mutation!), options).ops;
+    // The calls as they were made: an op keeps long text it spliced once, in its splice, and the call it was given is remembered beside it (`callOf`).
+    const made = ops.map(callOf);
+    if (made.every((call) => call !== undefined)) {
+      return this.applying(made as MutationCall[], options).ops;
     }
     return this.append(ops.map(({ seq: _seq, ...op }) => op));
   },

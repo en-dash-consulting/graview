@@ -110,6 +110,9 @@ export interface KeepLinkedOptions {
  * applied to `graph`: applied to it here, one at a time, and returned, for
  * the store to keep in the same operation. Nothing when no kind derives.
  */
+/** The fields a primitive sets on a record: a patch's, or the one a splice changes (a long text rewritten, `longTextAsSplices`). */
+const fieldsSet = (p: Primitive): readonly string[] | undefined => (p.op === "patch-node" ? Object.keys(p.after) : p.op === "splice-text" ? [p.field] : undefined);
+
 export function keepLinked(schema: AnySchema, graph: KeptGraph, made: readonly Primitive[], options: KeepLinkedOptions = {}): Primitive[] {
   const { bySource, byKind } = followersOf(schema);
   if (byKind.size === 0) return [];
@@ -129,13 +132,14 @@ export function keepLinked(schema: AnySchema, graph: KeptGraph, made: readonly P
   // And what it set on a derived record: kept, unless its source was changed itself.
   const setOnDerived = new Map<string, Set<string>>();
   for (const p of made) {
-    if (p.op === "patch-node" && byKind.has(kindOf(p.id) ?? "")) setOnDerived.set(p.id, new Set([...(setOnDerived.get(p.id) ?? []), ...Object.keys(p.after)]));
+    const set = fieldsSet(p);
+    if (set && byKind.has(kindOf((p as { id: string }).id) ?? "")) setOnDerived.set((p as { id: string }).id, new Set([...(setOnDerived.get((p as { id: string }).id) ?? []), ...set]));
     if (p.op === "add-node" && bySource.has(p.node.kind)) touch(p.node.id);
-    else if (p.op === "patch-node") {
+    else if (p.op === "patch-node" || p.op === "splice-text") {
       const kind = kindOf(p.id);
       if (kind && bySource.has(kind)) {
-        touch(p.id, ARCHIVED in p.after);
-        setOnSource.set(p.id, new Set([...(setOnSource.get(p.id) ?? []), ...Object.keys(p.after)]));
+        touch(p.id, p.op === "patch-node" && ARCHIVED in p.after);
+        setOnSource.set(p.id, new Set([...(setOnSource.get(p.id) ?? []), ...set!]));
       }
     } else if (p.op === "add-edge") {
       // A link made between a source and a record that follows it: the record takes the source's values now.
@@ -159,11 +163,11 @@ export function keepLinked(schema: AnySchema, graph: KeptGraph, made: readonly P
   }
   // Back: a field set from the source's own field, changed on the derived side.
   for (const p of made) {
-    if (p.op !== "patch-node") continue;
+    if (p.op !== "patch-node" && p.op !== "splice-text") continue;
     const derived = graph.getNode(p.id);
     const derives = derived ? byKind.get(derived.kind) : undefined;
     if (!derived || !derives) continue;
-    const fields = Object.keys(p.after).filter((field) => Object.hasOwn(derives.back, field));
+    const fields = fieldsSet(p)!.filter((field) => Object.hasOwn(derives.back, field));
     if (fields.length === 0) continue;
     const sources = sourcesOf(graph, derives, derived.id);
     if (sources.length !== 1) continue;

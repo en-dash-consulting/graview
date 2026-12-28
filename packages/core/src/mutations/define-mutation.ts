@@ -260,6 +260,20 @@ function unguessable(base: string, held: (id: string) => boolean): string {
 }
 
 /**
+ * A LONG TEXT IS SAID BY ITS BEGINNING in the sentence an act without
+ * `describe` is kept with (`rename(id="d1", summary="Line one…")`): the
+ * sentence is for reading, and the whole text is in the op already (Graview
+ * HQ feature:f-long-text-edit-keeps-the-change).
+ */
+const SAID_WHOLE = 200;
+const shortened = (_key: string, value: unknown): unknown => {
+  if (typeof value !== "string" || value.length <= SAID_WHOLE) return value;
+  // Never half of a surrogate pair: an emoji at the cut is left out whole.
+  const cut = /[\ud800-\udbff]/.test(value.charAt(SAID_WHOLE / 2 - 1)) ? SAID_WHOLE / 2 - 1 : SAID_WHOLE / 2;
+  return `${value.slice(0, cut)}…`;
+};
+
+/**
  * Runs a mutation against the graph WITHOUT applying it, returning the
  * primitives it would emit plus the causal read set. Applying is the op
  * log's job — keeping the two apart is what makes preview-as-diff free.
@@ -678,7 +692,7 @@ export function compileMutation<S extends AnySchema>(
   const intent =
     definition.describe?.(args, wording) ??
     `${definition.name}(${Object.entries(args)
-      .map(([k, v]) => `${k}=${JSON.stringify(v)}`)
+      .map(([k, v]) => `${k}=${JSON.stringify(v, shortened)}`)
       .join(", ")})`;
 
   return {

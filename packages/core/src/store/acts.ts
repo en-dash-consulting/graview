@@ -22,6 +22,7 @@ import { BINDING, isBindingAct } from "../binding-served.js";
 import { ActRefusal } from "../refused.js";
 import { SIGN_IN_TO_VOTE, VOTING, advisoryVoterOf, signedOutSeat } from "../mutations/vote-suggestion.js";
 import { TYPE_TEXT, TYPING } from "../text/typing-hook.js";
+import { longTextAsSplices } from "../text/long-text.js";
 import type { FieldRevision } from "../ops/revisions.js";
 import { isAutomated } from "../ops/tidying.js";
 import { OFFERED, actingAs, actingSeat, boundedRefusal, isBounded, isSharedSeat, isSystem, meIn, ownsId, permits, permittedMutations, proposes, subjectKinds, withValidProfile } from "../permissions/policy.js";
@@ -652,11 +653,22 @@ export const ACTS_METHODS = {
     };
   },
 
-  /** A whole value written over text typed together, as a splice, where `@graview/core/typing` is loaded; as written otherwise. */
+  /**
+   * A whole value written over text typed together, as a splice, where
+   * `@graview/core/typing` is loaded; and, loaded or not, a whole value of
+   * long text written over long text, as the splice that makes the change
+   * (`longTextAsSplices`), so the log keeps what changed and not the text twice.
+   */
   asSplices<S extends AnySchema>(this: Store<S>, primitives: readonly Primitive[], base?: readonly FieldRevision[]): readonly Primitive[] {
+    // A whole value over text whose whole has not arrived is written whole: a splice of it would be made against its preview (Graview HQ feature:f-page-keeps-its-copy).
+    const deferred = (id: string, field: string) => this.heldBack.any && this.isDeferred(id, field);
+    return longTextAsSplices(this.typedAsSplices(primitives, base), this.graph, deferred);
+  },
+
+  /** A whole value written over text typed together, as a splice, where `@graview/core/typing` is loaded; as written otherwise. */
+  typedAsSplices<S extends AnySchema>(this: Store<S>, primitives: readonly Primitive[], base?: readonly FieldRevision[]): readonly Primitive[] {
     if (!TYPING.asSplices) return primitives;
     if (!this.heldBack.any) return TYPING.asSplices(this, primitives, base);
-    // A whole value over text whose whole has not arrived is written whole: a splice of it would be made against its preview (Graview HQ feature:f-page-keeps-its-copy).
     const whole = (one: Primitive) => one.op === "patch-node" && Object.keys(one.after).some((field) => this.isDeferred(one.id, field));
     if (!primitives.some(whole)) return TYPING.asSplices(this, primitives, base);
     return primitives.flatMap((one) => (whole(one) ? [one] : TYPING.asSplices!(this, [one], base)));
@@ -761,4 +773,4 @@ export const ACTS_METHODS = {
     if (!isSystem(principal) && !seenBy(this, principal).graph.has(id)) return undefined;
     return this.graph.getNode(id)?.kind as string | undefined;
   },
-} satisfies Pick<Store<AnySchema>, "mutation" | "spelled" | "heldLineage" | "ownBatch" | "answersSuggestion" | "spelledCall" | "viaOf" | "writesBack" | "permits" | "refusedOncePersonMade" | "judged" | "mayPropose" | "proposal" | "permitsProposal" | "repeatMakes" | "madeBy" | "holdsAcross" | "namedIn" | "refusesAgent" | "namesTurnedOff" | "keepsToItsKinds" | "ofKinds" | "seatMarkOf" | "sighted" | "keptOnServed" | "asSplices" | "missingFor" | "mayAdminister" | "resolveRef" | "offeredTo" | "subjectKindOf">;
+} satisfies Pick<Store<AnySchema>, "mutation" | "spelled" | "heldLineage" | "ownBatch" | "answersSuggestion" | "spelledCall" | "viaOf" | "writesBack" | "permits" | "refusedOncePersonMade" | "judged" | "mayPropose" | "proposal" | "permitsProposal" | "repeatMakes" | "madeBy" | "holdsAcross" | "namedIn" | "refusesAgent" | "namesTurnedOff" | "keepsToItsKinds" | "ofKinds" | "seatMarkOf" | "sighted" | "keptOnServed" | "asSplices" | "typedAsSplices" | "missingFor" | "mayAdminister" | "resolveRef" | "offeredTo" | "subjectKindOf">;
