@@ -15,7 +15,7 @@
   "oracleTest": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts",
   "counts": {
     "design": 88,
-    "census": 406,
+    "census": 407,
     "heldByTheOracle": 9
   },
   "rows": [
@@ -2924,6 +2924,19 @@
       "id": "census:packages/core/src/served-touches.ts#offersTouches",
       "file": "packages/core/src/served-touches.ts",
       "function": "offersTouches",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/storage/rebuild-far-ends.ts#rebuildFarEnds",
+      "file": "packages/core/src/storage/rebuild-far-ends.ts",
+      "function": "rebuildFarEnds",
       "package": "core",
       "reads": {
         "log.all()": 1
