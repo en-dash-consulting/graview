@@ -8,6 +8,7 @@ import * as city from "../../src/city.js";
 import * as css from "../../src/css.js";
 import * as csv from "../../src/csv.js";
 import * as shown from "../../src/shown.js";
+import * as kindPages from "../../src/kind-pages.js";
 import * as revisions from "../../src/revisions.js";
 import * as check from "../../src/check.js";
 import * as compose from "../../src/compose.js";
@@ -62,6 +63,8 @@ const OFF_THE_PAGE = {
   "@graview/core/arrange": { from: arrange, names: ["admitArrangement", "arrange", "arrangeable", "arrangeAllows", "asksForThePast", "bucketStart", "conditionHolds", "edgesOf", "formatArrangement", "matches", "NO_ARRANGEMENT", "parseArrangement", "throughEdges", "kindListFindings", "listFieldsOf", "listGroup", "listOpening", "listSort", "orderListGroups", "withWorkedOut"] },
   // Roadmap f-view-export-csv: a kind's list as its page shows it, which "Export CSV" writes — the list page's alone.
   "@graview/core/shown": { from: shown, names: ["shownList"] },
+  // Graview HQ feature:f-page-opens-on-windows: a kind read a page at a time as the seat sees it — `useKind`'s and a worker view's host's, fetched with them.
+  "@graview/core/kind-pages": { from: kindPages, names: ["countKind", "judgeKindAsk", "kindsKeptFromSeat", "orderedKind", "pageOf", "readKind", "WINDOW_PAGE_MOST"] },
   // Roadmap f-view-export-csv: a place's list written as a spreadsheet, fetched when somebody presses "Export CSV".
   "@graview/core/csv": { from: csv, names: ["CSV_BOM", "csvCell", "csvFileName", "csvSafe", "listCsv", "listCsvRows", "saveShownList", "saveShownListWhole", "switchExport", "toCsv"] },
   // Roadmap f-revisions-say-what-broke: what a revised view, a picture or an act broke, said with the change — a host's, on no page.

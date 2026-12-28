@@ -26,6 +26,7 @@
       "@graview/core/app-address": ["./packages/core/src/app-address.ts"],
       "@graview/core/limits": ["./packages/core/src/limits.ts"],
       "@graview/core/shown": ["./packages/core/src/shown.ts"],
+      "@graview/core/kind-pages": ["./packages/core/src/kind-pages.ts"],
       "@graview/core/markdown": ["./packages/core/src/markdown.ts"],
       "@graview/core/seat": ["./packages/core/src/seat.ts"],
       "@graview/core/declaration-seen": ["./packages/core/src/declaration-seen.ts"],
