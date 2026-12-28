@@ -6,6 +6,7 @@ import { formatKey, keptHead, type Write } from "./port.js";
 import { PortStore, type PortStoreOptions } from "./port-store.js";
 import { rebuildCursorKey, rebuildReadKey } from "./format-steps.js";
 import { splitShape } from "./port-shape.js";
+import { holdMigrationWritesOver } from "./migration-hold.js";
 import type { Cursor } from "./windows.js";
 
 /*
@@ -51,6 +52,8 @@ const PAGE = 1000;
  */
 export function rebuildFieldIndex<S extends AnySchema>(options: PortStoreOptions<S>): FieldIndexRebuilt {
   const { port } = options;
+  // Nothing is built over a port while a change to the app holds its writes.
+  holdMigrationWritesOver(port);
   const store = new PortStore<S>(options);
   const shape = store.shape;
   const keptBytes = port.get([SHAPE_KEY])[0];

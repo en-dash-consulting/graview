@@ -250,8 +250,13 @@ such records each kind holds, and the kind of a record taken out.
   functions and the port keeps none of them. A change is planned again with
   writes held at most `migrationReplans` times an hour (3), and the job's
   rows (`job`) are swept a step at a time where they are many. A store
-  opened before the flip writes nothing after it, and one opened under the
-  declaration after is refused until the flip.
+  opened before the flip reads and writes nothing after it (the flip writes
+  `["meta", "migrated"]`), and one opened under the declaration after is
+  refused until the flip. Until the indexing phase builds what a change to
+  the shape changes, a change whose shape differs (`comparePortShapes`) is
+  refused when it is acknowledged (`MigrationShapeNotBuilt`), before
+  anything is held. The hooks may be handed a page in parts, so they work
+  primitive by primitive.
 - **What a count leaves out is read no further than its budget.** The
   records past it are left out unjudged, as many as the kept count says, and
   the count is not exact.

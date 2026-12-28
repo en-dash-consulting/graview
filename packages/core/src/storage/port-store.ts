@@ -33,7 +33,7 @@ import { PROPOSE_CHANGES } from "../mutations/propose-changes.js";
 import { resolveModules } from "../modules.js";
 import { readsPublished } from "../publish.js";
 import { bytesWords, DEFAULT_LIMITS, jsonBytes, LimitError, limitsOf, type AppLimits, type LimitsUsage } from "../limits.js";
-import { holdMigrationReads, holdMigrationWrites, MIGRATION_KEY, shapeHeldBy } from "./migration-hold.js";
+import { holdMigration, MIGRATION_KEY, migratedOf, shapeHeldBy } from "./migration-hold.js";
 import { passedStoreOptions, refusedStoreOption, talkedApp, type PortStoreOptionsPassed } from "./port-store-options.js";
 import { relationWithin, uniqueKeyOf, type UniqueAsk } from "../unique.js";
 import { compareKeys, decodeKey, decodeNumber, encodeKey, prefixRange, stringPrefixRange, type Bytes, type Key, type KeyPart, type KeyRange } from "./key.js";
@@ -547,8 +547,11 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   private modulesSaid?: { readonly said: readonly string[] | undefined; readonly off: ReadonlySet<string> };
   /** The log an undo last read back, newest first, and the head it was read at (`undoHistory`). */
   private undoRead?: { readonly head: number; readonly back: Operation[] };
+  /** The last change to the app that flipped the port, as it stood when this store opened: one after it, and the store reads and writes nothing more. */
+  private readonly migrated: string | undefined;
 
   constructor(private readonly options: PortStoreOptions<S>) {
+    this.migrated = migratedOf(options.port);
     this.port = counting(options.port, this.rows);
     this.kept = keptHead(this.port);
     this.budget = Math.max(0, Math.floor(options.budget ?? COUNT_BUDGET));
@@ -670,12 +673,12 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
 
   /** Refuses a read while a change to the app applies (`PortNotReady`), read from the port as it is, unseen by the rows a read counts: how far along it is for an owner alone. */
   private holdReads(seat?: Principal): void {
-    holdMigrationReads(this.options.port, seat);
+    holdMigration(this.options.port, "read", this.migrated, seat);
   }
 
-  /** Refuses a write while a change to the app holds writes (`PortNotReady`), or once one has flipped the port to another declaration than this store's. */
+  /** Refuses a write while a change to the app holds writes (`PortNotReady`), or once one has flipped the port since this store opened. */
   private holdWrites(seat?: Principal): void {
-    holdMigrationWrites(this.options.port, this.shape.said, seat);
+    holdMigration(this.options.port, "write", this.migrated, seat);
   }
 
   makerOf(id: string): string | undefined {
@@ -695,6 +698,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   }
 
   scanKind(kind: string, ask: PagedAsk): Page<string> {
+    this.holdReads();
     this.seam(ask.reason);
     const range = layout.K.ofKind(kind);
     const from = ask.after ? past(cursorKey(ask.after, range)) : range.from;
@@ -711,11 +715,13 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   }
 
   countKind(kind: string, ask: SeamAsk): Count {
+    this.holdReads();
     this.seam(ask.reason);
     return { count: this.number(layout.N.kind(kind)), exact: true, asOf: this.head };
   }
 
   edgesOf(id: string, ask: PagedAsk & { readonly direction: LinkDirection; readonly relation?: string }): Page<EdgeRef> {
+    this.holdReads();
     this.seam(ask.reason);
     const asOf = this.head;
     const range = ask.relation ? layout.E.of(id, ask.relation, ask.direction) : layout.E.ofRecord(id);
@@ -742,6 +748,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   }
 
   logPage(ask: SeamAsk & { readonly from: number; readonly limit: number }): Page<Operation> {
+    this.holdReads();
     this.seam(ask.reason);
     const asOf = this.head;
     const to = Math.min(asOf, ask.from + ask.limit);
@@ -1899,6 +1906,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * calls would change nothing.
    */
   propose(calls: readonly MutationCall[], by: { readonly author: Principal; readonly intent?: string }): PortActResult & { readonly op?: Operation } {
+    this.holdWrites(by.author);
     const proposing = VOTING.propose;
     if (!proposing) return { ok: false, error: new Error("Load @graview/core/tidying to propose a change.") };
     let made: Operation | undefined;
@@ -1920,6 +1928,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   }
 
   private answer(id: string, answer: "accept" | "decline" | "withdraw" | { readonly vote: Vote }, by: PortAnswerOptions & { readonly items?: readonly number[] }): PortActResult {
+    this.holdWrites(by.author);
     const pending = new Pending(this.port, this.shape);
     const head = this.head;
     const answering = VOTING.answer;

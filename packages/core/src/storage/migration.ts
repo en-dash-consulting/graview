@@ -2,7 +2,7 @@ import { losesData, migrationPlanner, MIGRATION_PARTS, type MigrationEnds, type 
 import { canonicalize } from "../document/canonical.js";
 import type { GraviewDocument } from "../document/schema.js";
 import type { GraviewApp } from "../app.js";
-import { limitsOf } from "../limits.js";
+import { jsonBytes, limitsOf } from "../limits.js";
 import type { AppLimitsTier } from "../limits-hook.js";
 import type { Operation } from "../ops/types.js";
 import type { Primitive } from "../graph/primitives.js";
@@ -15,10 +15,11 @@ import { indexesToRebuild, STEP_ROWS, STEP_WALL_MS } from "./format-steps.js";
 import { bytesOf, decodeRecord, decodeTotals, json, parsed, Pending, SHAPE_KEY, text, writeOp } from "./kept.js";
 import { compareKeys, decodeKey, encodeKey, prefixRange, type Bytes, type Key, type KeyPart, type KeyRange } from "./key.js";
 import { layout } from "./layouts.js";
-import { MIGRATION_KEY, toldProgress, type MigrationPhase } from "./migration-hold.js";
+import { MIGRATED_KEY, MIGRATION_KEY, toldProgress, type MigrationPhase } from "./migration-hold.js";
 import { PortNotReady } from "./not-ready.js";
 import { HEAD_KEY, keptHead, type StoragePort, type Write } from "./port.js";
 import { PortStore } from "./port-store.js";
+import { comparePortShapes } from "./port-shape.js";
 
 export { MIGRATION_KEY, type MigrationPhase } from "./migration-hold.js";
 
@@ -231,6 +232,16 @@ export interface PortMigrationApply {
   /** The host's tier: `migrationReplans` is how many times an hour a change may be planned again with writes held. */
   readonly limits?: AppLimitsTier;
   readonly now?: () => number;
+  /** @internal Until the indexing phase builds what a change to the shape changes (PR 4): apply one anyway, the records it does not write keeping their entries under the shape before. For tests of the phases alone. */
+  readonly unindexedShapeChange?: true;
+}
+
+/** A change to what the kept indexes read of the declaration, which this version cannot build again in steps yet. */
+export class MigrationShapeNotBuilt extends Error {
+  constructor(readonly changes: readonly string[]) {
+    super(`This change alters what the app's indexes are kept by (${changes.join(", ") || "its shape"}), which a change applied in steps cannot build again yet. Nothing was held or changed.`);
+    this.name = "MigrationShapeNotBuilt";
+  }
 }
 
 /** A change was planned again with writes held as often as an hour allows. */
@@ -246,8 +257,11 @@ export class MigrationReplansSpent extends Error {
 
 /** A migration is already running, and it is another one. */
 export class MigrationUnderway extends Error {
-  constructor(readonly running: string) {
-    super(`This app is already changing (${running}). Finish or abandon that change before beginning another.`);
+  constructor(
+    readonly running: string,
+    readonly sweeping = false,
+  ) {
+    super(sweeping ? `The change ${running} is done, and its rows are still being swept away: step it to its end (\`stepPortMigration\`) before beginning another.` : `This app is already changing (${running}). Finish or abandon that change before beginning another.`);
     this.name = "MigrationUnderway";
   }
 }
@@ -284,7 +298,7 @@ interface Marker {
   readonly round?: number;
   readonly space?: string;
   /** What the acknowledged preview said: whether it lost data, and its counts. */
-  readonly shown?: { readonly loses: boolean; readonly counts: MigrationPlan["counts"] };
+  readonly shown?: { readonly loses: boolean; readonly counts: MigrationPlan["counts"]; readonly missingRequired: number };
   /** When the change was acknowledged (ISO): every op it commits is at it. */
   readonly appliedAt?: string;
   /** The shape the port was kept under when the change was acknowledged, and the one it flips to. */
@@ -381,6 +395,8 @@ export function beginPortMigration(port: StoragePort, ask: PortMigrationAsk): Mi
   const running = markerOf(port);
   const change: KeptChange = { before, after, ...(fills !== undefined ? { fills } : {}), ...(talk !== undefined ? { talk } : {}) };
   if (running) {
+    // One flipped or abandoned is still sweeping its rows away: step it to its end before beginning another, or the same again.
+    if (running.phase === "flipped" || running.phase === "abandoned") throw new MigrationUnderway(running.id, true);
     // The same change begun again is the job running; another change under the same version is refused, as another version is.
     const kept = port.get([jobKey(running.id, "change")])[0];
     if (running.id === id && kept !== undefined && canonicalize(parsed<KeptChange>(kept)) === canonicalize(change)) return jobOf(running);
@@ -733,7 +749,7 @@ export function stepPortMigration(port: StoragePort, options: PortMigrationStepO
     const rows = was.rows + step.rows;
     preview = { ...rest, estimate: { records, links, primitives: planned, steps: was.steps + 1, planningMs: spentMs, heldMs: Math.round(spentMs + planned * (spentMs / Math.max(1, rows))) } };
     // Planned again under held writes: where it loses data the acknowledged preview did not, or counts otherwise, it stops and opens writes again.
-    if (was.held && was.shown) stopped = losesData({ ...rest, primitives: [] }) !== was.shown.loses || JSON.stringify(rest.counts) !== JSON.stringify(was.shown.counts);
+    if (was.held && was.shown) stopped = losesData({ ...rest, primitives: [] }) !== was.shown.loses || JSON.stringify(rest.counts) !== JSON.stringify(was.shown.counts) || rest.missingRequired !== was.shown.missingRequired;
   } else state = planner.state();
 
   // The step's primitives, one staged page a part, under the step's page number.
@@ -803,7 +819,7 @@ const progressOf = (marker: Marker, read: number): MigrationProgress => {
  * (`MigrationReplansSpent`): past that, the preview is planned again with
  * writes open. Acknowledged again while it runs, it answers the job.
  */
-export function applyPortMigration(port: StoragePort, { head, afterApp, limits, now = Date.now }: PortMigrationApply): MigrationJob {
+export function applyPortMigration(port: StoragePort, { head, afterApp, limits, now = Date.now, unindexedShapeChange }: PortMigrationApply): MigrationJob {
   const was = markerOf(port);
   if (!was) throw new RangeError("This port is running no migration: begin one first (`beginPortMigration`).");
   if (was.held === true || was.phase === "applying" || was.phase === "indexing" || was.phase === "flipped") return jobOf(was);
@@ -811,12 +827,14 @@ export function applyPortMigration(port: StoragePort, { head, afterApp, limits, 
   holdIndexesWhole(port);
   const at = now();
   const kept = port.get([REPLANS_KEY])[0];
-  const recent = (kept === undefined ? [] : parsed<number[]>(kept)).filter((when) => when <= at && at - when < HOUR_MS);
+  const recent = (kept === undefined ? [] : parsed<number[]>(kept)).filter((when) => at - when < HOUR_MS);
   const most = limitsOf(limits).migrationReplans;
-  if (recent.length >= most) throw new MigrationReplansSpent(most, recent.length === 0 ? HOUR_MS : Math.min(...recent) + HOUR_MS - at);
+  if (recent.length >= most) throw new MigrationReplansSpent(most, recent.length === 0 ? HOUR_MS : Math.max(1, Math.min(...recent) + HOUR_MS - at));
   const change = parsed<KeptChange>(port.get([jobKey(was.id, "change")])[0]!);
   const afterShape = shapeAfter(port, afterApp, change.talk).said;
   const shapeKept = port.get([SHAPE_KEY])[0];
+  // What the indexes read of the declaration changes: the records the change does not write would keep entries under the shape before until the indexing phase builds them again (PR 4), so it is refused before writes are held.
+  if (shapeKept !== undefined && text(shapeKept) !== afterShape && unindexedShapeChange !== true) throw new MigrationShapeNotBuilt(comparePortShapes(text(shapeKept), afterShape).changes);
   const round = (was.round ?? 0) + 1;
   const of = totalsOf(port);
   const marker: Marker = {
@@ -827,7 +845,7 @@ export function applyPortMigration(port: StoragePort, { head, afterApp, limits, 
     held: true,
     round,
     space: `${was.id}/${round}`,
-    shown: { loses: losesData({ ...was.preview, primitives: [] }), counts: was.preview.counts },
+    shown: { loses: losesData({ ...was.preview, primitives: [] }), counts: was.preview.counts, missingRequired: was.preview.missingRequired },
     appliedAt: new Date(at).toISOString(),
     ...(shapeKept !== undefined ? { beforeShape: text(shapeKept) } : {}),
     afterShape,
@@ -869,6 +887,11 @@ export function buildWhatTheShapeChanged(_port: StoragePort, _shapes: { readonly
   return { writes: [], read: 0, done: true };
 }
 
+/** The bytes an op takes beside its primitives (its id, author, intent and the plan's words): kept free of `perOp.bytes`. */
+const OP_ROOM = 16 * 1024;
+/** About how many rows one primitive writes and reads. */
+const ROWS_A_PRIMITIVE = 8;
+
 /** One step of applying a change, building what its shape changed, or flipping the port: one batch held to the head it read. */
 function applyingStep(port: StoragePort, was: Marker, hooks: Partial<PortMigrationHooks>, { limit, wallMs, now }: { readonly limit: number; readonly wallMs: number; readonly now: () => number }): MigrationProgress {
   const { afterApp } = hooks;
@@ -886,7 +909,7 @@ function applyingStep(port: StoragePort, was: Marker, hooks: Partial<PortMigrati
     const meta = hooks.flipMeta?.(finished) ?? [];
     const swept = sweepWrites(port, limit);
     const marker: Marker = { ...withoutHold(was), phase: "flipped", stage: "sweep", cursor: {}, finished, taken };
-    port.batch([{ put: SHAPE_KEY, value: bytesOf(shape.said) }, ...meta, ...swept.writes, ...(swept.done ? [] : [{ put: MIGRATION_KEY, value: json(marker) }])], { head });
+    port.batch([{ put: SHAPE_KEY, value: bytesOf(shape.said) }, { put: MIGRATED_KEY, value: bytesOf(was.id) }, ...meta, ...swept.writes, ...(swept.done ? [] : [{ put: MIGRATION_KEY, value: json(marker) }])], { head });
     return { ...progressOf(marker, swept.read), ...(swept.done ? { swept: true as const } : {}) };
   }
 
@@ -910,9 +933,10 @@ function applyingStep(port: StoragePort, was: Marker, hooks: Partial<PortMigrati
   let ops = was.ops ?? 0;
   let firstSeq = was.firstSeq;
   let scanned = 0;
-  let written = 0;
   let ended = false;
-  const used = () => scanned + written + pending.read;
+  // What a step reads and writes: the pages, the keys read, and the keys the ops write.
+  const used = () => scanned + pending.read + pending.size;
+  const perOpBytes = Math.max(1, limitsOf(hooks.limits).perOp.bytes);
   for (let ran = 0; ran === 0 || (used() < limit && now() - started < wallMs); ran++) {
     // The page the cursor is in, and whether another comes after it.
     const two = [...port.scan({ from: cursor.after === undefined ? pages.from : unhex(cursor.after), to: pages.to, limit: 2 })];
@@ -924,13 +948,27 @@ function applyingStep(port: StoragePort, was: Marker, hooks: Partial<PortMigrati
     const [key, value] = two[0]!;
     const staged = parsed<Primitive[]>(value);
     const from = cursor.after === hex(key) ? (cursor.at ?? 0) : 0;
-    const raw = staged.slice(from, from + Math.max(1, Math.min(perOp, limit - used())));
+    // About as many primitives as the rows left let a step write, each writing several (its record, its lists, its fields, the log).
+    const raw = staged.slice(from, from + Math.max(1, Math.min(perOp, Math.floor((limit - used()) / ROWS_A_PRIMITIVE))));
     const last = two.length === 1 && from + raw.length >= staged.length;
     const primitives = hooks.rewritePrimitives ? hooks.rewritePrimitives(raw, afterApp) : raw;
     hooks.judgeMisfits?.(primitives, afterApp);
     // An op a part, each within `perOp`; the last part of the last page carries the plan's words, even where the host's rewrite left it nothing.
     const parts: (readonly Primitive[])[] = [];
-    for (let one = 0; one < primitives.length; one += perOp) parts.push(primitives.slice(one, one + perOp));
+    // Each within `perOp.primitives` and, held to its share of `perOp.bytes` with room for the op around it, its bytes.
+    let part: Primitive[] = [];
+    let bytes = 0;
+    for (const primitive of primitives) {
+      const size = jsonBytes(primitive) + 1;
+      if (part.length > 0 && (part.length >= perOp || bytes + size > perOpBytes - OP_ROOM)) {
+        parts.push(part);
+        part = [];
+        bytes = 0;
+      }
+      part.push(primitive);
+      bytes += size;
+    }
+    if (part.length > 0) parts.push(part);
     if (last && parts.length === 0 && ops > 0) parts.push([]);
     parts.forEach((part, index) => {
       const seq = pending.number(HEAD_KEY);
@@ -939,7 +977,6 @@ function applyingStep(port: StoragePort, was: Marker, hooks: Partial<PortMigrati
       writeOp(pending, op);
       firstSeq ??= seq;
       ops++;
-      written += part.length;
     });
     applied += raw.length;
     if (from + raw.length < staged.length) cursor = { after: hex(key), at: from + raw.length };
