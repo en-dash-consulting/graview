@@ -10,6 +10,7 @@ acceptanceCriteria:
   - "An act through the port begun before midnight and stamped after it stamps the day it began on, in the app's zone or with none given; the next act stamps the new day (unit)"
 priority: "high"
 tags:
+  - "hq:feature:f-counters-count-own-ids"
   - "core"
   - "store"
 ---
