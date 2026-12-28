@@ -1,7 +1,7 @@
 import type { AnyGraphNode } from "../graph/types.js";
 import { HOST_WINDOW_MOST } from "../host/held.js";
 import { limitsOf, type AppLimits, type AppLimitsTier } from "../limits.js";
-import { isSharedSeat } from "../permissions/policy.js";
+import { isBounded, isSharedSeat } from "../permissions/policy.js";
 import { seatKeyOf } from "../seen.js";
 import type { Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
@@ -214,7 +214,7 @@ function sinceOf(raw: unknown, limit: number): { readonly from: number; readonly
   const held = raw["held"];
   if (!isCount(from) || !Array.isArray(held) || held.length > limit) return undefined;
   const ids = [...(held as unknown[])];
-  if (!ids.every(isName)) return undefined;
+  if (ids.length > limit || !ids.every(isName)) return undefined;
   return { from, held: ids as string[] };
 }
 
@@ -378,6 +378,17 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
 
   /** What a kind a host shows a seat whole held as of the last change, by seat and kind: read once a change for every window and ask. */
   const heldLists = new Map<string, HeldList>();
+  /** The sight clock's instant one pass over the held windows, or one ask, reads at: read once, so a clock that moves every call reads a kind once for them all. */
+  let fixed: { readonly instant: number | undefined } | undefined;
+  const atOneInstant = <T>(read: () => T): T => {
+    if (fixed) return read();
+    fixed = { instant: store.sightInstant };
+    try {
+      return read();
+    } finally {
+      fixed = undefined;
+    }
+  };
 
   /**
    * A KIND A HOST SHOWS THE SEAT WHOLE, as the seat is served it: every
@@ -386,7 +397,7 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
    */
   const heldList = (seat: Principal, kind: string): HeldList => {
     const asked = JSON.stringify([seatKeyOf(seat), kind]);
-    const instant = store.sightInstant;
+    const instant = fixed ? fixed.instant : store.sightInstant;
     const kept = heldLists.get(asked);
     if (kept && kept.instant === instant) return kept;
     let list: HeldList = { entries: [], cut: false, instant };
@@ -482,8 +493,27 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
   });
 
   // After every change, and every move of the sight clock: each kind a host shows a seat whole is read again for that seat, once, and each of its windows told what moved.
+  // A change a listener makes while the held windows are told is told once this pass is done, so every socket hears the changes in the order they were made.
+  let passing = false;
+  let again = false;
   const stopMatched = store.onMatched(() => {
-    heldLists.clear();
+    if (passing) {
+      again = true;
+      return;
+    }
+    passing = true;
+    try {
+      do {
+        again = false;
+        heldLists.clear();
+        atOneInstant(pass);
+      } while (again);
+    } finally {
+      passing = false;
+    }
+  });
+
+  const pass = (): void => {
     for (const one of [...shared.values()]) {
       const shown = one.shown;
       if (!shown) continue;
@@ -504,7 +534,7 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
         reported(error);
       }
     }
-  });
+  };
 
   /** Fills a bucket as far as the clock has gone past where it last stood: a clock that steps back fills nothing. */
   const fill = (bucket: Bucket, rate: number, at: number): void => {
@@ -539,7 +569,8 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
   };
 
   /** Whether the socket reads a kind as its host shows it whole: handed for it, and a kind no sight names, declared and on. */
-  const holds = (socket: Socket, kind: string): boolean => socket.heldKinds.has(kind) && store.isUnsighted(kind);
+  // A seat bounded by another's sight sees no more than both: what its host shows it whole is not shown it.
+  const holds = (socket: Socket, kind: string): boolean => socket.heldKinds.has(kind) && !isBounded(socket.seat) && store.isUnsighted(kind);
 
   const release = (socket: Socket, window: string): void => {
     const one = socket.windows.get(window);
@@ -571,12 +602,13 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
     const key = JSON.stringify([seatKeyOf(socket.seat), held, stateOf(ask)]);
     if (!held && ask.after && !endsOnShown(socket.seat, ask)) return refused("invalid", INVALID);
     let one = shared.get(key);
+    // Over a limit, nothing is read.
+    const over = room(socket, key);
+    if (over) return over;
     // A held kind's cursor must end on a record the seat is served now, whether or not a window of it is open.
     const shown = held && !one ? heldPage(socket.seat, ask, true) : undefined;
     if (held && !one && !shown) return refused("invalid", INVALID);
     if (held && one && ask.after && !heldList(socket.seat, ask.kind).entries.some((entry) => entry.after === ask.after!.after)) return refused("invalid", INVALID);
-    const over = room(socket, key);
-    if (over) return over;
     if (!one) {
       const opened = held ? undefined : store.openWindow(socket.seat, ask);
       one = {
@@ -655,46 +687,54 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
           return socket.windows.size;
         },
         open(asked) {
-          if (socket.ended) return ended();
-          const spent = spend(socket);
-          if (spent) return spent;
-          const ask = askOf(asked, limits.windowPage);
-          if (!ask) return refused("invalid", INVALID);
-          const done = openFor(socket, ask);
-          if ("ok" in done) return done;
-          return { ok: true, window: done.window, ...done.page };
+          return atOneInstant(() => {
+            if (socket.ended) return ended();
+            const spent = spend(socket);
+            if (spent) return spent;
+            const ask = askOf(asked, limits.windowPage);
+            if (!ask) return refused("invalid", INVALID);
+            const done = openFor(socket, ask);
+            if ("ok" in done) return done;
+            return { ok: true, window: done.window, ...done.page };
+          });
         },
         page(asked) {
-          if (socket.ended) return ended();
-          const spent = spend(socket);
-          if (spent) return spent;
-          const ask = askOf(asked, limits.windowPage);
-          if (!ask) return refused("invalid", INVALID);
-          if (!holds(socket, ask.kind)) return ask.after && !endsOnShown(socket.seat, ask) ? refused("invalid", INVALID) : { ok: true, ...pageSaid(store.listPage(socket.seat, ask)) };
-          const page = heldPage(socket.seat, ask, true);
-          return page ? { ok: true, ...page } : refused("invalid", INVALID);
+          return atOneInstant(() => {
+            if (socket.ended) return ended();
+            const spent = spend(socket);
+            if (spent) return spent;
+            const ask = askOf(asked, limits.windowPage);
+            if (!ask) return refused("invalid", INVALID);
+            if (!holds(socket, ask.kind)) return ask.after && !endsOnShown(socket.seat, ask) ? refused("invalid", INVALID) : { ok: true, ...pageSaid(store.listPage(socket.seat, ask)) };
+            const page = heldPage(socket.seat, ask, true);
+            return page ? { ok: true, ...page } : refused("invalid", INVALID);
+          });
         },
         catchUp(asked, since) {
-          if (socket.ended) return ended();
-          const spent = spend(socket);
-          if (spent) return spent;
-          const ask = askOf(asked, limits.windowPage);
-          if (!ask) return refused("invalid", INVALID);
-          const was = sinceOf(since, ask.limit);
-          if (!was) return refused("invalid", INVALID_CATCH_UP);
-          const done = openFor(socket, ask);
-          if ("ok" in done) return done;
-          // Every record it held that is on the page is sent again as it is served now: which of them an op touched is never said, since a touch to what the seat may not see would say it.
-          const holding = new Set(was.held);
-          const onPage = new Set(done.page.items.map((node) => node.id));
-          return { ok: true, window: done.window, ...done.page, entered: done.page.items.filter((node) => !holding.has(node.id)), changed: done.page.items.filter((node) => holding.has(node.id)), left: was.held.filter((id) => !onPage.has(id)) };
+          return atOneInstant(() => {
+            if (socket.ended) return ended();
+            const spent = spend(socket);
+            if (spent) return spent;
+            const ask = askOf(asked, limits.windowPage);
+            if (!ask) return refused("invalid", INVALID);
+            const was = sinceOf(since, ask.limit);
+            if (!was) return refused("invalid", INVALID_CATCH_UP);
+            const done = openFor(socket, ask);
+            if ("ok" in done) return done;
+            // Every record it held that is on the page is sent again as it is served now: which of them an op touched is never said, since a touch to what the seat may not see would say it.
+            const holding = new Set(was.held);
+            const onPage = new Set(done.page.items.map((node) => node.id));
+            return { ok: true, window: done.window, ...done.page, entered: done.page.items.filter((node) => !holding.has(node.id)), changed: done.page.items.filter((node) => holding.has(node.id)), left: was.held.filter((id) => !onPage.has(id)) };
+          });
         },
         count(kind) {
-          if (socket.ended) return ended();
-          const spent = spend(socket);
-          if (spent) return spent;
-          if (!isName(kind)) return refused("invalid", INVALID_KIND);
-          return { ok: true, count: holds(socket, kind) ? heldPage(socket.seat, { kind, limit: 0 }, false)!.count : countSaid(store.countSeen(socket.seat, kind)) };
+          return atOneInstant(() => {
+            if (socket.ended) return ended();
+            const spent = spend(socket);
+            if (spent) return spent;
+            if (!isName(kind)) return refused("invalid", INVALID_KIND);
+            return { ok: true, count: holds(socket, kind) ? heldPage(socket.seat, { kind, limit: 0 }, false)!.count : countSaid(store.countSeen(socket.seat, kind)) };
+          });
         },
         close(window) {
           if (typeof window === "string") release(socket, window);

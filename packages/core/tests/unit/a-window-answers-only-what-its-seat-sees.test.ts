@@ -98,6 +98,9 @@ const policy = installation.withPolicy({
 });
 const app = defineApp({ name: "ledger", schema, mutations: [addTasks, addSecret, addOrphan, addNote, addNotes, point, relabel, reopen, ...installation.mutations] as never, policy });
 
+/** The same app with one sight that reads the clock, for a seat no test sits in. */
+const clockedApp = defineApp({ ...app, policy: { ...policy, sees: [...(policy.sees ?? []), { roles: ["timer"], kinds: ["secret"], where: { field: "label", after: "now" } }] } as never });
+
 const keeper: Principal = { kind: "human", id: "user:kay", name: "Kay", roles: ["keeper"] };
 const reader: Principal = { kind: "human", id: "user:rea", name: "Rea", roles: ["reader"] };
 const readerNo = (n: number): Principal => ({ kind: "human", id: `user:reader-${n}`, name: `Reader ${n}`, roles: ["reader"] });
@@ -114,9 +117,11 @@ interface Fixture {
 }
 
 /** The ledger with `TASKS` tasks, every other one closed, and three secrets, kept through a port. */
-function ledger(port: StoragePort): Fixture {
+function ledger(port: StoragePort, { clocked = false }: { readonly clocked?: boolean } = {}): Fixture {
   const memory = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations as never, policy: app.policy, now: () => NOW });
-  const store = openPortStore<AnySchema>({ port, app: app as never, now: () => NOW });
+  // Clocked, the app's sights read the clock and the host's clock moves on every reading.
+  let tick = Date.parse(NOW);
+  const store = clocked ? openPortStore<AnySchema>({ port, app: clockedApp as never, now: () => NOW, sightClock: () => ++tick }) : openPortStore<AnySchema>({ port, app: app as never, now: () => NOW });
   const act = (name: string, args: Record<string, unknown>) => {
     // A kind no sight names is changed as the system changes it: no seat sees it to act on it.
     const author: Principal = name === "point" || name === "relabel-note" ? { kind: "system" } : keeper;
@@ -746,5 +751,48 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
       one.end();
     }
     expect(again).toBe(60);
+  });
+
+  it("reads a kind its host shows a seat whole once a change though the sight clock moves on every reading", () => {
+    const { store, act } = ledger(makePort(), { clocked: true });
+    expect(store.sightInstant).not.toBe(store.sightInstant);
+    const door = windowAskOf(store, { limits: { windowOpensPerSecond: 100_000 } });
+    const socket = door.connect(reader, { heldKinds: ["note"] });
+    const costOf = () => {
+      const before = store.rows.read;
+      act("point", { id: "note-a", about: `task-0${100 + 2 * Math.floor(Math.random() * 50)}` });
+      return store.rows.read - before;
+    };
+    opened(socket.open({ kind: "note", limit: 1 }));
+    const one = costOf();
+    for (let at = 2; at < 40; at++) opened(socket.open({ kind: "note", limit: at }));
+    expect(costOf()).toBeLessThanOrEqual(one + 2);
+  });
+
+  it("tells every socket the changes to a kind its host shows a seat whole in the order they were made, though a listener makes one", () => {
+    const { store, act } = ledger(makePort());
+    const door = windowAskOf(store);
+    const first = door.connect(reader, { heldKinds: ["orphan"] });
+    const second = door.connect(reader, { heldKinds: ["orphan"] });
+    opened(first.open({ kind: "orphan", limit: 50 }));
+    opened(second.open({ kind: "orphan", limit: 50 }));
+    let made = false;
+    first.onUpdate(() => {
+      if (made) return;
+      made = true;
+      act("add-orphan", { id: "orphan-zz2", label: "Second" });
+    });
+    const heard: number[] = [];
+    second.onUpdate((one) => heard.push(one.count.count));
+    act("add-orphan", { id: "orphan-zz1", label: "First" });
+    expect(heard).toEqual([4, 5]);
+  });
+
+  it("shows a seat bounded by another's sight nothing of a kind its host shows it whole", () => {
+    const { store } = ledger(makePort());
+    const bounded: Principal = { ...keeper, boundBy: reader } as Principal;
+    const [held, bare] = [windowAskOf(store).connect(bounded, { heldKinds: ["orphan"] }), windowAskOf(store).connect(bounded)];
+    expect(said(held.open({ kind: "orphan", limit: 20 }))).toBe(said(bare.open({ kind: "orphan", limit: 20 })));
+    expect(opened(held.open({ kind: "orphan", limit: 20 })).items).toEqual([]);
   });
 });
