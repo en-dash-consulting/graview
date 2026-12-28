@@ -284,6 +284,19 @@ When the open PRs are green and reviewed, or something urgent stands:
   `phase:release` and every feature lease**, and end the pass. The next
   pass re-takes `phase:release` and picks up here; a hold must never lapse
   while a person is away.
+- **A newer release replaces one still waiting** (Nick, Dec 28,
+  `feature:f-factory-newer-release-replaces-waiting`). Cancel an older
+  release run waiting at the npm gate only when all three hold:
+  1. the newer release is merged to main carrying everything in the older
+     one, and its checks and Nightly are green;
+  2. nobody approved the older run, it never started publishing, and npm
+     has none of its 16 packages (`npm view <name>@<version>` for each; a
+     release partly published is finished, never canceled);
+  3. the release workflow started that run from main.
+  Then `gh run cancel <run>`, close the older ask on HQ naming the version
+  that replaced it, have the older version's release record say it shipped
+  in the newer one, and tell Nick in the same message that hands him the
+  new publish link. Nick still approves every publish.
 - **Once npm has it**, check all 16 packages with `npm view`. Then
   `release-0-1-NN` in the PRD; mark each built change `completed`
   (`completedAt`, `resolutionDetail` naming the PRs). Commit both on a
