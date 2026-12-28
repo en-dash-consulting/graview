@@ -43,6 +43,7 @@ import { reachOf, type RankedReach, type ReachContext } from "./sight-reach.js";
 import { formatPathOf, notReady } from "./format-steps.js";
 import { INDEX_FORMATS as layoutFormats, layout, type IndexedValue, type IndexName, type LinkDirection } from "./layouts.js";
 import { formatsOf, keptHead, type ScanRange, type StoragePort, type Write } from "./port.js";
+import { checkedAsk, logStartOf, modulesStep, pinningStep, pinsKept, trimStep, type LogHeldBy, type LogStart, type LogTrimAsk, type LogTrimmed } from "./log-horizon.js";
 import { cursorAfter, cursorKey, type Count, type Cursor, type EdgeRef, type Page, type PagedAsk, type SeamAsk, type StorageSeams } from "./windows.js";
 
 /*
@@ -546,7 +547,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   /** The modules the log last said are on, read up to `at`, and the kinds that leaves off (`turnedOff`). */
   private modulesSaid?: { readonly said: readonly string[] | undefined; readonly off: ReadonlySet<string> };
   /** The log an undo last read back, newest first, and the head it was read at (`undoHistory`). */
-  private undoRead?: { readonly head: number; readonly back: Operation[] };
+  private undoRead?: { readonly head: number; readonly from: number; readonly back: Operation[] };
   /** The last change to the app that flipped the port, as it stood when this store opened: one after it, and the store reads and writes nothing more. */
   private readonly migrated: string | undefined;
 
@@ -580,7 +581,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       let said = kept === undefined ? undefined : (parsed<readonly string[] | null>(kept) ?? undefined);
       // A port written before the set was kept under its key: the last op of its log that said one, read back once.
       if (kept === undefined)
-        for (const [, value] of this.port.scan({ ...layout.log.between(0, this.head), reverse: true, limit: Number.MAX_SAFE_INTEGER })) {
+        for (const [, value] of this.port.scan({ ...layout.log.between(this.horizon, this.head), reverse: true, limit: Number.MAX_SAFE_INTEGER })) {
           said = parsed<Operation>(value).enabledModules;
           if (said !== undefined) break;
         }
@@ -601,6 +602,17 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   /** The seq the next op takes: what every answer is as of (D5). */
   get head(): number {
     return this.kept;
+  }
+
+
+  /**
+   * THE SEQ THE PORT'S LOG BEGINS AT, its horizon: 0 until the host trims it
+   * (`trimLog`), as a compacted memory store's `store.log.horizon` says it.
+   * `logPage` says it with each page.
+   */
+  get horizon(): number {
+    // Read each time: a trim moves no head another store on the port would see.
+    return logStartOf(this.port).seq;
   }
 
   /** The bytes of records the working set holds now. */
@@ -750,9 +762,12 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     this.holdReads();
     this.seam(ask.reason);
     const asOf = this.head;
-    const to = Math.min(asOf, ask.from + ask.limit);
-    const items = [...this.port.scan({ ...layout.log.between(ask.from, to), limit: ask.limit })].map(([, value]) => parsed<Operation>(value));
-    return { items, asOf, ...(to < asOf ? { cursor: { after: String(to), asOf } } : {}) };
+    // From the horizon when asked from before it: what lies before it is the host's archive's, and an op S keeps there is read by key, never paged.
+    const horizon = this.horizon;
+    const from = Math.max(ask.from, horizon);
+    const to = Math.min(asOf, from + ask.limit);
+    const items = [...this.port.scan({ ...layout.log.between(from, to), limit: ask.limit })].map(([, value]) => parsed<Operation>(value));
+    return { items, asOf, horizon, ...(to < asOf ? { cursor: { after: String(to), asOf } } : {}) };
   }
 
   /** Whether an op touched the kind after `seq` (N keeps the last change per kind, D5). */
@@ -1995,7 +2010,9 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * the last `keepOps` ops or the ops of the last `keepDays` days, whichever
    * keeps more, moved back to the start of the gesture it would split; none
    * where nothing is old enough. The log is read back from the head and no
-   * further.
+   * further, and never before where the port's log begins (`trimLog`): an
+   * undo there reaches no further back than a compacted store's does, and
+   * past the gesture a trim's step stopped inside.
    */
   private undoHistory(head: number): { readonly from: number; readonly at?: string; readonly ops: readonly Operation[] } {
     const keepOps = Math.max(0, Math.floor(this.options.undoHorizon?.keepOps ?? 1000));
@@ -2003,12 +2020,14 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     // As `checkpoint` reads it: an op is kept for its days only where its time is after the cutoff, so a time or a clock that says no date keeps nothing.
     const old = (op: Operation): boolean => !(Date.parse(op.at) > cutoff);
     // Newest first, back[i] the op at seq head - 1 - i: what the last undo read, the ops since put before it.
-    const held = this.undoRead && this.undoRead.head <= head ? this.undoRead : { head, back: [] as Operation[] };
+    const start = logStartOf(this.port);
+    // What the last undo read back, while it was read from where the log still begins.
+    const held = this.undoRead && this.undoRead.head <= head && this.undoRead.from >= start.seq ? this.undoRead : { head, from: start.seq, back: [] as Operation[] };
     const back: Operation[] = held.head < head ? [...[...this.port.scan({ ...layout.log.between(held.head, head), reverse: true, limit: Number.MAX_SAFE_INTEGER })].map(([, value]) => parsed<Operation>(value)), ...held.back] : held.back;
     const readBack = (): boolean => {
       const to = head - back.length;
-      if (to <= 0) return false;
-      const page = [...this.port.scan({ ...layout.log.between(0, to), reverse: true, limit: 256 })].map(([, value]) => parsed<Operation>(value));
+      if (to <= start.seq) return false;
+      const page = [...this.port.scan({ ...layout.log.between(start.seq, to), reverse: true, limit: 256 })].map(([, value]) => parsed<Operation>(value));
       back.push(...page);
       return page.length > 0;
     };
@@ -2028,12 +2047,18 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     }
     let seq = Math.min(Math.max(head - keepOps, 0), byDays, head);
     // Never inside a gesture: back to where the batch it would split began.
-    while (seq > 0 && seq < head && opAt(seq)!.batch === opAt(seq - 1)!.batch) seq--;
+    while (seq > start.seq && seq < head && opAt(seq)!.batch === opAt(seq - 1)!.batch) seq--;
+    // Never before the log begins, nor inside the gesture a trim's step stopped in: on to where the next begins.
+    if (seq <= start.seq) {
+      seq = start.seq;
+      while (seq < head && start.batch !== undefined && opAt(seq)!.batch === start.batch) seq++;
+    }
     if (seq <= 0) opAt(0);
     const from = Math.max(seq, 0);
     // What is kept for the next undo: the ops from the horizon, and the one before it.
-    this.undoRead = { head, back: back.slice(0, head - from + 1) };
-    return { from, ...(from > 0 ? { at: opAt(from - 1)!.at } : {}), ops: back.slice(0, head - from).reverse() };
+    this.undoRead = { head, from: Math.max(from - 1, start.seq), back: back.slice(0, head - from + 1) };
+    const at = from === 0 ? undefined : from === start.seq ? start.at : opAt(from - 1)?.at;
+    return { from, ...(at !== undefined ? { at } : {}), ops: back.slice(0, head - from).reverse() };
   }
 
   /**
@@ -2058,6 +2083,117 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     this.port.batch(pending.writes(), { head });
     this.kept = keptHead(this.port);
     this.afterCommit(pending);
+  }
+
+  /**
+   * THE LOG TRIMMED BELOW A HORIZON THE HOST CHOOSES (Graview HQ
+   * feature:f-port-log-horizon): the ops before `below` deleted, once the
+   * host's archive holds them, so the log begins there — at the lowest of
+   * `below`, `archived`, every pin, and core's undo horizon (`undoHorizon`),
+   * moved back to the start of the gesture it would split. What it held it
+   * at is said (`heldBy`).
+   *
+   * In steps of at most `step` ops (1,000 unless asked) but for a gesture
+   * longer than a step, which goes whole in its own, each its own batch held
+   * to the head, so no one transaction holds the whole cut, and where
+   * the log begins is kept with each in the port's meta: a call stopped at
+   * its `steps` or its `budgetMs` (1 s unless asked), by another writer's
+   * commit (`StorageHeadMovedError`) or by a failure goes on from there
+   * when asked again. A port written before S's format 2 is pinned first,
+   * in steps too.
+   *
+   * After it, as on a compacted store: `logPage` from before the horizon
+   * answers from it and says it (`horizon`); an undo of a batch before it is
+   * refused in the horizon's words; a catch-up from before it serves every
+   * record it held again; and a seat's history before it is served from the
+   * host's archive (`HistoryHost.archived`, `archivedSeenBy`). What the port
+   * keeps besides the log — each record, who made it and wrote its fields,
+   * whom each seat is bound to, the modules on — is untouched, so what a
+   * seat is served is too; and every op S names (a suggestion's, a vote, a
+   * decline and the op it took back) is kept in place, so a suggestion, a
+   * decline and what the app's own actor is held to are judged as before.
+   */
+  trimLog(ask: LogTrimAsk): LogTrimmed {
+    const { below, archived, pins, step, steps, budgetMs } = checkedAsk(ask);
+    // A port that keeps no suggestions by key cannot say which ops its declines need: it is refused, as an act that reads them is, before anything goes.
+    if (this.head > 0 && this.port.get([layout.format("S")])[0] === undefined) throw new RangeError("This port was written by an earlier version of Graview, which kept no suggestions by key, so its log is not trimmed. Build the port again from the app's log.");
+    const began = Date.now();
+    let deleted = 0;
+    let kept = 0;
+    for (let taken = 0; ; taken++) {
+      const head = this.head;
+      const start = logStartOf(this.port);
+      const { to, heldBy } = this.trimHorizon(head, start, below, archived, pins);
+      const pinned = pinsKept(this.port);
+      const done = to <= start.seq;
+      if (done || taken >= steps || (taken > 0 && Date.now() - began >= budgetMs)) return { horizon: start.seq, to: Math.max(to, start.seq), heldBy, done, deleted, kept };
+      if (!pinned) {
+        pinningStep(this.port, head, step);
+        continue;
+      }
+      // The modules the log last said, kept under their key before the ops that may say them go, read back in steps of their own.
+      if (!modulesStep(this.port, head, start, step)) continue;
+      const made = trimStep(this.port, head, start, to, step, this.keepsTotals(), this.keptForDays());
+      // Nothing of the next gesture may go: an op of it is kept for its days, where core's undo horizon by days holds the log.
+      if (made.held) return { horizon: start.seq, to: start.seq, heldBy: "undo", done: true, deleted, kept };
+      deleted += made.deleted;
+      kept += made.kept;
+    }
+  }
+
+  /**
+   * HOW FAR A TRIM MAY GO FOR UNDO BY ITS OPS: past none of the last
+   * `keepOps` ops. By its days, each step holds itself (`trimStep`): past no
+   * op it would delete that is kept for its days (`keptForDays`): the first such op from where the log begins is
+   * where `store.checkpoint` puts the horizon by days, and an undo reads no
+   * horizon before it (`undoHistory`), whatever times the log holds.
+   */
+  private undoByOps(head: number, start: LogStart): number {
+    const keepOps = Math.max(0, Math.floor(this.options.undoHorizon?.keepOps ?? 1000));
+    return Math.max(head - keepOps, start.seq);
+  }
+
+  /** Whether an op is kept for its days, as `checkpoint` and `undoHistory` judge it: a time after the cutoff; one that says no date is not. */
+  private keptForDays(): (op: Operation) => boolean {
+    const cutoff = Date.parse(this.options.now?.() ?? new Date().toISOString()) - (this.options.undoHorizon?.keepDays ?? 90) * 86_400_000;
+    return (op) => Date.parse(op.at) > cutoff;
+  }
+
+  /** Where a trim would have the log begin, and what holds it there: the lowest of the ask, the archive, the pins, core's undo horizon by its ops (by its days, each step holds itself) and the head, never inside a gesture. */
+  private trimHorizon(head: number, start: LogStart, below: number, archived: number, pins: readonly number[]): { readonly to: number; readonly heldBy: LogHeldBy } {
+    const held: [LogHeldBy, number][] = [
+      ["asked", below],
+      ["archived", archived],
+      ...pins.map((pin): [LogHeldBy, number] => ["pin", pin]),
+      ["undo", this.undoByOps(head, start)],
+      ["head", head],
+    ];
+    let [heldBy, to] = held[0]!;
+    for (const [by, seq] of held) if (seq < to) [heldBy, to] = [by, seq];
+    if (to <= start.seq) return { to, heldBy };
+    // At the head, the last gesture is kept whole: an import may still be handing it across two calls (`goOnWithGesture`).
+    if (to >= head) {
+      if (head - 1 <= start.seq) return { to: start.seq, heldBy };
+      to = head - 1;
+    }
+    // Back to where the gesture it would split began, read back a page at a time.
+    const batchOf = (seq: number): string | undefined => {
+      const value = this.port.get([layout.log.entry(seq)])[0];
+      return value === undefined ? undefined : parsed<Operation>(value).batch;
+    };
+    const splits = batchOf(to);
+    // Compared as the log compares gestures (`===`), so ops with no batch are one, as a checkpoint reads them.
+    if (batchOf(to - 1) !== splits) return { to, heldBy };
+    for (let at = to; at > start.seq; ) {
+      const page = [...this.port.scan({ ...layout.log.between(start.seq, at), reverse: true, limit: 256 })];
+      if (page.length === 0) break;
+      for (const [key, value] of page) {
+        if (parsed<Operation>(value).batch !== splits) return { to: (decodeKey(key)[1] as number) + 1, heldBy };
+      }
+      at = decodeKey(page.at(-1)![0])[1] as number;
+    }
+    // The log already begins inside this gesture (a port an earlier build trimmed): it stays there until a trim may pass the whole gesture.
+    return { to: start.seq, heldBy: start.batch === splits ? "gesture" : heldBy };
   }
 
   /**
@@ -2122,13 +2258,15 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   /**
    * WHAT THE APP HOLDS AGAINST ITS LIMITS, as `limitsUsage` says it of a
    * memory store, read from the totals the port keeps (N, format 2) and
-   * nothing whole. The port keeps its log whole, past no checkpoint, so
-   * `tailOps` is every op it holds.
+   * nothing whole. `tailOps` is every op of the log from its horizon
+   * (`trimLog`) to the head, as a compacted store counts its tail;
+   * `tailBytes` every byte the log keeps, the ops S names behind the
+   * horizon among them.
    */
   limitsUsage(): LimitsUsage {
     if (!this.keepsTotals()) throw new RangeError(PORT_KEEPS_NO_TOTALS);
     const totals = decodeTotals(this.port.get([layout.N.totals()])[0]);
-    return { records: totals.records, graphBytes: totals.bytes, tailOps: this.head, tailBytes: totals.logBytes, limits: this.limits ?? DEFAULT_LIMITS, held: this.limits !== undefined };
+    return { records: totals.records, graphBytes: totals.bytes, tailOps: this.head - this.horizon, tailBytes: totals.logBytes, limits: this.limits ?? DEFAULT_LIMITS, held: this.limits !== undefined };
   }
 
   /**
@@ -3148,13 +3286,16 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   /**
    * A WINDOW CAUGHT UP FROM A SEQ (D7, a reconnect): the page now against
    * the records the caller held, and those it held that an op since `from`
-   * touched, as they are served now.
+   * touched, as they are served now. From before the log's horizon, where
+   * the ops between are no longer the port's, every record it held is
+   * served again as changed.
    */
   catchUp(seat: Principal, ask: SeatPageAsk, since: { readonly from: number; readonly held: readonly string[] }): WindowUpdate {
     this.holdReads(seat);
     const page = this.read(seat, ask).page;
     const touched = new Set<string>();
-    for (let from = since.from; from < this.head; ) {
+    const whole = since.from < this.horizon;
+    for (let from = since.from; !whole && from < this.head; ) {
       const ops = this.logPage({ reason: "catch-up", from, limit: 256 });
       for (const op of ops.items) for (const id of touchedBy(op)) touched.add(id);
       from += Math.max(1, ops.items.length);
@@ -3166,7 +3307,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       window: "catch-up",
       asOf: page.asOf,
       entered: page.items.filter((node) => !held.has(node.id)),
-      changed: page.items.filter((node) => held.has(node.id) && touched.has(node.id)),
+      changed: page.items.filter((node) => held.has(node.id) && (whole || touched.has(node.id))),
       left: since.held.filter((id) => !now.has(id)),
       count: page.count,
     };

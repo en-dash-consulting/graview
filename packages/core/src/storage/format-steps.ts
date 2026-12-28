@@ -125,7 +125,8 @@ export const FORMAT_PATHS: Readonly<Partial<Record<IndexName, Readonly<Record<nu
       }, [layout.F.allAside()]),
     },
   },
-  S: {},
+  // S in format 1 lacks only the seqs it names kept apart (`Sp`), which only a trim of the log reads: it is pinned by the first trim (`trimLog`).
+  S: { 1: { meanwhile: "The log is trimmed only once every seq S names is pinned, which the first trim does in steps (`trimLog`)." } },
   // The totals move with every write, which a port in format 1 does not make: only the log builds them.
   N: { 1: { meanwhile: "The app is not held to limits (`keepsTotals`): a host that asks for them is refused." } },
 });

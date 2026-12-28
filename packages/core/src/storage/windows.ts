@@ -52,6 +52,15 @@ export interface Page<T> {
   readonly moved?: boolean;
   readonly partly?: boolean;
   readonly building?: boolean;
+  /**
+   * A page of the log (`logPage`): the seq the log begins at, its horizon,
+   * 0 where it was never trimmed (`PortStore.trimLog`). A page asked from
+   * before it begins at it, as a compacted store's `opsFrom` does, so a
+   * caller pages on by `cursor` or by the items' own seqs, never by adding
+   * how many came; what lies before it is the host's archive's
+   * (`HistoryHost.archived`).
+   */
+  readonly horizon?: number;
 }
 
 /** One link as `edgesOf` reads it from a record. */
@@ -87,7 +96,7 @@ export interface StorageSeams {
   countKind(kind: string, ask: SeamAsk): Count;
   /** A record's links, in link rank, a page at a time (E); every relation when none is named. */
   edgesOf(id: string, ask: PagedAsk & { readonly direction: LinkDirection; readonly relation?: string }): Page<EdgeRef>;
-  /** The log from a seq on, a page at a time. */
+  /** The log from a seq on, a page at a time; from its horizon, which the page says, when the seq is before it. */
   logPage(ask: SeamAsk & { readonly from: number; readonly limit: number }): Page<Operation>;
 }
 
