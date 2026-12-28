@@ -275,10 +275,11 @@ function measured(store: MeasuredStore, held: Held): number {
 export function limitsUsage(store: MeasuredStore): LimitsUsage {
   const held = heldOf(store);
   const graphBytes = measured(store, held);
-  const tailBytes = tailBytesOf(store, held);
+  const length = lengthOf(store);
+  const tailBytes = tailBytesOf(store, held, length);
   const limits = held.limits ?? DEFAULT_LIMITS;
   const historyPercent = percentOf(tailBytes, limits.tailBytes);
-  return { records: store.graph.size.nodes, graphBytes, tailOps: lengthOf(store) - store.log.horizon, tailBytes, limits, held: held.limits !== undefined, ...(historyPercent !== undefined ? { historyPercent } : {}) };
+  return { records: store.graph.size.nodes, graphBytes, tailOps: length - store.log.horizon, tailBytes, limits, held: held.limits !== undefined, ...(historyPercent !== undefined ? { historyPercent } : {}) };
 }
 
 /**
@@ -287,10 +288,9 @@ export function limitsUsage(store: MeasuredStore): LimitsUsage {
  * the log was compacted, cut back or taken wholesale since (its horizon
  * moved, it is shorter, or the op last counted is not the one there now).
  */
-function tailBytesOf(store: MeasuredStore, held: Held): number {
+function tailBytesOf(store: MeasuredStore, held: Held, length: number): number {
   const { log } = store;
   const horizon = log.horizon;
-  const length = lengthOf(store);
   const was = held.tail;
   let bytes = 0;
   let fresh: readonly Operation[] | undefined;

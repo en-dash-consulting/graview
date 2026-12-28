@@ -18,15 +18,13 @@ import { keepsTheApp } from "./views.js";
  */
 export function historyFullFor(store: Store<AnySchema>, seat: Principal, mayChange?: (seat: Principal) => boolean): string | undefined {
   if (isBounded(seat) || isVisitorSeat(seat) || isLinkVisitor(seat)) return undefined;
-  if (!(mayChange ? mayChange(seat) : keepsTheApp(store, seat))) return undefined;
-  let usage: LimitsUsage;
+  // A hint on a change that has landed: whatever goes wrong working it out, the answer goes out without it.
   try {
-    const own = (store as unknown as { limitsUsage?: () => LimitsUsage }).limitsUsage;
-    usage = typeof own === "function" ? own.call(store) : limitsUsage(store as never);
-  } catch (error) {
-    // A port that keeps no totals says nothing of its history; anything else is not this module's to hide.
-    if (error instanceof RangeError) return undefined;
-    throw error;
+    if (!(mayChange ? mayChange(seat) : keepsTheApp(store, seat))) return undefined;
+    const port = store as unknown as { limitsUsage?: () => LimitsUsage; keepsTotals?: () => boolean };
+    if (typeof port.limitsUsage === "function") return port.keepsTotals?.() === false ? undefined : historyWords(port.limitsUsage());
+    return historyWords(limitsUsage(store as never));
+  } catch {
+    return undefined;
   }
-  return historyWords(usage);
 }

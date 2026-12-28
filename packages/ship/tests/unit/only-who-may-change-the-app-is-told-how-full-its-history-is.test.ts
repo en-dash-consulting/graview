@@ -135,6 +135,17 @@ describe("how full an app's history is, on the answer to a change through gravie
     for (const who of NEVER) expect("historyFull" in (await act(who)), who).toBe(false);
   });
 
+  it("leaves the answer to a change that landed whole when the host's judgment throws", async () => {
+    const { post, fill } = await served(() => {
+      throw new Error("The host could not say.");
+    });
+    await post("owner", "First");
+    fill(400);
+    const answer = await post("owner", "Still landed");
+    expect(answer.ops.length).toBeGreaterThan(0);
+    expect(answer.historyFull).toBeUndefined();
+  });
+
   it("is absent below three quarters for everybody", async () => {
     const { post, fill } = await served();
     await post("owner", "First");
