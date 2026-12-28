@@ -144,6 +144,22 @@ describe("a migration planned record by record is the one planned whole", () => 
     for (const order of [nodes, [...nodes].reverse()]) expect(sharedValues(definitionOf, kinds, order, [])).toEqual([{ kind: "k", field: "f", asWritten: true, ids: ["a", "c"] }]);
   });
 
+  it("reads a record's links by its id and relation whole, never one run into the other", () => {
+    const definitionOf = () => ({ unique: { f: { within: "r" }, g: { within: "x\u0000r" } } });
+    const nodes = [
+      { id: "a\u0000x", kind: "k", f: "v" },
+      { id: "b", kind: "k", f: "v" },
+      { id: "a", kind: "k", g: "w" },
+      { id: "c", kind: "k", g: "w" },
+    ] as unknown as AnyGraphNode[];
+    const edges = [
+      { from: "a", to: "s", kind: "x\u0000r" },
+      { from: "b", to: "s", kind: "r" },
+    ];
+    // "a\u0000x" links nothing through "r", and "c" nothing through "x\u0000r": no two records share a scope.
+    expect(sharedValues(definitionOf, ["k"], nodes, edges)).toEqual([]);
+  });
+
   it("takes every record before any link, and nothing once finished", () => {
     const world = migrationWorld(3);
     const ends: MigrationEnds = () => undefined;

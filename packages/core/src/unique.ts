@@ -354,11 +354,13 @@ export function sharedValueTally(definitionOf: DefinitionOf, kinds: Iterable<str
       }
     },
     edge(edge) {
-      if (relations.has(edge.kind)) links.set(`${edge.from}\u0000${edge.kind}`, [...(links.get(`${edge.from}\u0000${edge.kind}`) ?? []), edge.to]);
+      if (!relations.has(edge.kind)) return;
+      const at = JSON.stringify([edge.from, edge.kind]);
+      links.set(at, [...(links.get(at) ?? []), edge.to]);
     },
     finish() {
       for (const { id, kind, field, asWritten, key, relation } of scoped) {
-        const scopes: (string | null)[] = scopesIn((links.get(`${id}\u0000${relation}`) ?? []).map((to) => ({ to })));
+        const scopes: (string | null)[] = scopesIn((links.get(JSON.stringify([id, relation])) ?? []).map((to) => ({ to })));
         if (scopes.length === 0) scopes.push(null);
         for (const scope of scopes) group(id, kind, field, asWritten, key, relation, scope);
       }
