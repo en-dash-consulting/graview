@@ -3,7 +3,7 @@
 import { act, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { inTopLayer, keepTopLayerAcross, TOP_LAYER_LOST, usePopover, useTopLayer } from "../../src/popover.js";
+import { inTopLayer, keepTopLayerAcross, TOP_LAYER_KEPT, TOP_LAYER_LOST, usePopover, useTopLayer } from "../../src/popover.js";
 
 /**
  * WHAT STOOD OPEN STANDS OPEN AFTER ITS PAGE MOVES. The routed page moves
@@ -37,6 +37,12 @@ beforeAll(() => {
     this.setAttribute("open", "");
     modal.add(this);
   };
+  dialogProto["close"] = function (this: HTMLDialogElement) {
+    if (!this.open) return;
+    this.removeAttribute("open");
+    modal.delete(this);
+    this.dispatchEvent(new Event("close"));
+  };
   Element.prototype.matches = function (this: Element, selector: string) {
     if (selector === ":popover-open") return shown.has(this);
     if (selector === ":modal") return modal.has(this);
@@ -58,6 +64,7 @@ afterAll(() => {
   delete proto["showPopover"];
   delete proto["hidePopover"];
   delete dialogProto["showModal"];
+  delete dialogProto["close"];
   Element.prototype.matches = matches;
   Node.prototype.appendChild = appendChild;
 });
@@ -98,6 +105,27 @@ describe("what stood open stands open after its page moves", () => {
     keepTopLayerAcross(host, () => to.appendChild(host));
     expect(host.parentNode).toBe(to);
     expect(inTopLayer(menu)).toBe(true);
+  });
+
+  it("tells what it showed again, for its pane to be placed from where its anchor now stands", () => {
+    const { to, host, menu } = aPage();
+    menu.showPopover();
+    let told = 0;
+    menu.addEventListener(TOP_LAYER_KEPT, () => (told += 1));
+    keepTopLayerAcross(host, () => to.appendChild(host));
+    expect(told).toBe(1);
+  });
+
+  it("closes a dialog it could not show modal again, by its own close", () => {
+    const { host } = aPage();
+    const dialog = document.createElement("dialog");
+    host.append(dialog);
+    dialog.showModal();
+    let closed = 0;
+    dialog.addEventListener("close", () => (closed += 1));
+    keepTopLayerAcross(host, () => document.createElement("div").appendChild(host));
+    expect(dialog.open).toBe(false);
+    expect(closed).toBe(1);
   });
 
   it("shows the moved element itself again where it is the popover", () => {
@@ -172,7 +200,7 @@ function Menu() {
 }
 
 describe("a menu that could not be shown again is closed and says so", () => {
-  it("turns its mark's aria-expanded false and gives the keyboard back to it", async () => {
+  it("is closed by its owner once the move left it out of the page, its mark's aria-expanded false", async () => {
     const root = document.createElement("div");
     document.body.append(root);
     const react = createRoot(root);
@@ -182,12 +210,10 @@ describe("a menu that could not be shown again is closed and says so", () => {
     const menu = root.querySelector<HTMLElement>('[data-testid="menu"]')!;
     expect(mark.getAttribute("aria-expanded")).toBe("true");
     expect(inTopLayer(menu)).toBe(true);
-    await act(async () => {
-      menu.hidePopover();
-      menu.dispatchEvent(new Event(TOP_LAYER_LOST));
-    });
+    // The bar moved out of the page, where nothing can be shown again.
+    await act(async () => keepTopLayerAcross(root, () => document.createElement("div").appendChild(root)));
     expect(mark.getAttribute("aria-expanded")).toBe("false");
-    expect(document.activeElement).toBe(mark);
+    expect(inTopLayer(menu)).toBe(false);
     await act(async () => react.unmount());
   });
 });
@@ -209,6 +235,21 @@ describe("a pane the browser closed while its owner says open is shown again", (
     expect(inTopLayer(pane)).toBe(false);
     await turn();
     expect(inTopLayer(pane)).toBe(true);
+    await act(async () => react.unmount());
+  });
+
+  it("puts the keyboard back on what had it in the pane, where it was left nowhere", async () => {
+    const { root, elsewhere, react, pane } = await mounted(true);
+    const row = document.createElement("button");
+    pane.append(row);
+    row.focus();
+    expect(document.activeElement).toBe(row);
+    elsewhere.appendChild(root);
+    row.blur();
+    expect(document.activeElement).toBe(document.body);
+    await turn();
+    expect(inTopLayer(pane)).toBe(true);
+    expect(document.activeElement).toBe(row);
     await act(async () => react.unmount());
   });
 

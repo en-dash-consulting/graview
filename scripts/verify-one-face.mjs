@@ -2657,6 +2657,14 @@ async function menuOpenAcrossArrival(browser, engine) {
         keyboardNowhere: active === null || active === document.body,
         // The fault is a browser's that moves by taking out and putting back: one with moveBefore never had it, and proves nothing here.
         movesByTakingOut: !("moveBefore" in Element.prototype),
+        // Hung from the mark where the mark stands now, not where it stood before the move.
+        hangsFromMark: (() => {
+          const at = mark?.getBoundingClientRect();
+          const box = menu && shown(menu) ? menu.getBoundingClientRect() : null;
+          if (!at || !box) return false;
+          const near = Math.abs(box.top - at.bottom) <= 24 || Math.abs(at.top - box.bottom) <= 24;
+          return near && box.right >= at.left - 8 && box.left <= at.right + 8;
+        })(),
       };
     });
   const result = { where };
@@ -2682,7 +2690,7 @@ async function menuOpenAcrossArrival(browser, engine) {
   result.heldBack = held;
   await context.close().catch(() => {});
   const { meanwhile: m, after: a, putAway: p } = result;
-  seen.menuAcrossArrival.push({ ...result, ok: Boolean(!result.error && held > 0 && m?.arriving && m.expanded === "true" && m.shown && a?.expanded === "true" && a.open && a.shown && a.keyboardInMenu && p?.expanded === "false" && !p.shown && p.keyboardOnMark) });
+  seen.menuAcrossArrival.push({ ...result, ok: Boolean(!result.error && held > 0 && m?.arriving && m.expanded === "true" && m.shown && a?.expanded === "true" && a.open && a.shown && a.keyboardInMenu && a.hangsFromMark && p?.expanded === "false" && !p.shown && p.keyboardOnMark) });
 }
 
 /* ------------------------------------------------------------------ */

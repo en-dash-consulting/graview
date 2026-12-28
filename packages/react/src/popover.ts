@@ -223,6 +223,15 @@ export function useTopLayer(pane: RefObject<HTMLElement | null>, open: boolean, 
      * again, placed where it now hangs from. A pane closed by a call
      * (`hidePopover`) changes no tree, and is left as it was.
      */
+    /*
+     * Where the keyboard last stood in the pane: a focused element taken
+     * out of the page lets the keyboard go to nowhere, and once the pane
+     * is shown again it goes back there — where it is still nowhere.
+     */
+    let lastIn: HTMLElement | null = null;
+    const entered = (event: FocusEvent) => {
+      if (event.target instanceof HTMLElement) lastIn = event.target;
+    };
     const reconcile = () => {
       if (!element.isConnected || !supportsTopLayer(element) || inTopLayer(element)) return;
       try {
@@ -231,10 +240,17 @@ export function useTopLayer(pane: RefObject<HTMLElement | null>, open: boolean, 
       } catch {
         return;
       }
+      const back = lastIn;
+      const active = document.activeElement;
+      if (back && back.isConnected && element.contains(back) && (active === null || active === document.body)) back.focus({ preventScroll: true });
       place();
     };
     const moved = typeof MutationObserver === "undefined" ? null : new MutationObserver(reconcile);
     moved?.observe(document.documentElement, { childList: true, subtree: true });
+    element.addEventListener("focusin", entered);
+    // Shown again by the mover (`keepTopLayerAcross`): placed from where its anchor stands now.
+    const placeAgain = () => place();
+    element.addEventListener(TOP_LAYER_KEPT, placeAgain);
     addEventListener("resize", place);
     addEventListener("scroll", place, true);
     const watch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => steady());
@@ -243,6 +259,8 @@ export function useTopLayer(pane: RefObject<HTMLElement | null>, open: boolean, 
       cancelAnimationFrame(frame);
       // First, so its own closing below is not opened again.
       moved?.disconnect();
+      element.removeEventListener("focusin", entered);
+      element.removeEventListener(TOP_LAYER_KEPT, placeAgain);
       removeEventListener("resize", place);
       removeEventListener("scroll", place, true);
       watch?.disconnect();
@@ -264,6 +282,8 @@ type Standing = { readonly element: HTMLElement; readonly modal: boolean };
 
 /** Said on an element `keepTopLayerAcross` could not show again: its owner closes it (`usePopover`). */
 export const TOP_LAYER_LOST = "graview:top-layer-lost";
+/** Said on an element `keepTopLayerAcross` showed again: its pane is placed from where its anchor now stands (`useTopLayer`). */
+export const TOP_LAYER_KEPT = "graview:top-layer-kept";
 
 const isModal = (element: Element): boolean => {
   try {
@@ -292,9 +312,10 @@ function standingIn(subtree: Element): Standing[] {
  * being told: the menu's mark still said open, its pane was nowhere, and
  * the keyboard fell to `<body>`. `move` runs here, and what stood in the
  * top layer under `subtree` before it and does not after is shown again,
- * with the notices over it still. What cannot be shown again (moved out
- * of the page, or refused) is told so (`TOP_LAYER_LOST`), and its owner
- * closes it. The keyboard is the mover's to put back, after this: it can
+ * with the notices over it still, and placed again from where its anchor
+ * now stands (`TOP_LAYER_KEPT`). What cannot be shown again (moved out of
+ * the page, or refused) is closed with its owner told: a dialog by its own
+ * `close`, a popover by `TOP_LAYER_LOST`, which `usePopover` closes on. The keyboard is the mover's to put back, after this: it can
  * land only on what is shown.
  */
 export function keepTopLayerAcross(subtree: Element, move: () => void): void {
@@ -312,10 +333,17 @@ export function keepTopLayerAcross(subtree: Element, move: () => void): void {
         dialog.showModal();
       } else element.showPopover();
       shown = true;
+      element.dispatchEvent(new Event(TOP_LAYER_KEPT));
     } catch {
-      // Open as it was, if not over the page, and its owner told.
-      if (modal && !dialog.open) dialog.setAttribute("open", "");
-      element.dispatchEvent(new Event(TOP_LAYER_LOST));
+      // Closed, and its owner told: a dialog's by its own `close`, a popover's by `TOP_LAYER_LOST`.
+      if (modal) {
+        if (!dialog.open) dialog.setAttribute("open", "");
+        try {
+          dialog.close();
+        } catch {
+          // Gone already.
+        }
+      } else element.dispatchEvent(new Event(TOP_LAYER_LOST));
     }
   }
   if (shown) raiseAgain();
