@@ -122,12 +122,12 @@ function sourceKind(before: Kinds, name: string, spec: Kinds[string] & { renamed
 /** A number alone: never a date, whatever `Date.parse` makes of "36". A year alone ("2006") is a day of its own (`PARTIAL_DAY`), read before this. */
 const BARE_NUMBER = /^[+-]?(\d+(\.\d*)?|\.\d+)$/;
 /** A moment that names its instant: an ISO day and time with a `Z` (either case) or an offset, a space before it allowed. */
-const INSTANT = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?) ?([Zz]|[+-]\d{2}:?\d{2})$/;
-/** The instant a moment that names one says, or undefined for anything else. */
+const INSTANT = /^(\d{4}-\d{2}-\d{2})[T ]((\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?) ?([Zz]|[+-]\d{2}:?\d{2})$/;
+/** The instant a moment that names one says, or undefined for anything else: its day on the calendar and its time on a clock, never rolled over ("2026-02-30T10:00Z"). */
 function instantWritten(t: string): number | undefined {
   const at = INSTANT.exec(t);
-  if (!at) return undefined;
-  const ms = Date.parse(`${at[1]}T${at[2]}${at[3]!.toUpperCase()}`);
+  if (!at || readDay(at[1], { whole: true }) !== at[1] || Number(at[3]) > 23 || Number(at[4]) > 59) return undefined;
+  const ms = Date.parse(`${at[1]}T${at[2]}${at[5]!.toUpperCase()}`);
   return Number.isNaN(ms) ? undefined : ms;
 }
 /** An ISO day and a time of day with no zone, its seconds where written. */
