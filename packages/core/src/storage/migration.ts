@@ -6,7 +6,7 @@ import { holdsOwner } from "../permissions/sight.js";
 import type { Principal } from "../permissions/types.js";
 import type { TalkSwitch } from "../rooms/talk-shape.js";
 import type { FileValue } from "../schema/files.js";
-import { scopedGroups, sharedGroupsSaid, type ScopedValue, type SharedGroupOf, type SharedValue, type SharedValueKeep } from "../unique.js";
+import { scopedGroups, sharedGroupsSaid, type ScopedValue, type SharedGroupOf, type SharedValueKeep } from "../unique.js";
 import { indexesToRebuild, STEP_ROWS, STEP_WALL_MS } from "./format-steps.js";
 import { decodeRecord, decodeTotals, json, parsed } from "./kept.js";
 import { compareKeys, decodeKey, encodeKey, prefixRange, type Bytes, type Key, type KeyPart, type KeyRange } from "./key.js";
@@ -53,7 +53,19 @@ import { keptHead, type StoragePort, type Write } from "./port.js";
  * moments, and only a preview. Holding writes, planning again under the
  * hold and applying the plan are the next steps' (`applying`), not these.
  *
- * One stepper at a time is what a host runs, as for `stepIndexRebuild`.
+ * WHAT A STEP DOES NOT PROMISE. One stepper at a time is what a host
+ * runs, as for `stepIndexRebuild`: a step is held to the log's head, which
+ * the job's own writes never move, so two steppers that read the same
+ * marker each write a step from it, and the last to land wins its marker
+ * while the other's accumulators stay beside it. A record whose rank or
+ * whose being set aside changes between steps, with writes open, may be
+ * read twice or not at all: the preview's counts are a preview's. And a
+ * port another process commits to while a step reads refuses the step's
+ * batch: a host whose app commits faster than a step reads takes its steps
+ * where nothing else commits, as a Durable Object does. Reading is bounded
+ * by `limit` between pages, and a page reads at most a few entries for
+ * each it asks (a record's live and set-aside lists, the record, a link's
+ * two ends); the last step reads every entry the plan names.
  */
 
 /** Where a port keeps the migration it is running, if any. */
@@ -164,7 +176,9 @@ interface Cursor {
   readonly kind?: string;
   readonly after?: string;
   /** The gathering of shared values: the group the last key it read was in. */
-  readonly open?: { readonly side: Side; readonly at: string; readonly one: SharedGroupOf; readonly ids: readonly string[] };
+  readonly open?: { readonly side: Side; readonly at: string; readonly one: SharedGroupOf; readonly count: number };
+  /** The value held within a relation whose links the pass is reading, and the last link it read. */
+  readonly entry?: { readonly key: string; readonly side: Side; readonly value: ScopedValue; readonly linked: boolean; readonly after?: string };
 }
 
 /** The marker, as the port keeps it. */
@@ -198,6 +212,7 @@ type Side = "b" | "a";
 /** How many entries a step reads at a time, between looks at the clock. */
 const STEP_PAGE = 100;
 
+const sameBytes = (a: Bytes, b: Bytes): boolean => a.length === b.length && a.every((byte, at) => byte === b[at]);
 const hex = (key: Key): string => Array.from(key, (byte) => byte.toString(16).padStart(2, "0")).join("");
 const unhex = (text: string): Key => Uint8Array.from(text.match(/../g) ?? [], (pair) => parseInt(pair, 16));
 /** The first key past `key` in key order. */
@@ -244,8 +259,11 @@ export function beginPortMigration(port: StoragePort, ask: PortMigrationAsk): Mi
   if (!Number.isInteger(version) || version < 1) throw new RangeError(`A migration makes a version of the app, a whole number from 1, not ${String(version)}.`);
   const id = migrationIdOf(version);
   const running = markerOf(port);
+  const change: KeptChange = { before, after, ...(fills !== undefined ? { fills } : {}), ...(talk !== undefined ? { talk } : {}) };
   if (running) {
-    if (running.id === id) return jobOf(running);
+    // The same change begun again is the job running; another change under the same version is refused, as another version is.
+    const kept = port.get([jobKey(running.id, "change")])[0];
+    if (running.id === id && kept !== undefined && sameBytes(kept, json(change))) return jobOf(running);
     throw new MigrationUnderway(running.id);
   }
   holdIndexesWhole(port);
@@ -270,7 +288,6 @@ export function beginPortMigration(port: StoragePort, ask: PortMigrationAsk): Mi
     rows: 0,
     spentMs: 0,
   };
-  const change: KeptChange = { before, after, ...(fills !== undefined ? { fills } : {}), ...(talk !== undefined ? { talk } : {}) };
   // What an abandoned job of the same id left behind goes first.
   port.batch([{ deleteRange: jobRange(id) }, { put: jobKey(id, "change"), value: json(change) }, { put: MIGRATION_KEY, value: json(marker) }], { head });
   return jobOf(marker);
@@ -291,7 +308,10 @@ export function abandonPortMigration(port: StoragePort): boolean {
 
 /** How a seat is told how far a migration is: an owner by how many records of how many, everybody else, visitors included, only that the app is changing. */
 export function migrationProgressSeenBy(progress: Pick<MigrationProgress, "phase" | "done" | "of">, seat: Principal): MigrationProgressSeen {
-  const owner = holdsOwner(seat) && seat.kind !== "visitor" && seat.shared !== true && seat.linkVisitor !== true && seat.boundBy === undefined;
+  // Nobody in the chain an agent acts for is a visitor, a shared seat, a member on a link or a seat bounded by another's.
+  let apart = false;
+  for (let one: Principal | undefined = seat; one; one = one.onBehalfOf) if (one.kind === "visitor" || one.shared === true || one.linkVisitor === true || one.boundBy !== undefined) apart = true;
+  const owner = holdsOwner(seat) && !apart;
   if (!owner) return { phase: progress.phase, words: "The app is changing." };
   const { done, of } = progress;
   const words = progress.phase === "planned" ? "The change is planned: its preview is ready." : `Planning the change: ${of === undefined ? `${done} records read` : `${Math.min(done, of)} of ${of} records read`}.`;
@@ -304,6 +324,13 @@ class StepWrites {
   private readonly put = new Map<string, Bytes>();
   rows = 0;
   constructor(private readonly port: StoragePort) {}
+  drop(range: KeyRange): void {
+    this.writes.push({ deleteRange: range });
+    for (const one of [...this.put.keys()]) {
+      const key = unhex(one);
+      if (compareKeys(key, range.from) >= 0 && compareKeys(key, range.to) < 0) this.put.delete(one);
+    }
+  }
   set(key: Key, value: Bytes): void {
     this.writes.push({ put: key, value });
     this.put.set(hex(key), value);
@@ -391,7 +418,7 @@ export function stepPortMigration(port: StoragePort, { limit = STEP_ROWS, wallMs
   const head = keptHead(port);
   const step = new StepWrites(port);
   const id = was.id;
-  const change = parsed<KeptChange>(port.get([jobKey(id, "change")])[0]!);
+  const change = parsed<KeptChange>(step.get(jobKey(id, "change"))!);
   const counters = { file: was.file, group: was.group };
   const planner = migrationPlanner(change.before, change.after, { ...(change.fills ? { fills: change.fills } : {}), ...(change.talk !== undefined ? { talk: change.talk } : {}) }, { keeping: portKeeping(id, step, counters), ...(was.state ? { state: was.state } : {}) });
   const parts = new Map<MigrationPart, Primitive[]>(MIGRATION_PARTS.map((part) => [part, []]));
@@ -463,38 +490,49 @@ export function stepPortMigration(port: StoragePort, { limit = STEP_ROWS, wallMs
         cursor = {};
       }
     } else if (stage === "scopes") {
-      // Each value held within a relation joins a group for each record its record links to through it, now every link is in.
+      // Each value held within a relation joins a group for each record its record links to through it, now every link is in: its links read a page at a time.
+      let entry = cursor.entry;
+      if (entry === undefined) {
+        const values = jobRange(id, "Us");
+        const next = step.scan({ from: cursor.after === undefined ? values.from : past(unhex(cursor.after)), to: values.to }, 1)[0];
+        if (next === undefined) {
+          stage = "groups";
+          cursor = {};
+          continue;
+        }
+        entry = { key: hex(next[0]), side: decodeKey(next[0])[3] as Side, value: parsed<ScopedValue>(next[1]), linked: false };
+      }
       const asked = ask();
-      const page = pageOf(jobRange(id, "Us"));
-      for (const [key, value] of page) {
-        const s = decodeKey(key)[3] as Side;
-        const entry = parsed<ScopedValue>(value);
-        const to = step.scan(jobRange(id, "L", s, entry.id, entry.relation), Number.MAX_SAFE_INTEGER).map(([link]) => decodeKey(link)[6] as string);
-        for (const { at, one } of scopedGroups(entry, to)) step.set(jobKey(id, "U", s, at, entry.id), json(one));
-      }
-      cursor = page.length > 0 ? { after: hex(page.at(-1)![0]) } : cursor;
+      const linkRange = jobRange(id, "L", entry.side, entry.value.id, entry.value.relation);
+      const page = step.scan({ from: entry.after === undefined ? linkRange.from : past(unhex(entry.after)), to: linkRange.to }, asked);
+      for (const [link] of page) for (const { at, one } of scopedGroups(entry.value, [decodeKey(link)[6] as string])) step.set(jobKey(id, "U", entry.side, at, entry.value.id), json(one));
+      const linked = entry.linked || page.length > 0;
       if (page.length < asked) {
-        stage = "groups";
-        cursor = {};
-      }
+        // A record that links to none through the relation is in the one scope of no link.
+        if (!linked) for (const { at, one } of scopedGroups(entry.value, [])) step.set(jobKey(id, "U", entry.side, at, entry.value.id), json(one));
+        cursor = { after: entry.key };
+      } else cursor = { ...(cursor.after !== undefined ? { after: cursor.after } : {}), entry: { ...entry, linked, after: hex(page.at(-1)![0]) } };
     } else if (stage === "groups") {
-      // The records under one group's key are side by side: a group is whole once the next key is another's.
+      // The records under one group's key are side by side: a group is whole once the next key is another's. Its records are written as they come, and only its key and count are carried from step to step.
       const asked = ask();
       const page = pageOf(jobRange(id, "U"));
       let open = cursor.open;
       const close = () => {
-        if (open && open.ids.length > 1) step.set(jobKey(id, "G", open.side, counters.group++), json({ ...open.one, ids: open.ids }));
+        if (!open) return;
+        if (open.count > 1) step.set(jobKey(id, "G", open.side, counters.group++), json(open.one));
+        else step.drop(jobRange(id, "Gm", open.side, counters.group));
       };
       for (const [key, value] of page) {
         const tuple = decodeKey(key);
         const s = tuple[3] as Side;
         const at = tuple[4] as string;
         const record = tuple[5] as string;
-        if (open && open.side === s && open.at === at) open = { ...open, ids: [...open.ids, record] };
+        if (open && open.side === s && open.at === at) open = { ...open, count: open.count + 1 };
         else {
           close();
-          open = { side: s, at, one: parsed<SharedGroupOf>(value), ids: [record] };
+          open = { side: s, at, one: parsed<SharedGroupOf>(value), count: 1 };
         }
+        step.set(jobKey(id, "Gm", s, counters.group, record), EMPTY);
       }
       if (page.length < asked) {
         close();
@@ -524,7 +562,7 @@ export function stepPortMigration(port: StoragePort, { limit = STEP_ROWS, wallMs
   let state: MigrationPlannerState;
   if (stage === "said" && ran === 0) {
     const all = (range: KeyRange) => step.scan(range, Number.MAX_SAFE_INTEGER);
-    const groups = (s: Side) => sharedGroupsSaid(all(jobRange(id, "G", s)).map(([, value]) => parsed<SharedValue>(value)));
+    const groups = (s: Side) => sharedGroupsSaid(all(jobRange(id, "G", s)).map(([key, value]) => ({ ...parsed<SharedGroupOf>(value), ids: all(jobRange(id, "Gm", s, decodeKey(key)[4] as number)).map(([member]) => decodeKey(member)[5] as string) })));
     const files = all(jobRange(id, "Fl")).map(([, value]) => parsed<FileValue>(value));
     state = planner.state();
     const rest = planner.finish({ files, stood: groups("b"), comes: groups("a") });
@@ -538,6 +576,8 @@ export function stepPortMigration(port: StoragePort, { limit = STEP_ROWS, wallMs
   if (MIGRATION_PARTS.some((part) => parts.get(part)!.length > 0)) {
     MIGRATION_PARTS.forEach((part, at) => {
       const primitives = parts.get(part)!;
+      // What another stepper staged under this page number, from the same marker, goes: the page holds this step's primitives alone.
+      step.drop(jobRange(id, "page", at, page));
       if (primitives.length > 0) step.set(jobKey(id, "page", at, page), json(primitives));
     });
     page++;

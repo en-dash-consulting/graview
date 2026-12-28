@@ -211,6 +211,7 @@ describe("a migration planned in pages over a port is the one planned whole", ()
     expect(port.get([MIGRATION_KEY])[0]).toBeUndefined();
     expect(abandonPortMigration(port)).toBe(false);
     expect(beginPortMigration(port, { version: 5, before: world.before, after: world.after }).id).toBe("migration:v5");
+    expect(() => beginPortMigration(port, { version: 5, before: world.before, after: world.before })).toThrow(MigrationUnderway);
     expect(() => beginPortMigration(port, { version: 0, before: world.before, after: world.after })).toThrow(RangeError);
   });
 
@@ -234,6 +235,30 @@ describe("a migration planned in pages over a port is the one planned whole", ()
   it("how far a migration is goes to the app's owners alone: anybody else, a visitor or a member on a link included, is told only that the app is changing", () => {
     const progress = { phase: "planning" as const, done: 40, of: 120 };
     expect(migrationProgressSeenBy(progress, { kind: "human", id: "ann", roles: ["owner"] })).toEqual({ phase: "planning", words: "Planning the change: 40 of 120 records read.", done: 40, of: 120 });
-    for (const seat of [{ kind: "human", id: "bo", roles: ["member"] }, { kind: "human", roles: ["owner"], shared: true }, { kind: "human", id: "cy", roles: ["owner"], linkVisitor: true }, { kind: "visitor", roles: ["owner"] }, { kind: "system" }] as const) expect(migrationProgressSeenBy(progress, seat)).toEqual({ phase: "planning", words: "The app is changing." });
+    for (const seat of [{ kind: "human", id: "bo", roles: ["member"] }, { kind: "human", roles: ["owner"], shared: true }, { kind: "human", id: "cy", roles: ["owner"], linkVisitor: true }, { kind: "visitor", roles: ["owner"] }, { kind: "agent", roles: [], onBehalfOf: { kind: "human", id: "dee", roles: ["owner"], linkVisitor: true } }, { kind: "system" }] as const) expect(migrationProgressSeenBy(progress, seat)).toEqual({ phase: "planning", words: "The app is changing." });
+  });
+
+  it("a step stays within its budget, and its marker stays small, where one record links to thousands and thousands share one value", () => {
+    const before = { format: "graview-document", formatVersion: 2, name: "Wide", kinds: { team: { fields: { name: { type: "string" } } }, ticket: { fields: { code: { type: "string", unique: { within: "team" } }, tag: { type: "string" } }, edges: { team: { to: ["team"], cardinality: "many" } } } } } as unknown as MigrationWorld["before"];
+    const after = structuredClone(before) as unknown as { kinds: Record<string, { fields: Record<string, Record<string, unknown>> }> };
+    after.kinds["ticket"]!.fields["tag"] = { type: "string", unique: true };
+    const nodes = [...Array.from({ length: 1500 }, (_, i) => ({ id: `team:${i}`, kind: "team", name: `T${i}` })), ...Array.from({ length: 1500 }, (_, i) => ({ id: `ticket:${i}`, kind: "ticket", code: "A-1", tag: "same" }))];
+    const edges = Array.from({ length: 1500 }, (_, i) => ({ kind: "team", from: "ticket:0", to: `team:${i}` }));
+    const world: MigrationWorld = { before, after: after as unknown as MigrationWorld["after"], graph: { nodes, edges }, options: {} };
+    const port = memoryPort();
+    seeded(world, port);
+    beginPortMigration(port, { version: 1, before: world.before, after: world.after });
+    let most = 0;
+    let marker = 0;
+    for (let progress = stepPortMigration(port, { limit: 50 }); progress.phase !== "planned"; progress = stepPortMigration(port, { limit: 50 })) {
+      most = Math.max(most, progress.read);
+      marker = Math.max(marker, port.get([MIGRATION_KEY])[0]!.length);
+    }
+    expect(most).toBeLessThan(400);
+    expect(marker).toBeLessThan(4000);
+    const whole = planMigration(world.before, world.after, keptGraph(port), world.options);
+    const { primitives: _, ...rest } = whole;
+    expect(planOf(portMigrationOf(port)!.preview!)).toEqual(rest);
+    expect(whole.shared.length).toBeGreaterThan(0);
   });
 });
