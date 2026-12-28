@@ -108,10 +108,24 @@ describe("a refusal to somebody whose own role a grant names", () => {
     expect(verdict.ok ? "" : verdict.refusal.message).toBe("Not permitted: “Answer the invitation” — only on an invitation, a guest or a party.");
   });
 
+  it("tells an agent what the person it acts for is asked", () => {
+    const agent = { kind: "agent", id: "helper", roles: ["editor"], onBehalfOf: member };
+    expect(refusalOf(partyStore([{ roles: ["visitor"], mutations: ["answer-invitation"], self: true }]), agent)).toBe("Not permitted: “Answer the invitation” on an invitation — only on your own record.");
+  });
+
+  it("asks a signed-out visitor to sign in only for what needs it", () => {
+    const store = partyStore([
+      { roles: ["visitor"], mutations: ["answer-invitation"], self: true },
+      { roles: ["visitor"], mutations: ["answer-invitation"], kinds: ["guest"] },
+    ]);
+    const verdict = store.permits({ name: "answer-invitation", args: { id: "nobody" } }, visitor as never);
+    expect(verdict.ok ? "" : verdict.refusal.message).toBe("Not permitted: “Answer the invitation” — only on your own record, once you sign in; or on a guest.");
+  });
+
   it("never names the role of the person an agent acts for as one that can", () => {
     const agent = { kind: "agent", id: "helper", roles: ["editor"], onBehalfOf: member };
     const message = refusalOf(partyStore(ownGrants), agent);
-    expect(message).toBe("Not permitted: “Answer the invitation” on an invitation — an editor or an owner can. A guest answers their own invitation.");
+    expect(message).toBe("Not permitted: “Answer the invitation” on an invitation — only on your own record; an editor or an owner can. A guest answers their own invitation.");
   });
 
   it("says which kind a grant is held to where the call names no record it could read", () => {
@@ -154,5 +168,11 @@ describe("a refusal of a derived act riding a grant that asks for the reader's o
   it("says their own record, and that they made it, never that no role can", () => {
     expect(message("n1")).toBe("Not permitted: edit-note on a note — only on your own record, if you made it.");
     expect(message("u1")).toBe("Not permitted: edit-note on a note — only on what you made.");
+  });
+
+  it("says what the reader's own grant on the act itself asks, beside what they made", () => {
+    const grants = [{ roles: "*" as const, mutations: ["make-note"] }, { roles: ["member"], mutations: ["edit-note"], self: true }];
+    const verdict = permits({ grants }, reader, "edit-note", "note", ["make-note"], "n1", {}, undefined, () => "somebody-else");
+    expect(verdict.ok ? "" : verdict.refusal.message).toBe("Not permitted: edit-note on a note — only on what you made; or on your own record.");
   });
 });
