@@ -5,3 +5,5 @@
 ---
 
 Security and reliability fixes.
+
+Compatibility: nothing changes for a host.
