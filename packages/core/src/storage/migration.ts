@@ -455,7 +455,7 @@ export function beginPortMigration(port: StoragePort, ask: PortMigrationAsk): Mi
 }
 
 /** Every job's rows: one migration runs at a time, and what any round of it kept is under `job`. */
-const EVERY_JOB_ROW: KeyRange = layout.job.all();
+const EVERY_JOB_ROW: KeyRange = prefixRange(["job"]);
 
 /** What a step deletes of the job's rows, at most `limit` of them read: all, and the marker, where that is all there are. */
 function sweepWrites(port: Pick<StoragePort, "scan">, limit: number): { readonly writes: Write[]; readonly done: boolean; readonly read: number } {
