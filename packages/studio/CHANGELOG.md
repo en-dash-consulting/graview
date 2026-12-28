@@ -1,40 +1,5 @@
 # @graview/studio
 
-## 0.4.11
-
-### Patch Changes
-
-- 3c86ec6: A date and a date and time a person wrote read the same instant or day on every machine, past what a retyped value already did. A grant's time condition reads the same on every machine. A connection (Google Calendar, Notion, Todoist) reads a record's moment written with no zone on the connection's wall rather than on the clock of the machine syncing, and keeps a wall time a wall time; a Notion connection takes the zone its host passes, as Google Calendar and Todoist do; a day off the calendar is passed on as it is rather than rolled into the next month; a Todoist due time that names no time is held unsent and said why. The `relative` template filter counts in the app's days, the ones `today()` turns in, and says a value that is no day or moment as it is. A template's seed moves a date and time written with no zone by its letters ("2026-10-20T18:00" a week on is "2026-10-27T18:00"), where it became an instant on the clock of the machine planting it. A `coerce-field` migration step carries the app's zone (`timeZone`, which the studio's `migrationSteps` and `migrationBetween` write for a field retyped into a date or a date and time), so the step that migrates a stored graph reads it as the plan that was previewed did. An import's `readDateTime` writes an instant the way a date and time field holds one (`2026-12-28T09:05Z` for "2026-12-28 9:05 z") and refuses one whose day is not on the calendar or whose year in UTC is outside 1000 to 9999.
-  
-  Compatibility: a document's `datetime` field (`isMoment`) now holds only what every date reader reads alike: an instant written with a `T` and a `Z` or an offset, a date and time with no zone (a `T` or a space), or a day, a month or a year alone, its day on the calendar, its time on a clock and its year from 1000 to 9999. A record no longer passes as a date and time with what it passed with before because `Date.parse` took it: a number alone ("36"), words ("Dec 28, 2026", "word 0"), a date as `toUTCString` writes one ("Mon, 28 Dec 2026 10:00:00 GMT"), a day not on the calendar ("2026-02-30", which rolled into March), an hour of 24 ("2026-12-28T24:00Z"), an instant with a space for its `T` ("2026-12-28 10:00Z") or a lowercase `z`, and a year before 1000, or an instant whose year in UTC is outside 1000 to 9999. A value a record already holds with a lowercase `z`, or a lowercase `t` or a space for its `T`, is still read as its instant by a sight, a connection, a template and a seed. `migrationSteps` takes an optional third argument, `{ timeZone }`, and `notionConnectionMapping` an optional fourth, the zone. A Google Calendar or Notion datetime written with no zone goes out at its time on the connection's wall (the app's `brand.timeZone`, else the clock the connection runs on, as its other times already did), and `wallOfMoment` and `momentOfInstant` read no words `Date.parse` takes; a seed's date and time with no zone stays one, and a seed's day in a date and time field stays a day.
-- Updated dependencies [b9abf5e]
-- Updated dependencies [0a1bf47]
-- Updated dependencies [197fceb]
-- Updated dependencies [2df9322]
-- Updated dependencies [3d9889e]
-- Updated dependencies [59df7db]
-- Updated dependencies [d9c64fd]
-- Updated dependencies [fa054f6]
-- Updated dependencies [928a8df]
-- Updated dependencies [b9abf5e]
-- Updated dependencies [40e62b4]
-- Updated dependencies [81ef967]
-- Updated dependencies [3d5d8cb]
-- Updated dependencies [14bdf30]
-- Updated dependencies [c1d0ef0]
-- Updated dependencies [ef7579d]
-- Updated dependencies [47cd08f]
-- Updated dependencies [3c86ec6]
-- Updated dependencies [5d702ff]
-- Updated dependencies [5d702ff]
-  - @graview/core@0.4.11
-  - @graview/react@0.4.11
-  - @graview/ship@0.4.11
-  - @graview/pages@0.4.11
-  - @graview/layout@0.4.11
-  - @graview/primitives@0.4.11
-  - @graview/tools@0.4.11
-
 ## 0.4.10
 
 ### Patch Changes
