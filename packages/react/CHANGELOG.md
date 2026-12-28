@@ -1,5 +1,42 @@
 # @graview/react
 
+## 0.4.11
+
+### Patch Changes
+
+- 14bdf30: A view reads a kind a page at a time, as its seat sees it, and draws the same on a page that opens on windows as on one that holds the whole app. In React, `useKind(kind, { where, order, page })` answers `{ records, count, more, loading, next() }`, `useRecord(id)` answers `{ record, loading }` and `useCount(kind, { where })` answers `{ count, exact, asOf, loading }`, from `@graview/react/windowed`, an entry of its own so a page's first load carries none of it. A page holds at most 200 records (`WINDOW_PAGE_MOST`), a window's page; `next()` adds the next, and each change the store hears draws them again in place. `where` narrows by a field's value, any of several, or a relation by the id it links to, and a key the kind does not have is refused in a sentence (`refused`); `order` is a field's name, `-name` the other way, or a list of them. Every record and every count is the seat's: a record its sight hides is never handed or counted, a field kept from it matches nothing, and a kind kept from it is answered as none, the same as a kind the app does not declare. The hooks read a `WindowSource`, which a host hands through `WindowSourceContext`; unsaid, the provider's store (`storeWindows`). A worker view reads the same with `graview.kind(kind, { where, order, page, after })`, a page with its `total`, `cut`, `asOf` and the cursor for the next (`more`, asked back as `after`), and `graview.count(kind, { where })`, for its own kind and those its manifest reads; a headless run answers them from its props. A view drawn for one record may read the whole of a kind it reads this way, as its seat sees it. The `graview-worker-view` skill says how (`examples/paged-reads.md`).
+  
+  Compatibility: additive. `@graview/react/windowed` is a new entry, exporting `useKind`, `useRecord`, `useCount`, `WindowSourceContext`, `storeWindows` and `WINDOW_PAGE_MOST`; `@graview/core/kind-pages` is a new entry, exporting the readers the hooks and a worker view's host share (`judgeKindAsk`, `orderedKind`, `readKind`, `countKind`, `kindsKeptFromSeat`, `pageOf`, `WINDOW_PAGE_MOST`). The worker view's `graview` global gains `kind` and `count`, and the guest protocol the `kind`, `count`, `kind-answer` and `count-answer` messages.
+- 47cd08f: An app menu, the inbox or any panel open while the routed page is still arriving stays open once it arrives. The page moved into the one face then, and a browser that moves an element by taking it out of the page closed what stood open in it without telling its owner: the menu's button still said open, the panel was nowhere, the keyboard fell to the page's body and the next press did nothing. What stood open in the top layer under a moved page is shown again after the move, before the keyboard goes back into it, a panel the browser closed that is in the page again while its owner says open is shown again, and one that cannot be shown again is closed, its button told and the keyboard back on it.
+  
+  Compatibility: additive. `keepTopLayerAcross(subtree, move)`, `TOP_LAYER_KEPT` and `TOP_LAYER_LOST` are new on `@graview/react` and `@graview/react/provider`.
+- 5d702ff: Security and reliability fixes.
+  
+  Compatibility: nothing changes for a host.
+- Updated dependencies [b9abf5e]
+- Updated dependencies [0a1bf47]
+- Updated dependencies [197fceb]
+- Updated dependencies [2df9322]
+- Updated dependencies [3d9889e]
+- Updated dependencies [59df7db]
+- Updated dependencies [d9c64fd]
+- Updated dependencies [fa054f6]
+- Updated dependencies [928a8df]
+- Updated dependencies [b9abf5e]
+- Updated dependencies [40e62b4]
+- Updated dependencies [81ef967]
+- Updated dependencies [3d5d8cb]
+- Updated dependencies [14bdf30]
+- Updated dependencies [c1d0ef0]
+- Updated dependencies [ef7579d]
+- Updated dependencies [3c86ec6]
+- Updated dependencies [5d702ff]
+- Updated dependencies [5d702ff]
+  - @graview/core@0.4.11
+  - @graview/layout@0.4.11
+  - @graview/render@0.4.11
+  - @graview/tools@0.4.11
+
 ## 0.4.10
 
 ### Patch Changes

@@ -1,5 +1,41 @@
 # @graview/embed
 
+## 0.4.11
+
+### Patch Changes
+
+- 47cd08f: An app menu, the inbox or any panel open while the routed page is still arriving stays open once it arrives. The page moved into the one face then, and a browser that moves an element by taking it out of the page closed what stood open in it without telling its owner: the menu's button still said open, the panel was nowhere, the keyboard fell to the page's body and the next press did nothing. What stood open in the top layer under a moved page is shown again after the move, before the keyboard goes back into it, a panel the browser closed that is in the page again while its owner says open is shown again, and one that cannot be shown again is closed, its button told and the keyboard back on it.
+  
+  Compatibility: additive. `keepTopLayerAcross(subtree, move)`, `TOP_LAYER_KEPT` and `TOP_LAYER_LOST` are new on `@graview/react` and `@graview/react/provider`.
+- Updated dependencies [b9abf5e]
+- Updated dependencies [0a1bf47]
+- Updated dependencies [197fceb]
+- Updated dependencies [2df9322]
+- Updated dependencies [3d9889e]
+- Updated dependencies [59df7db]
+- Updated dependencies [d9c64fd]
+- Updated dependencies [fa054f6]
+- Updated dependencies [928a8df]
+- Updated dependencies [b9abf5e]
+- Updated dependencies [40e62b4]
+- Updated dependencies [81ef967]
+- Updated dependencies [3d5d8cb]
+- Updated dependencies [14bdf30]
+- Updated dependencies [c1d0ef0]
+- Updated dependencies [ef7579d]
+- Updated dependencies [47cd08f]
+- Updated dependencies [3c86ec6]
+- Updated dependencies [5d702ff]
+- Updated dependencies [5d702ff]
+  - @graview/core@0.4.11
+  - @graview/react@0.4.11
+  - @graview/guest@0.4.11
+  - @graview/pages@0.4.11
+  - @graview/studio@0.4.11
+  - @graview/layout@0.4.11
+  - @graview/primitives@0.4.11
+  - @graview/tools@0.4.11
+
 ## 0.4.10
 
 ### Patch Changes
