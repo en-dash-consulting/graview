@@ -171,6 +171,16 @@ describe("a refusal of a derived act riding a grant that asks for the reader's o
     expect(message("u1")).toBe("Not permitted: edit-note on a note — only on what you made.");
   });
 
+  it("blames no agent whose own roles reach the person's grant", () => {
+    const grants = [{ roles: ["member"], mutations: ["make-note"], ownEnd: true }, { roles: ["owner"], mutations: ["edit-note"] }];
+    const said = (who: object) => {
+      const verdict = permits({ grants }, who as never, "edit-note", "note", ["make-note"], "n1", {}, undefined, () => "somebody-else");
+      return verdict.ok ? "" : verdict.refusal.message;
+    };
+    expect(said({ kind: "agent", id: "helper", onBehalfOf: reader })).toBe(said(reader));
+    expect(said(reader)).toBe("Not permitted: edit-note on a note — an owner can.");
+  });
+
   it("says what the reader's own grant on the act itself asks, beside what they made", () => {
     const grants = [{ roles: "*" as const, mutations: ["make-note"] }, { roles: ["member"], mutations: ["edit-note"], self: true }];
     const verdict = permits({ grants }, reader, "edit-note", "note", ["make-note"], "n1", {}, undefined, () => "somebody-else");

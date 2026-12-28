@@ -708,14 +708,15 @@ function whoCould(
   holds: readonly string[],
 ): string {
   const asks = missed(policy, principal, names, kind, call, words);
+  // The roles named outright, though a grant to everyone names the act too (`rolesWhoCould` names none then).
+  const named = [...new Set(names.flatMap((name) => grantsOf(policy, name, kind)).flatMap((grant) => (grant.roles === "*" ? [] : grant.roles)))].sort();
   // A grant the person an agent acts for holds, which the agent's own roles do not reach: what it asks would not let the agent either.
-  if (asks.length === 0 && principal.onBehalfOf && (wouldNeed.some((role) => holds.includes(role)) || missed(policy, { ...principal, roles: holds }, names, kind, call, words).length > 0)) {
-    const others = othersWhoCould(holds, wouldNeed);
+  const acting = principal.roles ?? [];
+  if (asks.length === 0 && principal.onBehalfOf && (wouldNeed.some((role) => holds.includes(role) && !acting.includes(role)) || missed(policy, { ...principal, roles: holds }, names, kind, call, words).length > 0)) {
+    const others = othersWhoCould(holds, named);
     return `not for an agent acting for you${others.length > 0 ? `; ${rolesSaid(others)} can` : ""}`;
   }
   if (asks.length > 0) {
-    // The roles named outright, though a grant to everyone names the act too (`rolesWhoCould` names none then).
-    const named = [...new Set(names.flatMap((name) => grantsOf(policy, name, kind)).flatMap((grant) => (grant.roles === "*" ? [] : grant.roles)))].sort();
     const others = othersWhoCould(holds, named);
     return `only ${asksSaid(principal, asks)}${others.length > 0 ? `; ${rolesSaid(others)} can` : ""}`;
   }
