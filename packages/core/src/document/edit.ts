@@ -3278,8 +3278,8 @@ class Editor {
         filled = `, copied from ${fill["from"]} on the records already there`;
       } else {
         const t: FieldType = typeof fill === "number" ? "number" : typeof fill === "boolean" ? "boolean" : Array.isArray(fill) ? "list" : "string";
-        if (coerce(fill, t, f) === undefined) return this.fail(i, "fill", `${JSON.stringify(fill)} is not a ${f.type}${f.type === "enum" ? ` option (${f.options.join(", ")})` : ""}`);
-        this.fills.push({ kind, field, value: coerce(fill, t, f) });
+        if (coerce(fill, t, f, this.doc.brand?.timeZone) === undefined) return this.fail(i, "fill", `${JSON.stringify(fill)} is not a ${f.type}${f.type === "enum" ? ` option (${f.options.join(", ")})` : ""}`);
+        this.fills.push({ kind, field, value: coerce(fill, t, f, this.doc.brand?.timeZone) });
         filled = `, set to ${JSON.stringify(fill)} on the records already there`;
       }
     }
@@ -3380,8 +3380,8 @@ class Editor {
       delete f.unique;
       this.said.push(`${e.kind}'s ${e.field} is no longer held unique, since a ${f.multiple ? "choice of several" : e.type} cannot be.`);
     }
-    if (f.default !== undefined && coerce(f.default, was, f) === undefined) delete f.default;
-    else if (f.default !== undefined) f.default = coerce(f.default, was, f);
+    if (f.default !== undefined && coerce(f.default, was, f, this.doc.brand?.timeZone) === undefined) delete f.default;
+    else if (f.default !== undefined) f.default = coerce(f.default, was, f, this.doc.brand?.timeZone);
     const said = f.format && f.format !== "markdown" ? formatWords(f, this.doc.brand) : undefined;
     // A list grouped by a choice that is no longer one opens ungrouped, and says so.
     const held = this.listsHold(e.kind);

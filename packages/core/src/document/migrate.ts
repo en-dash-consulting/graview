@@ -10,7 +10,8 @@ import { fileOfKind, filesOf, isFileValue, type FileValue } from "../schema/file
 import { isAppAddress } from "../schema/app-link.js";
 import { PHONE } from "../schema/typed-fields.js";
 import { parseDuration } from "../schema/field-words.js";
-import { ISO_MOMENT } from "../days.js";
+import { instantIn, ISO_DAY, ISO_MOMENT, PARTIAL_DAY, usableZone, wallIn } from "../days.js";
+import { readDateTime, readDay } from "../days-written.js";
 import { parseTimeOfDay } from "../time-typed.js";
 import { linkedEdges } from "../schema/linked.js";
 import { MESSAGE_KIND, type AppRooms, type RoomDeclaration } from "../rooms/shape.js";
@@ -118,10 +119,42 @@ function sourceKind(before: Kinds, name: string, spec: Kinds[string] & { renamed
   return before[name] ? name : undefined;
 }
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** A number alone: never a date, whatever `Date.parse` makes of "36". A year alone ("2006") is a day of its own (`PARTIAL_DAY`), read before this. */
+const BARE_NUMBER = /^[+-]?(\d+(\.\d*)?|\.\d+)$/;
+/** A moment that names its instant: an ISO day and time with a `Z` (either case) or an offset, a space before it allowed. */
+const INSTANT = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?) ?([Zz]|[+-]\d{2}:?\d{2})$/;
+/** The instant a moment that names one says, or undefined for anything else. */
+function instantWritten(t: string): number | undefined {
+  const at = INSTANT.exec(t);
+  if (!at) return undefined;
+  const ms = Date.parse(`${at[1]}T${at[2]}${at[3]!.toUpperCase()}`);
+  return Number.isNaN(ms) ? undefined : ms;
+}
+/** An ISO day and a time of day with no zone, its seconds where written. */
+const WALL = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}(?:\.\d+)?))?$/;
+/** A day and a time of day written with no zone, by their letters alone: an ISO day and time (seconds kept), or what an import reads ("Dec 28, 2026 3 PM"), with nothing after it that is not read. */
+function wallWritten(t: string): { readonly day: string; readonly minutes: number; readonly ms: number } | undefined {
+  const iso = WALL.exec(t);
+  if (iso) {
+    const [day, hour, minute, ms] = [readDay(iso[1]), Number(iso[2]), Number(iso[3]), Math.floor(Number(iso[4] ?? 0) * 1000)];
+    return day && hour <= 23 && minute <= 59 && ms < 60_000 ? { day, minutes: hour * 60 + minute, ms } : undefined;
+  }
+  const read = readDateTime(t, { whole: true });
+  // `readDateTime` keeps an instant as written: one this far is one `instantWritten` could not read.
+  if (read === undefined || read.length !== 16) return undefined;
+  return { day: read.slice(0, 10), minutes: Number(read.slice(11, 13)) * 60 + Number(read.slice(14, 16)), ms: 0 };
+}
+/** The zone a value with none is read in: the app's, where its brand declares one Intl knows, else UTC — never the machine's. */
+const zoneOfApp = (zone: string | undefined): string => usableZone(zone) ?? "UTC";
 
-/** A value of type `from` as type `to`, or `undefined` when its meaning does not survive. */
-export function coerce(value: unknown, from: FieldType, to: FieldSpec): unknown {
+/**
+ * A value of type `from` as type `to`, or `undefined` when its meaning does
+ * not survive. A date or a date and time reads the same on every machine:
+ * a day written is that day, a time written with no zone is on the wall of
+ * `zone` (the app's `brand.timeZone`; UTC when it has none), and a number
+ * alone, or a word `Date.parse` happens to take, is no date.
+ */
+export function coerce(value: unknown, from: FieldType, to: FieldSpec, zone?: string): unknown {
   if (value === undefined || value === null) return undefined;
   const type = to.type;
   // A number with a range (FR-114) is judged against it, whatever it was before.
@@ -145,18 +178,24 @@ export function coerce(value: unknown, from: FieldType, to: FieldSpec): unknown 
       const t = asText(value)?.trim().toLowerCase();
       return t === "true" || t === "yes" ? true : t === "false" || t === "no" ? false : undefined;
     }
-    case "date": {
-      const t = asText(value);
-      if (!t) return undefined;
-      if (DATE.test(t)) return t;
-      const ms = Date.parse(t);
-      return Number.isNaN(ms) ? undefined : new Date(ms).toISOString().slice(0, 10);
-    }
+    case "date":
     case "datetime": {
-      const t = asText(value);
-      if (!t) return undefined;
-      const ms = Date.parse(DATE.test(t) ? `${t}T00:00:00Z` : t);
-      return Number.isNaN(ms) ? undefined : new Date(ms).toISOString();
+      const t = asText(value)?.trim();
+      if (!t || typeof value === "number") return undefined;
+      // A month or a year alone is a day a date keeps (Roadmap f-partial-dates), and a date and time takes its first day.
+      if (PARTIAL_DAY.test(t)) return type === "date" ? t : new Date(instantIn(t.length === 4 ? `${t}-01-01` : `${t}-01`, 0, zoneOfApp(zone))).toISOString();
+      if (BARE_NUMBER.test(t)) return undefined;
+      // An instant keeps its instant, and is on the day it is in the app's zone.
+      const ms = instantWritten(t);
+      if (ms !== undefined) {
+        if (type === "datetime") return new Date(ms).toISOString();
+        const day = wallIn(ms, zoneOfApp(zone)).day;
+        return ISO_DAY.test(day) ? day : undefined;
+      }
+      // Any other day is the day written, never moved by the clock it is read on; a time with no zone is on the app's wall (UTC when it says none).
+      const wall = wallWritten(t);
+      if (!wall) return undefined;
+      return type === "date" ? wall.day : new Date(instantIn(wall.day, wall.minutes, zoneOfApp(zone)) + wall.ms).toISOString();
     }
     case "enum": {
       const options = to.options ?? [];
@@ -173,7 +212,7 @@ export function coerce(value: unknown, from: FieldType, to: FieldSpec): unknown 
     case "list": {
       const items = Array.isArray(value) ? value : [value];
       const of = to.of ?? "string";
-      const coerced = items.map((v) => coerce(v, typeof v === "number" ? "number" : "string", { type: of } as FieldSpec));
+      const coerced = items.map((v) => coerce(v, typeof v === "number" ? "number" : "string", { type: of } as FieldSpec, zone));
       return coerced.every((v) => v !== undefined) ? coerced : undefined;
     }
     case "image":
@@ -249,6 +288,8 @@ export function planMigration(before: GraviewDocument, after: GraviewDocument, g
   const frameworkIds = new Set(graph.nodes.filter((node) => frameworkKinds.has(String(node["kind"]))).map((node) => String(node["id"])));
   const counts = { moved: 0, coerced: 0, defaulted: 0, filled: 0, cleared: 0, removedNodes: 0, removedEdges: 0, broughtBack: 0, talkTaken: 0, talkRemoved: 0, talkMoved: 0 };
   let missingRequired = 0;
+  // A date or a time a value is retyped into is read on the app's wall, as the declaration after the change says it: the same plan wherever it is made.
+  const zone = after.brand?.timeZone;
   const fills = options.fills ?? [];
   const words: string[] = [];
   const tally = new Map<string, number>();
@@ -366,7 +407,7 @@ export function planMigration(before: GraviewDocument, after: GraviewDocument, g
       const old = src ? node[src] : undefined;
       let value: unknown = undefined;
       if (old !== undefined && old !== null && src) {
-        value = coerce(old, was[src]!.type, spec);
+        value = coerce(old, was[src]!.type, spec, zone);
         if (value === undefined) {
           counts.cleared++;
           note(`${newKind}'s ${field}: value(s) that do not fit ${spec.type === "enum" ? "its options" : hasRange(spec) ? `${rangeWords(spec)}` : spec.type} cleared`);
@@ -418,7 +459,7 @@ export function planMigration(before: GraviewDocument, after: GraviewDocument, g
       if (fill.kind !== newKind || !spec || next[fill.field] !== undefined) continue;
       const source = fill.from !== undefined ? next[fill.from] : fill.value;
       const fromType: FieldType = fill.from !== undefined ? (now[fill.from]?.type ?? "string") : typeof source === "number" ? "number" : typeof source === "boolean" ? "boolean" : Array.isArray(source) ? "list" : "string";
-      const value = coerce(source, fromType, spec);
+      const value = coerce(source, fromType, spec, zone);
       if (value === undefined) continue;
       next[fill.field] = value;
       counts.filled++;
