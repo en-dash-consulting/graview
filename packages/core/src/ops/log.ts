@@ -141,6 +141,16 @@ export interface Epoch {
    * it existed), readers are served what the log folds.
    */
   readonly published?: readonly Epoch[];
+  /**
+   * EVERY PART ABOVE WRITTEN WHERE THERE WAS SOMETHING TO KEEP, on a
+   * checkpoint (`horizon`, Graview HQ feature:f-port-opens-from-checkpoint):
+   * written by `store.checkpoint`, so a part absent from it kept nothing.
+   * Absent on a checkpoint written before it existed, or handed over in
+   * part, where a part absent may be one it never kept: a port is filled
+   * from one only where its host says so (`fillFromCheckpoint`'s
+   * `incomplete`).
+   */
+  readonly whole?: true;
 }
 
 /** A change from another app a checkpoint kept (`Epoch.far`): its first op, who made it and for whom, and whether it was a suggestion. */

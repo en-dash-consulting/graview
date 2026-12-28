@@ -12,6 +12,7 @@ import { compareKeys, decodeKey, decodeNumber, encodeKey, encodeNumber, prefixRa
 import { indexedPart, scopedOf } from "./field-index.js";
 import { layout, type IndexName, INDEX_FORMATS, type LinkDirection } from "./layouts.js";
 import { keepForSuggestions } from "./suggestions-kept.js";
+import { keepForKeptDeclines } from "./declines-kept.js";
 import { formatKey, HEAD_KEY, keptHead, type StoragePort, type Write } from "./port.js";
 
 /**
@@ -70,6 +71,8 @@ export const EVERY_SEAT: KeyRange = prefixRange(["meta", "seat"]);
 /** The next record rank and the next link rank, as `encodeNumber`. */
 const RANK_KEY = encodeKey(["meta", "rank"]);
 const LINK_KEY = encodeKey(["meta", "link"]);
+/** Whom a seat was bound to before the checkpoint a port was filled from, where no record it held binds it (`Epoch.bound`), until a record binds it again. */
+export const boundBeforeKey = (seat: string): Key => encodeKey(["meta", "bound-before", seat]);
 /** Who wrote the fields of a record taken out, kept until it is added again (`KeptRecord.wrote`). */
 const wroteGoneKey = (id: string): Key => encodeKey(["meta", "wrote", id]);
 
@@ -452,6 +455,7 @@ export function writeOp(pending: Pending, op: Operation): void {
   for (const kind of touchedKinds) pending.put(layout.N.changed(kind), encodeNumber(seq));
   if (op.enabledModules !== undefined) pending.put(MODULES_KEY, json(op.enabledModules));
   keepForSuggestions(pending, op);
+  keepForKeptDeclines(pending, op);
   const logged = json(op);
   if (pending.keepsTotals) moveTotals(pending, 0, 0, logged.length);
   pending.put(layout.log.entry(seq), logged);
@@ -644,6 +648,65 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       return;
     }
   }
+}
+
+/*
+ * A RECORD AND A LINK OF A CHECKPOINT, written into a group as a port that
+ * replayed the log up to it keeps them (Graview HQ
+ * feature:f-port-opens-from-checkpoint, `fillFromCheckpoint`): every index
+ * entry and count the add would have written, the next rank, who made it and
+ * whom it binds, but no op, no head and no stamp, which the checkpoint's
+ * graph already carries.
+ */
+
+/** The op a checkpoint's writer stands for in `KeptRecord.wrote`: no op's id, so an undo finds none behind it. */
+export const CHECKPOINT_WRITE = "";
+
+/** A record of a checkpoint's graph, as the add that made it would have kept it: `seq` the last seq it may have been touched at, `maker` who made it, `wrote` who wrote each field naming a record. */
+export function writeCheckpointRecord(pending: Pending, folded: AnyGraphNode, said: { readonly seq: number; readonly maker?: string; readonly wrote?: Readonly<Record<string, string>> }): void {
+  // Its id and kind first, as an act writes a record and a fold may not leave it: the same fields, in the order a port that replayed the log keeps them.
+  const node = Object.assign({ id: folded.id, kind: folded.kind }, folded) as AnyGraphNode;
+  if (pending.record(node.id)) throw new RangeError(`The checkpoint holds the record ${JSON.stringify(node.id)} twice.`);
+  pending.fresh.add(node.id);
+  if (pending.keepsTotals) moveTotals(pending, 1, recordBytes(node), 0);
+  const rankAt = pending.number(RANK_KEY);
+  pending.put(RANK_KEY, encodeNumber(rankAt + 1));
+  const fields = Object.entries(said.wrote ?? {}).filter(([field]) => !isTouchedField(field));
+  const wrote: Wrote | undefined = fields.length > 0 ? Object.fromEntries(fields.map(([field, by]) => [field, { e: [[CHECKPOINT_WRITE, by] as const], c: 1 as const }])) : undefined;
+  const record: KeptRecord = { node, rank: rankOf(rankAt), seq: said.seq, ...(wrote ? { wrote } : {}) };
+  pending.put(layout.records.entry(node.id), encodeRecord(record));
+  if (said.maker !== undefined && pending.get(makerKey(node.id)) === undefined) pending.put(makerKey(node.id), bytesOf(said.maker));
+  listed(pending, record, makerKept(pending, node.id), true);
+  bind(pending, undefined, node);
+  if (pending.get(goneKey(node.id)) !== undefined) pending.delete(goneKey(node.id));
+  const unkept = pending.shape?.unkeptBy(node.id);
+  if (unkept && pending.get(unkeptKey(node.id)) === undefined) pending.put(unkeptKey(node.id), json(unkept));
+  namingWrites(pending, undefined, node);
+  fieldWrites(pending, undefined, record);
+  pending.put(layout.N.changed(node.kind), encodeNumber(said.seq));
+}
+
+/** A link of a checkpoint's graph, as the add that made it would have kept it at both its ends, in the next link rank; nothing where the same link is kept already. */
+export function writeCheckpointLink(pending: Pending, edge: GraphEdge): void {
+  if (!pending.record(edge.from) || !pending.record(edge.to)) throw new RangeError(`The checkpoint holds a “${edge.kind}” link from ${JSON.stringify(edge.from)} to ${JSON.stringify(edge.to)}, and not both of the records it joins.`);
+  for (const [, value] of pending.scan(layout.E.of(edge.from, edge.kind, "out"), pending.fresh.has(edge.from))) if (parsed<GraphEdge>(value).to === edge.to) return;
+  const linkAt = pending.number(LINK_KEY);
+  pending.put(LINK_KEY, encodeNumber(linkAt + 1));
+  const linkRank = rankOf(linkAt);
+  const value = json(edge);
+  if (pending.keepsTotals) moveTotals(pending, 0, value.length, 0);
+  rescoped(pending, edge, () => pending.put(layout.E.entry(edge.from, edge.kind, "out", linkRank, edge.to), value));
+  pending.put(layout.E.entry(edge.to, edge.kind, "in", linkRank, edge.from), value);
+  if (edge.id !== undefined) pending.put(layout.E.linkId(edge.id), json([linkRank, edge]));
+  pending.add(layout.E.count(edge.from, edge.kind, "out"), 1);
+  pending.add(layout.E.count(edge.to, edge.kind, "in"), 1);
+  farLink(pending, edge, true);
+}
+
+/** A record made and taken out behind a checkpoint, as the removal kept it: the kind it was, and who made it where that is known. */
+export function writeCheckpointGone(pending: Pending, id: string, kind: string, maker?: string): void {
+  if (pending.get(goneKey(id)) === undefined) pending.put(goneKey(id), bytesOf(kind));
+  if (maker !== undefined && pending.get(makerKey(id)) === undefined) pending.put(makerKey(id), bytesOf(maker));
 }
 
 /** Takes one link out at both its ends, found from one end's entry. */
@@ -860,7 +923,11 @@ function bind(pending: Pending, before: AnyGraphNode | undefined, after: AnyGrap
   const is = after ? personSeatOf(after) : undefined;
   if (was === is) return;
   if (was !== undefined) pending.delete(seatKey(was, before!.id));
-  if (is !== undefined) pending.put(seatKey(is, after!.id), new Uint8Array(0));
+  if (is !== undefined) {
+    pending.put(seatKey(is, after!.id), new Uint8Array(0));
+    // Bound again: whom it was bound to before a checkpoint is no longer who it is.
+    if (pending.get(boundBeforeKey(is)) !== undefined) pending.delete(boundBeforeKey(is));
+  }
 }
 
 /*

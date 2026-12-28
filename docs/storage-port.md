@@ -197,6 +197,60 @@ earlier version until its first trim, which pins what S names, in steps, and
 writes format 2: an earlier version refuses it from then on. A port that
 keeps no suggestions by key is refused a trim; it is built again first.
 
+`store.fillFromCheckpoint({ checkpoint, incomplete?, step?, steps?, budgetMs? })`
+fills a fresh port from a memory store's checkpoint (`store.checkpoint()`)
+where the ops behind it are in the host's archive, or were written under an
+older declaration and cannot be replayed; then the host commits the ops
+after it (`commitOps`), a page at a time. The port then holds what a port
+that replayed the whole log and was trimmed at the checkpoint's seq holds:
+each record and link with every index entry and count, the records set
+aside apart, who made each record, whom each seat is bound to (and, kept
+apart, whom a seat was bound to before it where that binding has ended, so
+who made or touched a record is said as that person), what each
+record taken out was, the names a record's required fields hold, the
+modules on, the head at the checkpoint's seq and the log beginning there
+(`horizon`), and the same ops from there on. What only the archived ops
+say is not the same bytes: a record's rank and a link's rank are their
+places in the checkpoint's order, not the numbers the log drew (the same
+order, so every list and cursor reads alike); a record keeps who wrote each
+field naming a record, as the checkpoint keeps it, not the ops that wrote
+it; the seq a record or a kind last changed at is the one before the
+checkpoint's; and the ops a trim keeps in place behind its horizon for S,
+S's keys for them and who wrote the fields of a record taken out are not
+there. What people declined behind it
+(`Epoch.declines`) is kept by what each decline means, under `meta`, and
+handed to every act as its checkpoint's, so the app's own actor and agents
+are held to it as a memory store opened on the checkpoint holds them; a
+stop lifted after the checkpoint moves its decline aside, as the lift in a
+memory store's log does. It
+fills in steps of about `step` rows (1,000), each one `batch` held to head
+0 (a record or a link never split), at most `steps` (20) a call and none
+begun after `budgetMs` (1 s); where it stands is kept in the port's meta,
+so a call stopped by its budget or by a failure goes on from there with
+the same checkpoint. Until it says `done`, the port serves nothing and
+commits nothing; a store opened on the port before it was filled, the
+one that filled it included, says to open the port afresh, which serves it. Refused before anything is
+written: a port that holds anything, and a checkpoint of kinds or links the
+declaration does not have. A checkpoint `store.checkpoint` writes says it
+keeps every part (`whole`); one that does not (written before it said so,
+or handed over in part) is refused, naming the parts it lacks (`creators`,
+`removed`, `writers`, `bound`, `declines`, `far`, `published`), unless the
+host passes `incomplete: true`. Then the port knows only what the
+checkpoint keeps, as a memory store opened on it does: without `removed`, a
+string naming a record of a kind the app declares and no record the port
+holds is judged as a record of that kind taken out, so a seat that may not
+see the kind is not told of it; without `writers`, such a field is served
+cleared to whoever wrote it; without `declines`, what people declined
+before it does not hold the actor. The call that finishes says what is not
+carried (`said`), the port keeps it in its meta, and `store.checkpointGaps`
+says it on every open after.
+
+What Cloud keeps for it: the checkpoint whole, as `store.checkpoint` wrote
+it (its graph, `creators`, `removed`, `writers`, `bound`, `declines`,
+`far`, `published`, `enabledModules`, `whole`), and every op from its seq
+on. The ops behind it are the archive's, served to a seat's history through
+`HistoryHost.archived`; the fill reads none of them.
+
 What it keeps in the port, as core's key layouts: each record (with its
 rank, the seq that last changed it, and who wrote its fields), who made it, the log, the head and
 the formats, and the indexes K, C, E and F with their counts, and N's count

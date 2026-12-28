@@ -36,12 +36,15 @@ import { bytesWords, DEFAULT_LIMITS, jsonBytes, LimitError, limitsOf, type AppLi
 import { passedStoreOptions, refusedStoreOption, talkedApp, type PortStoreOptionsPassed } from "./port-store-options.js";
 import { relationWithin, uniqueKeyOf, type UniqueAsk } from "../unique.js";
 import { compareKeys, decodeKey, decodeNumber, encodeKey, prefixRange, stringPrefixRange, type Bytes, type Key, type KeyPart, type KeyRange } from "./key.js";
-import { decodeRecord, decodeTotals, writerBefore, writerNow, totalsIn, hexOf, MODULES_KEY, SHAPE_KEY, EVERY_SEAT, EVERY_UNKEPT, formatWrites, goneKey, idShaped, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming } from "./kept.js";
+import { boundBeforeKey, decodeRecord, decodeTotals, writerBefore, writerNow, totalsIn, hexOf, MODULES_KEY, SHAPE_KEY, EVERY_SEAT, EVERY_UNKEPT, formatWrites, goneKey, idShaped, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming } from "./kept.js";
 import { indexedFields, indexedPart, leadingTest, onlyWhere, scopedField, scopedOf } from "./field-index.js";
 import { reachOf, type RankedReach, type ReachContext } from "./sight-reach.js";
 import { INDEX_FORMATS as layoutFormats, layout, type IndexedValue, type LinkDirection } from "./layouts.js";
 import { formatsOf, keptHead, type ScanRange, type StoragePort, type Write } from "./port.js";
 import { checkedAsk, logStartOf, modulesStep, pinningStep, pinsKept, trimStep, type LogHeldBy, type LogStart, type LogTrimAsk, type LogTrimmed } from "./log-horizon.js";
+import { keptDeclinesOf } from "./declines-kept.js";
+import { beginFill, fillingOf, fillStep, gapsOf as checkpointGapsOf, gapWords, keptCheckpointOf, type CheckpointFillAsk, type CheckpointFilled, type KeptCheckpoint } from "./from-checkpoint.js";
+import type { KeptDecline } from "../ops/tidying.js";
 import { cursorAfter, cursorKey, type Count, type Cursor, type EdgeRef, type Page, type PagedAsk, type SeamAsk, type StorageSeams } from "./windows.js";
 
 /*
@@ -492,6 +495,9 @@ function inTurns(asked: readonly PortActAsked[]): number[] {
   return order;
 }
 
+/** What a store opened on a port before it was filled from a checkpoint says. */
+const FILLED_SINCE = "This port was filled from a checkpoint after this store opened on it; open the port afresh (`openPortStore`) to serve it. Nothing was read or changed.";
+
 /**
  * THE STORE OVER A PORT. `openPortStore` reads the head and the formats;
  * every other read is a page, a record or a count.
@@ -540,8 +546,17 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   private modulesSaid?: { readonly said: readonly string[] | undefined; readonly off: ReadonlySet<string> };
   /** The log an undo last read back, newest first, and the head it was read at (`undoHistory`). */
   private undoRead?: { readonly head: number; readonly from: number; readonly back: Operation[] };
+  /** Whether the port was being filled from a checkpoint when this store opened (`fillFromCheckpoint`): nothing but the fill is served until it is done. */
+  private filling: boolean;
+  /** Whether the port was filled from a checkpoint after this store opened on it, by it or another: it serves nothing, and the port is opened afresh. */
+  private stale = false;
+  /** What the port keeps of the checkpoint it was filled from, where it was. */
+  private checkpointKept: KeptCheckpoint | undefined;
 
   constructor(private readonly options: PortStoreOptions<S>) {
+    // Read before the port's reads are counted: what the port says of a fill, once.
+    this.filling = fillingOf(options.port) !== undefined;
+    this.checkpointKept = keptCheckpointOf(options.port);
     this.port = counting(options.port, this.rows);
     this.kept = keptHead(this.port);
     this.budget = Math.max(0, Math.floor(options.budget ?? COUNT_BUDGET));
@@ -558,6 +573,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
 
   /** Refuses a seat served what was published (`StoreOptions.publishing`): the port keeps the head alone, and a reader is never served it. */
   private servable(seat: Principal): void {
+    this.filled();
     if (readsPublished(this.options.publishing, seat)) throw new Error("This app's readers are served what was published, which an app served through its storage port does not keep yet; nothing was read or changed.");
   }
 
@@ -627,6 +643,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
 
   /** Records by id, read in one `get` for those the working set does not hold: answered from what was read, so a record let go of to make room is still answered. */
   load(ids: readonly string[]): (KeptRecord | undefined)[] {
+    this.filled();
     const read = new Map<string, KeptRecord | null>();
     for (const id of ids) {
       const held = this.cache.get(id);
@@ -681,6 +698,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   // -------------------------------------------------------------- seams
 
   private seam(reason: string): void {
+    this.filled();
     this.census.set(reason, (this.census.get(reason) ?? 0) + 1);
   }
 
@@ -1019,15 +1037,39 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       const value = this.port.get([goneKey(id)])[0];
       this.gone.set(id, (gone = value === undefined ? null : text(value)));
     }
+    // A port filled from a checkpoint that kept no record of what was taken out before it judges a string it cannot place as core's store opened on one judges it (FR-199): a record of the kind it begins with, taken out.
+    if (gone === null) gone = this.unplaced(id) ?? null;
     if (gone === null) return true;
     if (off.has(gone)) return false;
     return sees(this.policy, seated, { id, kind: gone } as AnyGraphNode, { out: () => [], in: () => [] } as never, this.seesOptions());
   }
 
+  /** The kind an id the port cannot place may be of, where the checkpoint it was filled from kept no record of what was taken out before it: the declared kind it begins with (`kind:…`). */
+  private unplaced(id: string): string | undefined {
+    if (!this.checkpointKept?.gaps?.includes("removed")) return undefined;
+    const colon = id.indexOf(":");
+    if (colon <= 0) return undefined;
+    const kind = id.slice(0, colon);
+    return this.options.app.schema.tryDefinition(kind) ? kind : undefined;
+  }
+
+  /** Whom a seat was bound to before the checkpoint the port was filled from, kept apart from the bindings its records hold; read once a seat. */
+  private boundBefore(seat: string): string | undefined {
+    if (!this.boundBeforeRead.has(seat)) {
+      const value = this.port.get([boundBeforeKey(seat)])[0];
+      this.boundBeforeRead.set(seat, value === undefined ? undefined : parsed<string>(value));
+    }
+    return this.boundBeforeRead.get(seat);
+  }
+  private readonly boundBeforeRead = new Map<string, string | undefined>();
+
   /** The person a seat was bound to, as a reader told who touched a record is told it (`touchesRebound`): the person, `Someone` for an account whose profile is bound, or undefined. */
   private reboundSeat(seat: string, keepsSeat: (seat: string) => boolean): string | undefined {
-    if (keepsSeat(seat) || !this.judging.hasPersonSeats()) return undefined;
-    const person = this.judging.personBoundTo(seat);
+    if (keepsSeat(seat)) return undefined;
+    // Whom it was bound to before the checkpoint the port was filled from, where no record binds it now: as the memory store opened on it says it (`everBound`).
+    const before = this.checkpointKept ? this.boundBefore(seat) : undefined;
+    if (!this.judging.hasPersonSeats() && before === undefined) return undefined;
+    const person = this.judging.personBoundTo(seat) ?? before;
     if (person !== undefined) return person;
     const [account, profile] = seat.split("~");
     const nobody = profile !== undefined ? this.judging.personBoundTo(account!) !== undefined : [...this.port.scan({ ...stringPrefixRange(["meta", "seat"], `${seat}~`), limit: 1 })].length > 0;
@@ -1783,6 +1825,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   }
 
   private committed(asked: readonly GestureAsked[]): PortActResult[] {
+    this.filled();
     const results: PortActResult[] = new Array(asked.length);
     for (let start = 0; start < asked.length; start += this.mostInAGroup) {
       const group = asked.slice(start, start + this.mostInAGroup);
@@ -2022,6 +2065,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * judges an op is the store that made it.
    */
   commitOps(ops: readonly Operation[]): void {
+    this.filled();
     if (ops.length === 0) return;
     const pending = new Pending(this.port, this.shape);
     const head = this.head;
@@ -2036,6 +2080,101 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     this.port.batch(pending.writes(), { head });
     this.kept = keptHead(this.port);
     this.afterCommit(pending);
+  }
+
+  /** Refuses anything but the fill while the port is being filled from a checkpoint. */
+  private filled(): void {
+    // A store opened before a fill began holds head 0 until it commits: it asks the port again, outside what its reads count.
+    if (this.stale) throw new Error(FILLED_SINCE);
+    if (!this.filling && this.kept === 0) {
+      if (fillingOf(this.options.port) !== undefined) this.filling = true;
+      // Or opened before a store filled it: what it read of the empty port is not the port now.
+      else if (this.checkpointKept === undefined && keptCheckpointOf(this.options.port) !== undefined) {
+        this.stale = true;
+        throw new Error(FILLED_SINCE);
+      }
+    }
+    if (this.filling) throw new Error("This port is being filled from a checkpoint (`fillFromCheckpoint`) and serves nothing until it is filled; nothing was read or changed. Call the fill again until it says it is done, then open the port afresh.");
+  }
+
+  /** The declines the checkpoint the port was filled from kept, by what each means; none on a port that was not. */
+  private keptDeclines(): Readonly<Record<string, KeptDecline>> | undefined {
+    // Read each act: a stop lifted since moves its decline aside (`keepForKeptDeclines`).
+    return this.checkpointKept ? keptDeclinesOf(this.port) : undefined;
+  }
+
+  /**
+   * WHAT THE CHECKPOINT THE PORT WAS FILLED FROM DID NOT KEEP
+   * (`fillFromCheckpoint` with `incomplete`), in words; none where it kept
+   * everything, or the port was not filled from one.
+   */
+  get checkpointGaps(): string | undefined {
+    const kept = this.checkpointKept;
+    return kept?.gaps?.length ? gapWords(kept.seq, kept.gaps) : undefined;
+  }
+
+  /**
+   * A FRESH PORT FILLED FROM A CHECKPOINT (Graview HQ
+   * feature:f-port-opens-from-checkpoint): an app whose memory store was
+   * compacted (`store.checkpoint()`, `store.compact`) moves onto the port
+   * without the ops behind its checkpoint, which the host's archive holds
+   * and which may have been written under an older declaration. Written as a
+   * port that replayed the log to the checkpoint's seq and was trimmed there
+   * (`trimLog`) keeps it: each record and link of its graph with every index
+   * entry and count (K, C, E, F, N, the records set aside apart, the names a
+   * record's required fields hold), who made each record, whom each seat is
+   * bound to, what each record taken out was, who wrote each field naming a
+   * record, the modules on, the head at its seq and the log beginning there
+   * (`horizon`, `logPage`, an undo behind it refused, a catch-up from before
+   * it served whole); and what people declined behind it, which the app's
+   * own actor and agents are held to as a memory store opened on it holds
+   * them. Then the tail, the ops after it, is committed as any ops are
+   * (`commitOps`), a page at a time.
+   *
+   * In steps, each one batch of about `step` rows (1,000) held to head 0, at
+   * most `steps` (20) a call and none begun after `budgetMs` (1 s); where it
+   * stands is kept in the port's meta, so a call stopped by its budget or a
+   * failure goes on from there with the same checkpoint. Until it is done
+   * the port serves nothing. Refused, in words and before anything is
+   * written: a port that holds anything, a checkpoint of kinds or links this
+   * declaration does not have, and one that does not keep every part a
+   * checkpoint keeps (one written before `whole`), unless the host passes
+   * `incomplete: true`, when the port knows what a store opened on it would
+   * and says once what is not carried (`said`, and `checkpointGaps` after).
+   */
+  fillFromCheckpoint(ask: CheckpointFillAsk): CheckpointFilled {
+    const { checkpoint } = ask;
+    const whole = (name: string, value: number | undefined, fallback: number): number => {
+      if (value === undefined) return fallback;
+      if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) throw new RangeError(`A fill's ${name} is a whole number, 0 or more.`);
+      return value;
+    };
+    const step = Math.min(Math.max(whole("step", ask.step, 1_000), 1), 10_000);
+    const steps = whole("steps", ask.steps, 20);
+    const budgetMs = whole("budgetMs", ask.budgetMs, 1_000);
+    if (this.head > 0 && !this.filling) throw new RangeError("This port holds an app already: a port is filled from a checkpoint only while it is empty.");
+    const began = Date.now();
+    let written = 0;
+    let filling = fillingOf(this.port);
+    const gaps = checkpointGapsOf(checkpoint);
+    if (!filling) {
+      filling = beginFill(this.port, this.options.app.schema, this.shape, checkpoint, ask.incomplete === true);
+      written++;
+      this.filling = true;
+    } else beginFill(this.port, this.options.app.schema, this.shape, checkpoint, ask.incomplete === true);
+    for (let taken = 0; taken < steps && !(taken > 0 && Date.now() - began >= budgetMs); taken++) {
+      const made = fillStep(this.port, this.options.app.schema, this.shape, checkpoint, filling, step);
+      written += made.written;
+      if (made.filling) {
+        filling = made.filling;
+        continue;
+      }
+      // Filled: served by a store opened on it now, not by this one, which may have read the port while it was empty.
+      this.filling = false;
+      this.stale = true;
+      return { done: true, horizon: checkpoint.seq, written, gaps, ...(gaps.length > 0 ? { said: gapWords(checkpoint.seq, gaps) } : {}) };
+    }
+    return { done: false, horizon: checkpoint.seq, written, gaps };
   }
 
   /**
@@ -2068,6 +2207,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    */
   trimLog(ask: LogTrimAsk): LogTrimmed {
     const { below, archived, pins, step, steps, budgetMs } = checkedAsk(ask);
+    this.filled();
     // A port that keeps no suggestions by key cannot say which ops its declines need: it is refused, as an act that reads them is, before anything goes.
     if (this.head > 0 && this.port.get([layout.format("S")])[0] === undefined) throw new RangeError("This port was written by an earlier version of Graview, which kept no suggestions by key, so its log is not trimmed. Build the port again from the app's log.");
     const began = Date.now();
@@ -2564,6 +2704,9 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       }
     const writers = Object.keys(said).length > 0 ? { writers: said } : {};
     const modules = this.options.modules ? (this.turnedOff(), this.modulesSaid!.said) : undefined;
+    // What people declined behind the checkpoint the port was filled from, as the memory store opened on it holds them (`Epoch.declines`): their ops went to the archive, so S does not name them.
+    const declined = this.keptDeclines();
+    const declines = declined ? { declines: declined } : {};
     return new Store<S>({
       schema: app.schema,
       ...(app.mutations ? { mutations: app.mutations } : {}),
@@ -2576,7 +2719,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       ...(batchIds ? { batchIds } : {}),
       snapshot: graph,
       // An undo's store holds the log from core's undo horizon, which it says as a compacted store says it; either way, the modules on as the log last said, which the act's working set holds no op of.
-      epochs: [(history ? { seq: history.from, base: graph, ...(history.from > 0 ? { horizon: true, ...(history.at ? { at: history.at } : {}) } : {}), creators: set.creators, bound, ...writers, ...(modules ? { enabledModules: modules } : {}) } : { seq: head, horizon: true, graph, creators: set.creators, bound, ...writers, ...(modules ? { enabledModules: modules } : {}) }) as never],
+      epochs: [(history ? { seq: history.from, base: graph, ...(history.from > 0 ? { horizon: true, ...(history.at ? { at: history.at } : {}) } : {}), creators: set.creators, bound, ...writers, ...declines, ...(modules ? { enabledModules: modules } : {}) } : { seq: head, horizon: true, graph, creators: set.creators, bound, ...writers, ...declines, ...(modules ? { enabledModules: modules } : {}) }) as never],
       log: history?.ops ?? [],
       horizon: history?.from ?? head,
     });

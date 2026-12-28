@@ -21,5 +21,6 @@ export { ChangedSince, openPortStore, PortStore, ReadsPastItsWorkingSet } from "
 export type { CountedRows, Lead, PortAct, PortActAsked, PortActResult, PortStoreOptions, PortWindow, SeatPage, SeatPageAsk, WindowUpdate } from "./port-store.js";
 export { KEPT_INDEXES } from "./kept.js";
 export type { LogHeldBy, LogTrimAsk, LogTrimmed } from "./log-horizon.js";
+export type { CheckpointFillAsk, CheckpointFilled, CheckpointPart } from "./from-checkpoint.js";
 export { rebuildFieldIndex } from "./rebuild-field-index.js";
 export type { FieldIndexRebuilt } from "./rebuild-field-index.js";
