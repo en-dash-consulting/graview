@@ -76,7 +76,10 @@ values. Its `batch` runs inside `ctx.storage.transactionSync(() => …)`:
 `checkedWrites(writes)` first, then `holdExpect(port, expect)`, then the
 writes; a throw inside rolls the whole batch back. Run `checkStoragePort`
 inside the object (for example within `runInDurableObject` in a Workers
-test) and fail the test on any claim it reports broken.
+test) and fail the test on any claim it reports broken. A trim of the log
+(`store.trimLog`) asks nothing more of it: each step is one `batch` of
+`deleteRange` writes, each one `DELETE … WHERE k >= ? AND k < ?` through
+`exec`, and a few puts, in that one transaction.
 
 ## Proving a port
 
@@ -167,7 +170,7 @@ each pin (a seq somebody is served at or catches up from) and core's undo
 horizon above, moved back to the start of a gesture it would split; the
 answer says which held it (`heldBy`). It deletes in steps of at most `step`
 ops (1,000), each one batch of range deletes held to the head, and starts no
-step after `budgetMs` (5 s): where the log begins is kept in the port's meta
+step after `budgetMs` (1 s): where the log begins is kept in the port's meta
 with each step, so a call stopped by its budget, a commit or a failure goes
 on from there, from a host's alarm say. The log then begins there as a
 compacted memory store's does (`store.horizon`, and `horizon` on every

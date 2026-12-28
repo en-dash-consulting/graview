@@ -2049,7 +2049,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * In steps of at most `step` ops (1,000 unless asked), each its own batch
    * held to the head, so no one transaction holds the whole cut, and where
    * the log begins is kept with each in the port's meta: a call stopped at
-   * its `steps` or its `budgetMs` (5 s unless asked), by another writer's
+   * its `steps` or its `budgetMs` (1 s unless asked), by another writer's
    * commit (`StorageHeadMovedError`) or by a failure goes on from there
    * when asked again. A port written before S's format 2 is pinned first,
    * in steps too.

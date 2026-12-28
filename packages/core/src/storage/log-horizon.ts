@@ -41,10 +41,11 @@ export interface LogTrimAsk {
   /**
    * The most ops one step reads and deletes, each step its own batch: on a
    * SQLite port, one `DELETE … WHERE k >= ? AND k < ?` for each run of ops
-   * no index pins. Default 1,000.
+   * no index pins, all in the one transaction the port's `batch` is, with
+   * the puts that say where the log begins. Default 1,000.
    */
   readonly step?: number;
-  /** The wall time, in milliseconds, after which this call starts no further step: a host's alarm calls again and the trim goes on from the seq kept in the port's meta. Default 5,000. */
+  /** The wall time, in milliseconds, after which this call starts no further step: a host's alarm calls again and the trim goes on from the seq kept in the port's meta. Default 1,000: a step is synchronous, and a host serving the app from one thread serves nothing else while it runs. */
   readonly budgetMs?: number;
   /** The most steps this call takes: the next call goes on from where it stopped. Default: until the log begins at the horizon. */
   readonly steps?: number;
@@ -79,7 +80,7 @@ const PINNING_KEY: Key = encodeKey(["meta", "pinning"]);
 export const LOG_TRIM_STEP = 1_000;
 
 /** The wall time one call takes steps for, unless asked. */
-export const LOG_TRIM_BUDGET_MS = 5_000;
+export const LOG_TRIM_BUDGET_MS = 1_000;
 
 /** Where the port's log begins: seq 0 where it was never trimmed. */
 export function logStartOf(port: Pick<StoragePort, "get">): LogStart {
