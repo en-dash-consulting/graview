@@ -1,7 +1,7 @@
 import type { AnySchema } from "../schema/schema.js";
 import { decodeRecord, dropFarEnds, FAR_ENDS_STOPPED_KEY, keepFarEnds, linksOf, makerKept, Pending } from "./kept.js";
-import { encodeNumber } from "./key.js";
-import { INDEX_FORMATS, layout } from "./layouts.js";
+import { encodeNumber, prefixRange } from "./key.js";
+import { INDEX_FORMATS } from "./layouts.js";
 import { formatKey, keptHead } from "./port.js";
 import { openPortStore, type PortStoreOptions } from "./port-store.js";
 
@@ -65,7 +65,8 @@ export function rebuildFarEnds<S extends AnySchema>(options: PortStoreOptions<S>
   const shape = store.shape;
   const pending = new Pending(port, shape);
   const stopped = port.get([FAR_ENDS_STOPPED_KEY])[0];
-  const all = layout.records.all();
+  // Every record, read a page at a time by its own range, never whole.
+  const all = prefixRange(["records"]);
   const from = stopped === undefined ? all.from : Uint8Array.from([...stopped, 0]);
   const page = [...port.scan({ from, to: all.to, limit: Math.max(1, Math.floor(limit)) })];
   let built = 0;
