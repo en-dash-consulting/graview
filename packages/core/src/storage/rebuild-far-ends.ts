@@ -1,6 +1,6 @@
 import type { AnySchema } from "../schema/schema.js";
-import { decodeRecord, dropFarEnds, keepFarEnds, linksOf, makerKept, Pending } from "./kept.js";
-import { encodeKey, encodeNumber, type Key } from "./key.js";
+import { decodeRecord, dropFarEnds, FAR_ENDS_STOPPED_KEY, keepFarEnds, linksOf, makerKept, Pending } from "./kept.js";
+import { encodeNumber } from "./key.js";
 import { INDEX_FORMATS, layout } from "./layouts.js";
 import { formatKey, keptHead } from "./port.js";
 import { openPortStore, type PortStoreOptions } from "./port-store.js";
@@ -15,20 +15,21 @@ import { openPortStore, type PortStoreOptions } from "./port-store.js";
  * people kind's record's far ends again from its links and writes E's
  * format 5.
  *
- * Each step reads up to `limit` records in id order, from where the last
+ * Each step reads up to `limit` records in id order (one at least, with
+ * every link it has: a record of many links is one step's whole work), from where the last
  * step stopped, and builds again the far ends of those that are a people
  * kind's, in one batch held to the head it read, with where it stopped. A
  * record is read by its id, which no change moves, so one written between
  * two steps is either built in a later step or kept by the writes that
  * changed it. Other writers may commit between steps; a step whose head
  * moved while it read throws `StorageHeadMovedError`, writing nothing, and
- * is asked again. A step moves no head, so a writer's batch is not held to
- * it: a host runs each step where its commits run, one writer at a time
- * (in one process over its port, or under the lock its writers take).
+ * is asked again. A step moves no head, so a writer's batch held to the
+ * head it read may commit after a step it read before: while E is in format
+ * 4, every group that reads a far end writes E's format and where the steps
+ * stopped back as it read them (`Pending.readingFarEnds`), so such a step
+ * is undone in where the steps stopped, the last one's format 5 included,
+ * and its records are built again from what the writer left.
  */
-
-/** Where the steps stopped: the last record a step built, as its key. */
-const PROGRESS_KEY: Key = encodeKey(["meta", "far-ends-rebuild"]);
 
 /** How many records a step reads unless asked otherwise. */
 const PAGE = 1000;
@@ -43,7 +44,11 @@ export interface FarEndsRebuilt {
 
 /**
  * ONE STEP OF BUILDING E'S FAR ENDS AGAIN, for a port written with E in
- * format 4. Call it until `done`; then E is in format 5. A port that already
+ * format 4. Call it until `done`; then E is in format 5, unless a writer in
+ * another process that read before the last step committed after it and
+ * put format 4 back: a host that writes from several processes asks again
+ * after their next commits, and a call is `done` at once only where E is in
+ * format 5. A port that already
  * keeps format 5, or holds nothing yet, is `done` at once. Throws, writing
  * nothing, on a port with E in a format before 4 (build the port again from
  * the app's log), on one `openPortStore` refuses, and where another writer
@@ -59,7 +64,7 @@ export function rebuildFarEnds<S extends AnySchema>(options: PortStoreOptions<S>
   if (format === undefined || format < 4) throw new RangeError(`This port keeps E in format ${format ?? "none"}, which lacks more than its far ends: build the port again from the app's log.`);
   const shape = store.shape;
   const pending = new Pending(port, shape);
-  const stopped = port.get([PROGRESS_KEY])[0];
+  const stopped = port.get([FAR_ENDS_STOPPED_KEY])[0];
   const all = layout.records.all();
   const from = stopped === undefined ? all.from : Uint8Array.from([...stopped, 0]);
   const page = [...port.scan({ from, to: all.to, limit: Math.max(1, Math.floor(limit)) })];
@@ -74,9 +79,10 @@ export function rebuildFarEnds<S extends AnySchema>(options: PortStoreOptions<S>
     entries += keepFarEnds(pending, record, makerKept(pending, record.node.id), linksOf(pending, record.node.id));
   }
   const done = page.length < Math.max(1, Math.floor(limit));
-  const writes = pending.writes();
-  if (done) writes.push({ delete: PROGRESS_KEY }, { put: formatKey("E"), value: encodeNumber(INDEX_FORMATS.E) });
-  else writes.push({ put: PROGRESS_KEY, value: page.at(-1)![0] });
-  port.batch(writes, { head });
+  if (done) {
+    pending.delete(FAR_ENDS_STOPPED_KEY);
+    pending.put(formatKey("E"), encodeNumber(INDEX_FORMATS.E));
+  } else pending.put(FAR_ENDS_STOPPED_KEY, page.at(-1)![0]);
+  port.batch(pending.writes(), { head });
   return { done, records: page.length, built, entries };
 }

@@ -2,7 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { Store, type AnySchema, type GraviewApp, type Operation, type Principal } from "@graview/core";
 import { compileDocument } from "@graview/core/check";
-import { encodeNumber, formatKey, layout, memoryPort, openPortStore, prefixRange, rebuildFarEnds, sqlitePort, StorageHeadMovedError, type Cursor, type KeyRange, type PortStore, type StoragePort } from "@graview/core/storage";
+import { encodeKey, encodeNumber, formatKey, layout, memoryPort, openPortStore, prefixRange, rebuildFarEnds, sqlitePort, StorageHeadMovedError, type Cursor, type KeyRange, type PortStore, type StoragePort } from "@graview/core/storage";
 import { largeAppDocument, largeAppLog, randomFrom } from "../scripts/lib/large-app.mjs";
 import { compare, NOW, seats, TODAY } from "./large-apps/oracle.js";
 
@@ -281,6 +281,44 @@ describe("a port serves each seat alike whatever order its records and links arr
     });
   }
 
+  for (const which of ["memory", "sqlite"] as const)
+    for (const steps of ["one step", "every step"] as const)
+      it(`builds far ends again in steps beside a writer in another process, ${steps} of them between its read and its commit, ending as a port built in order (${which} port)`, () => {
+        const { canonical, shuffled } = arrivals(13);
+        // A link no record had: m_1's far ends and counts move with it.
+        const link = { author: ADMIN as never, primitives: [{ op: "add-edge", edge: { kind: "assignees", from: "t_0", to: "m_1" } } as never] };
+        const fresh = portOf(which);
+        committed(numbered([...canonical, link]), fresh, 0);
+        const port = portOf(which);
+        committed(shuffled, port, 3);
+        port.batch([...FAR.map((range) => ({ deleteRange: range })), { put: formatKey("E"), value: encodeNumber(4) }]);
+        const stoppedAt = encodeKey(["meta", "far-ends-rebuild"]);
+        const past = (key: Uint8Array | undefined) => key !== undefined && Buffer.compare(Buffer.from(key), Buffer.from(layout.records.entry("m_1"))) > 0;
+        // The writer reads at the head, then the steps commit in another process, then the writer's batch, held to the head it read, commits.
+        let stepped = 0;
+        const racing: StoragePort = {
+          get: (keys) => port.get(keys),
+          scan: (range) => port.scan(range),
+          formats: () => port.formats(),
+          batch: (writes, expect) => {
+            if (stepped === 0)
+              for (let done = false; !done && (steps === "every step" || !past(port.get([stoppedAt])[0])); stepped++) done = rebuildFarEnds({ port, app: APP, ...options() }, { limit: 17 }).done;
+            port.batch(writes, expect);
+          },
+        };
+        openPortStore<AnySchema>({ port: racing, app: APP, ...options() }).commitOps([{ ...numbered([...shuffled, link]).at(-1)! }]);
+        expect(stepped).toBeGreaterThan(1);
+        // What the steps built before the writer committed is built again after it.
+        expect(port.formats()["E"]).toBe(4);
+        const memory = memoryOf(numbered([...canonical, link]));
+        expect(seatsDiffer(memory, openPortStore<AnySchema>({ port, app: APP, ...options() }), { touches: false })).toEqual([]);
+        for (let n = 0; !rebuildFarEnds({ port, app: APP, ...options() }, { limit: 17 }).done; n++) if (n > 1_000) throw new Error("never done");
+        expect(port.formats()["E"]).toBe(5);
+        expect(indexed(port, FAR)).toEqual(indexed(fresh, FAR));
+        expect(indexed(port)).toEqual(indexed(fresh));
+        expect(seatsDiffer(memory, openPortStore<AnySchema>({ port, app: APP, ...options() }), { touches: false })).toEqual([]);
+      });
+
   it("builds again what a record keeps by its far ends after it was given another kind and back, its links gone between", () => {
     const app = compiledApp(SMALL);
     const node = (id: string, kind: string) => ({ primitives: [{ op: "add-node", node: { id, kind, name: id } } as never], writes: [id] });
@@ -300,6 +338,50 @@ describe("a port serves each seat alike whatever order its records and links arr
     expect(indexed(port, FAR)).toEqual(indexed(fresh, FAR));
     const seat = { kind: "human", id: "p1", roles: ["staff"] } as Principal;
     expect(openPortStore<AnySchema>({ port, app, ...options() }).countSeen(seat, "task").count).toBe(1);
+  });
+
+  it("keeps a record taken out of a port in E's format 4 and added again, as a person or as a task made a person, as a port built in order keeps it", () => {
+    const app = compiledApp(SMALL);
+    const node = (id: string, kind: string) => ({ primitives: [{ op: "add-node", node: { id, kind, name: id } } as never], writes: [id] });
+    const link = (kind: string, from: string, to: string) => ({ primitives: [{ op: "add-edge", edge: { kind, from, to } } as never] });
+    const remove = (id: string, kind: string) => ({ primitives: [{ op: "remove-node", node: { id, kind } } as never], writes: [id] });
+    const patch = (id: string, after: Record<string, unknown>) => ({ primitives: [{ op: "patch-node", id, before: {}, after } as never], writes: [id] });
+    const seat = { kind: "human", id: "p1", roles: ["staff"] } as Principal;
+    const again = [[node("p1", "person"), link("for", "t1", "p1")], [node("p1", "task"), link("for", "t1", "p1"), patch("p1", { kind: "person" })]];
+    for (const [n, back] of again.entries()) {
+      const log = numbered([node("p1", "person"), node("t1", "task"), link("for", "t1", "p1"), remove("p1", "person"), ...back]);
+      const fresh = memoryPort();
+      openPortStore<AnySchema>({ port: fresh, app, ...options() }).commitOps(log);
+      const port = memoryPort();
+      openPortStore<AnySchema>({ port, app, ...options() }).commitOps(log.slice(0, 3));
+      port.batch([...FAR.map((range) => ({ deleteRange: range })), { put: formatKey("E"), value: encodeNumber(4) }]);
+      openPortStore<AnySchema>({ port, app, ...options() }).commitOps(log.slice(3, 4));
+      while (!rebuildFarEnds({ port, app, ...options() }).done);
+      openPortStore<AnySchema>({ port, app, ...options() }).commitOps(log.slice(4));
+      expect(indexed(port, FAR), `back ${n}`).toEqual(indexed(fresh, FAR));
+      expect(openPortStore<AnySchema>({ port, app, ...options() }).countSeen(seat, "task").count, `back ${n}`).toBe(1);
+    }
+  });
+
+  it("builds far ends again in steps beside writers in another process that add records no link reaches", () => {
+    const app = compiledApp(SMALL);
+    const node = (id: string, kind: string) => ({ primitives: [{ op: "add-node", node: { id, kind, name: id } } as never], writes: [id] });
+    const link = (kind: string, from: string, to: string) => ({ primitives: [{ op: "add-edge", edge: { kind, from, to } } as never] });
+    const first = [node("p1", "person"), ...Array.from({ length: 20 }, (_, n) => node(`t${String(n).padStart(2, "0")}`, "task")), link("for", "t00", "p1")];
+    const port = memoryPort();
+    openPortStore<AnySchema>({ port, app, ...options() }).commitOps(numbered(first));
+    port.batch([...FAR.map((range) => ({ deleteRange: range })), { put: formatKey("E"), value: encodeNumber(4) }]);
+    let steps = 0;
+    let done = false;
+    const racing: StoragePort = { get: (keys) => port.get(keys), scan: (range) => port.scan(range), formats: () => port.formats(), batch: (writes, expect) => {
+      done = rebuildFarEnds({ port, app, ...options() }, { limit: 5 }).done;
+      steps++;
+      port.batch(writes, expect);
+    } };
+    for (let n = 0; n < 30 && !done; n++) openPortStore<AnySchema>({ port: racing, app, ...options() }).commitOps([numbered([...first, ...Array.from({ length: n + 1 }, (_, at) => node(`u${at}`, "task"))]).at(-1)!]);
+    expect(done).toBe(true);
+    expect(steps).toBeLessThan(30);
+    expect(port.formats()["E"]).toBe(5);
   });
 
   it("refuses to build far ends again on a port whose E lacks more than them, and a step whose head moved", () => {

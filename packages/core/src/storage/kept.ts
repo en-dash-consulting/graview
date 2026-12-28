@@ -34,6 +34,9 @@ import { formatKey, HEAD_KEY, keptHead, type StoragePort, type Write } from "./p
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
+/** Where `rebuildFarEnds`'s steps stopped: the key of the last record a step built, while E's far ends are built again. */
+export const FAR_ENDS_STOPPED_KEY: Key = encodeKey(["meta", "far-ends-rebuild"]);
+
 /** The indexes this slice maintains, and so the formats it writes. */
 export const KEPT_INDEXES: readonly IndexName[] = ["records", "log", "K", "C", "E", "F", "S", "N"];
 
@@ -408,9 +411,37 @@ export class Pending {
     return record;
   }
 
-  /** The writes, in key order: what one batch commits. */
+  /**
+   * WHERE E'S FAR ENDS ARE BEING BUILT AGAIN (`rebuildFarEnds`), what this
+   * group read of it before it read any far end: E's format and where the
+   * steps stopped. A step moves no head, so a group whose batch is held to
+   * the head it read may still commit after a step it read before. Its batch
+   * writes both back as it read them (`writes`), so a step it did not see is
+   * undone in where the steps stopped and built again from what the group
+   * left: what a group reads of the far ends of a record no step had built
+   * when it read is built again after it. Read once, before the first far
+   * end; nothing where E keeps them in its format already.
+   */
+  private farEndsRead?: { readonly format: Bytes | undefined; readonly stopped: Bytes | undefined } | null;
+
+  /** Called before a group reads or writes a far end (`layout.E.far` and its counts). */
+  readingFarEnds(): void {
+    if (this.farEndsRead !== undefined) return;
+    const [format, stopped] = this.port.get([formatKey("E"), FAR_ENDS_STOPPED_KEY]);
+    this.read++;
+    this.farEndsRead = format !== undefined && decodeNumber(format) < INDEX_FORMATS.E ? { format, stopped } : null;
+  }
+
+  /** The writes, in key order: what one batch commits; then, where the far ends are being built again, E's format and where the steps stopped as this group read them, unless it wrote them itself. */
   writes(): Write[] {
-    return [...this.held.values()].sort((a, b) => compareKeys(a.key, b.key)).map(({ key, value }) => (value === null ? { delete: key } : { put: key, value }));
+    const writes = [...this.held.values()].sort((a, b) => compareKeys(a.key, b.key)).map(({ key, value }): Write => (value === null ? { delete: key } : { put: key, value }));
+    const read = this.farEndsRead;
+    if (read && writes.length > 0) {
+      const formatAt = formatKey("E");
+      if (!this.held.has(hexOf(formatAt))) writes.push({ put: formatAt, value: read.format! });
+      if (!this.held.has(hexOf(FAR_ENDS_STOPPED_KEY))) writes.push(read.stopped === undefined ? { delete: FAR_ENDS_STOPPED_KEY } : { put: FAR_ENDS_STOPPED_KEY, value: read.stopped });
+    }
+    return writes;
   }
 
   get size(): number {
@@ -528,6 +559,9 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       // The links already kept at it, where none stood: a link may be written before the record at either end (an import's or a sync's order).
       const arriving = was ? undefined : linksOf(pending, node.id);
       if (arriving?.length === 0) pending.fresh.add(node.id);
+      // A people kind's record where none stood keeps no far end yet: whatever a record of its id left behind goes.
+      // No step builds the far ends of a record that is not there, so what it left is taken out unfenced.
+      if (!was && pending.shape?.people(node.kind)) dropFarEnds(pending, node.id, false);
       if (pending.keepsTotals) moveTotals(pending, was ? 0 : 1, recordBytes(node) - (was ? recordBytes(was.node) : 0), 0);
       const rankAt = pending.number(RANK_KEY);
       pending.put(RANK_KEY, encodeNumber(rankAt + 1));
@@ -673,6 +707,7 @@ const across = (direction: LinkDirection): LinkDirection => (direction === "out"
 function farLink(pending: Pending, edge: GraphEdge, adding: boolean): void {
   const shape = pending.shape;
   if (!shape) return;
+  pending.readingFarEnds();
   for (const [me, far, direction] of [
     [edge.from, edge.to, "out"],
     [edge.to, edge.from, "in"],
@@ -743,6 +778,7 @@ function refar(pending: Pending, before: KeptRecord | undefined, after: KeptReco
   const links = kept ?? linksOf(pending, id);
   // A record added where none stood and no link is kept at: nothing to write. One that was a people kind's record drops what it kept, links or none.
   if (before === undefined && links.length === 0) return;
+  pending.readingFarEnds();
   const self = links.some((link) => link.other === id);
   if (moved) {
     const byOther = new Map<string, { relation: string; direction: LinkDirection }[]>();
@@ -768,15 +804,19 @@ function refar(pending: Pending, before: KeptRecord | undefined, after: KeptReco
 }
 
 /** Every entry and count a people kind's record keeps by its far ends, taken out. */
-export function dropFarEnds(pending: Pending, id: string): void {
+export function dropFarEnds(pending: Pending, id: string, fenced = true): void {
+  if (fenced) pending.readingFarEnds();
   for (const [key] of pending.scan(layout.E.farOfRecord(id))) pending.delete(key);
   for (const [key] of pending.scan(layout.E.farCountsOfRecord(id))) pending.delete(key);
   for (const [key] of pending.scan(layout.E.farRelationCountsOfRecord(id))) pending.delete(key);
 }
 
-/** A people kind's record's entries by its far ends, written whole from its links, with their counts: where it keeps none yet. */
+/** A people kind's record's entries by its far ends, written whole from its links, with their counts, over whatever it kept. */
 export function keepFarEnds(pending: Pending, record: KeptRecord, maker: string | undefined, links: readonly KeptLink[] = linksOf(pending, record.node.id)): number {
+  pending.readingFarEnds();
   const id = record.node.id;
+  // Written whole: nothing it kept before stands under what is written now.
+  dropFarEnds(pending, id);
   const counted = new Set<string>();
   const byRelation = new Set<string>();
   let entries = 0;

@@ -1390,6 +1390,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       count = this.ownCountedByReading(seat, kind, lead, mine);
       ranges.push(...this.everyKindChanged());
     }
+    // A writer that read before the far ends were built again may have put E's format back while this read: then read from the links.
+    if (!this.keepsFarEnds()) return this.readOwnByLinks(seat, ask, lead, afterKey, done);
     return done(found, more || (cut && (lastRead ?? afterKey) !== undefined), count, ranges, cut, cut ? (lastRead ?? afterKey) : undefined);
   }
 
@@ -2093,15 +2095,10 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     return format === undefined ? this.head === 0 : format >= 4;
   }
 
-  private farEndsKept = false;
-
-  /** Whether a seat's `own` and `via` lists are read from the far ends E keeps: E in format 5, or nothing written yet. Read until it holds, then held. */
+  /** Whether a seat's `own` and `via` lists are read from the far ends E keeps: E in format 5, or nothing written yet. Read each time: a writer that read a step of `rebuildFarEnds` before it may put format 4 back. */
   keepsFarEnds(): boolean {
-    if (this.farEndsKept) return true;
     const format = this.formats().E;
-    const kept = format === undefined ? this.head === 0 : format >= 5;
-    if (kept && format !== undefined) this.farEndsKept = true;
-    return kept;
+    return format === undefined ? this.head === 0 : format >= 5;
   }
 
   private keptAside: boolean | undefined;
