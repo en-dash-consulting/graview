@@ -1028,7 +1028,7 @@ describe("the port store's windows of different asks, each placed from what a co
     // A fresh read of every window after every one of 160 commits: a minute, for a loaded runner.
   }, 60_000);
 
-  it("reads no window again for a sight clock that moves every instant, until the first instant a judgment it holds can flip, and then as a fresh read serves it", () => {
+  it("reads no window again for a sight clock that moves every instant where its seat's sights read no clock, and one whose seat's do at each instant, as a fresh read serves it", () => {
     let at = Date.parse("2026-01-01T00:00:00.000Z");
     const guest = SEATS["guest"]!;
     // One sight in the app reads the clock: the guest sees the projects due after today. The reader's tasks turn on no clock.
@@ -1045,10 +1045,18 @@ describe("the port store's windows of different asks, each placed from what a co
       committing(stores)([{ op: "patch-node", id, before: {}, after: { title: `At an instant ${step}` } }], [id]);
       expect(port.rows.read - before, `step ${step}`).toBeLessThan(30);
     }
-    // The guest's windows judge every project by the clock, and read again on any commit, as a count judged record by record does. The host's timer, an instant later: nothing to read.
-    const guests = Array.from({ length: 4 }, (_, i) => port.openWindow(guest, { kind: "project", limit: 3 + i * 5 }));
+    // The host's timer, an instant later: the reader's sights read no clock, so nothing to read.
     at += 1;
     let before = port.rows.read;
+    port.followClock();
+    expect(port.rows.read - before).toBe(0);
+    // The guest's sight reads the clock: its windows are read again at each instant, whenever any record it holds or not would flip.
+    const guests = Array.from({ length: 4 }, (_, i) => port.openWindow(guest, { kind: "project", limit: 3 + i * 5 }));
+    at += 1;
+    before = port.rows.read;
+    port.followClock();
+    expect(port.rows.read - before).toBeGreaterThan(0);
+    before = port.rows.read;
     port.followClock();
     expect(port.rows.read - before).toBe(0);
     for (const window of [...readers, ...guests]) expect(compare(window.page.items, port.listPage(window.seat, window.ask).items)).toBeUndefined();

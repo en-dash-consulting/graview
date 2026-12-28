@@ -5,7 +5,7 @@ import { isBounded, isSharedSeat } from "../permissions/policy.js";
 import { seatKeyOf } from "../seen.js";
 import type { Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
-import { compareKeys, type Key } from "./key.js";
+import { compareKeys, encodeKey, type Key } from "./key.js";
 import { layout } from "./layouts.js";
 import type { PortStore, PortWindow, SeatPage, SeatPageAsk, WindowUpdate } from "./port-store.js";
 import { decodeKey } from "./key.js";
@@ -57,13 +57,16 @@ import { cursorSeal, freshCursorKey, type CursorPosition } from "./window-cursor
  *   has one, a page whose read stopped under its budget too. One sealed for
  *   another seat or list, one changed or made up, and one ending on a
  *   record the seat is no longer shown are refused in the words a
- *   malformed one is.
+ *   malformed one is. A cursor that ends where the read stopped, or past
+ *   a record whose key one block of it does not hold (`fitted`), names a
+ *   place rather than a record: it is taken whatever stands there now.
  * - `asOf` counts what this socket was told: it starts at 0 and moves by
  *   one for each window of it a change is told to, never with a change it
  *   was not told.
  * - When a window is read again for the sight clock turns on the clock's
- *   instant alone: a window opened, or brought to the present, at another
- *   instant than it was read at is read again.
+ *   instant alone: a window opened, brought to the present, followed on
+ *   the host's timer or matched to a commit at another instant than it was
+ *   read at is read again.
  *
  * What answers still say of how many records there are, the seat's or
  * not: a count that is "at least" (`exact: false`), and `partly`, say a
@@ -286,10 +289,39 @@ interface PageRead {
   readonly partly?: true;
 }
 
+/** The most bytes of a key a cursor seals: what one block of its padding holds (`window-cursor.ts`), so every cursor is one length. */
+const MOST_SEALED_KEY = 636;
+
+/**
+ * Where a page ended, as a cursor seals it: the key whole where one block
+ * holds it; otherwise the record's rank with no id, as bytes, which sorts
+ * after every id at that rank and before the next rank's, its rank being
+ * its alone: the next page reads on past that record, as from its own key,
+ * whatever its id holds.
+ */
+function fitted(cursor: Cursor, kind: string, cut: boolean): CursorPosition {
+  let tuple: ReturnType<typeof decodeKey>;
+  try {
+    const key = cursorKey(cursor, layout.K.ofKind(kind));
+    if (key.length <= MOST_SEALED_KEY) return { after: cursor.after, cut };
+    tuple = decodeKey(key);
+  } catch {
+    return { after: cursor.after, cut };
+  }
+  if (tuple.length !== 4 || typeof tuple[3] !== "string") return { after: cursor.after, cut };
+  return { after: cursorAfter(encodeKey([tuple[0]!, tuple[1]!, tuple[2]!, new Uint8Array(0)]), 0).after, cut: true };
+}
+
+/** Where a held list's entry a cursor ends on stands, by its key whole or as a cursor fits it (`fitted`); -1 where none. */
+function heldAt(entries: readonly { readonly after: string }[], kind: string, after: string): number {
+  const at = entries.findIndex((entry) => entry.after === after);
+  return at >= 0 ? at : entries.findIndex((entry) => entry.after.length > after.length && fitted({ after: entry.after, asOf: 0 }, kind, false).after === after);
+}
+
 /** A page as a window says it: never which index led, nor whether records the seat may not see changed. */
 function pageSaid(page: Pick<SeatPage, "kind" | "items" | "cursor" | "count" | "asOf" | "partly">): PageRead {
   // A cursor ending elsewhere than on the page's last record ends where the read stopped under its budget.
-  const cursor = page.cursor ? { after: page.cursor.after, cut: !endsOn(page.cursor, page.kind, page.items.at(-1)?.id) } : undefined;
+  const cursor = page.cursor ? fitted(page.cursor, page.kind, !endsOn(page.cursor, page.kind, page.items.at(-1)?.id)) : undefined;
   return {
     items: page.items,
     ...(cursor ? { cursor } : {}),
@@ -508,7 +540,8 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
     if (ask.after) {
       const after = ask.after.after;
       if (exact) {
-        const at = entries.findIndex((entry) => entry.after === after);
+        // A record whose key one block of a cursor does not hold is named by its key shortened (`fitted`).
+        const at = heldAt(entries, ask.kind, after);
         // A cursor a page made up, or one ending on a record the seat is not served now, is refused as one that is not a cursor at all.
         if (at < 0) return undefined;
         start = at + 1;
@@ -522,7 +555,7 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
     const ends = items.length > 0 ? entries[start + items.length - 1]!.after : ask.after?.after;
     return {
       items,
-      ...(more && ends !== undefined ? { cursor: { after: ends, cut: false } } : {}),
+      ...(more && ends !== undefined ? { cursor: fitted({ after: ends, asOf: 0 }, ask.kind, false) } : {}),
       count: { count: entries.length, exact: !cut, asOf },
       asOf,
       ...(cut && !more ? { partly: true as const } : {}),
@@ -737,7 +770,7 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
     // A held kind's cursor must end on a record the seat is served now, whether or not a window of it is open.
     const shown = held && !one ? heldPage(socket.seat, ask, true) : undefined;
     if (held && !one && !shown) return refused("invalid", INVALID);
-    if (held && one && ask.after && !heldList(socket.seat, ask.kind).entries.some((entry) => entry.after === ask.after!.after)) return refused("invalid", INVALID);
+    if (held && one && ask.after && heldAt(heldList(socket.seat, ask.kind).entries, ask.kind, ask.after.after) < 0) return refused("invalid", INVALID);
     if (!one) {
       const opened = held ? undefined : store.openWindow(socket.seat, ask);
       one = {

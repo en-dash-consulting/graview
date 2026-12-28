@@ -1120,8 +1120,105 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
     const make = (args: Record<string, unknown>) => store.commitOps(memory.apply({ name: "add-slot", args }, { author: keeper }).ops as Operation[]);
     for (let n = 0; n < 6; n++) make({ id: `slot-${n}`, status: "open", until: "2027-06-01T00:00:00.000Z" });
     make({ id: "slot-hidden", status: "closed", until: hiddenUntil });
-    return { store, clock };
+    return { store, clock, make };
   };
+
+  it("reads an open window again on the sight clock alike in two apps a seat is shown alike, whenever the host follows the clock", () => {
+    const reads = (hiddenUntil: string) => {
+      const { store, clock, make } = slotted(hiddenUntil);
+      for (let n = 0; n < 20; n++) make({ id: `slot-closed-${n}`, status: "closed", until: hiddenUntil });
+      const told: WindowTold[] = [];
+      const socket = windowAskOf(store).connect(reader);
+      socket.onUpdate((one) => told.push(one));
+      opened(socket.open({ kind: "slot", limit: 20 }));
+      const trace: number[] = [];
+      const start = clock.at;
+      for (let minute = 0; minute <= 240; minute += 10) {
+        clock.at = start + minute * 60_000;
+        for (let twice = 0; twice < 2; twice++) {
+          const before = store.rows.read;
+          store.followClock();
+          trace.push(store.rows.read - before);
+        }
+      }
+      return { trace, told: told.length };
+    };
+    const soon = reads("2026-12-24T11:00:00.000Z");
+    const late = reads("2026-12-24T13:00:00.000Z");
+    expect(soon.trace).toEqual(late.trace);
+    expect([soon.told, late.told]).toEqual([0, 0]);
+  });
+
+  it("hands every cursor at one length and one a page can hand back, however long the ids of the records it ends past", () => {
+    const item = defineNode("item", { fields: z.object({ label: z.string().min(1), status: z.enum(["open", "closed"]) }), plural: "Items" });
+    const addItem = defineMutation("add-item", { title: "Add an item", creates: ["item"], input: z.object({ id: z.string(), status: z.enum(["open", "closed"]) }), apply: (ctx, args) => ctx.addNode({ id: args.id, kind: "item", label: "Item", status: args.status } as never) });
+    const items = defineApp({ name: "items", schema: createSchema([item, ...installation.kinds]), mutations: [addItem, ...installation.mutations] as never, policy: installation.withPolicy({ grants: [{ roles: ["keeper"], mutations: "*" }], sees: [{ roles: ["keeper"], kinds: ["item"] }, { roles: ["reader"], kinds: ["item"], where: { field: "status", is: ["open"] } }] }) });
+    const walk = (long: number) => {
+      const store = openPortStore<AnySchema>({ port: makePort(), app: items as never, now: () => NOW, budget: 3 });
+      const memory = new Store<AnySchema>({ schema: items.schema, mutations: items.mutations as never, policy: items.policy, now: () => NOW });
+      const shown: string[] = [];
+      for (let n = 0; n < 60; n++) {
+        const open = n % 6 === 0;
+        const id = `item-${String(n).padStart(3, "0")}-${"x".repeat(open && n % 12 === 0 ? long : open ? 0 : long)}`;
+        if (open) shown.push(id);
+        store.commitOps(memory.apply({ name: "add-item", args: { id, status: open ? "open" : "closed" } }, { author: keeper }).ops as Operation[]);
+      }
+      const bounded: Principal = { ...reader, boundBy: keeper } as Principal;
+      const lengths = new Set<number>();
+      for (const seat of [reader, bounded]) {
+        const socket = windowAskOf(store, { limits: { windowOpensPerSecond: 100_000 } }).connect(seat);
+        const read: string[] = [];
+        let after: string | undefined;
+        for (let pages = 0; pages < 500; pages++) {
+          const answer = socket.page({ kind: "item", limit: 1, ...(after ? { after } : {}) });
+          if (!answer.ok) throw new Error(answer.words);
+          read.push(...answer.items.map((node) => node.id));
+          if (!answer.cursor) break;
+          lengths.add(answer.cursor.length);
+          after = answer.cursor;
+        }
+        expect(read).toEqual(shown);
+      }
+      return lengths;
+    };
+    const short = walk(0);
+    expect(short.size).toBe(1);
+    for (const long of [700, 3_000, 70_000]) expect([...walk(long)], `ids ${long} long`).toEqual([...short]);
+  });
+
+  it("pages on past a record whose long id holds the last code point there is, or begins with it, and opens a held kind's window from a long id's cursor on every socket", () => {
+    const item = defineNode("item", { fields: z.object({ label: z.string().min(1), status: z.enum(["open", "closed"]) }), plural: "Items" });
+    const addItem = defineMutation("add-item", { title: "Add an item", creates: ["item"], input: z.object({ id: z.string(), status: z.enum(["open", "closed"]) }), apply: (ctx, args) => ctx.addNode({ id: args.id, kind: "item", label: "Item", status: args.status } as never) });
+    const loose = defineNode("loose", { fields: z.object({ label: z.string().min(1) }), plural: "Loose" });
+    const addLoose = defineMutation("add-loose", { title: "Add a loose one", creates: ["loose"], input: z.object({ id: z.string() }), apply: (ctx, args) => ctx.addNode({ id: args.id, kind: "loose", label: "Loose" } as never) });
+    const items = defineApp({ name: "items", schema: createSchema([item, loose, ...installation.kinds]), mutations: [addItem, addLoose, ...installation.mutations] as never, policy: installation.withPolicy({ grants: [{ roles: ["keeper"], mutations: "*" }], sees: [{ roles: ["reader"], kinds: ["item"], where: { field: "status", is: ["open"] } }] }) });
+    const store = openPortStore<AnySchema>({ port: makePort(), app: items as never, now: () => NOW });
+    const memory = new Store<AnySchema>({ schema: items.schema, mutations: items.mutations as never, policy: items.policy, now: () => NOW });
+    const ids = [...Array.from({ length: 40 }, (_, n) => `${"a".repeat(590 + n)}\u{10FFFF}${"b".repeat(100)}`), "\u{10FFFF}".repeat(200), "z-second", "z-third"];
+    for (const id of ids) store.commitOps(memory.apply({ name: "add-item", args: { id, status: "open" } }, { author: keeper }).ops as Operation[]);
+    const walk = (connect: () => WindowSocket) => {
+      const read: string[] = [];
+      let after: string | undefined;
+      for (let pages = 0; pages < 100; pages++) {
+        const answer = connect().page({ kind: "item", limit: 1, ...(after ? { after } : {}) });
+        if (!answer.ok) throw new Error(answer.words);
+        read.push(...answer.items.map((node) => node.id));
+        if (!answer.cursor) break;
+        after = answer.cursor;
+      }
+      return read;
+    };
+    const door = windowAskOf(store, { limits: { windowOpensPerSecond: 100_000 } });
+    expect(walk(() => door.connect(reader))).toEqual(ids);
+    // A kind no sight names, shown the keeper whole by its host: the same cursor opens its window on one socket and another.
+    const longs = [1, 2, 3].map((n) => `${"l".repeat(900)}-${n}`);
+    for (const id of longs) store.commitOps(memory.apply({ name: "add-loose", args: { id } }, { author: keeper }).ops as Operation[]);
+    const held = (): WindowSocket => door.connect(keeper, { heldKinds: ["loose"] });
+    const first = held().page({ kind: "loose", limit: 1 });
+    if (!first.ok || !first.cursor) throw new Error("no cursor");
+    expect(opened(held().open({ kind: "loose", limit: 1, after: first.cursor })).items[0]!.id).toBe(longs[1]);
+    expect(opened(held().open({ kind: "loose", limit: 1, after: first.cursor })).items[0]!.id).toBe(longs[1]);
+  });
 
   it("reads a window again on every instant of the sight clock it is opened at, alike in two apps a seat is shown alike", () => {
     const reads = (hiddenUntil: string) => {
