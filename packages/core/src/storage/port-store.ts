@@ -2129,6 +2129,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     let deleted = 0;
     let kept = 0;
     for (let taken = 0; ; taken++) {
+      // Held again at every step: a change to the app that began holding writes while the trim ran stops it there.
+      if (taken > 0) this.holdWrites();
       const head = this.head;
       const start = logStartOf(this.port);
       const { to, heldBy } = this.trimHorizon(head, start, below, archived, pins);
