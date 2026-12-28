@@ -908,4 +908,30 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
     expect(pointed).toBe(true);
     expect([...holding].sort()).toEqual(["note-c"]);
   });
+
+  it("never hands a socket opened while windows are read again a page from before a change its window missed", () => {
+    const { store, act } = ledger(makePort());
+    const door = windowAskOf(store, { onError: () => undefined });
+    const wide = door.connect(reader, { heldKinds: ["note"] });
+    opened(wide.open({ kind: "note", limit: 20 }));
+    opened(door.connect(reader, { heldKinds: ["note"] }).open({ kind: "note", limit: 10 }));
+    const scan = store.scanKind.bind(store);
+    let failures = 2;
+    store.scanKind = ((...args: Parameters<typeof scan>) => {
+      if (failures > 0) {
+        failures--;
+        throw new Error("the port failed");
+      }
+      return scan(...args);
+    }) as typeof store.scanKind;
+    act("point", { id: "note-a", about: "task-0101" });
+    let handed: readonly string[] | undefined;
+    wide.onUpdate(() => {
+      if (handed) return;
+      const answer = door.connect(reader, { heldKinds: ["note"] }).open({ kind: "note", limit: 10 });
+      handed = answer.ok ? answer.items.map((node) => node.id) : [];
+    });
+    opened(door.connect(reader, { heldKinds: ["note"] }).open({ kind: "note", limit: 20 }));
+    expect(handed).toEqual(["note-c"]);
+  });
 });

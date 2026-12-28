@@ -645,8 +645,10 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
     const key = JSON.stringify([seatKeyOf(socket.seat), held, stateOf(ask)]);
     // A held window a change was not told to is read again, and its sockets told, before anything is counted or its page handed on; one that still cannot be read is not handed on.
     const behind = shared.get(key);
-    if (behind?.shown?.stale && !passing) {
-      drain(() => refresh(behind));
+    if (behind?.shown?.stale) {
+      // Inside a pass, read again in place: a change a listener makes meanwhile is told once the pass is done.
+      if (passing) refresh(behind);
+      else drain(() => refresh(behind));
       if (socket.ended) return refused("invalid", "This page's connection was closed; nothing was read.");
       if (shared.get(key)?.shown?.stale) return refused("limit", "This window cannot be read just now. Try again in a moment.");
     }
