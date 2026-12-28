@@ -349,7 +349,7 @@ export function suggestionOps(pending: Pending, suggestions: Iterable<string>, b
  * wrote a field may take for the last word. A trim of the log keeps an op
  * S names behind its horizon in this form (`trimLog`), but a suggestion's
  * own: it is all any reader of it there takes. What one act may read
- * (`actBytes`) counts it so.
+ * (`actBytes`) counts the bytes kept, so such an op counts fewer there.
  */
 export function heldOp(op: Operation): Operation {
   // Nor what modules it turned on or what it published: the store reads those as the log last said them, which its own ops and the epoch say.

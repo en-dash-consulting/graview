@@ -187,16 +187,24 @@ export function pinningStep(port: StoragePort, head: number, step: number): void
 
 /**
  * ONE STEP OF THE TRIM: the ops from where the log begins up to `step` of
- * them, short of `to`, deleted in one batch held to the head, but for those
+ * them, short of `to` and of the first op kept for its days, never ending
+ * inside a gesture, deleted in one batch held to the head, but for those
  * S pins; the log's bytes taken off the app's totals where it keeps them;
  * and where the log begins now, with the time and gesture of the op before
  * it. Answers what it deleted and kept.
  */
-export function trimStep(port: StoragePort, head: number, start: LogStart, to: number, step: number, keepsTotals: boolean): { readonly start: LogStart; readonly deleted: number; readonly kept: number } {
+export function trimStep(port: StoragePort, head: number, start: LogStart, to: number, step: number, keepsTotals: boolean, keptForDays: (op: Operation) => boolean): { readonly start: LogStart; readonly deleted: number; readonly kept: number; readonly held?: true } {
   let end = Math.min(to, start.seq + step);
   let ops = [...port.scan({ ...layout.log.between(start.seq, end), limit: end - start.seq })];
+  // No further than the first op kept for its days, where core's undo horizon by days is.
+  const young = ops.findIndex(([, value]) => keptForDays(parsed<Operation>(value)));
+  if (young === 0) return { start, deleted: 0, kept: 0, held: true };
+  if (young > 0) {
+    ops = ops.slice(0, young);
+    end = start.seq + young;
+  }
   // A step short of `to` ends where a gesture begins, so the log never begins inside one while the trim goes on: but for a gesture longer than a step, which the next step finishes.
-  if (end < to && ops.length > 0) {
+  if ((end < to || young > 0) && ops.length > 0) {
     const batches = ops.map(([, value]) => parsed<Operation>(value).batch);
     const next = port.get([layout.log.entry(end)])[0];
     const after = next === undefined ? undefined : parsed<Operation>(next).batch;
@@ -205,7 +213,7 @@ export function trimStep(port: StoragePort, head: number, start: LogStart, to: n
     if (cut > 0) {
       ops = ops.slice(0, cut);
       end = start.seq + cut;
-    }
+    } else if (young > 0) return { start, deleted: 0, kept: 0, held: true };
   }
   const pinned = new Set([...port.scan({ ...layout.S.pinnedBetween(start.seq, end), limit: end - start.seq })].map(([key]) => decodeKey(key)[1] as number));
   const writes: Write[] = [];
