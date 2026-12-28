@@ -12,7 +12,7 @@ import { WHOLE_KEY, type BarGo, type BarPlace } from "./app-bar.js";
  * lenses — were chosen on the district's own marquee or from a panel that
  * folds to a rail. The scene has its places in the bar now, the same
  * control: what is in view, "Everything" or the picture showing, and
- * every picture the scene has, grouped as on Pages. Choosing one moves the
+ * every picture the scene has, one list as on Pages. Choosing one moves the
  * scene's `in.view` exactly as every other way to a picture does (a place's
  * tab, Find, a link): the kind's district in focus, on the ground, showing
  * that picture — and the address follows the view, as it always has.

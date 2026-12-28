@@ -50,7 +50,7 @@ const OWN_PAGES: Readonly<Record<string, string>> = {
   problems: "Problems",
   search: "Search",
   map: "Connections",
-  places: "Pictures",
+  places: "Views",
   "~draft": "A view drawn",
 };
 

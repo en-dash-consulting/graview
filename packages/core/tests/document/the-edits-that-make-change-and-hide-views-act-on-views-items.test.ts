@@ -79,14 +79,35 @@ describe("the edits that make, change and hide views act on views.items", () => 
     expect(removed["pages"]["primary"]).not.toContain("the-week");
   });
 
-  it("the views compiled are the one ordered list a nav reads: each kind's list, then every picture in views.items order", () => {
+  it("the views compiled are the one ordered list a nav reads: every view in views.items order, a kind's list where its item is", () => {
     const compiled = compileDocumentWithoutCheck(todo as never);
     if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings));
     const views = appViews(compiled.app);
     const lists = views.filter((one) => one.draws === "list");
     const pictures = views.filter((one) => one.draws !== "list");
-    expect(views.slice(0, lists.length)).toEqual(lists);
     expect(lists.map((one) => one.of)).toEqual(expect.arrayContaining(["task", "reason", "list"]));
     expect(pictures.map((one) => one.id)).toEqual(["who-may-do-what", "the-month", "the-week"]);
+    // Each declared view where views.items says it: the pictures in its order among the lists, not after them.
+    const declared = items(todo).map((one) => (one["draws"] === "list" ? `list:${one["of"]}` : one["id"]));
+    const listed = views.filter((one) => !one.derived).map((one) => (one.draws === "list" ? `list:${one.of}` : one.id));
+    expect(listed).toEqual(declared);
+  });
+
+  it("saying a sort on a kind's list no item says leaves the list where the nav already listed it", () => {
+    const order = (document: Json) => {
+      const compiled = compileDocumentWithoutCheck(document as never);
+      if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings));
+      return appViews(compiled.app).map((one) => (one.draws === "list" ? `list:${one.of}` : one.id));
+    };
+    const before = order(todo);
+    const undeclared = (Object.keys(todo["kinds"]) as string[]).filter((kind) => !items(todo).some((one) => one["draws"] === "list" && one["of"] === kind));
+    expect(undeclared.length).toBeGreaterThan(0);
+    for (const kind of undeclared) expect([kind, order(edited([{ op: "arrange-pages", sort: { [kind]: "createdAt" } }]))]).toEqual([kind, before]);
+  });
+
+  it("an arrangement's order puts its lists first in the nav though views.items says another", () => {
+    const compiled = compileDocumentWithoutCheck(edited([{ op: "arrange-pages", order: ["reason"] }]) as never);
+    if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings));
+    expect(appViews(compiled.app).find((one) => one.draws === "list")?.of).toBe("reason");
   });
 });

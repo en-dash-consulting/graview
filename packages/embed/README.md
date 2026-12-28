@@ -62,9 +62,10 @@ Pages goes back to the page the reader was on. A declaration may call them
 something else (`pages: { scene: "The farm", pages: "Lists" }`); the
 scene's address is `/places/overview` whatever it is called. Then, on
 Pages, the place you are on as one control — its name and a chevron — that
-opens every place the app has (FR-138): the home first, then the Lists
-(one per kind) and the Pictures (each named lens, and how the kinds
-connect), each with its mark, a long name wrapped. Every place is two
+opens every place the app has (FR-138): the home first, then every view
+as one list in the order `views.items` says them, a kind's list and a
+named lens alike, with no heading (how the kinds connect last), each with
+its mark, a long name wrapped. Every place is two
 presses away, Escape gives the keyboard back to the control, and the bar
 is one row of 48 px however many places there are; on a phone the place
 control is the page's first line, under the bar. On the scene the same

@@ -548,8 +548,10 @@ export function Gallery<S extends AnySchema>({
 }
 
 /**
- * THE INDEX OF PICTURES, at its own address: the same gallery the home
- * lands on, for a link that means "the pictures" and nothing else.
+ * THE INDEX OF THE APP'S VIEWS, at its own address: the same gallery the
+ * home lands on, for a link that means "every view" and nothing else.
+ * Titled as the side nav heads them, "Views": a reader is not told which
+ * are lists and which are pictures (Graview HQ feature:f-nav-one-list-of-places).
  */
 export function DefaultPlacesPage<S extends AnySchema>({ context }: { context: PageContext<S> }) {
   const { store } = context;
@@ -559,12 +561,12 @@ export function DefaultPlacesPage<S extends AnySchema>({ context }: { context: P
   return (
     <PageMain context={context} style={wide}>
       <header style={{ display: "grid", gap: 12 }}>
-        <p style={eyebrow}>{places.length === 0 ? "None of its own yet" : `${places.length} ${places.length === 1 ? "picture" : "pictures"}`}</p>
-        <PageTitle context={context}>Pictures</PageTitle>
+        <p style={eyebrow}>{places.length === 0 ? "None of its own yet" : `${places.length} ${places.length === 1 ? "view" : "views"} of its own`}</p>
+        <PageTitle context={context}>Views</PageTitle>
         <p style={lede}>
           {places.length === 0
-            ? "Nothing here has a picture of its own yet, so each kind is listed by its first records. Title a group view and it appears here by name."
-            : "The ways this installation looks at what it holds — each one the same picture the scene shows, here as a page."}
+            ? "Nothing here has a view of its own yet, so each kind is listed by its first records. Title a group view and it appears here by name."
+            : "The ways this installation looks at what it holds — each one the same view the scene shows, here as a page."}
         </p>
       </header>
       {/* The same sections the home sets, every one, a kind with nothing in it saying what would begin it. */}
@@ -630,7 +632,7 @@ export function DefaultPlacePage<S extends AnySchema>({ context, asList }: { con
         <PageTitle context={context}>No picture is called that.</PageTitle>
         <p style={lede}>
           <Link to="/places" style={onward}>
-            <Onward>The pictures there are</Onward>
+            <Onward>Every view there is</Onward>
           </Link>
         </p>
       </PageMain>

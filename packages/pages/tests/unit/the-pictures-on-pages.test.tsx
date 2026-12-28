@@ -133,9 +133,10 @@ describe("the pictures on pages", () => {
     expect(html).not.toContain('data-testid="map-link"');
   });
 
-  it("lists every place on the index at /places too, the same sections", () => {
+  it("lists every place on the index at /places too, the same sections, titled Views", () => {
     const html = draw("/places");
-    expect(html).toContain("Pictures");
+    expect(html).toMatch(/<h[12][^>]*>Views</);
+    expect(html).not.toContain(">Pictures<");
     expect(html.match(/data-testid="place-section"/g)).toHaveLength(2);
     expect(html).toContain("2 tasks");
   });
@@ -160,7 +161,7 @@ describe("the pictures on pages", () => {
     expect(draw("/places/the-year")).toContain("No picture is called that");
   });
 
-  it("has the one menu and the place you are on on the one bar, and every place in the list it opens: the home, the Lists, the Pictures (FR-137, FR-138)", () => {
+  it("has the one menu and the place you are on on the one bar, and every place in the list it opens: the home, then every view in one list with no heading (FR-137, FR-138)", () => {
     const html = draw("/");
     const bar = html.slice(html.indexOf('data-testid="app-bar"'), html.indexOf("</header>"));
     // The scene and the pages are the one menu's items, fetched when it opens; the bar holds its control at its right end.
@@ -171,17 +172,19 @@ describe("the pictures on pages", () => {
     const list = html.slice(html.indexOf('data-testid="app-places"'), html.indexOf("</nav>"));
     const at = (text: string) => list.indexOf(text);
     expect(at(">Home<")).toBeGreaterThan(-1);
-    expect(at(">Home<")).toBeLessThan(at(">Lists<"));
-    expect(at(">Lists<")).toBeLessThan(at(">Tasks<"));
-    expect(at(">Tasks<")).toBeLessThan(at(">Pictures<"));
-    expect(at(">Pictures<")).toBeLessThan(at(">The board<"));
+    expect(at(">Home<")).toBeLessThan(at(">Tasks<"));
+    expect(at(">Tasks<")).toBeLessThan(at(">The board<"));
+    // No heading: a reader is not told which are lists and which are pictures (Graview HQ feature:f-nav-one-list-of-places).
+    expect(list).not.toContain(">Lists<");
+    expect(list).not.toContain(">Pictures<");
     // The problems are the standing's to open; the home is the app's name, said once as the heading.
     expect(list).not.toContain("Problems");
     expect(html).toMatch(/<h1[^>]*><a[^>]*data-testid="app-home"[^>]*aria-current="page"/);
     expect(html.match(/<nav /g)).toHaveLength(1);
     // Without any picture the list holds the home and the kinds.
     const plain = draw("/", false);
-    expect(plain).toContain(">Lists<");
+    expect(plain).toContain(">Tasks<");
+    expect(plain).not.toContain(">Lists<");
     expect(plain).not.toContain(">The board<");
   });
 

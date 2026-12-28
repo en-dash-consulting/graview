@@ -1821,9 +1821,17 @@ class Editor {
     const found = items.find((item) => isListView(item) && item["of"] === kind);
     if (found || !make) return found;
     const made: Doc = { id: this.freshViewId(pluralWords(this.doc, kind), kind), of: kind, draws: "list" };
+    /*
+     * Where the nav already lists it (`appViews`): right after the declared
+     * list of the nearest kind before it, or before every declared list
+     * where none is, so saying a sort or a filter does not move the place.
+     */
     const all = this.itemsMade();
-    const after = all.reduce((last, item, index) => (isListView(item) ? index : last), -1);
-    all.splice(after + 1, 0, made);
+    const kinds = Object.keys(isObject(this.doc["kinds"]) ? this.doc["kinds"] : {});
+    const before = new Set(kinds.slice(0, Math.max(kinds.indexOf(kind), 0)));
+    const after = all.reduce((last, item, index) => (isListView(item) && before.has(String(item["of"])) ? index : last), -1);
+    const first = all.findIndex((item) => isListView(item));
+    all.splice(after >= 0 ? after + 1 : first >= 0 ? first : 0, 0, made);
     return made;
   }
 

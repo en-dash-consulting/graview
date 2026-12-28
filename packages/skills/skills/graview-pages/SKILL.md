@@ -35,8 +35,9 @@ Scene/Pages switch (`onTheOneFace(context)` says which).
 - `/problems` — every broken rule, with repairs.
 
 The app bar, one row over any shell (`barAbove`): the name, the place you are on — whose list
-holds the home, the Lists, the Pictures (standing on a wide bar, else
-under More, as an empty kind is) — Find, standing, person.
+holds the home, then every view as one list in the order `views.items`
+says them, with no heading (standing on a wide bar, else under More, as an
+empty kind is) — Find, standing, person.
 A shell with a rail of its own says `surface("shell", Shell, { without:
 ["places"] })`: the bar keeps all that and names no place. Each list,
 record and picture opens with a trail (`nav` "You are here": the

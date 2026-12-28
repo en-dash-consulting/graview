@@ -42,7 +42,7 @@ the schema, the invariants and the op log.
 brand's mark (`AppMark`, drawn as given, never an SVG that could act) and
 the app's name as the page's heading, the switch between the scene and the
 pages (`faces`, FR-137), the place you are on as one control that
-opens every place (`barPlaces`: the home, the Lists, the Pictures, FR-138;
+opens every place (`barPlaces`: the home, then every view in the order the app says them, one list, FR-138;
 on the scene `useScenePlaces`: everything and each picture, FR-144),
 the places standing on the row where they fit, the rest under "More"
 (`placesThatStand`, FR-145),
