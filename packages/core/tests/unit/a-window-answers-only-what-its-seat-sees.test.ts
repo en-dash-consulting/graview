@@ -89,6 +89,13 @@ const reopen = defineMutation("reopen", {
     ctx.patchNode(args.id, { status: "open" } as never);
   },
 });
+const closeTask = defineMutation("close-task", {
+  title: "Close",
+  input: z.object({ id: z.string() }),
+  apply(ctx, args) {
+    ctx.patchNode(args.id, { status: "closed" } as never);
+  },
+});
 const policy = installation.withPolicy({
   grants: [{ roles: ["keeper"], mutations: "*" }],
   sees: [
@@ -96,7 +103,7 @@ const policy = installation.withPolicy({
     { roles: ["reader"], kinds: ["task"], where: { field: "status", is: ["open"] } },
   ],
 });
-const app = defineApp({ name: "ledger", schema, mutations: [addTasks, addSecret, addOrphan, addNote, addNotes, point, relabel, reopen, ...installation.mutations] as never, policy });
+const app = defineApp({ name: "ledger", schema, mutations: [addTasks, addSecret, addOrphan, addNote, addNotes, point, relabel, reopen, closeTask, ...installation.mutations] as never, policy });
 
 /** The same app with one sight that reads the clock, for a seat no test sits in. */
 const clockedApp = defineApp({ ...app, policy: { ...policy, sees: [...(policy.sees ?? []), { roles: ["timer"], kinds: ["secret"], where: { field: "label", after: "now" } }] } as never });
@@ -151,7 +158,10 @@ function clock() {
   return { now: () => at, pass: (ms: number) => void (at += ms) };
 }
 
-const said = (value: unknown): string => JSON.stringify(value);
+/** An answer as text, each sealed cursor said by its length alone: two sealed at one place read differently. */
+const said = (value: unknown): string => JSON.stringify(value).replace(/"c\.([A-Za-z0-9_-]+)"/g, (_, body: string) => `"cursor of ${body.length}"`);
+/** A count without the socket's own seq. */
+const counted = (count: { readonly count: number; readonly exact: boolean }) => ({ count: count.count, exact: count.exact });
 const opened = (answer: ReturnType<WindowSocket["open"]>): WindowOpened => {
   if (!answer.ok) throw new Error(answer.words);
   return answer;
@@ -201,7 +211,7 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
     const nothing = answers(absent, "nothing-by-this-name");
     expect(secret.said).toBe(nothing.said);
     expect(secret.rows).toBe(nothing.rows);
-    expect(JSON.parse(secret.said)[0]).toEqual({ ok: true, window: "w1", items: [], count: { count: 0, exact: true, asOf: store.head }, asOf: store.head });
+    expect(JSON.parse(secret.said)[0]).toEqual({ ok: true, window: "w1", items: [], count: { count: 0, exact: true, asOf: 0 }, asOf: 0 });
   });
 
   it("refuses a made-up cursor alike for a kind the seat may not see and one that does not exist, and answers one inside the kind alike", () => {
@@ -280,18 +290,19 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
     expect(told).toEqual([]);
     // A closed task reopened enters the reader's window, counted as the seat sees it.
     act("reopen", { id: "task-0101" });
-    expect(told.map((one) => [one.window, one.entered.map((node) => node.id), one.left, one.count])).toEqual([["w1", ["task-0101"], [], store.countSeen(reader, "task")]]);
+    expect(told.map((one) => [one.window, one.entered.map((node) => node.id), one.left, counted(one.count)])).toEqual([["w1", ["task-0101"], [], counted(store.countSeen(reader, "task"))]]);
   });
 
   it("never says which index led a read, nor that records the seat may not see moved since its cursor", () => {
     const { store, act } = ledger(makePort());
     const socket = windowAskOf(store).connect(reader);
     const first = opened(socket.open({ kind: "task", limit: 5 }));
+    const raw = cursorEndingOn(store, "task", first.items.at(-1)!.id, reader);
     act("relabel", { id: "task-0101", label: "Moved while the reader paged" });
     act("add-secret", { label: "Another" });
     const answers = [socket.open({ kind: "task", limit: 5, after: first.cursor }), socket.page({ kind: "task", limit: 5, after: first.cursor }), socket.open({ kind: "secret", limit: 5 })];
     // The store's own page says the kind moved; the window's never does.
-    expect(store.listPage(reader, { kind: "task", limit: 5, after: first.cursor! }).moved).toBe(true);
+    expect(store.listPage(reader, { kind: "task", limit: 5, after: raw }).moved).toBe(true);
     for (const answer of answers) {
       expect(answer.ok).toBe(true);
       expect(Object.keys(answer).filter((key) => !["ok", "window", "items", "cursor", "count", "asOf", "partly"].includes(key))).toEqual([]);
@@ -302,7 +313,7 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
     const { store, act } = ledger(makePort());
     const socket = windowAskOf(store, { limits: { windowOpensPerSecond: 1000 } }).connect(reader);
     const seen: string[] = [];
-    let after: Cursor | undefined;
+    let after: string | undefined;
     let first: WindowOpened | undefined;
     do {
       const page = opened(socket.open({ kind: "task", limit: 30, ...(after ? { after } : {}) }));
@@ -312,9 +323,9 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
       after = page.cursor;
     } while (after);
     expect(new Set(seen).size).toBe(seen.length);
-    expect(first!.count).toEqual({ count: seen.length, exact: true, asOf: store.head });
-    expect(first!.count).toEqual(store.countSeen(reader, "task"));
-    expect(socket.count("task")).toEqual({ ok: true, count: store.countSeen(reader, "task") });
+    expect(first!.count).toEqual({ count: seen.length, exact: true, asOf: 0 });
+    expect(counted(first!.count)).toEqual(counted(store.countSeen(reader, "task")));
+    expect(socket.count("task")).toEqual({ ok: true, count: { ...counted(store.countSeen(reader, "task")), asOf: 0 } });
     expect(seen.length).toBe(TASKS / 2);
     expect(store.countSeen(keeper, "task").count).toBe(TASKS);
     // Told after a change, the count is still what the seat sees.
@@ -322,7 +333,8 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
     socket.onUpdate((one) => told.push(one));
     act("reopen", { id: "task-0001" });
     expect(told.length).toBeGreaterThan(0);
-    for (const one of told) expect(one.count).toEqual(store.countSeen(reader, "task"));
+    for (const one of told) expect(counted(one.count)).toEqual(counted(store.countSeen(reader, "task")));
+    expect(told.map((one) => one.asOf)).toEqual(told.map((_, at) => at + 1));
   });
 
   it("serves a page of at most 200 records, and fewer where the host says", () => {
@@ -451,7 +463,7 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
   it("refuses an ask a window cannot read, saying nothing of the kind it names", () => {
     const { store } = ledger(makePort());
     const socket = windowAskOf(store, { limits: { windowOpensPerSecond: 1000 } }).connect(reader);
-    for (const bad of [undefined, null, "task", [], { kind: "" }, { kind: "task" }, { kind: "task", limit: -1 }, { kind: "task", limit: Number.NaN }, { kind: "task", limit: "5" }, { kind: "x".repeat(300), limit: 1 }, { kind: "task", limit: 1, after: "AAAA" }, { kind: "task", limit: 1, after: { after: "!!", asOf: 0 } }, { kind: "task", limit: 1, after: { after: "AAAA", asOf: -1 } }]) {
+    for (const bad of [undefined, null, "task", [], { kind: "" }, { kind: "task" }, { kind: "task", limit: -1 }, { kind: "task", limit: Number.NaN }, { kind: "task", limit: "5" }, { kind: "x".repeat(300), limit: 1 }, { kind: "task", limit: 1, after: "AAAA" }, { kind: "task", limit: 1, after: { after: "!!", asOf: 0 } }, { kind: "task", limit: 1, after: { after: "AAAA", asOf: -1 } }, { kind: "task", limit: 1, after: cursorEndingOn(store, "task", "task-0100", reader) }, { kind: "task", limit: 1, after: cursorEndingOn(store, "task", "task-0100", reader).after }]) {
       const answer = socket.open(bad);
       expect(answer, JSON.stringify(bad)).toMatchObject({ ok: false, reason: "invalid" });
       expect((answer as { words: string }).words).not.toMatch(/task|secret/);
@@ -502,8 +514,8 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
     const held = door.connect(reader, { heldKinds: ["orphan"] });
     const page = opened(held.open({ kind: "orphan", limit: 20 }));
     expect(page.items.map((node) => node.id)).toEqual(["orphan-1", "orphan-2", "orphan-3"]);
-    expect(page.count).toEqual(store.countKind("orphan", { reason: "test" }));
-    expect(held.count("orphan")).toEqual({ ok: true, count: store.countKind("orphan", { reason: "test" }) });
+    expect(counted(page.count)).toEqual(counted(store.countKind("orphan", { reason: "test" })));
+    expect(held.count("orphan")).toEqual({ ok: true, count: { ...counted(store.countKind("orphan", { reason: "test" })), asOf: 0 } });
     // A field naming a closed task the reader may not see is cleared; one naming an open task is kept.
     const [first, second] = page.items as unknown as { about?: string }[];
     expect(first!.about).toBeUndefined();
@@ -543,15 +555,14 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
   it("never hands a seat, by a cursor, a count or a gap, a record of a kind its host shows it whole that it is not served", () => {
     const { store, act } = ledger(makePort());
     const socket = windowAskOf(store).connect(reader, { heldKinds: ["note"] });
-    const decoded = (cursor: Cursor | undefined) => (cursor ? decodeKey(Uint8Array.from(atob(cursor.after.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (cursor.after.length % 4)) % 4)), (c) => c.charCodeAt(0))) : []);
     const first = opened(socket.open({ kind: "note", limit: 1 }));
     expect(first.items.map((node) => node.id)).toEqual(["note-a"]);
-    expect(decoded(first.cursor)).not.toContain("note-b");
+    expect(first.cursor).toMatch(/^c\.[A-Za-z0-9_-]+$/);
     const second = opened(socket.open({ kind: "note", limit: 1, after: first.cursor }));
     // The page past it holds the next record the seat is served, as though the one it is not were never there.
     expect(second.items.map((node) => node.id)).toEqual(["note-c"]);
     expect(second.cursor).toBeUndefined();
-    expect(first.count).toEqual({ count: 2, exact: true, asOf: store.head });
+    expect(first.count).toEqual({ count: 2, exact: true, asOf: 0 });
     expect(socket.count("note")).toEqual({ ok: true, count: first.count });
     expect(opened(socket.open({ kind: "note", limit: 2 })).items.map((node) => node.id)).toEqual(["note-a", "note-c"]);
     // A change only to what it may not see tells it nothing; one that makes a record servable enters it.
@@ -666,7 +677,7 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
     const socket = windowAskOf(store).connect(reader, { heldKinds: ["note"] });
     const page = opened(socket.open({ kind: "note", limit: 10 }));
     expect(page.items.map((node) => node.id)).toEqual(["note-a", "note-c", "note-z"]);
-    expect(page.count).toEqual({ count: 3, exact: true, asOf: store.head });
+    expect(page.count).toEqual({ count: 3, exact: true, asOf: 0 });
     const told: WindowTold[] = [];
     socket.onUpdate((one) => told.push(one));
     act("point", { id: "note-z", about: "task-0102" });
@@ -719,19 +730,32 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
     expect(door.connect(keeper).count("task").ok).toBe(true);
   });
 
-  it("never hands a cursor ending on a record the seat was not shown, though its read was cut by the budget", () => {
+  it("hands a page that stopped under its budget a cursor that reads on, page by page, to every record the seat is shown", () => {
     const port = makePort();
     const { store: kept } = ledger(port);
     const store = openPortStore<AnySchema>({ port, app: app as never, now: () => NOW, budget: 10 });
     expect(kept.head).toBe(store.head);
     const bounded: Principal = { ...reader, boundBy: keeper } as Principal;
-    const socket = windowAskOf(store, { limits: { windowOpensPerSecond: 1000 } }).connect(bounded);
-    const ids = (cursor: Cursor | undefined) => (cursor ? decodeKey(Uint8Array.from(atob(cursor.after.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (cursor.after.length % 4)) % 4)), (c) => c.charCodeAt(0))) : []);
-    for (const answer of [socket.page({ kind: "task", limit: 200 }), socket.open({ kind: "task", limit: 200 }), socket.open({ kind: "task", limit: 3 })]) {
-      if (!answer.ok) throw new Error(answer.words);
-      const last = answer.items.at(-1)?.id;
-      if (answer.cursor) expect(ids(answer.cursor).at(-1)).toBe(last);
-      for (const part of ids(answer.cursor)) if (typeof part === "string" && part.startsWith("task-")) expect(store.seesRecord(bounded, store.node(part)!)).toBe(true);
+    const seen = kept.listPage(keeper, { kind: "task", limit: 500 }).items.filter((node) => store.seesRecord(bounded, store.node(node.id)!)).map((node) => node.id);
+    expect(seen.length).toBe(TASKS / 2);
+    for (const ask of ["page", "open"] as const) {
+      const socket = windowAskOf(store, { limits: { windowOpensPerSecond: 10_000, windowsPerSocket: 10_000, windowsPerSeat: 10_000 } }).connect(bounded);
+      const read: string[] = [];
+      let after: string | undefined;
+      let pages = 0;
+      let stopped = 0;
+      do {
+        const answer = socket[ask]({ kind: "task", limit: 200, ...(after ? { after } : {}) });
+        if (!answer.ok) throw new Error(answer.words);
+        read.push(...answer.items.map((node) => node.id));
+        if (answer.partly) stopped++;
+        after = answer.cursor;
+        // What a page holds says nothing a page can read: no id, of a record shown or not.
+        if (after) expect(after).not.toMatch(/task/);
+        pages++;
+      } while (after && pages < 500);
+      expect(stopped, ask).toBeGreaterThan(0);
+      expect(read, ask).toEqual(seen);
     }
   });
 
@@ -1002,5 +1026,124 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
       if (again.ok) one.close(again.window);
     }
     expect(store.rows.read - before).toBeLessThan(50);
+  });
+
+  const KEY = "a host's own secret, kept from every page it serves";
+
+  it("refuses a cursor handed to another seat or list, sealed under another key, changed, or ending on a record the seat is no longer shown, in the words a malformed one is refused in", () => {
+    const { store, act } = ledger(makePort());
+    const open = (seat: Principal, ask: Record<string, unknown>, key = KEY) => windowAskOf(store, { cursorKey: key }).connect(seat).open(ask);
+    const first = opened(open(reader, { kind: "task", limit: 5 }));
+    const cursor = first.cursor!;
+    const malformed = said(open(reader, { kind: "task", limit: 5, after: "AAAA" }));
+    expect(JSON.parse(malformed)).toMatchObject({ ok: false, reason: "invalid" });
+    // Good on any door the host opens with its key, after a restart too.
+    expect(opened(open(reader, { kind: "task", limit: 5, after: cursor })).items[0]!.id).not.toBe(first.items[0]!.id);
+    const changed = cursor.slice(0, 20) + (cursor[20] === "A" ? "B" : "A") + cursor.slice(21);
+    const refusals: unknown[] = [
+      open(readerNo(2), { kind: "task", limit: 5, after: cursor }),
+      open(keeper, { kind: "task", limit: 5, after: cursor }),
+      open(reader, { kind: "secret", limit: 5, after: cursor }),
+      open(reader, { kind: "nothing-by-this-name", limit: 5, after: cursor }),
+      open(reader, { kind: "task", limit: 5, after: cursor }, "another host's secret, as long as the first"),
+      open(reader, { kind: "task", limit: 5, after: changed }),
+      open(reader, { kind: "task", limit: 5, after: cursor + "AA" }),
+    ];
+    // A cursor a host's showing a kind whole handed is no cursor where the host does not show it.
+    const whole = opened(windowAskOf(store, { cursorKey: KEY }).connect(keeper, { heldKinds: ["orphan"] }).open({ kind: "orphan", limit: 1 }));
+    refusals.push(windowAskOf(store, { cursorKey: KEY }).connect(keeper).page({ kind: "orphan", limit: 5, after: whole.cursor }));
+    expect(said(windowAskOf(store, { cursorKey: KEY }).connect(keeper, { heldKinds: ["orphan"] }).page({ kind: "orphan", limit: 5, after: whole.cursor }))).toContain('"ok":true');
+    for (const refusal of refusals) expect(said(refusal)).toBe(malformed);
+    // The record it ends on closed, the reader may not see it: the cursor is refused as one never handed.
+    act("close-task", { id: first.items.at(-1)!.id });
+    expect(said(open(reader, { kind: "task", limit: 5, after: cursor }))).toBe(malformed);
+    expect(said(windowAskOf(store, { cursorKey: KEY }).connect(reader).page({ kind: "task", limit: 5, after: cursor }))).toBe(malformed);
+    expect(() => windowAskOf(store, { cursorKey: "short" })).toThrow(TypeError);
+  });
+
+  it("hands every cursor at the same length, sealed afresh each time, wherever its page ends", () => {
+    const port = makePort();
+    ledger(port);
+    const store = openPortStore<AnySchema>({ port, app: app as never, now: () => NOW, budget: 10 });
+    const bounded: Principal = { ...reader, boundBy: keeper } as Principal;
+    const socket = windowAskOf(store, { cursorKey: KEY, limits: { windowOpensPerSecond: 10_000 } }).connect(bounded);
+    const lengths = new Set<number>();
+    const twice = [opened(socket.open({ kind: "task", limit: 3 })).cursor, opened(socket.open({ kind: "task", limit: 3 })).cursor];
+    expect(twice[0]).not.toBe(twice[1]);
+    for (const limit of [1, 3, 200]) {
+      const answer = socket.page({ kind: "task", limit });
+      if (!answer.ok || !answer.cursor) throw new Error("no cursor");
+      lengths.add(answer.cursor.length);
+    }
+    expect(lengths.size).toBe(1);
+  });
+
+  it("says each answer and change as of what its socket was told, unmoved by changes it was not told", () => {
+    const { store, act } = ledger(makePort());
+    const socket = windowAskOf(store).connect(reader);
+    const told: WindowTold[] = [];
+    socket.onUpdate((one) => told.push(one));
+    const before = opened(socket.open({ kind: "task", limit: 200 }));
+    act("add-secret", { label: "Unseen" });
+    act("relabel", { id: "task-0101", label: "Closed still" });
+    const after = socket.page({ kind: "task", limit: 200 });
+    if (!after.ok) throw new Error(after.words);
+    expect([before.asOf, after.asOf, after.count.asOf, told.length]).toEqual([0, 0, 0, 0]);
+    act("relabel", { id: "task-0100", label: "Open, renamed" });
+    expect(told.map((one) => [one.asOf, one.count.asOf])).toEqual([[1, 1]]);
+    expect(opened(socket.open({ kind: "secret", limit: 5 })).asOf).toBe(1);
+  });
+
+  /** Slots a reader sees while they are open and not yet ended; one closed slot, whose end is `hiddenUntil`, it never sees. */
+  const slotted = (hiddenUntil: string) => {
+    const slot = defineNode("slot", { fields: z.object({ label: z.string().min(1), status: z.enum(["open", "closed"]), until: z.string() }), plural: "Slots" });
+    const slotSchema = createSchema([slot, ...installation.kinds]);
+    const addSlot = defineMutation("add-slot", { title: "Add a slot", creates: ["slot"], input: z.object({ id: z.string(), status: z.enum(["open", "closed"]), until: z.string() }), apply: (ctx, args) => ctx.addNode({ id: args.id, kind: "slot", label: `Slot ${args.id}`, status: args.status, until: args.until } as never) });
+    const slots = defineApp({ name: "slots", schema: slotSchema, mutations: [addSlot, ...installation.mutations] as never, policy: installation.withPolicy({ grants: [{ roles: ["keeper"], mutations: "*" }], sees: [{ roles: ["reader"], kinds: ["slot"], where: { field: "until", after: "now" }, unless: { field: "status", is: ["closed"] } }] }) });
+    const clock = { at: Date.parse("2026-12-24T10:00:00.000Z") };
+    const store = openPortStore<AnySchema>({ port: makePort(), app: slots as never, now: () => NOW, sightClock: () => clock.at });
+    const memory = new Store<AnySchema>({ schema: slots.schema, mutations: slots.mutations as never, policy: slots.policy, now: () => NOW });
+    const make = (args: Record<string, unknown>) => store.commitOps(memory.apply({ name: "add-slot", args }, { author: keeper }).ops as Operation[]);
+    for (let n = 0; n < 6; n++) make({ id: `slot-${n}`, status: "open", until: "2027-06-01T00:00:00.000Z" });
+    make({ id: "slot-hidden", status: "closed", until: hiddenUntil });
+    return { store, clock };
+  };
+
+  it("reads a window again on every instant of the sight clock it is opened at, alike in two apps a seat is shown alike", () => {
+    const reads = (hiddenUntil: string) => {
+      const { store, clock } = slotted(hiddenUntil);
+      const door = windowAskOf(store, { limits: { windowOpensPerSecond: 100_000, windowsPerSocket: 100_000 } });
+      const told: WindowTold[] = [];
+      const first = door.connect(reader);
+      first.onUpdate((one) => told.push(one));
+      opened(first.open({ kind: "slot", limit: 20 }));
+      const trace: number[] = [];
+      const start = clock.at;
+      for (let minute = 0; minute <= 240; minute += 5) {
+        clock.at = start + minute * 60_000;
+        // Opened twice at an instant: once read again for it, then taken as it is.
+        for (let twice = 0; twice < 2; twice++) {
+          const before = store.rows.read;
+          const socket = door.connect(reader);
+          const answer = opened(socket.open({ kind: "slot", limit: 20 }));
+          socket.end();
+          // The store's own window, opened at the instant too.
+          const window = store.openWindow(reader, { kind: "slot", limit: 20 });
+          store.closeWindow(window.id);
+          trace.push(store.rows.read - before, answer.items.length);
+        }
+      }
+      return { trace, told: told.length };
+    };
+    const soon = reads("2026-12-24T11:00:00.000Z");
+    const late = reads("2026-12-24T13:00:00.000Z");
+    expect(soon.trace).toEqual(late.trace);
+    expect([soon.told, late.told]).toEqual([0, 0]);
+    // Read again at each new instant, and not at the same one.
+    const pairs = soon.trace.length / 4;
+    for (let at = 1; at < pairs; at++) {
+      expect(soon.trace[at * 4]!, `instant ${at}`).toBeGreaterThan(0);
+      expect(soon.trace[at * 4 + 2]!, `instant ${at}, again`).toBe(0);
+    }
   });
 });

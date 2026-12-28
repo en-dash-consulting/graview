@@ -216,6 +216,8 @@ interface MatchContext {
   readonly anyKindChanged: boolean;
   readonly rebound: boolean;
   readonly clock: number | undefined;
+  /** A window brought to the present on its own (`followWindow`): read again wherever the clock's instant is not the one it was read at. */
+  readonly follow?: true;
   /** By seat: whether it sees each named record now. */
   readonly seen: Map<string, Map<string, boolean | null>>;
   /** By seat and record: a written record as the seat is served it now. */
@@ -264,6 +266,13 @@ export interface PortStoreOptions<S extends AnySchema = AnySchema> extends PortS
   readonly ids?: () => string;
   readonly batchIds?: StoreOptions<S>["batchIds"];
   readonly seatMarks?: StoreOptions<S>["seatMarks"];
+  /**
+   * The sight clock, in milliseconds. A window opened, or brought to the
+   * present (`followWindow`), at another instant than it was read at is
+   * read again, so a host that hands a clock moving in whole seconds or
+   * minutes reads windows again that often at most, and a record leaves a
+   * seat's sight on the instant after its time passes.
+   */
   readonly sightClock?: () => number;
   readonly invariantOptions?: StoreOptions<S>["invariantOptions"];
   /** How many records a read may judge before it answers "at least" or `partly`: `COUNT_BUDGET` unless the host says. Never a seat's to set. */
@@ -2502,7 +2511,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     if (this.opened?.head !== this.head || this.opened.held.size >= 256) this.opened = { head: this.head, held: new Map() };
     const asked = JSON.stringify([seat, ask, this.budget]);
     let held = this.opened.held.get(asked);
-    if (!held || clockPassed(held, clock)) this.opened.held.set(asked, (held = this.readHeld(seat, ask, clock)));
+    // Taken only at the instant it was read at: once the clock moves, read again, whatever the records judged hold.
+    if (!held || held.clock !== clock) this.opened.held.set(asked, (held = this.readHeld(seat, ask, clock)));
     const id = `w${++this.windowsOpened}`;
     const window = { id, seat, ask } as PortWindow;
     this.holdWindow(window, held);
@@ -2647,18 +2657,19 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
 
   /**
    * One window brought to the sight clock's present, and only it: read
-   * again and told what moved where a judgment it holds has turned since it
-   * was read, and nothing read where none has. False while the store is
+   * again and told what moved wherever the clock's instant is not the one it
+   * was read at, and nothing read where it is. When it is read turns on the
+   * clock alone, never on the records it judges. False while the store is
    * telling windows of a change, when it cannot be read yet.
    */
   followWindow(id: string): boolean {
     const held = this.held.get(id);
     if (!held) return true;
     if (this.matching) return false;
-    if (!clockPassed(held, this.clockNow())) return true;
+    if (held.clock === this.clockNow()) return true;
     let failed: { readonly error: unknown } | undefined;
     try {
-      this.matchNow([], new Set([held]));
+      this.matchNow([], new Set([held]), true);
     } catch (error) {
       failed = { error };
     }
@@ -2711,7 +2722,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     if (failed) throw failed.error;
   }
 
-  private matchNow(keys: readonly Key[], only?: ReadonlySet<Held>): void {
+  private matchNow(keys: readonly Key[], only?: ReadonlySet<Held>, follow = false): void {
     if (this.windows.size === 0) return;
     // The records the commit wrote, and the rest of its keys: an index entry, a count or a seat's binding, which is what moves a window's membership.
     const records = new Set<string>();
@@ -2733,7 +2744,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const rebound = rest.some((key) => within(key, EVERY_SEAT) || compareKeys(key, MODULES_KEY) === 0);
     const clock = this.clockNow();
     const outcomes = new Map<Held, Outcome>();
-    const ctx: MatchContext = { records, rest, anyKindChanged, rebound, clock, seen: new Map(), served: new Map(), readAgain: new Map(), recounted: new Map(), beyond: new Map(), wrote: new Map(), changedKinds, named: new Map(), entries: new Map(), said: new WeakMap(), seatKey: keyedOnce() };
+    const ctx: MatchContext = { records, rest, anyKindChanged, rebound, clock, ...(follow ? { follow: true as const } : {}), seen: new Map(), served: new Map(), readAgain: new Map(), recounted: new Map(), beyond: new Map(), wrote: new Map(), changedKinds, named: new Map(), entries: new Map(), said: new WeakMap(), seatKey: keyedOnce() };
     // Every window is brought to this commit before any listener hears of it: a listener may commit again, and that commit is matched once this one is told.
     const told: WindowUpdate[] = [];
     // Windows of one seat and kind read on from one cursor read one list, each to its own limit: the longest is matched, and a shorter one whose page it moved is its first records (`derived`).
@@ -2751,7 +2762,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       if (outcome) return outcome;
       const first = longest.get(listOf.get(held)!)!;
       // Taken from the longest only where this one's own match would place or read its page again.
-      const moves = first !== held && (ctx.rebound || clockPassed(held, ctx.clock) || rest.some((key) => held.ranges.some((range) => within(key, range))));
+      const moves = first !== held && (ctx.rebound || clockMoved(held, ctx) || rest.some((key) => held.ranges.some((range) => within(key, range))));
       const theirs = moves ? outcomeOf(first) : undefined;
       outcome = theirs && theirs.held !== first && derivable(theirs.held) ? this.derived(held, theirs.held, ctx) : this.step(held, ctx);
       outcomes.set(held, outcome);
@@ -2807,7 +2818,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       }
       return false;
     };
-    if (ctx.rebound || clockPassed(held, ctx.clock) || held.selves.some((id) => records.has(id)) || [...records].some((id) => held.named.has(id)) || turned()) {
+    if (ctx.rebound || clockMoved(held, ctx) || held.selves.some((id) => records.has(id)) || [...records].some((id) => held.named.has(id)) || turned()) {
       // What it holds may have moved: read the page again.
       return reread();
     }
@@ -3646,6 +3657,9 @@ function merging(streams: readonly Stream[], mayRead: () => number, read: () => 
 }
 
 /** Whether the sight clock has moved past what a window holds: back, or past the first instant a judgment it holds may flip at. */
+/** Whether a match reads a window again for the clock: where it follows one window, on any other instant; otherwise where the clock has passed what it holds. */
+const clockMoved = (held: Held, ctx: Pick<MatchContext, "clock" | "follow">): boolean => (ctx.follow ? held.clock !== ctx.clock : clockPassed(held, ctx.clock));
+
 const clockPassed = (held: Held, clock: number | undefined): boolean => held.clock !== clock && (clock === undefined || held.clock === undefined || clock < held.clock || clock >= held.flipAt);
 
 /** A list ask's limit, as a read takes it. */
