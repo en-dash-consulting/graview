@@ -296,36 +296,76 @@ export interface SharedValue {
  * link to none; without `edges` it is not said.
  */
 export function sharedValues(definitionOf: DefinitionOf, kinds: Iterable<string>, nodes: Iterable<AnyGraphNode>, edges?: Iterable<GraphEdge>): SharedValue[] {
+  const tally = sharedValueTally(definitionOf, kinds, edges !== undefined);
+  if (!tally.holds) return [];
+  for (const node of nodes) tally.node(node);
+  for (const edge of edges ?? []) tally.edge(edge);
+  return tally.finish();
+}
+
+/** `sharedValues` handed its records and links one at a time, in any order and in as many pieces as a reader holds: the same groups, however it is fed. */
+export interface SharedValueTally {
+  /** Whether any kind holds a field `sharedValues` would say: where none does, the records need not be handed. */
+  readonly holds: boolean;
+  node(node: AnyGraphNode): void;
+  edge(edge: GraphEdge): void;
+  /** The groups, as `sharedValues` says them. Once, after the last record and link. */
+  finish(): SharedValue[];
+}
+
+/**
+ * `sharedValues` as a tally (Cloud PS-9): a value held across the app is
+ * grouped as its record is handed; one held within a relation is kept by
+ * its record until every link is in, since a record's scopes are its links
+ * and those may come after it. Neither the order records and links come in
+ * nor how they are cut into pieces changes a group, nor the order they are
+ * said in: each group's ids are said in id order, and the groups in kind,
+ * field, first id and scope order.
+ */
+export function sharedValueTally(definitionOf: DefinitionOf, kinds: Iterable<string>, withEdges = true): SharedValueTally {
   const fieldsOf = new Map<string, readonly UniqueField[]>();
   for (const kind of kinds) {
-    const fields = uniqueFieldsOf(definitionOf(kind)).filter((one) => one.within !== "sight" && (edges !== undefined || relationWithin(one.within) === undefined));
+    const fields = uniqueFieldsOf(definitionOf(kind)).filter((one) => one.within !== "sight" && (withEdges || relationWithin(one.within) === undefined));
     if (fields.length > 0) fieldsOf.set(kind, fields);
   }
-  if (fieldsOf.size === 0) return [];
-  // Each record's links by relation, read once: only those a held field is within.
+  // Each record's links by relation: only those a held field is within.
   const relations = new Set([...fieldsOf.values()].flatMap((fields) => fields.flatMap((one) => relationWithin(one.within) ?? [])));
   const links = new Map<string, string[]>();
-  if (relations.size > 0) for (const edge of edges ?? []) if (relations.has(edge.kind)) links.set(`${edge.from}\u0000${edge.kind}`, [...(links.get(`${edge.from}\u0000${edge.kind}`) ?? []), edge.to]);
   const groups = new Map<string, { readonly kind: string; readonly field: string; readonly asWritten: boolean; readonly within?: SharedValue["within"]; readonly ids: string[] }>();
-  for (const node of nodes) {
-    if (isArchived(node)) continue;
-    for (const { field, asWritten, within } of fieldsOf.get(node.kind) ?? []) {
-      const key = uniqueKeyOf((node as Record<string, unknown>)[field], asWritten);
-      if (key === undefined) continue;
-      const relation = relationWithin(within);
-      const scopes: (string | null)[] = relation === undefined ? [null] : scopesIn((links.get(`${node.id}\u0000${relation}`) ?? []).map((to) => ({ to })));
-      if (scopes.length === 0) scopes.push(null);
-      for (const scope of scopes) {
-        const at = `${node.kind}\u0000${field}\u0000${key}\u0000${scope ?? ""}\u0000${scope === null ? 0 : 1}`;
-        const group = groups.get(at) ?? { kind: node.kind, field, asWritten, ...(relation !== undefined ? { within: { relation, scope } } : {}), ids: [] };
-        group.ids.push(node.id);
-        groups.set(at, group);
+  // A value held within a relation, waiting for its record's links.
+  const scoped: { readonly id: string; readonly kind: string; readonly field: string; readonly asWritten: boolean; readonly key: string; readonly relation: string }[] = [];
+  const group = (id: string, kind: string, field: string, asWritten: boolean, key: string, relation: string | undefined, scope: string | null) => {
+    const at = `${kind}\u0000${field}\u0000${key}\u0000${scope ?? ""}\u0000${scope === null ? 0 : 1}`;
+    const one = groups.get(at) ?? { kind, field, asWritten, ...(relation !== undefined ? { within: { relation, scope } } : {}), ids: [] };
+    one.ids.push(id);
+    groups.set(at, one);
+  };
+  return {
+    holds: fieldsOf.size > 0,
+    node(node) {
+      if (isArchived(node)) return;
+      for (const { field, asWritten, within } of fieldsOf.get(node.kind) ?? []) {
+        const key = uniqueKeyOf((node as Record<string, unknown>)[field], asWritten);
+        if (key === undefined) continue;
+        const relation = relationWithin(within);
+        if (relation === undefined) group(node.id, node.kind, field, asWritten, key, undefined, null);
+        else scoped.push({ id: node.id, kind: node.kind, field, asWritten, key, relation });
       }
-    }
-  }
-  const byString = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-  return [...groups.values()]
-    .filter((group) => group.ids.length > 1)
-    .map((group) => ({ ...group, ids: [...group.ids].sort(byString) }))
-    .sort((a, b) => byString(a.kind, b.kind) || byString(a.field, b.field) || byString(a.ids[0]!, b.ids[0]!) || byString(a.within?.scope ?? "", b.within?.scope ?? ""));
+    },
+    edge(edge) {
+      if (relations.has(edge.kind)) links.set(`${edge.from}\u0000${edge.kind}`, [...(links.get(`${edge.from}\u0000${edge.kind}`) ?? []), edge.to]);
+    },
+    finish() {
+      for (const { id, kind, field, asWritten, key, relation } of scoped) {
+        const scopes: (string | null)[] = scopesIn((links.get(`${id}\u0000${relation}`) ?? []).map((to) => ({ to })));
+        if (scopes.length === 0) scopes.push(null);
+        for (const scope of scopes) group(id, kind, field, asWritten, key, relation, scope);
+      }
+      const byString = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+      return [...groups.values()]
+        .filter((one) => one.ids.length > 1)
+        .map((one) => ({ ...one, ids: [...one.ids].sort(byString) }))
+        .sort((a, b) => byString(a.kind, b.kind) || byString(a.field, b.field) || byString(a.ids[0]!, b.ids[0]!) || byString(a.within?.scope ?? "", b.within?.scope ?? ""));
+    },
+  };
 }
