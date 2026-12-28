@@ -46,7 +46,24 @@ const holdsNone = (epoch: Epoch | undefined) => {
   for (const field of [...STORE_ONLY_EPOCH_FIELDS, "whole"]) expect(Object.hasOwn(epoch!, field)).toBe(false);
 };
 
+function compactedUnder(policy?: object): Store<AnySchema> {
+  const store = new Store<AnySchema>({ schema, mutations: [add, remove] as never, ...(policy ? { policy: policy as never } : {}) });
+  store.apply({ name: "add-note", args: { label: "First" } }, { author: pat });
+  store.apply({ name: "add-note", args: { label: "Second", about: "note:first" } }, { author: pat });
+  store.apply({ name: "remove-note", args: { id: "note:first" } }, { author: pat });
+  store.compact(store.checkpoint({ seq: store.log.all().length })!);
+  return store;
+}
+
 describe("an epoch leaving the store", () => {
+  it("is served without them to a seat a sight shows everything", () => {
+    const store = compactedUnder({ grants: [{ roles: "*", mutations: "*" }], sees: [{ roles: "*", kinds: ["note"] }] });
+    const seat = store.seenBy(pat).log;
+    for (const epoch of seat.epochs()) holdsNone(epoch);
+    holdsNone(seat.lastEpoch());
+    holdsNone(seat.horizonEpoch());
+  });
+
   it("names removed, writers, published, declines, bound and far as the store's only", () => {
     expect([...STORE_ONLY_EPOCH_FIELDS].sort()).toEqual(["bound", "declines", "far", "published", "removed", "writers"]);
     const epoch = { seq: 3, base: { nodes: [], edges: [] }, horizon: true, creators: { a: "pat" }, removed: { b: "note" }, writers: {}, published: [], declines: {}, bound: {}, far: {}, whole: true } as unknown as Epoch;
@@ -61,6 +78,8 @@ describe("an epoch leaving the store", () => {
     for (const epoch of seat.epochs()) holdsNone(epoch);
     holdsNone(seat.lastEpoch());
     holdsNone(seat.horizonEpoch());
+    holdsNone(seat.checkpointAt(schema, store.log.horizon));
+    for (const made of seat.foldThrough(schema, [store.log.horizon]).checkpoints) holdsNone(made);
     expect(store.seenBy(system).log.horizonEpoch()?.removed).toBeDefined();
     expect(store.log.horizonEpoch()?.removed).toBeDefined();
   });

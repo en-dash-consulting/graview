@@ -1086,6 +1086,9 @@ const logCopy = (log: OperationLog): readonly Operation[] => copyOf(log.all());
 /** How a seat's view tells a subscriber the ops of a change, as the seat is served them (`servedView`). */
 const TELLS = new WeakMap<object, { readonly ops: (told: readonly Operation[]) => readonly Operation[]; readonly diff: (diff: GraphDiff) => GraphDiff; readonly open: () => boolean }>();
 
+/** What a fold through checkpoints made, its checkpoints without what only the store keeps, but for the system. */
+const exportedFold = <F extends { readonly checkpoints: readonly Epoch[] }>(fold: F, principal: Principal): F => (isSystem(principal) ? fold : { ...fold, checkpoints: fold.checkpoints.map((one) => epochForExport(one) as Epoch) });
+
 /** An epoch, where there is one, without what only the store keeps of it (`epochForExport`): as every seat but the system's is served it. */
 const asExported = (epoch: Epoch | undefined): Epoch | undefined => (epoch === undefined ? undefined : (epochForExport(epoch) as Epoch));
 
@@ -1128,6 +1131,9 @@ function openView<T extends Viewed>(store: T, principal: Principal): T {
       // Even while nothing is kept from it, what only the store keeps of an epoch is never the seat's (`epochForExport`), but the system's.
       if (prop === "epochs" && asItIs()) return () => (asItIs() ? (isSystem(principal) ? [...target.epochs()] : target.epochs().map(epochForExport)) : served().log.epochs());
       if ((prop === "lastEpoch" || prop === "horizonEpoch") && asItIs() && !isSystem(principal)) return () => (asItIs() ? asExported(target[prop]()) : (served().log[prop] as () => Epoch | undefined)());
+      // A checkpoint made from it too: what only the store keeps goes, but for the system.
+      if (prop === "checkpointAt" && !isSystem(principal)) return (...args: Parameters<OperationLog["checkpointAt"]>) => epochForExport((ofLog(prop) as OperationLog["checkpointAt"])(...args)) as Epoch;
+      if (prop === "foldThrough" && !isSystem(principal)) return (...args: Parameters<OperationLog["foldThrough"]>) => exportedFold((ofLog(prop) as OperationLog["foldThrough"])(...args), principal);
       return ofLog(prop);
     },
   });
@@ -1770,12 +1776,13 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
         case "checkpointAt":
           return (...args: Parameters<OperationLog["checkpointAt"]>) => {
             if (!open() || makersKept()) throw new Error("a seat's view makes a checkpoint of its log as it is only where nothing is kept from it");
-            return target.checkpointAt(...args);
+            const made = target.checkpointAt(...args);
+            return isSystem(principal) ? made : (epochForExport(made) as Epoch);
           };
         case "foldThrough":
           return (...args: Parameters<OperationLog["foldThrough"]>) => {
             if (!open() || makersKept()) throw new Error("a seat's view folds its log through checkpoints only where nothing is kept from it");
-            return target.foldThrough(...args);
+            return exportedFold(target.foldThrough(...args), principal);
           };
         default:
           return bound(target, prop);
