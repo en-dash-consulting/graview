@@ -212,6 +212,8 @@ type Side = "b" | "a";
 
 /** How many entries a step reads at a time, between looks at the clock. */
 const STEP_PAGE = 100;
+/** Every link from its ends (`layout.E`), read a page at a time, never whole. */
+const EVERY_LINK_END: KeyRange = prefixRange(["E"]);
 
 const hex = (key: Key): string => Array.from(key, (byte) => byte.toString(16).padStart(2, "0")).join("");
 const unhex = (text: string): Key => Uint8Array.from(text.match(/../g) ?? [], (pair) => parseInt(pair, 16));
@@ -477,7 +479,7 @@ export function stepPortMigration(port: StoragePort, { limit = STEP_ROWS, wallMs
       }
     } else if (stage === "links") {
       const asked = ask();
-      const page = pageOf(layout.E.all());
+      const page = pageOf(EVERY_LINK_END);
       for (const [key, value] of page) {
         // Each link once, from the end it is made from.
         if (decodeKey(key)[3] !== "out") continue;
