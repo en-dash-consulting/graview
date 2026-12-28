@@ -539,6 +539,8 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
 
   /** Held windows a change was not told to, where the rounds ran out or a pass failed: each is read again before it is handed to anyone. */
   let behind = false;
+  /** The seq held windows were last read again at for being behind. */
+  let retried = -1;
 
   const pass = (): void => {
     for (const one of [...shared.values()]) refresh(one);
@@ -630,6 +632,14 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
 
   /** Opens a window the socket asked for, held to every limit: its id on the socket and its page as the seat is served it now. */
   const openFor = (socket: Socket, ask: SeatPageAsk): { readonly window: string; readonly page: WindowPage } | WindowRefused => {
+    // Held windows a change was not told to are read again, and their sockets told, before anything is counted or handed on: once a change, so one that keeps failing costs no more.
+    if (behind && !passing && retried !== store.head) {
+      retried = store.head;
+      behind = false;
+      heldLists.clear();
+      for (const each of [...shared.values()]) refresh(each);
+      if (socket.ended) return refused("invalid", "This page's connection was closed; nothing was read.");
+    }
     const held = holds(socket, ask.kind);
     // Windows are shared by seats served alike (`seatKeyOf`): two tabs of one person, whatever else their host put in each.
     const key = JSON.stringify([seatKeyOf(socket.seat), held, stateOf(ask)]);
@@ -661,12 +671,6 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
     let seat = states.get(socket.seatKey);
     if (!seat) states.set(socket.seatKey, (seat = new Map()));
     seat.set(key, (seat.get(key) ?? 0) + 1);
-    // A held window a change was not told to is read again, and its sockets told, before its page is handed on.
-    if (behind && one.shown && !passing) {
-      behind = false;
-      heldLists.clear();
-      for (const each of [...shared.values()]) refresh(each);
-    }
     const window = `w${++socket.next}`;
     socket.windows.set(window, one);
     one.told.set(toldKey(socket, window), { socket, window });

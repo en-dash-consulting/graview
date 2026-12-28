@@ -677,9 +677,11 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
     const { store, act } = ledger(makePort());
     const door = windowAskOf(store, { limits: { windowOpensPerSecond: 100_000 } });
     const sockets = [0, 1, 2].map(() => door.connect(reader, { heldKinds: ["note"] }));
+    let pointed = false;
     const costOf = () => {
       const before = store.rows.read;
-      act("point", { id: "note-a", about: `task-0${100 + 2 * Math.floor(Math.random() * 50)}` });
+      // Between two open tasks, so each change reads what the last one did.
+      act("point", { id: "note-a", about: (pointed = !pointed) ? "task-0102" : "task-0100" });
       return store.rows.read - before;
     };
     opened(sockets[0]!.open({ kind: "note", limit: 1 }));
@@ -758,9 +760,11 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
     expect(store.sightInstant).not.toBe(store.sightInstant);
     const door = windowAskOf(store, { limits: { windowOpensPerSecond: 100_000 } });
     const socket = door.connect(reader, { heldKinds: ["note"] });
+    let pointed = false;
     const costOf = () => {
       const before = store.rows.read;
-      act("point", { id: "note-a", about: `task-0${100 + 2 * Math.floor(Math.random() * 50)}` });
+      // Between two open tasks, so each change reads what the last one did.
+      act("point", { id: "note-a", about: (pointed = !pointed) ? "task-0102" : "task-0100" });
       return store.rows.read - before;
     };
     opened(socket.open({ kind: "note", limit: 1 }));
@@ -829,5 +833,25 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
     windowAskOf(store).connect(reader);
     fails = true;
     expect(() => act("relabel", { id: "task-0000", label: "Changed while the clock failed" })).not.toThrow();
+  });
+
+  it("counts a window back however the windows read again before it opens are told", () => {
+    const { store, act } = ledger(makePort());
+    const door = windowAskOf(store, { onError: () => undefined });
+    const echo = door.connect(reader, { heldKinds: ["orphan"] });
+    opened(echo.open({ kind: "orphan", limit: 200 }));
+    let echoing = true;
+    let made = 0;
+    echo.onUpdate(() => {
+      if (echoing) act("add-orphan", { id: `orphan-echo-${++made}`, label: "Echo" });
+    });
+    act("add-orphan", { id: "orphan-start", label: "Start" });
+    echoing = false;
+    // Behind now: the socket opening is ended by a listener told as the windows are read again.
+    const opening = door.connect(reader, { heldKinds: ["orphan"] });
+    echo.onUpdate(() => opening.end());
+    expect(opening.open({ kind: "orphan", limit: 200 })).toMatchObject({ ok: false });
+    echo.end();
+    expect([door.windows, door.storeWindows]).toEqual([0, 0]);
   });
 });
