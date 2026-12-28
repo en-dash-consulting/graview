@@ -6,7 +6,7 @@ import type { AnyGraphNode, GraphReader } from "../../graph/types.js";
 import type { Expr } from "./parse.js";
 import { ARG_NAME, SUBJECT_NAME } from "./subject.js";
 import { linkedKeyOf, linkedReaderOf, linkedRefsOf, linkedTargetOf, type LinkedReader, type LinkedRecord, type LinkedRecordRef, type LinkedRelation } from "../../schema/linked.js";
-import { addDaysToValue, addMinutesTo, datetimeAt, formatWhen, isInstant, isWeekday, minutesOfTime, startOfWeekOf, wallMomentOf, weekdayOfWhen, whenOf, zoneOf, type When } from "./when.js";
+import { addDaysToValue, addMinutesTo, datetimeAt, formatWhen, isInstant, isWeekday, minutesOfTime, namesAnInstant, startOfWeekOf, stampOfWritten, wallMomentOf, weekdayOfWhen, whenOf, zoneOf, type When } from "./when.js";
 import { knownAcrossCopies } from "../../across-copies.js";
 
 /*
@@ -311,13 +311,12 @@ export function evaluateExpr(expr: Expr, ctx: EvalContext): Value {
     if (typeof v === "number" || typeof v === "boolean") return String(v);
     throw new ExprEvalError(`${fn}(…) needs a word, and was given ${describe(v)}`, at);
   };
-  const asDate = (v: Value, at: number, fn: string): number | null => {
+  const asDate = (v: Value, at: number, fn: string, on: string = "UTC"): number | null => {
     const s = asString(v, at, fn);
     if (s === null) return null;
     // A year or a month alone (Roadmap f-partial-dates-arithmetic) is measured from the first day it covers: days('2006', '2016-05') is from Jan 1, 2006 to May 1, 2016.
-    const day = PARTIAL_DAY.test(s) ? daySpanOf(s)!.from : s;
-    const t = Date.parse(day.length === 10 ? `${day}T00:00:00Z` : day);
-    if (Number.isNaN(t)) throw new ExprEvalError(`${fn}(…) needs a date, and "${s}" is not one`, at);
+    const t = stampOfWritten(s, on);
+    if (t === undefined) throw new ExprEvalError(`${fn}(…) needs a date, and "${s}" is not one`, at);
     return t;
   };
   // A moment on the app's wall (`when.ts`): a day, a wall time or an instant; nothing is nothing.
@@ -781,13 +780,19 @@ export function evaluateExpr(expr: Expr, ctx: EvalContext): Value {
         const when = typeof given === "string" && !(zone === "UTC" && isInstant(given)) ? whenOf(given, zone) : undefined;
         if (when) return when.day;
         const t = asDate(given, e.at, "date");
-        return t === null ? null : new Date(t).toISOString().slice(0, 10);
+        if (t === null) return null;
+        const iso = new Date(t).toISOString();
+        if (!/^[1-9]\d{3}-/.test(iso)) throw new ExprEvalError(`date(…) needs a date, and "${String(given)}" is not one`, e.at);
+        return iso.slice(0, 10);
       }
       case "days":
       case "hours": {
         arity(2);
-        const a = asDate(arg(0), e.at, e.fn);
-        const b = asDate(arg(1), e.at, e.fn);
+        // Two days or wall times are measured on one wall, as far apart as their letters say; beside an instant, on the app's wall, where that instant falls.
+        const [first, second] = [arg(0), arg(1)];
+        const on = [first, second].some((one) => typeof one === "string" && namesAnInstant(one)) ? zone : "UTC";
+        const a = asDate(first, e.at, e.fn, on);
+        const b = asDate(second, e.at, e.fn, on);
         if (a === null || b === null) return null;
         const span = (b - a) / (e.fn === "days" ? 86_400_000 : 3_600_000);
         return e.fn === "days" ? Math.round(span) : span;
