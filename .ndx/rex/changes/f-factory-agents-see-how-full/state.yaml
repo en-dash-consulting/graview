@@ -1,0 +1,10 @@
+schema: "rex/v2"
+items:
+  "b6d865ca-6d41-40b0-a4d1-83922781bf81":
+    status: "completed"
+    startedAt: "2026-12-27T23:30:00Z"
+    completedAt: "2026-12-27T23:59:00Z"
+    endedAt: "2026-12-27T23:59:00Z"
+    resolutionType: "code-change"
+    resolutionDetail: "Built in #PR."
+    lastModified: "2026-12-27T23:59:00Z"

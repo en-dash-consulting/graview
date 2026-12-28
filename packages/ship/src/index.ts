@@ -76,6 +76,7 @@ export { fileLearned } from "./file-learned.js";
 export { browserFriction } from "./browser-friction.js";
 // The views a person tidies from the place menu (Roadmap f-place-menu-views): the route's answer, its client, and the file `graview serve` keeps them in.
 export { answerViews, keepsTheApp, VIEWS_PATH } from "./views.js";
+export { historyFullFor } from "./history-full.js";
 export type { ViewsAnswer, ViewsPost } from "./views.js";
 export { remoteViews } from "./remote-views.js";
 export type { RemoteViewsOptions } from "./remote-views.js";

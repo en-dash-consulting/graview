@@ -5,6 +5,7 @@ import { holdToLimits, LimitError, limitsHeldBy } from "@graview/core/limits";
 import { actOnHost, hostLinkJudge, HostBusy, HostUnreached, isHostAct, readHostWindow, type HostBinding } from "@graview/core/host";
 // Whether a seat bounded by another's sight was served less than the seat alone (Graview HQ feature:f-seat-bounded-by-another-seat), said beside what it is served.
 import { sightKeyOf } from "@graview/core/seat";
+import { historyFullFor } from "./history-full.js";
 // What a seat is served keeps the fields its sight keeps (Roadmap f-field-sight): the protocol judges them.
 import "@graview/core/publishing";
 // And a vote on a suggestion (Roadmap f-suggestion-votes): the op a vote keeps is made where the log is.
@@ -510,7 +511,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
       peer.cursor = Math.max(peer.cursor!, Math.min(own.at(-1)!.seq, wire.servedSeq(seat) - 1));
     }
     const ops = wire.shown(seat, own);
-    say(peer, { t: "ack", cid, seq: cursorAt(ops.at(-1)?.seq ?? peer.cursor!), batch, ops });
+    say(peer, { t: "ack", cid, seq: cursorAt(ops.at(-1)?.seq ?? peer.cursor!), batch, ops, ...historyFor(seat) });
     settle(peer, seat, own);
     readLinkedPastTheCut(peer, seat, own);
     return { cursor: peer.cursor!, ...(saved && saved.length > 0 ? { landed: saved } : {}) };
@@ -527,6 +528,11 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
     return { version: options.version ?? 1, ...(build ? { build } : {}), ...(held ? { held } : {}) };
   };
   const reply = (status: number, body: Record<string, unknown>, headers: Record<string, string> = {}): WireAnswer => ({ status, body, headers });
+  /** How full the app's history is, for the seat a change is answered to alone, and only one that may change the app (`historyFullFor`). */
+  const historyFor = (seat: Principal): { historyFull?: string } => {
+    const said = historyFullFor(served, seat, options.mayChangeTheApp);
+    return said ? { historyFull: said } : {};
+  };
 
   return {
     store,
@@ -699,7 +705,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
               return acked(peer, seat, cid, message.batch as string, claim.answered, flushed.saved);
             }
             catchUp(peer, undefined, seat);
-            say(peer, { t: "ack", cid, seq: cursorAt(claim.answered.at(-1)!.seq), batch: message.batch as string, ops: wire.shown(seat, claim.answered) });
+            say(peer, { t: "ack", cid, seq: cursorAt(claim.answered.at(-1)!.seq), batch: message.batch as string, ops: wire.shown(seat, claim.answered), ...historyFor(seat) });
             settle(peer, seat, claim.answered);
             return { cursor: peer.cursor };
           }
@@ -834,9 +840,9 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
         if (unsavedIn(claim.answered)) {
           const flushed = await durable([]);
           if (!("saved" in flushed)) return reply(503, { error: UNSAVED, refused: true, reason: "unavailable", ...said });
-          return { ...reply(200, { ops: opsFor(reads, wire.shown(asked.seat, claim.answered), served), batch: change.batch, ...said }), landed: flushed.saved };
+          return { ...reply(200, { ops: opsFor(reads, wire.shown(asked.seat, claim.answered), served), batch: change.batch, ...said, ...historyFor(asked.seat) }), landed: flushed.saved };
         }
-        return reply(200, { ops: opsFor(reads, wire.shown(asked.seat, claim.answered), served), batch: change.batch, ...said });
+        return reply(200, { ops: opsFor(reads, wire.shown(asked.seat, claim.answered), served), batch: change.batch, ...said, ...historyFor(asked.seat) });
       }
       /*
        * THE HOST'S LIMITS, BEFORE ANYTHING IS JUDGED. Busy is 429 and the
@@ -862,7 +868,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
       // Not durable: refused `unavailable`, which the client keeps and sends again.
       if (!landing.saved) return reply(503, { error: UNSAVED, refused: true, reason: "unavailable", ...said });
       // An act may make what its own seat may not see: that op goes back withheld, as it would on a poll.
-      return { ...reply(200, { ops: opsFor(reads, wire.shown(asked.seat, landing.result.ops), served), batch: landing.result.batch, ...said }), landed: landing.saved };
+      return { ...reply(200, { ops: opsFor(reads, wire.shown(asked.seat, landing.result.ops), served), batch: landing.result.batch, ...said, ...historyFor(asked.seat) }), landed: landing.saved };
     },
     state(asked) {
       const sight = sightKeyOf(store, asked.seat);

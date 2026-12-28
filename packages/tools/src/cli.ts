@@ -4,7 +4,7 @@ import { entryArg, loadApp } from "@graview/core/cli";
 import { instantiateTemplate } from "@graview/core/check";
 import { sayFindings, templateSeedPrimitives } from "@graview/core/document";
 import { memorySubscriptions, Store, type AnySchema, type GraviewApp, type MutationCall, type Operation, type Principal, type SubscriptionStore } from "@graview/core";
-import { backendFrom, fileFriction, fileLearned, fileSubscriptions, frictionFileOf, holdStore, learnedFileOf, openRemote, openStore, remoteFriction, remoteSubscriptions, sayHeld, seatHeaders, servedAddress, subscriptionsFileOf, type RemoteRefusal, type RemoteStore } from "@graview/ship";
+import { backendFrom, historyFullFor, fileFriction, fileLearned, fileSubscriptions, frictionFileOf, holdStore, learnedFileOf, openRemote, openStore, remoteFriction, remoteSubscriptions, sayHeld, seatHeaders, servedAddress, subscriptionsFileOf, type RemoteRefusal, type RemoteStore } from "@graview/ship";
 import { frictionSinkTo, toolMistakes, type FrictionDraft } from "@graview/core/friction";
 import { learningOf, readFriction } from "./learn-cli.js";
 
@@ -115,6 +115,8 @@ export interface Host<S extends AnySchema> {
   refresh(): Promise<void>;
   /** The server's refusals since the last look: each sentence in the policy's words, and its reason (FR-119). */
   refusals(): RemoteRefusal[];
+  /** How full the app's history is, said once it is three quarters of its limit, for this seat alone and only if it may change the app (`historyFullFor`): the server's word on its last answer, or the store's own here. */
+  historyFull?(): string | undefined;
   /** Where "Notify me" is kept for this store: the server's, or the file beside it that `graview serve` reads (Roadmap f-notify-subscriptions). */
   readonly subscriptions: SubscriptionStore;
   /** Keeps what the seat could not do where the store is: the server's door, or a file beside the folder. */
@@ -152,6 +154,7 @@ export async function openHost<S extends AnySchema>(
         heard = [];
         return out;
       },
+      historyFull: () => remote.historyFull(),
       close: async () => {
         await remote.settled();
         await frictionDoor.idle();
@@ -184,6 +187,7 @@ export async function openHost<S extends AnySchema>(
     settled: () => opened.flush(),
     refresh: async () => {},
     refusals: () => [],
+    historyFull: () => historyFullFor(opened.store as unknown as Store<AnySchema>, principal),
     close: async () => {
       await opened.flush();
       opened.close();
@@ -279,7 +283,7 @@ export async function mcp(argv: readonly string[]): Promise<number> {
  */
 export function settledAdapter<S extends AnySchema>(
   runtime: ReturnType<typeof createToolRuntime<S>>,
-  host: Pick<Host<S>, "refresh" | "settled" | "refusals">,
+  host: Pick<Host<S>, "refresh" | "settled" | "refusals" | "historyFull">,
   mistakes?: ReturnType<typeof toolMistakes>,
 ) {
   const inner = createMcpAdapter(runtime);
@@ -300,7 +304,9 @@ export function settledAdapter<S extends AnySchema>(
       }
       const said = result.isError ? (result.structuredContent as { reason?: string; error?: string } | undefined) : undefined;
       mistakes?.heard(name, act, args, result.isError ? { ok: false, ...(said?.reason ? { reason: said.reason } : {}), message: said?.error ?? result.content.map((part) => part.text).join("\n") } : { ok: true });
-      return result;
+      // A change that landed says how full the app's history is, to a seat that may change the app, once it is three quarters of its limit.
+      const full = mutating && !result.isError ? host.historyFull?.() : undefined;
+      return full ? { ...result, content: [...result.content, { type: "text" as const, text: full }] } : result;
     },
   };
 }

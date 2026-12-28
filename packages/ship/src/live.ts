@@ -184,7 +184,8 @@ export type LiveServerMessage =
       readonly state?: { readonly version: number; readonly snapshot: GraphSnapshot; readonly log: readonly Operation[]; readonly migrated: readonly string[]; readonly enabledModules?: readonly string[]; readonly chat?: false; readonly talk?: TalkOptions; readonly horizon?: number; readonly deferred?: DeferredFields };
     }
   /** A call or undo landed: the ops it made, in the batch they landed in. Every op before them has already been sent. */
-  | { readonly t: "ack"; readonly cid: string; readonly seq: Cursor; readonly batch: string; readonly ops: readonly Operation[] }
+  /** `historyFull`: how full the app's history is, said only to a seat that may change the app, from three quarters of its limit (`historyWords`, `@graview/core/limits`). */
+  | { readonly t: "ack"; readonly cid: string; readonly seq: Cursor; readonly batch: string; readonly ops: readonly Operation[]; readonly historyFull?: string }
   /**
    * Refused, in the policy's own sentence, and why as a code a program can
    * branch on (FR-46): `forbidden`, `missing`, `invalid`, `limit` or

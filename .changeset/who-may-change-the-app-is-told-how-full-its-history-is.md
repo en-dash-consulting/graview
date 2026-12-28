@@ -1,0 +1,9 @@
+---
+"@graview/core": patch
+"@graview/ship": patch
+"@graview/tools": patch
+---
+
+Whoever may change an app is told when its history is nearly full. The log a host keeps past its last checkpoint is measured against the host's limit for it (`tailBytes`, 32 MB unless the host names another), and from three quarters of it the answer to a change says so in one sentence: "This app's history is 26 MB of its 32 MB (81%). Write fewer, shorter changes until it is archived.", and at the limit or past it, "This app's history is full: …". `historyWords` on `@graview/core/limits` says it from a store's usage or a host's own numbers, so `graview serve` and any other host say it in the same words, and `limitsUsage` gives the number as `historyPercent`, rounded down. `graview serve` puts the sentence on the answer to `POST /graview/ops` and on the socket's `ack` as `historyFull`, and `graview mcp` adds it as a line after an act that landed, against a folder or a served store. It is said only to a seat that may change the app (`keepsTheApp`, or the host's `mayChangeTheApp`) and never to a viewer, a visitor, the seat signed-out visitors share, a person on the link who is not a member or a seat bounded by another's. The store counts its log as it grows, each change once, so asking costs only the changes since it was last asked, not the whole log.
+
+Compatibility: additive. The optional field `historyFull` is new on the 200 answer to `POST /graview/ops` and on the live wire's `ack`; a client that does not read it is unchanged. `historyWords`, `HISTORY_SAID_FROM` and `LimitsUsage.historyPercent` are new on `@graview/core/limits`; `historyFullFor` and `LiveProtocolOptions.mayChangeTheApp` on `@graview/ship`; `RemoteStore.historyFull` on `@graview/ship`'s remote; and `Host.historyFull` on `@graview/tools/cli`.

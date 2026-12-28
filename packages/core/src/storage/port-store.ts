@@ -2081,7 +2081,10 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   limitsUsage(): LimitsUsage {
     if (!this.keepsTotals()) throw new RangeError(PORT_KEEPS_NO_TOTALS);
     const totals = decodeTotals(this.port.get([layout.N.totals()])[0]);
-    return { records: totals.records, graphBytes: totals.bytes, tailOps: this.head, tailBytes: totals.logBytes, limits: this.limits ?? DEFAULT_LIMITS, held: this.limits !== undefined };
+    const limits = this.limits ?? DEFAULT_LIMITS;
+    // How full its history is, as `limitsUsage` says it: a whole percent of its limit, rounded down.
+    const history = limits.tailBytes > 0 ? { historyPercent: Math.floor((totals.logBytes / limits.tailBytes) * 100) } : {};
+    return { records: totals.records, graphBytes: totals.bytes, tailOps: this.head, tailBytes: totals.logBytes, limits, held: this.limits !== undefined, ...history };
   }
 
   /** Whether the port keeps each link that carries its own id under that id: written in E's format 4, or nothing written yet. */
