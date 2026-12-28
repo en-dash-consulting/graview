@@ -174,6 +174,8 @@ export interface ActPlan {
   readonly sets: Readonly<Record<string, string | number | boolean>>;
   /** Fields of its subject it stamps with the time it runs (`$now`, `$today`). */
   readonly stamps?: readonly string[];
+  /** The to-one relations of the record it makes that it links as it makes it, each an optional argument of the same name, and the connect act each is judged as (Graview HQ feature:f-add-acts-take-links). */
+  readonly linksMade?: Readonly<Record<string, string>>;
 }
 
 export interface RulePlan {
@@ -619,7 +621,7 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
   const mutations: AnyMutationDefinition[] = [];
   for (const [name, act] of Object.entries(document.acts ?? {})) {
     const planned = plan.acts[name]!;
-    const { title, effects, guard, refusal, destructive, losesNothing, idempotent, creates, connects, severs, writes, writesOther, sets, stamps } = planned;
+    const { title, effects, guard, refusal, destructive, losesNothing, idempotent, creates, connects, severs, writes, writesOther, sets, stamps, linksMade } = planned;
     /*
      * WHAT A SEAT TOLD NONE OF A RECORD'S FOUR CANNOT BE JUDGED BY
      * (`toldTouches`): whether a judgment read one, by any route, is known as
@@ -741,6 +743,7 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
         ...(Object.keys(writesLinked).length > 0 ? { writesLinked } : {}),
         ...(Object.keys(sets).length > 0 ? { sets } : {}),
         ...(stamps && stamps.length > 0 ? { stamps } : {}),
+        ...(linksMade && creation ? { linksMade: { kind: creation.create, acts: linksMade } } : {}),
         // Its condition, judged on a record without the call's arguments: what lends typing into a field it writes (`type-text`).
         ...(guard
           ? {
@@ -851,6 +854,8 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
             // "" names no record: an empty choice, as an agent sends one (HQ f-forms-and-downloads-follow-ups).
             return arg !== undefined && !("any" in arg) && !arg.required && (input[name!] === undefined || input[name!] === "");
           };
+          // The record the act makes, which what it links as it makes it leaves (Graview HQ feature:f-add-acts-take-links).
+          let madeId: string | undefined;
           for (const effect of effects) {
             if (("connect" in effect || "sever" in effect) && (leftOut(effect.from) || leftOut(effect.to))) continue;
             if ("set" in effect && !("create" in effect) && !("through" in effect) && leftOut(effect.target)) continue;
@@ -871,6 +876,7 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
               marks(node);
               context.addNode({ ...node, id } as never);
               if (effect.as) made.set(effect.as, id);
+              if (effect === creation) madeId = id;
             } else if ("connect" in effect || "sever" in effect) {
               const kind = "connect" in effect ? effect.connect : effect.sever;
               const from = String(resolve(effect.from, undefined) ?? "");
@@ -947,6 +953,20 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
                 }
               }
             }
+          }
+          /*
+           * AND THE RECORD IT MADE, LINKED AS IT WAS ASKED (Graview HQ
+           * feature:f-add-acts-take-links): each to-one relation given, in
+           * the same change, so one undo takes back the record and its links.
+           * Whether this seat may link it the store judged first, as the
+           * relation's connect act (`linksRefused`).
+           */
+          for (const relation of Object.keys(linksMade ?? {})) {
+            const to = input[relation];
+            if (to === undefined || to === "" || madeId === undefined) continue;
+            // Of the kinds the relation reaches: the store keeps a record argument to its kinds (`keepsToItsKinds`), and the graph an edge to its targets.
+            if (!graph.has(String(to))) noRecord(String(to));
+            context.addEdge({ kind: relation, from: madeId, to: String(to) });
           }
         },
       } as never) as AnyMutationDefinition,

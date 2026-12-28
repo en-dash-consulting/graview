@@ -31,6 +31,7 @@ import { homeOf, viewsOf } from "./views.js";
 import { viewLimits } from "./view-limits.js";
 import { farEnd } from "./far-end.js";
 import { lossesOf } from "./loses.js";
+import { relationActName } from "../mutations/derived-names.js";
 import { resolveCovers } from "./covers.js";
 import { parsedComputed } from "./computed.js";
 import { durationsOf } from "./durations.js";
@@ -506,6 +507,71 @@ function namingFields(spec: KindSpec): readonly string[] {
   return [...spec.label.matchAll(/\{\s*([A-Za-z_][A-Za-z0-9_]*)/g)].map((match) => match[1]!);
 }
 
+/**
+ * AN ACT THAT MAKES A RECORD LINKS IT AS IT IS MADE (Graview HQ
+ * feature:f-add-acts-take-links). A chat adding forty vendors sent a second
+ * batch to set each one's category, since `add-vendor` took no relation.
+ * Now an act that `creates` a kind, on no subject, takes each to-one
+ * relation that kind declares to a kind of this app as an optional record
+ * argument named for the relation: given, the record is linked in the same
+ * change, and undone with it; left out, nothing is linked. The store judges
+ * each link given as the relation's connect act would be judged
+ * (`refusesLinksMade`), so it opens nothing a seat could not already do.
+ *
+ * Not offered: a relation a field of the kind shares its name with
+ * (`edge-field-clash` refuses the document; a page compiled unchecked asks
+ * for the field); one whose name the act already asks for or reads; and one
+ * its own effects make or break.
+ * nor one whose linking a declared act does with more than the link
+ * (`connectActOf`). The arguments it adds are put into `args` here; what it
+ * answers is each relation, asked for by its own name, and the act it is
+ * judged as.
+ */
+function linksOnMaking(act: ActSpec, effects: readonly ActEffect[], args: Map<string, ArgPlan>, document: GraviewDocument): Readonly<Record<string, string>> | undefined {
+  if (!act.creates || act.on !== undefined || act.host !== undefined) return undefined;
+  const spec = document.kinds[act.creates];
+  if (!spec) return undefined;
+  // What its own effects already link or unlink, and every name they read.
+  const tied = new Set(effects.flatMap((e) => ("connect" in e ? [e.connect] : "sever" in e ? [e.sever] : "replace" in e ? e.replace : [])));
+  const read = new Set<string>(JSON.stringify(act).match(/\$[A-Za-z_][A-Za-z0-9_]*/g)?.map((ref) => ref.slice(1)) ?? []);
+  const links: Record<string, string> = {};
+  for (const [relation, edge] of Object.entries(localEdges(spec.edges, hostedKindsOf(document), act.creates))) {
+    if (edge.cardinality !== "one" || tied.has(relation)) continue;
+    const connect = connectActOf(act.creates, relation, edge.to, document);
+    if (connect === undefined) continue;
+    if (own(spec.fields, relation) || own(spec.computed, relation) || args.has(relation) || read.has(relation) || own(act.args, relation)) continue;
+    if (relation === SUBJECT_ARG || BUILTIN_REFS.has(relation) || relation === "new" || isTouchedField(relation)) continue;
+    // Said as the relation says itself, else by the kind it reaches: "The category it fills. Optional: linked as it is made."
+    const reached = edge.to === "*" || edge.to.length !== 1 ? "record" : (document.kinds[edge.to[0]!]?.noun ?? edge.to[0]!);
+    const said = edge.description?.trim().replace(/\.$/, "") || `The ${reached} it is linked to`;
+    args.set(relation, { ref: edge.to, required: false, description: `${said.charAt(0).toUpperCase()}${said.slice(1)}. Optional: linked as it is made.` });
+    links[relation] = connect;
+  }
+  return Object.keys(links).length > 0 ? links : undefined;
+}
+
+/**
+ * The act a link made with a new record is judged as: the relation's
+ * derived connect, unless a declared act that links it on records that
+ * stand takes its place. Then only one that does nothing else — on the
+ * kind, linking `$to`, with no condition and no other effect — so judging
+ * its grant is judging all it does; with any other, or several, the
+ * relation is not taken by an add act, and is linked by that act.
+ */
+function connectActOf(kind: string, relation: string, reaches: readonly string[] | "*", document: GraviewDocument): string | undefined {
+  // As the derived connect is replaced (`deriveRelationMutations`): by an act that makes no record, standing on either end of this kind's relation.
+  const ends = (one: ActSpec) => asArray(one.on).length === 0 || reaches === "*" || asArray(one.on).some((on) => on === kind || reaches.includes(on));
+  const linking = Object.entries(document.acts ?? {}).filter(([, one]) => !one.creates && !(one.effects ?? []).some((e) => "create" in e) && (one.connects === relation || (one.effects ?? []).some((e) => "connect" in e && e.connect === relation)) && ends(one));
+  const derived = relationActName("connect", kind, relation);
+  // An act of the app under the derived connect's name that does not link it: no derived connect is given, and it is not one.
+  if (linking.length === 0) return own(document.acts, derived) ? undefined : derived;
+  if (linking.length > 1) return undefined;
+  const [name, one] = linking[0]!;
+  const plain = one.connects === relation && asArray(one.on).length === 1 && asArray(one.on)[0] === kind && one.host === undefined;
+  const nothingElse = !one.allowedWhen && !one.sets && !one.writes && !one.setsOther && !one.setsLinked && !one.replaces && !one.severs && !one.removes && !(one.effects ?? []).length && Object.keys(one.args ?? {}).every((arg) => arg === "to");
+  return plain && nothingElse ? name : undefined;
+}
+
 /** The arguments an act asks for: declared ones, then whatever its effects reference. */
 function argsOf(act: ActSpec, effects: readonly ActEffect[], document: GraviewDocument, edges: Map<string, EdgeInfo>): Map<string, ArgPlan> {
   const args = new Map<string, ArgPlan>();
@@ -751,6 +817,7 @@ function planOf(document: GraviewDocument, findings: Finding[]): CompiledApp {
   for (const [name, act] of Object.entries(document.acts ?? {})) {
     const effects = effectsOf(act, document);
     const args = argsOf(act, effects, document, edges);
+    const linksMade = linksOnMaking(act, effects, args, document);
     const destructive = act.destructive ?? effects.some((e) => "remove" in e || "sever" in e || "replace" in e);
     // Whether it loses nothing a person made (HQ feature:f-act-would-change-nothing): as declared, else read off what it does.
     const losesNothing = act.losesNothing ?? lossesOf(act, effects, document).length === 0;
@@ -821,6 +888,7 @@ function planOf(document: GraviewDocument, findings: Finding[]): CompiledApp {
       writesOther,
       sets,
       ...(stamps.length > 0 ? { stamps } : {}),
+      ...(linksMade ? { linksMade } : {}),
     };
   }
 

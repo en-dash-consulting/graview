@@ -17,6 +17,7 @@ import { byLets } from "../host/by.js";
 import type { Author, Operation, Via } from "../ops/types.js";
 import { type Lineage, lineageOf } from "../ops/lineage.js";
 import { keepLinkVia } from "../mutations/keep-link.js";
+import { linksGiven } from "./links.js";
 import { BINDING, isBindingAct } from "../binding-served.js";
 import { ActRefusal } from "../refused.js";
 import { SIGN_IN_TO_VOTE, VOTING, advisoryVoterOf, signedOutSeat } from "../mutations/vote-suggestion.js";
@@ -338,6 +339,11 @@ export const ACTS_METHODS = {
       const refused = this.refusesLinked(mutation, id, principal);
       if (refused) return refused;
     }
+    // And a link it makes with the record it makes (Graview HQ feature:f-add-acts-take-links): judged as the relation's connect act. Taken back with an undo, it is no link made.
+    if (verdict.ok && mutation?.linksMade && !undoing) {
+      const refused = this.refusesLinksMade(mutation, call.args, principal);
+      if (refused) return refused;
+    }
     if (!verdict.ok || !mutation?.derived || !this.repeatMakes(mutation, call, id, principal)) return verdict;
     /*
      * AND A CHANGE TO ONE DAY THAT MAKES A RECORD ("change just this one",
@@ -354,6 +360,15 @@ export const ACTS_METHODS = {
     const mutation = this.mutations.get(call.name);
     if (!mutation || mutation === this.proposer || mutation === this.voter || this.isBinder(mutation) || this.refusesAgent(call, principal) || this.namesTurnedOff(call, principal)) return false;
     if (this.permits(call, principal).ok) return false;
+    /*
+     * A link it would make with the record it makes (Graview HQ
+     * feature:f-add-acts-take-links) is one this principal may make or
+     * propose, as its connect act; and where it may run the act without
+     * them, proposing the act with them is proposing those links.
+     */
+    const links = linksGiven(mutation, call.args);
+    if (links.some(([, act, to]) => !this.permits({ name: act, args: { to } }, principal).ok && !this.mayPropose({ name: act, args: { to } }, principal))) return false;
+    if (links.length > 0 && this.permits({ ...call, args: Object.fromEntries(Object.entries(call.args).filter(([arg]) => !links.some(([relation]) => relation === arg))) }, principal).ok) return true;
     const id = mutation.subject && call.args[mutation.subject.arg];
     const subject = typeof id === "string" ? this.graph.getNode(id) : undefined;
     const seat = this.seated(principal);
