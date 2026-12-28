@@ -184,11 +184,14 @@ interface Held extends Pick<PortWindow, "seat" | "ask" | "page" | "ranges" | "co
   readonly clock: number | undefined;
   /**
    * The first instant past `clock` at which a judgment it was read by may
-   * flip (`flipOf`, over every record its reads and matches loaded):
-   * until then the sight clock moves nothing it holds. Infinity where none
-   * will; `clock` where it cannot be said.
+   * flip (`flipOf`, over every record its reads and matches loaded).
+   * Infinity where none will; `clock` where it cannot be said. Noted only:
+   * when a window is read again for the clock turns on `timed` and the
+   * instant, since a record the seat is not shown flips too.
    */
   readonly flipAt: number;
+  /** Whether what it shows may turn on the sight clock, as the declaration says for its seat and kind alone: read again at every other instant where it may, never for the clock where it may not. */
+  readonly timed: boolean;
   /** Where its page was read from entries a record's own values place (`Entries`): a commit that moves only those is placed from the records it wrote. */
   readonly entries?: Entries;
   /** What each record it draws names, by id: `named` is all of them. */
@@ -225,6 +228,8 @@ interface MatchContext {
   readonly anyKindChanged: boolean;
   readonly rebound: boolean;
   readonly clock: number | undefined;
+  /** A window brought to the present on its own (`followWindow`): read again, whatever it was read at. */
+  readonly follow?: true;
   /** By seat: whether it sees each named record now. */
   readonly seen: Map<string, Map<string, boolean | null>>;
   /** By seat and record: a written record as the seat is served it now. */
@@ -273,6 +278,14 @@ export interface PortStoreOptions<S extends AnySchema = AnySchema> extends PortS
   readonly ids?: () => string;
   readonly batchIds?: StoreOptions<S>["batchIds"];
   readonly seatMarks?: StoreOptions<S>["seatMarks"];
+  /**
+   * The sight clock, in milliseconds. A window opened, or brought to the
+   * present (`followWindow`), at another instant than it was read at is
+   * read again, and so is one whose seat's sights read the clock, followed
+   * (`followClock`) or matched to a commit at another instant, so a host that hands a clock moving in whole seconds or
+   * minutes reads windows again that often at most, and a record leaves a
+   * seat's sight on the instant after its time passes.
+   */
   readonly sightClock?: () => number;
   readonly invariantOptions?: StoreOptions<S>["invariantOptions"];
   /** How many records a read may judge before it answers "at least" or `partly`: `COUNT_BUDGET` unless the host says. Never a seat's to set. */
@@ -548,6 +561,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   private readonly queued: (readonly Key[])[] = [];
   private readonly listeners = new Set<(update: WindowUpdate) => void>();
   private readonly matchedListeners = new Set<() => void>();
+  /** The sight clock's instant each window was opened or last brought to the present at (`followWindow`), whatever a change read it at since. */
+  private readonly followedAt = new Map<string, number | undefined>();
   private windowsOpened = 0;
   private kept: number;
   private readonly budget: number;
@@ -2911,11 +2926,13 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     if (this.opened?.head !== this.head || this.opened.held.size >= 256) this.opened = { head: this.head, held: new Map() };
     const asked = JSON.stringify([seat, ask, this.budget]);
     let held = this.opened.held.get(asked);
-    if (!held || clockPassed(held, clock)) this.opened.held.set(asked, (held = this.readHeld(seat, ask, clock)));
+    // Taken only at the instant it was read at: once the clock moves, read again, whatever the records judged hold.
+    if (!held || held.clock !== clock) this.opened.held.set(asked, (held = this.readHeld(seat, ask, clock)));
     const id = `w${++this.windowsOpened}`;
     const window = { id, seat, ask } as PortWindow;
     this.holdWindow(window, held);
     this.windows.set(id, window);
+    this.followedAt.set(id, clock);
     return window;
   }
 
@@ -2928,29 +2945,43 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       const names = this.namesOf(page.items.map((node) => node.id), new Map());
       const named = new Set([...names.values()].flat());
       const wide = this.seesThroughOthers(seat);
-      return { seat, ask, page, ranges, counted, drawn: new Set(page.items.map((node) => node.id)), selves: this.selvesOf(seat, ask.kind), named, names, wide, seen: wide ? this.seenOf(seat, named, seen) : new Map(), clock, flipAt: own ? own.next : Infinity, ...(entries ? { entries } : {}) };
+      return { seat, ask, page, ranges, counted, drawn: new Set(page.items.map((node) => node.id)), selves: this.selvesOf(seat, ask.kind), named, names, wide, seen: wide ? this.seenOf(seat, named, seen) : new Map(), clock, flipAt: own ? own.next : Infinity, timed: clock !== undefined && this.timedFor(seat), ...(entries ? { entries } : {}) };
     } finally {
       if (own) this.flips = undefined;
     }
+  }
+
+  /** The time tests of every sight, by the kind they judge, read once; null where a sight carries another condition that reads the clock. */
+  private sightTimeTests(): void {
+    if (this.timeTests !== undefined) return;
+    const sights = (this.policy?.sees ?? []) as readonly Sight[];
+    // A condition that reads the clock other than a time test: when it flips cannot be said, so every read is good for its instant alone.
+    const unsaid = SIGHT_CONDITIONS.some((condition) => condition.readsClock && condition.name !== "time" && sights.some((sight) => condition.carried(sight)));
+    const byKind = new Map<string, readonly (Extract<SightTest, { after: string }> | Extract<SightTest, { before: string }>)[]>();
+    for (const sight of sights) for (const kind of sight.kinds) byKind.set(kind, [...(byKind.get(kind) ?? []), ...[...testsOf(sight.where), ...testsOf(sight.unless)].filter(isTimeTest)]);
+    this.timeTests = unsaid ? null : byKind;
+  }
+
+  /** Whether what a seat is shown may turn on the sight clock: one of the sights granted it reads the clock, or it is bounded by another seat's. Said by the declaration and the seat, never by the records. */
+  private timedFor(seat: Principal): boolean {
+    const sights = (this.policy?.sees ?? []) as readonly Sight[];
+    const seated = seatedIn(this.judging as never, seat);
+    if (isSystem(seated)) return false;
+    if (isBounded(seated)) return true;
+    const acting = actingAs(seated);
+    return sights.some((sight) => grantsTo(sight, acting) && admitsSeat(sight, seat) && SIGHT_CONDITIONS.some((condition) => condition.readsClock && condition.carried(sight)));
   }
 
   /** Where a sight clock is followed, the first flip a record's time tests make past its instant, noted. */
   private noteFlips(node: AnyGraphNode): void {
     const sink = this.flips;
     if (!sink) return;
-    if (this.timeTests === undefined) {
-      const sights = (this.policy?.sees ?? []) as readonly Sight[];
-      // A condition that reads the clock other than a time test: when it flips cannot be said, so every read is good for its instant alone.
-      const unsaid = SIGHT_CONDITIONS.some((condition) => condition.readsClock && condition.name !== "time" && sights.some((sight) => condition.carried(sight)));
-      const byKind = new Map<string, readonly (Extract<SightTest, { after: string }> | Extract<SightTest, { before: string }>)[]>();
-      for (const sight of sights) for (const kind of sight.kinds) byKind.set(kind, [...(byKind.get(kind) ?? []), ...[...testsOf(sight.where), ...testsOf(sight.unless)].filter(isTimeTest)]);
-      this.timeTests = unsaid ? null : byKind;
-    }
+    this.sightTimeTests();
     if (this.timeTests === null) {
       sink.next = Math.min(sink.next, sink.at);
       return;
     }
-    for (const test of this.timeTests.get(node.kind) ?? []) {
+    for (const test of this.timeTests!.get(node.kind) ?? []) {
       const at = flipOf(test, fieldOf(node, test.field), sink.at, dayZoneOf(this.options));
       if (at !== undefined && at > sink.at && at < sink.next) sink.next = at;
     }
@@ -3043,6 +3074,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   closeWindow(id: string): void {
     this.windows.delete(id);
     this.held.delete(id);
+    this.followedAt.delete(id);
   }
 
   /**
@@ -3056,18 +3088,21 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
 
   /**
    * One window brought to the sight clock's present, and only it: read
-   * again and told what moved where a judgment it holds has turned since it
-   * was read, and nothing read where none has. False while the store is
+   * again and told what moved wherever the clock's instant is not the one it
+   * was opened or last brought to the present at, and nothing read where it
+   * is. When it is read turns on the clock and on its own calls alone. False while the store is
    * telling windows of a change, when it cannot be read yet.
    */
   followWindow(id: string): boolean {
     const held = this.held.get(id);
     if (!held) return true;
     if (this.matching) return false;
-    if (!clockPassed(held, this.clockNow())) return true;
+    const clock = this.clockNow();
+    if (this.followedAt.get(id) === clock) return true;
+    this.followedAt.set(id, clock);
     let failed: { readonly error: unknown } | undefined;
     try {
-      this.matchNow([], new Set([held]));
+      this.matchNow([], new Set([held]), true);
     } catch (error) {
       failed = { error };
     }
@@ -3120,7 +3155,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     if (failed) throw failed.error;
   }
 
-  private matchNow(keys: readonly Key[], only?: ReadonlySet<Held>): void {
+  private matchNow(keys: readonly Key[], only?: ReadonlySet<Held>, follow = false): void {
     if (this.windows.size === 0) return;
     // The records the commit wrote, and the rest of its keys: an index entry, a count or a seat's binding, which is what moves a window's membership.
     const records = new Set<string>();
@@ -3142,7 +3177,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const rebound = rest.some((key) => within(key, EVERY_SEAT) || compareKeys(key, MODULES_KEY) === 0);
     const clock = this.clockNow();
     const outcomes = new Map<Held, Outcome>();
-    const ctx: MatchContext = { records, rest, anyKindChanged, rebound, clock, seen: new Map(), served: new Map(), readAgain: new Map(), recounted: new Map(), beyond: new Map(), wrote: new Map(), changedKinds, named: new Map(), entries: new Map(), said: new WeakMap(), seatKey: keyedOnce() };
+    const ctx: MatchContext = { records, rest, anyKindChanged, rebound, clock, ...(follow ? { follow: true as const } : {}), seen: new Map(), served: new Map(), readAgain: new Map(), recounted: new Map(), beyond: new Map(), wrote: new Map(), changedKinds, named: new Map(), entries: new Map(), said: new WeakMap(), seatKey: keyedOnce() };
     // Every window is brought to this commit before any listener hears of it: a listener may commit again, and that commit is matched once this one is told.
     const told: WindowUpdate[] = [];
     // Windows of one seat and kind read on from one cursor read one list, each to its own limit: the longest is matched, and a shorter one whose page it moved is its first records (`derived`).
@@ -3160,7 +3195,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       if (outcome) return outcome;
       const first = longest.get(listOf.get(held)!)!;
       // Taken from the longest only where this one's own match would place or read its page again.
-      const moves = first !== held && (ctx.rebound || clockPassed(held, ctx.clock) || rest.some((key) => held.ranges.some((range) => within(key, range))));
+      const moves = first !== held && (ctx.rebound || clockMoved(held, ctx) || rest.some((key) => held.ranges.some((range) => within(key, range))));
       const theirs = moves ? outcomeOf(first) : undefined;
       outcome = theirs && theirs.held !== first && derivable(theirs.held) ? this.derived(held, theirs.held, ctx) : this.step(held, ctx);
       outcomes.set(held, outcome);
@@ -3216,7 +3251,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       }
       return false;
     };
-    if (ctx.rebound || clockPassed(held, ctx.clock) || held.selves.some((id) => records.has(id)) || [...records].some((id) => held.named.has(id)) || turned()) {
+    if (ctx.rebound || clockMoved(held, ctx) || held.selves.some((id) => records.has(id)) || [...records].some((id) => held.named.has(id)) || turned()) {
       // What it holds may have moved: read the page again.
       return reread();
     }
@@ -3321,6 +3356,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       seen: from.wide ? new Map([...from.seen].filter(([name]) => named.has(name))) : from.seen,
       clock: from.clock,
       flipAt: Math.min(held.flipAt, from.flipAt),
+      timed: from.timed,
       entries: { lead, ranges: streams, spent, keys: keys.slice(0, count) },
     };
     // Every record served otherwise than it was is changed, written or not, as a read again tells it.
@@ -4058,8 +4094,11 @@ function merging(streams: readonly Stream[], mayRead: () => number, read: () => 
   };
 }
 
-/** Whether the sight clock has moved past what a window holds: back, or past the first instant a judgment it holds may flip at. */
-const clockPassed = (held: Held, clock: number | undefined): boolean => held.clock !== clock && (clock === undefined || held.clock === undefined || clock < held.clock || clock >= held.flipAt);
+/** Whether a match reads a window again for the clock: always where it follows one window; otherwise where the clock has passed what it holds. */
+const clockMoved = (held: Held, ctx: Pick<MatchContext, "clock" | "follow">): boolean => ctx.follow === true || clockPassed(held, ctx.clock);
+
+/** Whether the sight clock is at another instant than a window that may turn on it was read at: when one is read again turns on the clock and the declaration alone, never on when a record it holds, or one it was not shown, flips. */
+const clockPassed = (held: Held, clock: number | undefined): boolean => held.clock !== clock && (held.timed || clock === undefined || held.clock === undefined);
 
 /** A list ask's limit, as a read takes it. */
 const limitOf = (ask: SeatPageAsk): number => Math.max(0, Math.floor(ask.limit));

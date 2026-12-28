@@ -5,11 +5,12 @@ import { isBounded, isSharedSeat } from "../permissions/policy.js";
 import { seatKeyOf } from "../seen.js";
 import type { Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
-import { compareKeys, type Key } from "./key.js";
+import { compareKeys, encodeKey, type Key } from "./key.js";
 import { layout } from "./layouts.js";
 import type { PortStore, PortWindow, SeatPage, SeatPageAsk, WindowUpdate } from "./port-store.js";
 import { decodeKey } from "./key.js";
 import { cursorAfter, cursorKey, type Count, type Cursor } from "./windows.js";
+import { cursorSeal, freshCursorKey, type CursorPosition } from "./window-cursor.js";
 
 /*
  * `windowAskOf` — WHAT A PAGE MAY ASK OF AN APP SERVED THROUGH ITS PORT
@@ -51,6 +52,32 @@ import { cursorAfter, cursorKey, type Count, type Cursor } from "./windows.js";
  *   for a kind that does not exist. Past `HELD_BUDGET` records the kind is
  *   read no further, and its count says "at least".
  *
+ * - A cursor is sealed by the host (`cursorKey`) for the app's store
+ *   (`cursorScope`), the seat and the list it pages, and says nothing a page can read: every page that may go on
+ *   has one, a page whose read stopped under its budget too. One sealed for
+ *   another seat or list, one changed or made up, and one ending on a
+ *   record the seat is no longer shown are refused in the words a
+ *   malformed one is. A cursor that ends where the read stopped, or past
+ *   a record whose key one block of it does not hold (`fitted`), names a
+ *   place rather than a record: it is taken whatever stands there now.
+ * - `asOf` counts what this socket was told: it starts at 0 and moves by
+ *   one for each window of it a change is told to, never with a change it
+ *   was not told.
+ * - When a window is read again for the sight clock turns on the clock's
+ *   instant alone: a window opened, brought to the present, followed on
+ *   the host's timer or matched to a commit at another instant than it was
+ *   read at is read again.
+ *
+ * What answers still say of how many records there are, the seat's or
+ * not: a count that is "at least" (`exact: false`), and `partly`, say a
+ * read stopped under its budget, which turns on how many records it judged
+ * as well as how many it served; how many records a page that stopped
+ * holds, page after page, which a seat paging on by cursors reads across
+ * the whole kind as how many records it is not shown lie between those it
+ * is; and how long a read takes, which grows with the records it judges.
+ * A host that must say less keeps its pages within the budget, for a seat
+ * bounded by another's sight above all.
+ *
  * One door a store: a second door on the same store holds its own limits.
  * On no page: a page holds windows, never a port.
  */
@@ -65,13 +92,14 @@ export interface WindowRefused {
   readonly words: string;
 }
 
-/** A page as a window serves it: the records as the seat is served them, where it ended, the seat's count, and the seq it is as of. */
+/** A page as a window serves it: the records as the seat is served them, where it ended, the seat's count, and what the socket was told as of. */
 export interface WindowPage {
   readonly items: readonly AnyGraphNode[];
-  /** Where the page ended, when more may follow: handed back as `after` for the next. */
-  readonly cursor?: Cursor;
-  /** How many of the kind the seat sees (`countSeen`): exact, or at least `count`. */
+  /** Where the page ended, when more may follow, sealed by the host: handed back, as it is, as `after` for the next page. */
+  readonly cursor?: string;
+  /** How many of the kind the seat sees (`countSeen`): exact, or at least `count`. Its `asOf` is the socket's. */
   readonly count: Count;
+  /** How many changes this socket was told before this page: the socket's own count, never the app's seq. */
   readonly asOf: number;
   /** The read was cut under its budget: more the seat sees may lie past it. */
   readonly partly?: true;
@@ -96,6 +124,7 @@ export interface WindowCaughtUp extends WindowOpened {
 /** What an open window is told when a change reaches it. */
 export interface WindowTold {
   readonly window: string;
+  /** How many changes this socket was told, this one with them. */
   readonly asOf: number;
   readonly entered: readonly AnyGraphNode[];
   readonly changed: readonly AnyGraphNode[];
@@ -116,11 +145,11 @@ export interface WindowConnectOptions {
 
 /** One socket's door: every ask answered for the seat it was connected as. */
 export interface WindowSocket {
-  /** Opens a list window on `{ kind, limit, after? }`: its first page, and what changes reach it from now on (`onUpdate`). */
+  /** Opens a list window on `{ kind, limit, after? }`, `after` a cursor a page of the same list was handed: its first page, and what changes reach it from now on (`onUpdate`). */
   open(asked: unknown): WindowOpened | WindowRefused;
   /** One page of `{ kind, limit, after? }`, read once and held open by nothing. */
   page(asked: unknown): ({ readonly ok: true } & WindowPage) | WindowRefused;
-  /** Opens a window again after a reconnect: what the page held (`held`, the ids it drew, as of `from`) against the page now. */
+  /** Opens a window again after a reconnect: what the page held (`held`, the ids it drew, as of `from`, the `asOf` it last had) against the page now. */
   catchUp(asked: unknown, since: unknown): WindowCaughtUp | WindowRefused;
   /** How many records of a kind the seat sees (`countSeen`). */
   count(kind: unknown): { readonly ok: true; readonly count: Count } | WindowRefused;
@@ -142,6 +171,22 @@ export interface WindowAskOptions {
   readonly now?: () => number;
   /** Told what a socket's listener threw: never thrown into the change being told, so no other socket misses it. `console.error` by default. */
   readonly onError?: (error: unknown) => void;
+  /**
+   * The secret cursors are sealed with, at least 32 characters, kept by the
+   * host and never sent to a page. A cursor sealed under it is good on any
+   * door the host opens with the same key and `cursorScope`, after a
+   * restart too. Where none is handed, the door draws its own, and its
+   * cursors are good on it alone.
+   */
+  readonly cursorKey?: string;
+  /**
+   * The app's store the cursors are sealed for, as the host names it: one
+   * name a store, never two apps' (the app's id where the host keeps one
+   * store an app). Asked for with `cursorKey`: a cursor names a place in
+   * one app's records, and one sealed for another app's store is refused,
+   * whatever key sealed it.
+   */
+  readonly cursorScope?: string;
 }
 
 /** The window limits a door holds to. */
@@ -184,7 +229,7 @@ const isName = (value: unknown): value is string => typeof value === "string" &&
  * read once and nothing else of it is read, so no field it carries reaches
  * the store.
  */
-function askOf(raw: unknown, page: number): SeatPageAsk | undefined {
+function askOf(raw: unknown, page: number, opened: (kind: string, cursor: unknown) => CursorPosition | undefined): { readonly ask: SeatPageAsk; readonly cut: boolean } | undefined {
   if (!isRecord(raw)) return undefined;
   const kind = raw["kind"];
   const limit = raw["limit"];
@@ -192,21 +237,21 @@ function askOf(raw: unknown, page: number): SeatPageAsk | undefined {
   if (!isName(kind)) return undefined;
   if (typeof limit !== "number" || !Number.isFinite(limit) || limit < 0) return undefined;
   const ask: { kind: string; limit: number; after?: Cursor } = { kind, limit: Math.min(Math.floor(limit), page) };
+  let cut = false;
   if (after !== undefined) {
-    if (!isRecord(after)) return undefined;
-    const text = after["after"];
-    const asOf = after["asOf"];
-    if (typeof text !== "string" || text.length > 4 * MOST_NAME || !isCount(asOf)) return undefined;
-    const cursor: Cursor = { after: text, asOf };
-    // Held to the kind's range whatever the kind: a kind the seat may not see, and one the app does not declare, refuse a cursor alike.
+    // Only a cursor the host sealed for this seat and list is one: anything else is refused as a malformed ask is.
+    const position = opened(kind, after);
+    if (!position) return undefined;
+    const cursor = rawCursor(position);
     try {
       cursorKey(cursor, layout.K.ofKind(kind));
     } catch {
       return undefined;
     }
     ask.after = cursor;
+    cut = position.cut;
   }
-  return ask;
+  return { ask, cut };
 }
 
 /** What a window held, read from what a page sent: as of a seq, the ids it drew, no more than its page holds. */
@@ -234,18 +279,60 @@ const endsOn = (cursor: Cursor, kind: string, id: string | undefined): boolean =
 
 const countSaid = (count: Count): Count => ({ count: count.count, exact: count.exact, asOf: count.asOf });
 
+/** A page as the door holds it, before a socket is handed it: the store's cursor and seq, which only the socket's sealed cursor and own count leave. */
+interface PageRead {
+  readonly items: readonly AnyGraphNode[];
+  /** Where it ended, as the store says it, and whether there because the read stopped under its budget. */
+  readonly cursor?: CursorPosition;
+  readonly count: Count;
+  readonly asOf: number;
+  readonly partly?: true;
+}
+
+/** The most bytes of a key a cursor seals: what one block of its padding holds (`window-cursor.ts`), so every cursor is one length. */
+const MOST_SEALED_KEY = 636;
+
+/**
+ * Where a page ended, as a cursor seals it: the key whole where one block
+ * holds it; otherwise the record's rank with no id, as bytes, which sorts
+ * after every id at that rank and before the next rank's, its rank being
+ * its alone: the next page reads on past that record, as from its own key,
+ * whatever its id holds.
+ */
+function fitted(cursor: Cursor, kind: string, cut: boolean): CursorPosition {
+  let tuple: ReturnType<typeof decodeKey>;
+  try {
+    const key = cursorKey(cursor, layout.K.ofKind(kind));
+    if (key.length <= MOST_SEALED_KEY) return { after: cursor.after, cut };
+    tuple = decodeKey(key);
+  } catch {
+    return { after: cursor.after, cut };
+  }
+  if (tuple.length !== 4 || typeof tuple[3] !== "string") return { after: cursor.after, cut };
+  return { after: cursorAfter(encodeKey([tuple[0]!, tuple[1]!, tuple[2]!, new Uint8Array(0)]), 0).after, cut: true };
+}
+
+/** Where a held list's entry a cursor ends on stands, by its key whole or as a cursor fits it (`fitted`); -1 where none. */
+function heldAt(entries: readonly { readonly after: string }[], kind: string, after: string): number {
+  const at = entries.findIndex((entry) => entry.after === after);
+  return at >= 0 ? at : entries.findIndex((entry) => entry.after.length > after.length && fitted({ after: entry.after, asOf: 0 }, kind, false).after === after);
+}
+
 /** A page as a window says it: never which index led, nor whether records the seat may not see changed. */
-function pageSaid(page: Pick<SeatPage, "kind" | "items" | "cursor" | "count" | "asOf" | "partly">): WindowPage {
-  // A cursor is handed only where it ends on the page's last record: a read cut by its budget ends past records the seat was not shown, and its cursor would name one.
-  const cursor = page.cursor && endsOn(page.cursor, page.kind, page.items.at(-1)?.id) ? page.cursor : undefined;
+function pageSaid(page: Pick<SeatPage, "kind" | "items" | "cursor" | "count" | "asOf" | "partly">): PageRead {
+  // A cursor ending elsewhere than on the page's last record ends where the read stopped under its budget.
+  const cursor = page.cursor ? fitted(page.cursor, page.kind, !endsOn(page.cursor, page.kind, page.items.at(-1)?.id)) : undefined;
   return {
     items: page.items,
-    ...(cursor ? { cursor: { after: cursor.after, asOf: cursor.asOf } } : {}),
+    ...(cursor ? { cursor } : {}),
     count: countSaid(page.count),
     asOf: page.asOf,
     ...(page.partly ? { partly: true as const } : {}),
   };
 }
+
+/** The raw cursor a sealed one is handed to the store as: its seq is never read by a window, so every cursor at one place is one. */
+const rawCursor = (position: CursorPosition): Cursor => ({ after: position.after, asOf: 0 });
 
 const refused = (reason: WindowRefusalReason, words: string): WindowRefused => ({ ok: false, reason, words });
 
@@ -263,6 +350,8 @@ interface Socket {
   readonly serial: number;
   /** Its windows' ids, counted on this socket alone: no id says how many windows other sockets opened. */
   next: number;
+  /** How many changes it was told: what every answer and change it is told says it is as of. */
+  seq: number;
   tokens: number;
   filled: number;
   ended: boolean;
@@ -287,7 +376,7 @@ interface Shared {
   /** The count last told. */
   said: string;
   /** Where a host shows the seat the kind whole: what it was last shown, and each record as JSON by id. */
-  shown?: { page: WindowPage; readonly json: Map<string, string>; stale?: boolean; instant: number | undefined };
+  shown?: { page: PageRead; readonly json: Map<string, string>; stale?: boolean; instant: number | undefined };
 }
 
 const toldKey = (socket: Socket, window: string): string => `${socket.serial}:${window}`;
@@ -313,7 +402,7 @@ const stateOf = (ask: SeatPageAsk): string => JSON.stringify([ask.kind, ask.limi
 /** A count as a window compares it: how many and whether exact, never the seq it was read at, which moves with every change anywhere. */
 const countKey = (count: Count): string => `${count.count}:${count.exact}`;
 
-const jsonOf = (page: WindowPage): Map<string, string> => new Map(page.items.map((node) => [node.id, JSON.stringify(node)]));
+const jsonOf = (page: PageRead): Map<string, string> => new Map(page.items.map((node) => [node.id, JSON.stringify(node)]));
 
 /** How many asks a second one person may make across all their sockets, as many sockets' worth as this. */
 const SEAT_SOCKETS_OF_ASKS = 3;
@@ -340,6 +429,10 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
     windowPage: Math.min(tier.windowPage, HOST_WINDOW_MOST),
   };
   const now = options.now ?? monotonic;
+  if (options.cursorKey !== undefined && (typeof options.cursorScope !== "string" || options.cursorScope.length === 0)) throw new TypeError("A cursor key is handed with the store it seals for (`cursorScope`): a cursor names a place in one app's records.");
+  const seal = cursorSeal(options.cursorKey ?? freshCursorKey());
+  // Where the door drew its own key, its cursors are its own already.
+  const scope = options.cursorKey !== undefined ? options.cursorScope! : "";
   const onError = options.onError ?? ((error: unknown) => console.error(error));
   const reported = (error: unknown): void => {
     try {
@@ -441,13 +534,14 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
    * for an open window, past where it ended. The cursor is the last served
    * record's; the count every record it is served.
    */
-  const heldPage = (seat: Principal, ask: SeatPageAsk, exact: boolean): WindowPage | undefined => {
+  const heldPage = (seat: Principal, ask: SeatPageAsk, exact: boolean): PageRead | undefined => {
     const { entries, cut, asOf } = heldList(seat, ask.kind);
     let start = 0;
     if (ask.after) {
       const after = ask.after.after;
       if (exact) {
-        const at = entries.findIndex((entry) => entry.after === after);
+        // A record whose key one block of a cursor does not hold is named by its key shortened (`fitted`).
+        const at = heldAt(entries, ask.kind, after);
         // A cursor a page made up, or one ending on a record the seat is not served now, is refused as one that is not a cursor at all.
         if (at < 0) return undefined;
         start = at + 1;
@@ -461,7 +555,7 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
     const ends = items.length > 0 ? entries[start + items.length - 1]!.after : ask.after?.after;
     return {
       items,
-      ...(more && ends !== undefined ? { cursor: { after: ends, asOf } } : {}),
+      ...(more && ends !== undefined ? { cursor: fitted({ after: ends, asOf: 0 }, ask.kind, false) } : {}),
       count: { count: entries.length, exact: !cut, asOf },
       asOf,
       ...(cut && !more ? { partly: true as const } : {}),
@@ -472,7 +566,8 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
   const tell = (one: Shared, update: Omit<WindowTold, "window">): void => {
     for (const [key, { socket, window }] of [...one.told]) {
       if (socket.ended) continue;
-      const told: WindowTold = { window, ...update };
+      const asOf = ++socket.seq;
+      const told: WindowTold = { window, ...update, asOf, count: { ...update.count, asOf } };
       for (const listener of [...socket.listeners]) {
         // A window its socket closed while others were told is told nothing more.
         if (!one.told.has(key)) break;
@@ -640,7 +735,7 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
   };
 
   /** Opens a window the socket asked for, held to every limit: its id on the socket and its page as the seat is served it now. */
-  const openFor = (socket: Socket, ask: SeatPageAsk): { readonly window: string; readonly page: WindowPage } | WindowRefused => {
+  const openFor = (socket: Socket, ask: SeatPageAsk, cut: boolean): { readonly window: string; readonly page: PageRead } | WindowRefused => {
     const held = holds(socket, ask.kind);
     // Windows are shared by seats served alike (`seatKeyOf`): two tabs of one person, whatever else their host put in each.
     const key = JSON.stringify([seatKeyOf(socket.seat), held, stateOf(ask)]);
@@ -666,7 +761,8 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
       if (socket.ended) return refused("invalid", "This page's connection was closed; nothing was read.");
       if (shared.get(key)?.shown?.stale) return refused("limit", "This window cannot be read just now. Try again in a moment.");
     }
-    if (!held && ask.after && !endsOnShown(socket.seat, ask)) return refused("invalid", INVALID);
+    // A cursor ending on a record must end on one the seat is shown now; one ending where a read stopped under its budget names a place, not a record.
+    if (!held && ask.after && !cut && !endsOnShown(socket.seat, ask)) return refused("invalid", INVALID);
     let one = shared.get(key);
     // Over a limit, nothing is read.
     const over = room(socket, key);
@@ -674,7 +770,7 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
     // A held kind's cursor must end on a record the seat is served now, whether or not a window of it is open.
     const shown = held && !one ? heldPage(socket.seat, ask, true) : undefined;
     if (held && !one && !shown) return refused("invalid", INVALID);
-    if (held && one && ask.after && !heldList(socket.seat, ask.kind).entries.some((entry) => entry.after === ask.after!.after)) return refused("invalid", INVALID);
+    if (held && one && ask.after && heldAt(heldList(socket.seat, ask.kind).entries, ask.kind, ask.after.after) < 0) return refused("invalid", INVALID);
     if (!one) {
       const opened = held ? undefined : store.openWindow(socket.seat, ask);
       one = {
@@ -732,14 +828,14 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
       if (closed) throw new Error("This door was closed; a socket connected now would be told nothing.");
       if (!isRecord(seat) || typeof seat.kind !== "string") throw new TypeError("A socket is connected as the seat its host signed it in as.");
       if (seat.kind === "system" && seat.onBehalfOf === undefined) throw new TypeError("A socket is a person's or an agent's: the system opens no window.");
-      const handed = isRecord(connected) ? connected.heldKinds : undefined;
-      const heldKinds = Array.isArray(handed) ? [...(handed as unknown[])].filter((kind): kind is string => typeof kind === "string") : [];
+      const given = isRecord(connected) ? connected.heldKinds : undefined;
+      const heldKinds = Array.isArray(given) ? [...(given as unknown[])].filter((kind): kind is string => typeof kind === "string") : [];
       const visitor = isSharedSeat(seat);
       // The seat every signed-out visitor shares is counted a socket at a time: one visitor's windows are never another's.
       const serial = ++sockets.serial;
       const seatKey = visitor ? JSON.stringify(["visitor", serial]) : whoOf(seat);
       const at = now();
-      const socket: Socket = { seat, seatKey, visitor, serial, next: 0, heldKinds: new Set(heldKinds), windows: new Map(), listeners: new Set(), tokens: limits.windowOpensPerSecond, filled: at, ended: false };
+      const socket: Socket = { seat, seatKey, visitor, serial, next: 0, heldKinds: new Set(heldKinds), windows: new Map(), listeners: new Set(), seq: 0, tokens: limits.windowOpensPerSecond, filled: at, ended: false };
       sockets.add(socket);
       if (!visitor) {
         sweepBuckets(at);
@@ -748,6 +844,17 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
         else seatBuckets.set(seatKey, { tokens: limits.windowOpensPerSecond * SEAT_SOCKETS_OF_ASKS, filled: at, sockets: 1 });
       }
       const ended = (): WindowRefused => refused("invalid", "This page's connection was closed; nothing was read.");
+      // A cursor is sealed for the app's store, who the seat is served as, whether its host shows it the kind whole, and the kind.
+      const boundOf = (kind: string): string => JSON.stringify([scope, seatKeyOf(socket.seat), holds(socket, kind), kind]);
+      const read = (asked: unknown) => askOf(asked, limits.windowPage, (kind, cursor) => seal.open(boundOf(kind), cursor));
+      /** A page as this socket is handed it: its cursor sealed for it, as of what it was told. */
+      const handed = (kind: string, page: PageRead): WindowPage => ({
+        items: page.items,
+        ...(page.cursor ? { cursor: seal.seal(boundOf(kind), page.cursor) } : {}),
+        count: { ...page.count, asOf: socket.seq },
+        asOf: socket.seq,
+        ...(page.partly ? { partly: true as const } : {}),
+      });
       return {
         get windows() {
           return socket.windows.size;
@@ -757,11 +864,11 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
             if (socket.ended) return ended();
             const spent = spend(socket);
             if (spent) return spent;
-            const ask = askOf(asked, limits.windowPage);
-            if (!ask) return refused("invalid", INVALID);
-            const done = openFor(socket, ask);
+            const asking = read(asked);
+            if (!asking) return refused("invalid", INVALID);
+            const done = openFor(socket, asking.ask, asking.cut);
             if ("ok" in done) return done;
-            return { ok: true, window: done.window, ...done.page };
+            return { ok: true, window: done.window, ...handed(asking.ask.kind, done.page) };
           });
         },
         page(asked) {
@@ -769,11 +876,12 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
             if (socket.ended) return ended();
             const spent = spend(socket);
             if (spent) return spent;
-            const ask = askOf(asked, limits.windowPage);
-            if (!ask) return refused("invalid", INVALID);
-            if (!holds(socket, ask.kind)) return ask.after && !endsOnShown(socket.seat, ask) ? refused("invalid", INVALID) : { ok: true, ...pageSaid(store.listPage(socket.seat, ask)) };
+            const asking = read(asked);
+            if (!asking) return refused("invalid", INVALID);
+            const { ask, cut } = asking;
+            if (!holds(socket, ask.kind)) return ask.after && !cut && !endsOnShown(socket.seat, ask) ? refused("invalid", INVALID) : { ok: true, ...handed(ask.kind, pageSaid(store.listPage(socket.seat, ask))) };
             const page = heldPage(socket.seat, ask, true);
-            return page ? { ok: true, ...page } : refused("invalid", INVALID);
+            return page ? { ok: true, ...handed(ask.kind, page) } : refused("invalid", INVALID);
           });
         },
         catchUp(asked, since) {
@@ -781,16 +889,17 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
             if (socket.ended) return ended();
             const spent = spend(socket);
             if (spent) return spent;
-            const ask = askOf(asked, limits.windowPage);
-            if (!ask) return refused("invalid", INVALID);
-            const was = sinceOf(since, ask.limit);
+            const asking = read(asked);
+            if (!asking) return refused("invalid", INVALID);
+            const was = sinceOf(since, asking.ask.limit);
             if (!was) return refused("invalid", INVALID_CATCH_UP);
-            const done = openFor(socket, ask);
+            const done = openFor(socket, asking.ask, asking.cut);
             if ("ok" in done) return done;
+            const page = handed(asking.ask.kind, done.page);
             // Every record it held that is on the page is sent again as it is served now: which of them an op touched is never said, since a touch to what the seat may not see would say it.
             const holding = new Set(was.held);
-            const onPage = new Set(done.page.items.map((node) => node.id));
-            return { ok: true, window: done.window, ...done.page, entered: done.page.items.filter((node) => !holding.has(node.id)), changed: done.page.items.filter((node) => holding.has(node.id)), left: was.held.filter((id) => !onPage.has(id)) };
+            const onPage = new Set(page.items.map((node) => node.id));
+            return { ok: true, window: done.window, ...page, entered: page.items.filter((node) => !holding.has(node.id)), changed: page.items.filter((node) => holding.has(node.id)), left: was.held.filter((id) => !onPage.has(id)) };
           });
         },
         count(kind) {
@@ -799,7 +908,8 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
             const spent = spend(socket);
             if (spent) return spent;
             if (!isName(kind)) return refused("invalid", INVALID_KIND);
-            return { ok: true, count: holds(socket, kind) ? heldPage(socket.seat, { kind, limit: 0 }, false)!.count : countSaid(store.countSeen(socket.seat, kind)) };
+            const counted = holds(socket, kind) ? heldPage(socket.seat, { kind, limit: 0 }, false)!.count : countSaid(store.countSeen(socket.seat, kind));
+            return { ok: true, count: { ...counted, asOf: socket.seq } };
           });
         },
         close(window) {
