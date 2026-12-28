@@ -4,3 +4,5 @@
 ---
 
 Security and reliability fixes.
+
+Compatibility: no surface changes for a host.
