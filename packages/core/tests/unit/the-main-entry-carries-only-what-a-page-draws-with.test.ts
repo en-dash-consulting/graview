@@ -76,7 +76,7 @@ const OFF_THE_PAGE = {
   // Graview HQ feature:f-app-declares-its-address (FR-243): an app's claimed address read, written and tidied — the checker's, `graview create`'s and a hub's.
   "@graview/core/app-address": { from: appAddress, names: ["ADDRESS_PART", "ADDRESS_PART_MOST", "addressPart", "DECLARED_ADDRESS", "formatAppAddress", "isDeclaredAddress", "normalizeAppAddress", "parseAppAddress"] },
   // Graview HQ feature:f-limits-as-data: an app's limits as data, a host's tier over the defaults, the refusal of a change over them and what the app holds against them — loaded by a host that holds a store to them (ship's server does), and on no page: the store carries only the shape, `DEFAULT_LIMITS` and the hooks it fills.
-  "@graview/core/limits": { from: limits, names: ["bytesWords", "DEFAULT_LIMITS", "holdToLimits", "isHeldToLimits", "jsonBytes", "LimitError", "limitsHeldBy", "limitsOf", "limitsUsage", "usageWords"] },
+  "@graview/core/limits": { from: limits, names: ["bytesWords", "DEFAULT_LIMITS", "HISTORY_SAID_FROM", "historyWords", "holdToLimits", "isHeldToLimits", "jsonBytes", "LimitError", "limitsHeldBy", "limitsOf", "limitsUsage", "usageWords"] },
   "@graview/core/head": { from: head, names: ["headHtml", "homeScreenOf", "MANIFEST_PATH", "themeColorsOf"] },
   // Roadmap f-playback: the timeline around the past, fetched with it when somebody opens the past.
   // Graview HQ feature:f-change-toast-view-and-undo: a change said as a statement about its record, fetched with the way back after an act.

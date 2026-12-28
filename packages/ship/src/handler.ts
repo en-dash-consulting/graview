@@ -143,7 +143,7 @@ export const UNIVERSE_PATH = "/graview/universe";
 
 export const WIRE = [
   { method: "GET", path: "/graview/state", says: "the graph, the log, the stored version and the modules on, and `sight`, the key of what the asking seat is judged under; with ?since=<cursor>&doc=<version>&sight=<key>&held=<digest> (and &back=<held back>, &last=<op id>), a page opening on the copy it kept: `since`, the ops after it, and `through`, when they bring it to exactly what the seat is served now, else the whole state and `dropped` (horizon, doc, sight or published)" },
-  { method: "POST", path: "/graview/ops", says: "calls in, the ops they produced out — or `undo`, batches to take back; a `batch` the asking seat already landed is answered with the ops it made, and one that is somebody else's or not `batch:<tag>:<n>` is refused `invalid`; 409 with the policy's sentence and a `reason` when refused, 429 with `Retry-After` when the host is busy, 503 with the reason `unavailable` when it takes no changes for a while" },
+  { method: "POST", path: "/graview/ops", says: "calls in, the ops they produced out — or `undo`, batches to take back; a `batch` the asking seat already landed is answered with the ops it made, and one that is somebody else's or not `batch:<tag>:<n>` is refused `invalid`; 409 with the policy's sentence and a `reason` when refused, 429 with `Retry-After` when the host is busy, 503 with the reason `unavailable` when it takes no changes for a while; a 200 carries `historyFull`, how full the app's history is in a sentence, only to a seat that may change the app and only from three quarters of its limit" },
   { method: "GET", path: "/graview/fields", says: "the whole long text of ?ids=<id>,<id> (and ?id=<id> for one holding a comma; at most 200) as the asking seat is served them: `values` by record and field, and the `cursor` they were read at; a record it may not see is left out as one that is not there, a field it may not see is never said" },
   { method: "GET", path: "/graview/since", says: "the ops after ?seq=<cursor> that the asking seat is served — everyone else's, through the seq it is served (the head, or for a reader of an app that publishes what was published, said as servedThrough), and the cursor after them; `reset: true` when they cannot catch it up and it takes the state" },
   { method: "GET", path: "/graview/health", says: "ship's own report, plus where the data is" },
@@ -340,6 +340,14 @@ interface HandlerOptions<S extends AnySchema> {
    * do both — the lenses only where `views` writes the declaration.
    */
   readonly mayTidyViews?: (seat: Principal) => KeptViewsMay;
+  /**
+   * WHO MAY CHANGE THE APP, told how full its history is on the answer to
+   * each change it makes (`historyFull`, `liveProtocol`'s
+   * `mayChangeTheApp`): the host's judgment where it keeps one. Unsaid,
+   * whoever keeps the app (`keepsTheApp`). Never a visitor, the seat
+   * signed-out visitors share, a person on the link or a bounded seat.
+   */
+  readonly mayChangeTheApp?: (seat: Principal) => boolean;
   /**
    * WHICH VIEWS A SEAT THAT DOES NOT KEEP THE APP IS TOLD OF BY NAME at
    * `/graview/views`: the host's word for the views it hands that seat.
@@ -862,6 +870,7 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       ...(options.admit ? { admit: (asked, planned) => options.admit!(sentBy(asked), planned) } : {}),
       ...(options.openTail !== undefined ? { openTail: options.openTail } : {}),
       ...(options.limits ? { limits: options.limits } : {}),
+      ...(options.mayChangeTheApp ? { mayChangeTheApp: options.mayChangeTheApp } : {}),
       ...(options.openDeferAbove !== undefined ? { openDeferAbove: options.openDeferAbove } : {}),
       ...(kindHost ? { kindHost } : {}),
       held: () => holding,
