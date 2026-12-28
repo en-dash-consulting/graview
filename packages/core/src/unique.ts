@@ -335,7 +335,8 @@ export function sharedValueTally(definitionOf: DefinitionOf, kinds: Iterable<str
   // A value held within a relation, waiting for its record's links.
   const scoped: { readonly id: string; readonly kind: string; readonly field: string; readonly asWritten: boolean; readonly key: string; readonly relation: string }[] = [];
   const group = (id: string, kind: string, field: string, asWritten: boolean, key: string, relation: string | undefined, scope: string | null) => {
-    const at = `${kind}\u0000${field}\u0000${key}\u0000${scope ?? ""}\u0000${scope === null ? 0 : 1}`;
+    // Said whole, so no kind, field, value or scope can run into the next and two groups never meet.
+    const at = JSON.stringify([kind, field, key, scope]);
     const one = groups.get(at) ?? { kind, field, asWritten, ...(relation !== undefined ? { within: { relation, scope } } : {}), ids: [] };
     one.ids.push(id);
     groups.set(at, one);

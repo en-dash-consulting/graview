@@ -64,7 +64,9 @@ const namesAnyOrder = (sentence: string) => sentence.replace(/^(\d+ files? no re
 
 /** Each world's whole plan as 0.4.9 made it, before the planner: a hash of every field, in order. */
 const AT_0_4_9: Record<string, string> = JSON.parse(readFileSync(new URL("../fixtures/migration-plans-at-0-4-9.json", import.meta.url), "utf8"));
-const hashOf = (plan: MigrationPlan) => createHash("sha256").update(JSON.stringify(plan)).digest("hex").slice(0, 16);
+/** Every value said, -0, NaN, the infinities and a key left undefined included, which JSON alone would say as 0, null or nothing. */
+const said = (plan: unknown) => JSON.stringify(plan, (_, value) => (typeof value === "number" && (Object.is(value, -0) || !Number.isFinite(value)) ? `number:${Object.is(value, -0) ? "-0" : value}` : value === undefined ? "undefined" : value));
+const hashOf = (plan: MigrationPlan) => createHash("sha256").update(said(plan)).digest("hex").slice(0, 16);
 
 describe("a migration planned record by record is the one planned whole", () => {
   it(`planMigration makes the plan it made before it was a planner (${WORLDS} worlds)`, () => {
@@ -129,6 +131,17 @@ describe("a migration planned record by record is the one planned whole", () => 
       groups += whole.length;
     }
     expect(groups).toBeGreaterThan(WORLDS / 3);
+  });
+
+  it("keeps apart groups whose kind, field, value or scope would run into one another", () => {
+    const kinds = ["k", "k\u0000f\u0000s:v"];
+    const definitionOf = (kind: string) => (kind === "k" ? { unique: { f: { asWritten: true } } } : { unique: { g: { asWritten: true } } });
+    const nodes = [
+      { id: "a", kind: "k", f: "v\u0000g\u0000s:w" },
+      { id: "c", kind: "k", f: "v\u0000g\u0000s:w" },
+      { id: "b", kind: "k\u0000f\u0000s:v", g: "w" },
+    ] as unknown as AnyGraphNode[];
+    for (const order of [nodes, [...nodes].reverse()]) expect(sharedValues(definitionOf, kinds, order, [])).toEqual([{ kind: "k", field: "f", asWritten: true, ids: ["a", "c"] }]);
   });
 
   it("takes every record before any link, and nothing once finished", () => {
