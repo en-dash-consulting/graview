@@ -159,6 +159,29 @@ undo whose first change is behind the horizon, and one that needs what a
 checkpoint keeps of the ops behind it (what was declined, what stood
 published).
 
+`store.trimLog({ below, archived, pins?, step?, budgetMs?, steps? })` drops
+the log's ops before a horizon once the host's own archive holds them, so
+the log stops growing with the app's whole history. The horizon is the
+lowest of `below`, `archived` (the seq the archive holds every op before),
+each pin (a seq somebody is served at or catches up from) and core's undo
+horizon above, moved back to the start of a gesture it would split; the
+answer says which held it (`heldBy`). It deletes in steps of at most `step`
+ops (1,000), each one batch of range deletes held to the head, and starts no
+step after `budgetMs` (5 s): where the log begins is kept in the port's meta
+with each step, so a call stopped by its budget, a commit or a failure goes
+on from there, from a host's alarm say. The log then begins there as a
+compacted memory store's does (`store.horizon`, and `horizon` on every
+`logPage`, which from before it answers from it): an undo of a batch before
+it is refused in the horizon's words; a catch-up from before it serves every
+record it held as changed; a seat's history before it is the archive's,
+served through `HistoryHost.archived` (`archivedSeenBy`). Nothing else the
+port keeps is the log's, so each seat is served what it was. Every op S names
+(a suggestion's, a vote, a decline and the op it took back) is kept in place,
+pinned under `Sp` (S's format 2), so what people declined still holds the app's
+own actor and agents. A port written in S's format 1 opens as before and is
+pinned by its first trim, in steps, which writes S's format 2: a version
+before it refuses the port from then on.
+
 What it keeps in the port, as core's key layouts: each record (with its
 rank, the seq that last changed it, and who wrote its fields), who made it, the log, the head and
 the formats, and the indexes K, C, E and F with their counts, and N's count

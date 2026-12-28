@@ -101,15 +101,20 @@ export function decodeTotals(value: Bytes | undefined): Totals {
 /** The totals as the group has written them so far. */
 export const totalsIn = (pending: Pending): Totals => decodeTotals(pending.get(layout.N.totals()));
 
+/** The totals as N keeps them, under one key (format 2). */
+export function encodeTotals(totals: Totals): Bytes {
+  const value = new Uint8Array(24);
+  const view = new DataView(value.buffer);
+  view.setFloat64(0, totals.records);
+  view.setFloat64(8, totals.bytes);
+  view.setFloat64(16, totals.logBytes);
+  return value;
+}
+
 function moveTotals(pending: Pending, records: number, bytes: number, logBytes: number): void {
   if (records === 0 && bytes === 0 && logBytes === 0) return;
   const was = totalsIn(pending);
-  const value = new Uint8Array(24);
-  const view = new DataView(value.buffer);
-  view.setFloat64(0, was.records + records);
-  view.setFloat64(8, was.bytes + bytes);
-  view.setFloat64(16, was.logBytes + logBytes);
-  pending.put(layout.N.totals(), value);
+  pending.put(layout.N.totals(), encodeTotals({ records: was.records + records, bytes: was.bytes + bytes, logBytes: was.logBytes + logBytes }));
 }
 
 export const encodeRecord = (record: KeptRecord): Bytes => json({ n: record.node, r: record.rank, s: record.seq, ...(record.wrote ? { w: record.wrote } : {}) });

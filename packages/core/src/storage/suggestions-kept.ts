@@ -114,7 +114,10 @@ export function keepForSuggestions(pending: Pending, op: Operation): void {
   if (op.undoes !== undefined) for (const suggestion of readFor(pending, op.undoes)) under.add(suggestion);
   for (const suggestion of under) file(pending, op, suggestion);
   // Found by its id later only where a suggestion or a decline may name it: an op of a suggestion's, and an undo, which an undo may take back in turn.
-  if (under.size > 0 || op.undoes !== undefined) pending.put(layout.S.seqOf(op.id), encodeNumber(op.seq));
+  if (under.size > 0 || op.undoes !== undefined) {
+    pending.put(layout.S.seqOf(op.id), encodeNumber(op.seq));
+    pin(pending, op.seq);
+  }
   let written = WRITTEN.get(pending);
   if (!written) WRITTEN.set(pending, (written = new Map()));
   const was = written.get(op.id);
@@ -185,8 +188,14 @@ function targetOf(pending: Pending, id: string): Operation | undefined {
   return WRITTEN.get(pending)?.get(id) ?? opById(pending, id) ?? TARGETS.get(pending)?.(id);
 }
 
+/** An op's seq that a key of S names, kept under `Sp` (format 2): a trim of the log keeps the op in place, so what names it still reads it by key. */
+function pin(pending: Pending, seq: number): void {
+  pending.put(layout.S.pinned(seq), EMPTY);
+}
+
 function file(pending: Pending, op: Operation, suggestion: string): void {
   pending.put(layout.S.entry(suggestion, op.seq), EMPTY);
+  pin(pending, op.seq);
   pending.put(layout.S.readFor(op.id, suggestion), EMPTY);
 }
 
@@ -245,6 +254,7 @@ function keepForDeclines(pending: Pending, op: Operation): void {
     for (const seq of seqs) pending.put(layout.S.decline(one, seq), EMPTY);
     pending.put(layout.S.declineName(op.id, one), EMPTY);
   }
+  if (named.size > 0) for (const seq of seqs) pin(pending, seq);
   // One whose texts were cut is kept under the cut too, so a change that names a text it lost still finds it (`declinesMaking`).
   if ([...named].filter((one) => !one.startsWith("act ")).length > MOST_NAMES) for (const seq of seqs) pending.put(layout.S.decline(CUT, seq), EMPTY);
 }
