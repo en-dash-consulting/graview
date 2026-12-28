@@ -33,6 +33,18 @@ export interface AppLimits {
   readonly fieldsPage: number;
   /** The most of a host kind's records past a seat's cut one read of its window asks for again by id (`HOST_PAST_CUT_MOST` is the default). */
   readonly pastCut: number;
+  /** The most windows one socket (one page, as its host signed it in) may hold open at once on an app served through its port (`windowAskOf`). */
+  readonly windowsPerSocket: number;
+  /** The most different windows one seat may hold open across all its sockets: windows asked alike (the same kind, page size and cursor) count once, since they share one state. */
+  readonly windowsPerSeat: number;
+  /** The most different windows the whole app may hold open, every seat's together. */
+  readonly windowsPerApp: number;
+  /** The most different windows the seat every signed-out visitor shares may hold open, every visitor's together: what is left of `windowsPerApp` is the members'. */
+  readonly windowsForVisitors: number;
+  /** How many windows, pages and counts one socket may ask for in a second, a few more at once where it asked none for a while (a bucket that fills at this rate and holds this many). */
+  readonly windowOpensPerSecond: number;
+  /** The most records one window's page may hold: an ask for more is served this many. Never more than `HOST_WINDOW_MOST`. */
+  readonly windowPage: number;
 }
 
 /** A host's tier: any part of `AppLimits`, `perOp` by its parts too. What it names stands over the default; the rest keep theirs. */

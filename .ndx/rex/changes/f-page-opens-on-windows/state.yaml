@@ -1,0 +1,14 @@
+schema: "rex/v2"
+items:
+  "fc3b7278-dd7d-4402-8adf-5faeb10762d5":
+    status: "in_progress"
+    startedAt: "2026-12-27T23:34:00Z"
+    lastModified: "2026-12-28T00:30:00Z"
+  "b30626fc-03c1-464b-959d-89fe77338392":
+    status: "completed"
+    startedAt: "2026-12-27T23:34:00Z"
+    completedAt: "2026-12-28T00:30:00Z"
+    endedAt: "2026-12-28T00:30:00Z"
+    resolutionType: "code-change"
+    resolutionDetail: "Built in #PR."
+    lastModified: "2026-12-28T00:30:00Z"

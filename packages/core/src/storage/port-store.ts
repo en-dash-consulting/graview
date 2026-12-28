@@ -526,6 +526,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   private matching = false;
   private readonly queued: (readonly Key[])[] = [];
   private readonly listeners = new Set<(update: WindowUpdate) => void>();
+  private readonly matchedListeners = new Set<() => void>();
   private windowsOpened = 0;
   private kept: number;
   private readonly budget: number;
@@ -1115,6 +1116,16 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   /** Every kind's last change: what a count that judged records hears, since a sight or a named record may turn on any kind. */
   private everyKindChanged(): KeyRange[] {
     return (this.options.app.schema.kinds as readonly string[]).map((one) => exactly(layout.N.changed(one)));
+  }
+
+  /** A record by id as a seat sees and is served it, or undefined where it is not kept, its sight does not reach it or it is withheld: a record it may not see and none at all answered alike. */
+  shownTo(seat: Principal, id: string): AnyGraphNode | undefined {
+    return this.shown(seat, this.recordOf(id));
+  }
+
+  /** The sight clock's instant now, where the app's sights read the clock and the host gave one (`PortStoreOptions.sightClock`); undefined otherwise. */
+  get sightInstant(): number | undefined {
+    return this.clockNow();
   }
 
   /** A record a seat sees and is served, as it is served it; undefined where its sight does not reach it or it is withheld. */
@@ -2084,6 +2095,22 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     return { records: totals.records, graphBytes: totals.bytes, tailOps: this.head, tailBytes: totals.logBytes, limits: this.limits ?? DEFAULT_LIMITS, held: this.limits !== undefined };
   }
 
+  /**
+   * Whether a kind is declared, its module is on, and no sight of the app's
+   * policy names it: a kind a host may add a seat's sight of whole
+   * (`windowAskOf`'s `heldKinds`). A kind a sight names is seen as its
+   * sights say, whatever a host adds.
+   */
+  isUnsighted(kind: string): boolean {
+    if (!(this.options.app.schema.kinds as readonly string[]).includes(kind) || this.turnedOff().has(kind)) return false;
+    return !((this.policy?.sees ?? []) as readonly Sight[]).some((sight) => sight.kinds.includes(kind));
+  }
+
+  /** The limits the store was opened with (`StoreOptions.limits`), or the defaults where it was given none: what its windows are held to (`windowAskOf`). */
+  get limitsHeld(): AppLimits {
+    return this.limits ?? DEFAULT_LIMITS;
+  }
+
   /** Whether the port keeps each link that carries its own id under that id: written in E's format 4, or nothing written yet. */
   keepsLinkIds(): boolean {
     const format = this.formats().E;
@@ -2462,6 +2489,12 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     return () => void this.listeners.delete(listener);
   }
 
+  /** Told once every window a commit, or the sight clock moving, reached was told (`windowAskOf` reads again what it shows a seat of a kind no sight names). */
+  onMatched(listener: () => void): () => void {
+    this.matchedListeners.add(listener);
+    return () => void this.matchedListeners.delete(listener);
+  }
+
   /** A list window for a seat: its page, and the ranges it was read from, registered so a commit that writes into them reaches it (D1, D7). */
   openWindow(seat: Principal, ask: SeatPageAsk): PortWindow {
     // Windows a seat opens alike at one head and one instant, under one budget, read alike: the first one's read is theirs too.
@@ -2639,6 +2672,13 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     };
     matched(keys);
     while (this.queued.length > 0) matched(this.queued.shift()!);
+    for (const listener of [...this.matchedListeners]) {
+      try {
+        listener();
+      } catch (error) {
+        failed ??= { error };
+      }
+    }
     if (failed) throw failed.error;
   }
 
