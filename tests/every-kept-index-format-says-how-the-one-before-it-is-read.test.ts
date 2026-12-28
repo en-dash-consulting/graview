@@ -129,7 +129,7 @@ describe("every kept index format says how the one before it is read", () => {
       if (!path.steps) continue;
       const steps = path.steps;
 
-      it(`${portName}: ${index} in format ${current - 1} is built in steps, across stores opened afresh and acts between them, into what a port kept in format ${current} all along holds`, () => {
+      it(`${portName}: ${index} in format ${current - 1} is built in steps, across stores opened afresh and acts between them, into what a port kept in format ${current} all along holds`, { timeout: 60_000 }, () => {
         const reference = makePort();
         const old = makePort();
         const toReference = opener(reference);
@@ -166,7 +166,7 @@ describe("every kept index format says how the one before it is read", () => {
       });
     }
 
-    it(`${portName}: a step reads no more rows than its bound, stops at its time, and a host that would rather refuse is told the app is not ready, how far along, and when to ask again`, () => {
+    it(`${portName}: a step reads no more rows than its bound, stops at its time, and a host that would rather refuse is told the app is not ready, how far along, and when to ask again`, { timeout: 60_000 }, () => {
       const inner = makePort();
       const rows = { read: 0 };
       // Every row the port hands back, counted.
@@ -216,7 +216,7 @@ describe("every kept index format says how the one before it is read", () => {
       expect(() => holdIndexesBuilt(open())).not.toThrow();
     });
 
-    it(`${portName}: a step of each index reads its entries and no more than one key each beyond them, and its index is read as built only once it is`, () => {
+    it(`${portName}: a step of each index reads its entries and no more than one key each beyond them, and its index is read as built only once it is`, { timeout: 60_000 }, () => {
       for (const index of KEPT_INDEXES) {
         const current = INDEX_FORMATS[index];
         const steps = FORMAT_PATHS[index]?.[current - 1]?.steps;

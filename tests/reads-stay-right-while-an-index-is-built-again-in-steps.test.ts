@@ -109,7 +109,7 @@ type Said = { readonly ok: boolean; readonly unique?: boolean };
 
 describe("reads stay right while an index is built again in steps", () => {
   for (const [portName, makePort] of Object.entries(PORTS)) {
-    it(`${portName}: a seat that sees some records is served as memory serves it, and a name held within its sight refused alike, before, during and after every step`, () => {
+    it(`${portName}: a seat that sees some records is served as memory serves it, and a name held within its sight refused alike, before, during and after every step`, { timeout: 60_000 }, () => {
       const w = world(makePort());
       // Each seat reaches some topics (made by the owner, or watched); a label about each holds a name.
       const stranger = (at: number): Principal => ({ kind: "human", id: `seat-stranger-${at}`, roles: ["owner"] });

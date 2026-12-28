@@ -1,7 +1,7 @@
 import { isArchived } from "../graph/archived.js";
 import type { GraphEdge } from "../graph/types.js";
 import { decodeRecord, decodeTotals, fieldEntries, json, KEPT_INDEXES, makerKey, parsed, Pending, text } from "./kept.js";
-import { decodeKey, decodeNumber, encodeKey, encodeNumber, type Bytes, type Key, type KeyRange } from "./key.js";
+import { decodeKey, decodeNumber, encodeKey, encodeNumber, prefixRange, type Bytes, type Key, type KeyRange } from "./key.js";
 import { INDEX_FORMATS, layout, type IndexName } from "./layouts.js";
 import { formatKey, keptHead, type Write } from "./port.js";
 import type { PortStore } from "./port-store.js";
@@ -66,7 +66,11 @@ function asideRecord(value: Bytes) {
 }
 
 /** The records set aside, read from `records`, each kept apart in K, C or F. */
-const ASIDE_FROM_RECORDS = (entry: IndexSteps["entry"], added: readonly KeyRange[]): IndexSteps => ({ over: layout.records.all(), entry, added });
+/** What the steps read a page at a time, never whole: every record, and every link from its ends (`layout.records`, `layout.E`). */
+const EVERY_RECORD: KeyRange = prefixRange(["records"]);
+const EVERY_LINK_END: KeyRange = prefixRange(["E"]);
+
+const ASIDE_FROM_RECORDS = (entry: IndexSteps["entry"], added: readonly KeyRange[]): IndexSteps => ({ over: EVERY_RECORD, entry, added });
 
 /**
  * THE PATH FROM EACH KEPT INDEX'S FORMAT BEFORE THIS VERSION'S, by index and
@@ -98,7 +102,7 @@ export const FORMAT_PATHS: Readonly<Partial<Record<IndexName, Readonly<Record<nu
     3: {
       meanwhile: "An act that makes a link carrying its own id is refused as not ready (`PortNotReady`) until E is built, since only E built says whether another link holds that id (`keepsLinkIds`).",
       steps: {
-        over: layout.E.all(),
+        over: EVERY_LINK_END,
         // Each link once, from the end it is made from.
         entry: (_pending, key, value) => {
           const tuple = decodeKey(key);
@@ -237,7 +241,7 @@ export function holdIndexesBuilt(store: SteppedStore, { retryAfter = STEP_WALL_M
 export function notReady(store: SteppedStore, index: IndexName, formats: Record<string, number> = store.formats(), retryAfter = STEP_WALL_MS): PortNotReady {
   const steps = formatPathOf(index, formats[index] ?? 0)?.steps;
   const readSoFar = store.port.get([rebuildReadKey(index)])[0];
-  const fromRecords = steps !== undefined && steps.over.from.length === layout.records.all().from.length && steps.over.from.every((byte, at) => byte === layout.records.all().from[at]);
+  const fromRecords = steps?.over === EVERY_RECORD;
   const of = fromRecords && store.keepsTotals() ? decodeTotals(store.port.get([layout.N.totals()])[0]).records : undefined;
   return new PortNotReady({ phase: `index ${index}`, done: readSoFar === undefined ? 0 : decodeNumber(readSoFar), ...(of === undefined ? {} : { of }), retryAfter });
 }
