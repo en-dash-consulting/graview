@@ -1,6 +1,6 @@
 {
   "budget": "every face",
-  "minified": 3800,
-  "gzipped": 850,
-  "note": "Raised by security and reliability fixes (#1150, #1152) in the 0.4.9 batch, with a little room for gzip's drift between runs. Measured at 4,240,172 / 1,535,792, 3,447 / 674 over the 0.4.8 ceiling, with every build of the batch merged."
+  "minified": 3900,
+  "gzipped": 1050,
+  "note": "Raised by security and reliability fixes (#1150, #1152) in the 0.4.9 batch, with a little room for gzip's drift between runs. Measured at 4,240,293 / 1,535,988, 3,568 / 870 over the 0.4.8 ceiling, with every build of the batch merged."
 }

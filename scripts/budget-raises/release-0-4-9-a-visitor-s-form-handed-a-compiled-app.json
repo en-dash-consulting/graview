@@ -2,5 +2,5 @@
   "budget": "a visitor's form handed a compiled app",
   "minified": 3900,
   "gzipped": 1300,
-  "note": "Raised by security and reliability fixes (#1150, #1152) in the 0.4.9 batch, with a little room for gzip's drift between runs. Measured at 510,341 / 181,883, 3,504 / 1,121 over the 0.4.8 ceiling, with every build of the batch merged."
+  "note": "Raised by security and reliability fixes (#1150, #1152) in the 0.4.9 batch, with a little room for gzip's drift between runs. Measured at 510,341 / 181,876, 3,504 / 1,114 over the 0.4.8 ceiling, with every build of the batch merged."
 }

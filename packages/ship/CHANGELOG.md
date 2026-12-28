@@ -1,5 +1,16 @@
 # @graview/ship
 
+## 0.4.9
+
+### Patch Changes
+
+- d4384ec: Security and reliability fixes.
+- Updated dependencies [95ee284]
+- Updated dependencies [9d97661]
+- Updated dependencies [4da6518]
+- Updated dependencies [d4384ec]
+  - @graview/core@0.4.9
+
 ## 0.4.8
 
 ### Patch Changes

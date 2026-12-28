@@ -1,6 +1,6 @@
 {
   "budget": "embed with the studio handed in",
-  "minified": 3800,
-  "gzipped": 1050,
-  "note": "Raised by security and reliability fixes (#1150, #1152) in the 0.4.9 batch, with a little room for gzip's drift between runs. Measured at 2,525,064 / 886,333, 3,403 / 889 over the 0.4.8 ceiling, with every build of the batch merged."
+  "minified": 3900,
+  "gzipped": 1200,
+  "note": "Raised by security and reliability fixes (#1150, #1152) in the 0.4.9 batch, with a little room for gzip's drift between runs. Measured at 2,525,185 / 886,457, 3,524 / 1,013 over the 0.4.8 ceiling, with every build of the batch merged."
 }

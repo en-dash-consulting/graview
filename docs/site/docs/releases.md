@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.4.9`](https://graview.dev/docs/releases.html#v0-4-9)
 - [`0.4.8`](https://graview.dev/docs/releases.html#v0-4-8)
 - [`0.4.7`](https://graview.dev/docs/releases.html#v0-4-7)
 - [`0.4.6`](https://graview.dev/docs/releases.html#v0-4-6)
@@ -148,9 +149,25 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.4.9
+
+Published December 28, 2026 · the current version
+
+Security and reliability fixes: a seat's view holds only what it reads.
+
+- **A seat's view holds only what it reads.** The view `store.seenBy(principal)` hands a seat, with its graph and its log, answers the reads and acts named for it and nothing else, and what it hands on of the store's settings is its own copy.
+- **A store holds the declaration it is handed.** Its schema, each kind's definition, its acts and its rules stay as they were when the store was made, so one compiled app serves every store made from it.
+- **`rereadLinked(store)`** tells every reader of a store, or of the store behind a seat's view, that something read beside its graph was answered.
+- A hosted page carries 3.4 KB more up front.
+- Security and reliability fixes.
+
+**Before you upgrade:** Breaks: a store freezes the declaration it is handed (its schema, each kind's definition, its acts and its rules), so a host changes a declaration before it makes a store from it, never after. A seat's view is found only by the copy of `@graview/core` that made it. A seat's view answers nothing but its judged reads and acts: it holds no raw members and no writable settings, so a host that reads anything else of the store, or changes its settings, does so on the store itself. Gains: `rereadLinked` is new in `@graview/core`.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.4.9) · [The full changelog for 0.4.9](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#049)
+
 ## 0.4.8
 
-Published December 27, 2026 · the current version
+Published December 27, 2026
 
 A seat that follows records it owns writes through the storage port in a few reads, not thousands, suggestions through the port answer as they do in memory, and security and reliability fixes.
 

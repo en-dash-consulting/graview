@@ -1,5 +1,20 @@
 # @graview/core
 
+## 0.4.9
+
+### Patch Changes
+
+- 95ee284: A hosted page carries what the 0.4.9 batch adds up front: one that compiles its document carries 3.4 KB more than its 0.4.8 budget (921,609 to 925,051 bytes minified, 1.1 KB more gzipped), and one handed a compiled app 3.5 KB more (872,976 to 876,456 bytes minified, 1.0 KB more gzipped): security and reliability fixes. The budget of each is raised 3.7 KB up front, with room for gzip's drift.
+  
+  Compatibility: nothing changes for a host but the bytes a page loads first.
+- 9d97661: Security and reliability fixes.
+  
+  Compatibility: a seat's view (`store.seenBy(principal)`), its graph and its log answer only the reads named for them and hold no property of their own, and what a view hands on of the store's settings is its own copy. A host that reads anything else of the store, or changes its settings, does so on the store itself.
+- 4da6518: Security and reliability fixes.
+  
+  Compatibility: a store holds the declaration it is handed (its schema, each kind's definition, its acts and its rules) as it was, so a host changes a declaration before it makes a store from it, never after. `rereadLinked(store)` tells every reader of a store, or of the store behind a seat's view, that something read beside its graph was answered.
+- d4384ec: Security and reliability fixes.
+
 ## 0.4.8
 
 ### Patch Changes
