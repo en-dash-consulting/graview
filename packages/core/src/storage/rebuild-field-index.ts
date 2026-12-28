@@ -4,6 +4,8 @@ import { decodeKey, encodeNumber, type Key } from "./key.js";
 import { INDEX_FORMATS, layout } from "./layouts.js";
 import { formatKey, keptHead, type Write } from "./port.js";
 import { PortStore, type PortStoreOptions } from "./port-store.js";
+import { rebuildCursorKey, rebuildReadKey } from "./format-steps.js";
+import { splitShape } from "./port-shape.js";
 import type { Cursor } from "./windows.js";
 
 /*
@@ -39,15 +41,6 @@ export interface FieldIndexRebuilt {
 /** How many records a page of a kind reads. */
 const PAGE = 1000;
 
-/** The declaration's shape as kept: what F kept (kind, then its fields), and the rest, which the other kept indexes turn on. */
-function split(said: string): { readonly rest: string; readonly kept: readonly (readonly [string, readonly string[]])[] } {
-  const parts = JSON.parse(said) as unknown[];
-  const last = parts.at(-1);
-  // F's part is two long, its fields a list; a kind's is three (its name, whether it is the people, its required fields), so a kind named "F" is not it.
-  if (Array.isArray(last) && last.length === 2 && last[0] === "F" && Array.isArray(last[1])) return { rest: JSON.stringify(parts.slice(0, -1)), kept: last[1] as [string, string[]][] };
-  return { rest: JSON.stringify(parts), kept: [] };
-}
-
 /**
  * BUILD F AGAIN, ALONE, for a port written under a declaration that kept
  * other fields in F than `options.app` does (or kept F in an earlier
@@ -68,13 +61,13 @@ export function rebuildFieldIndex<S extends AnySchema>(options: PortStoreOptions
   const formats = port.formats();
   const format = formats["F"];
   if (format !== undefined && format > INDEX_FORMATS.F) throw new RangeError(`This port keeps F in format ${format}, which this version of Graview does not read (it reads ${INDEX_FORMATS.F}).`);
-  const was = split(text(keptBytes));
+  const was = splitShape(text(keptBytes));
   // A port whose K lists no record set aside (K in format 1) cannot find them to keep apart: F is kept as format 2 kept it, live records alone.
   const aside = (formats["K"] ?? 0) >= 2;
   const target = aside ? INDEX_FORMATS.F : 2;
   const current = format === target;
   if (text(keptBytes) === shape.said && current) return { rebuilt: false, records: 0, entries: 0 };
-  if (was.rest !== split(shape.said).rest) throw new RangeError("This port was written under a declaration whose required fields, choices or people kinds differ from this one's, not only the fields F keeps: build the port again from the app's log.");
+  if (was.rest !== splitShape(shape.said).rest) throw new RangeError("This port was written under a declaration whose required fields, choices or people kinds differ from this one's, not only the fields F keeps: build the port again from the app's log.");
   const writes: Write[] = [];
   // The kinds whose fields in F change (every kind F keeps a field of, where F's format does): each field it kept or keeps now dropped whole with its counts, and those it keeps written again.
   const keptOf = (kind: string): readonly string[] => was.kept.find((one) => one[0] === kind)?.[1] ?? [];
@@ -124,7 +117,8 @@ export function rebuildFieldIndex<S extends AnySchema>(options: PortStoreOptions
     }
   }
   for (const { key, n } of counts.values()) writes.push({ put: key, value: encodeNumber(n) });
-  writes.push({ put: formatKey("F"), value: encodeNumber(target) }, { put: SHAPE_KEY, value: bytesOf(shape.said) });
+  // F written whole: steps of building its part kept apart in the format before (`stepIndexRebuild`) have nothing left to do.
+  writes.push({ put: formatKey("F"), value: encodeNumber(target) }, { put: SHAPE_KEY, value: bytesOf(shape.said) }, { delete: rebuildCursorKey("F") }, { delete: rebuildReadKey("F") });
   port.batch(writes, { head });
   return { rebuilt: true, records, entries };
 }

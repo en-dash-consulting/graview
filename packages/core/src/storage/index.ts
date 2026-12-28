@@ -22,3 +22,8 @@ export type { CountedRows, Lead, PortAct, PortActAsked, PortActResult, PortStore
 export { KEPT_INDEXES } from "./kept.js";
 export { rebuildFieldIndex } from "./rebuild-field-index.js";
 export type { FieldIndexRebuilt } from "./rebuild-field-index.js";
+export { FORMAT_PATHS, holdIndexesBuilt, indexesToRebuild, STEP_ROWS, STEP_WALL_MS, stepIndexRebuild } from "./format-steps.js";
+export { PortNotReady } from "./not-ready.js";
+export type { FormatPath, IndexRebuildStep, IndexSteps, SteppedStore } from "./format-steps.js";
+export { comparePortShapes, portShapeOf } from "./port-shape.js";
+export type { PortShapeChange, PortShapeCompared } from "./port-shape.js";
