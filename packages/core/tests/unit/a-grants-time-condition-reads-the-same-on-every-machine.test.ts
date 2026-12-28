@@ -66,7 +66,11 @@ describe("a grant's time condition reads the same on every machine", () => {
     expect(same(inEveryZone(() => timeHolds(LIVE, "2026-12-28", Date.parse("2026-12-27T10:59:00Z"), "Pacific/Auckland")))).toBe(true);
     expect(same(inEveryZone(() => timeHolds(LIVE, "2026-12-28", Date.parse("2026-12-27T11:01:00Z"), "Pacific/Auckland")))).toBe(false);
     expect(same(inEveryZone(() => timeHolds(LIVE, "2026-12", Date.parse("2026-11-30T23:59:00Z"))))).toBe(true);
-    for (const early of ["0999", "0050", "0050-06", "0999-01-01"]) {
+    for (const early of ["0999", "0050", "0050-06", "0999-01-01", "1000", "1000-01-01", "9999-12-31", "2026-02-30", "2026-13-45"]) {
+      for (const zone of ["Asia/Tokyo", "Europe/London", "America/New_York"]) {
+        expect(same(inEveryZone(() => timeHolds(LIVE, early, Date.parse("2026-11-30T23:59:00Z"), zone))), early).toBeUndefined();
+        expect(same(inEveryZone(() => timeHolds({ field: "startsOn", after: "today" }, early, Date.parse("2026-11-30T23:59:00Z"), zone))), early).toBeUndefined();
+      }
       expect(same(inEveryZone(() => timeHolds(LIVE, early, Date.parse("2026-11-30T23:59:00Z"), "Pacific/Auckland"))), early).toBeUndefined();
       expect(same(inEveryZone(() => timeHolds(LIVE, early, Date.parse("2026-11-30T23:59:00Z")))), early).toBeUndefined();
       expect(same(inEveryZone(() => flipOf({ field: "startsOn", before: "today" }, early, Date.parse("0990-01-01T00:00:00Z"), "Pacific/Auckland"))), early).toBeUndefined();

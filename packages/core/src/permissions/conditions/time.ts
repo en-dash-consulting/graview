@@ -42,6 +42,17 @@ export function dayAt(at: number, timeZone?: string): string {
   return zone ? wallIn(at, zone).day : new Date(at).toISOString().slice(0, 10);
 }
 
+/**
+ * Whether a day is one a clock is read on here: on the calendar, in the
+ * years 1001 to 9998, so the day before it and after it in any zone is too.
+ * Any other is judged no time, never walked toward.
+ */
+export function clockDay(day: string): boolean {
+  if (!DAY.test(day)) return false;
+  const year = +day.slice(0, 4);
+  return year >= 1001 && year <= 9998 && new Date(Date.UTC(year, +day.slice(5, 7) - 1, +day.slice(8, 10))).toISOString().slice(0, 10) === day;
+}
+
 /** A day moved by some days. */
 export const addDays = (day: string, days: number): string => new Date(Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10) + days)).toISOString().slice(0, 10);
 
@@ -49,16 +60,17 @@ const QUARTER = 15 * 60_000;
 
 /** The first instant of a day in a zone (UTC where none): where midnight never happens, the day's first quarter hour. */
 export function dayBeginsAt(day: string, timeZone?: string): number {
-  // A year before 1000 is no day a clock is read on here: no instant, rather than a walk that never ends.
-  if (!/^[1-9]\d{3}-/.test(day)) return Number.NaN;
+  if (!clockDay(day)) return Number.NaN;
   const zone = usableZone(timeZone);
   if (!zone) return Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10));
   let at = instantIn(day, 0, zone);
-  while (dayAt(at, zone) < day) at += QUARTER;
-  while (dayAt(at - QUARTER, zone) >= day) at -= QUARTER;
+  if (!Number.isFinite(at)) return Number.NaN;
+  // Each walk is bounded: a day begins within a day of its midnight in UTC, in any zone.
+  for (let n = 0; n < 200 && dayAt(at, zone) < day; n++) at += QUARTER;
+  for (let n = 0; n < 200 && dayAt(at - QUARTER, zone) >= day; n++) at -= QUARTER;
   // To the minute: a zone whose day begins off the quarter hour (none does today) still begins no later than this.
-  while (dayAt(at - 60_000, zone) >= day) at -= 60_000;
-  return at;
+  for (let n = 0; n < 15 && dayAt(at - 60_000, zone) >= day; n++) at -= 60_000;
+  return dayAt(at, zone) === day ? at : Number.NaN;
 }
 
 /**
@@ -73,15 +85,19 @@ function instantOf(value: unknown, timeZone?: string): number | undefined {
   if (typeof value !== "string") return undefined;
   // A day alone, or a month or a year at its first day, begins where the zone's day does, as a day's test reads it.
   const day = PARTIAL_DAY.test(value) ? (value.length === 4 ? `${value}-01-01` : `${value}-01`) : value;
-  if (DAY.test(day)) return stampOfWritten(day, "UTC") === undefined ? undefined : dayBeginsAt(day, timeZone);
+  if (DAY.test(day)) {
+    const at = dayBeginsAt(day, timeZone);
+    return Number.isFinite(at) ? at : undefined;
+  }
   return stampOfWritten(storedAsWritten(value), usableZone(timeZone) ?? "UTC");
 }
 
 /** A field's value as a day in a zone: a date as it is, a date and time as the day it falls on there. */
 function dayOfValue(value: unknown, timeZone?: string): string | undefined {
-  if (typeof value === "string" && DAY.test(value)) return value;
+  if (typeof value === "string" && DAY.test(value)) return clockDay(value) ? value : undefined;
   const at = instantOf(value, timeZone);
-  return at === undefined ? undefined : dayAt(at, timeZone);
+  const day = at === undefined ? undefined : dayAt(at, timeZone);
+  return day !== undefined && clockDay(day) ? day : undefined;
 }
 
 /**
@@ -187,7 +203,7 @@ export function nextFlipOf(sights: readonly Sight[], nodesOfKind: (kind: string)
           const edge = addDays(day, -offset.days);
           const turns = "after" in test ? (today < edge ? edge : undefined) : today <= edge ? addDays(edge, 1) : undefined;
           // Only a day a clock is read on (`dayBeginsAt`).
-          if (turns !== undefined && /^[1-9]/.test(turns) && (firstDay === undefined || turns < firstDay)) firstDay = turns;
+          if (turns !== undefined && clockDay(turns) && (firstDay === undefined || turns < firstDay)) firstDay = turns;
         }
       }
     }
