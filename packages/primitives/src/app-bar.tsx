@@ -51,8 +51,8 @@ function TheirChanges() {
  * heading, the way home — then one switch between the app's two faces,
  * "Scene" and "Pages", an icon and a word each; then, on Pages, the place
  * you are on as one control, its name and a chevron, that opens every place
- * the app has: its home first, then its Lists (one per kind) and its
- * Pictures (the named lenses); then the tools, one size, each named: Find,
+ * the app has: its home first, then its views as one list in the order the
+ * app says them, a kind's list and a named lens alike; then the tools, one size, each named: Find,
  * the standing of the rules, and the person.
  *
  * FR-131 laid the places along the bar as tabs, the scene among them as
@@ -64,7 +64,7 @@ function TheirChanges() {
  *
  * THE SCENE HAS ITS PLACES TOO (FR-144): what is in view — the whole thing,
  * or the picture showing — and every picture the scene has, in the same
- * control, grouped as on Pages (`useScenePlaces`).
+ * control, one list as on Pages (`useScenePlaces`).
  *
  * AND THE PLACES STAND IN THE BAR WHEN THERE IS ROOM (FR-145): measured from
  * the bar's own width, the first places in their order — the one you are on
@@ -123,9 +123,10 @@ export const HOME_PATH = "/";
 export const WHOLE_KEY = "scene:whole";
 
 /**
- * THE APP'S PLACES, IN THE LIST'S ORDER (FR-138): the home; each kind's list
- * in the declaration's order; each named picture, then how the kinds
- * connect, when they do. What a seat may not see is not offered: a kind
+ * THE APP'S PLACES, IN THE LIST'S ORDER (FR-138): the home, then each
+ * kind's list and each named picture in the order the app says its views
+ * (`navPlaces`, Graview HQ feature:f-nav-one-list-of-places), then how the
+ * kinds connect, when they do. What a seat may not see is not offered: a kind
  * kept from it, a disabled module's kind, a picture over either. The scene
  * is not a place here: it is the switch's (FR-137).
  */
@@ -213,7 +214,7 @@ export function barPlaces(input: {
    * A FORM FOR A KIND STANDS WITH ITS LIST (Roadmap f-frame-form-grouped-by-kind):
    * a host's view that may ask for an act making its kind's records — "Add
    * a dish", a view of the dishes pressing "add-dish" — is a way in to the
-   * kind, listed right after the kind's list rather than under Pictures. A
+   * kind, listed right after the kind's list rather than at the foot. A
    * view that only pictures, or changes records it did not make, stays a
    * picture.
    */
@@ -246,7 +247,8 @@ export function barPlaces(input: {
   }
   const connects = live.some((kind) => Object.keys((store.schema.tryDefinition(kind)?.edges ?? {}) as object).length > 0);
   if (connects) out.push({ key: "connections", label: "Connections", path: "/map", group: "pictures", primary: false });
-  return out;
+  // One list in the order the app says its views (`navPlaces`), whichever way the bar draws it.
+  return views ? navPlaces(out, appViews({ viewItems: views.items?.(), schema: store.schema, pages: arrangement })) : out;
 }
 
 /** Which of the places a path on the routed face is: its own, a record's kind's, or none (Find, the problems). */
@@ -1073,10 +1075,10 @@ export function AppBar({
   const side = nav.style === "side" && onPages;
   // Left out where the app says so (`pages.nav.omit`); a side nav is its places, and never leaves them out (`navOf`).
   const from = nav.omit.has("places") ? undefined : onPages ? { places, current, reach } : scenePlaces;
-  /* A SIDE NAV LISTS THE APP'S VIEWS IN THE ORDER THE APP SAYS THEM (`appViews`), on the rail and in a phone's sheet alike. */
+  /* EVERY NAV LISTS THE APP'S VIEWS IN THE ORDER THE APP SAYS THEM (`appViews`): the row, More, the one control, the rail and a phone's sheet alike. */
   const app = graview?.app;
-  const views = side && onPages && app ? appViews(app as never) : null;
-  const offered = from && (views ? sideNavPlaces(offeredPlaces(from.places), views) : offeredPlaces(from.places));
+  const views = onPages && app ? appViews(app as never) : null;
+  const offered = from && (views ? navPlaces(offeredPlaces(from.places), views) : offeredPlaces(from.places));
   const shown = from && offered && { ...from, places: offered, here: from.places.find((place) => place.key === from.current)?.label };
   const list = shown && shown.places.length > 0 ? shown : null;
   const currentAt = list ? list.places.findIndex((place) => place.key === list.current) : -1;
@@ -1625,8 +1627,6 @@ function PlaceMark({ place }: { readonly place: BarPlace }) {
   );
 }
 
-const GROUPS: readonly { readonly group: BarPlaceGroup; readonly heading?: string }[] = [{ group: "tabs" }, { group: "home" }, { group: "lists", heading: "Lists" }, { group: "pictures", heading: "Pictures" }];
-
 /** The word the places that do not stand on the row fold under (FR-145). */
 const MORE = "More";
 
@@ -1669,42 +1669,37 @@ function PlaceEntry({ place, current, reach, standing, done }: { readonly place:
   );
 }
 
-/** The places of a list, grouped — the home (or the whole thing), the Lists, the Pictures — each group with its heading. */
-function PlaceGroups({ places, current, reach, id, done }: { readonly places: readonly BarPlace[]; readonly current: string | null; readonly reach: BarGo; readonly id: string; readonly done: () => void }) {
+/**
+ * THE PLACES OF A LIST, ONE COLUMN (Graview HQ feature:f-nav-one-list-of-places):
+ * in the order they come, with no heading — a reader is not told which are
+ * lists and which are pictures, which is how the app is built and nothing
+ * a visitor needs. Each entry says its group (`data-place-group`) for a
+ * harness, and nothing a person reads.
+ */
+function PlaceList({ places, current, reach, done }: { readonly places: readonly BarPlace[]; readonly current: string | null; readonly reach: BarGo; readonly done: () => void }) {
+  if (places.length === 0) return null;
   return (
-    <>
-      {GROUPS.map(({ group, heading }) => {
-        const listed = places.filter((place) => place.group === group);
-        if (listed.length === 0) return null;
-        const named = `${id}-${group}`;
-        return (
-          <div key={group} role="group" {...(heading ? { "aria-labelledby": named } : group === "tabs" ? { role: undefined } : { "aria-label": listed[0]!.label })} data-place-group={group}>
-            {heading ? <p id={named}>{heading}</p> : null}
-            <ul>
-              {listed.map((place) => (
-                <li key={place.key}>
-                  <PlaceEntry place={place} current={current} reach={reach} standing={false} done={done} />
-                </li>
-              ))}
-            </ul>
-          </div>
-        );
-      })}
-    </>
+    <ul>
+      {places.map((place) => (
+        <li key={place.key} data-place-group={place.group}>
+          <PlaceEntry place={place} current={current} reach={reach} standing={false} done={done} />
+        </li>
+      ))}
+    </ul>
   );
 }
 
 /**
  * THE PLACE YOU ARE ON, AND EVERY OTHER (FR-138): one control, the place's
  * name and a chevron, that opens the app's places — the home first, then
- * the Lists and the Pictures, each with its mark, a long name wrapped
+ * every view in the app's order, each with its mark, a long name wrapped
  * rather than cut. Every place is two presses away, and the bar is one row
  * of one height however many there are. On the scene, what is in view and
  * every picture it can show (FR-144).
  *
  * WHERE THEY FIT, THE PLACES THEMSELVES (FR-145): the ones that stand, as
  * words in their order, the one you are on underlined; then "More", which
- * opens the rest, grouped as the one control's list is — no "More" when
+ * opens the rest, one list as the one control's is — no "More" when
  * every place stands. "More" is `app-places-open` and its list
  * `app-places`, as the one control and its list are, so a place that does
  * not stand is reached by the same two presses either way.
@@ -1750,7 +1745,7 @@ function Places({ places, current, here: named, reach, scene, stands: weighed, l
             data-testid="app-places-open"
             {...popover.trigger}
             onClick={popover.toggle}
-            aria-label={stands ? `${MORE} — ${rest.length} more ${scene ? "pictures" : "places"}` : `${said} — ${scene ? "what the scene shows" : "every place"}`}
+            aria-label={stands ? `${MORE} — ${rest.length} more ${scene ? "views" : "places"}` : `${said} — ${scene ? "what the scene shows" : "every place"}`}
             title={stands ? rest.map((place) => place.label).join(", ") : said}
           >
             {stands ? (
@@ -1764,7 +1759,7 @@ function Places({ places, current, here: named, reach, scene, stands: weighed, l
             <Chevron />
           </button>
           <div {...popover.pane} data-testid="app-places" hidden={!popover.open} className="graview-bar-list" {...(sheet ? { "data-sheet": "" } : {})} style={POPOVER_STYLE}>
-            <PlaceGroups places={rest} current={current} reach={reach} id={popover.pane.id} done={() => popover.setOpen(false)} />
+            <PlaceList places={rest} current={current} reach={reach} done={() => popover.setOpen(false)} />
             {tidies && TidyFoot && popover.open ? (
               <Suspense fallback={null}>
                 <TidyFoot id={popover.pane.id} scene={scene} reach={reach} done={() => popover.setOpen(false)} />
@@ -1778,16 +1773,23 @@ function Places({ places, current, here: named, reach, scene, stands: weighed, l
 }
 
 /**
- * A SIDE NAV'S PLACES, IN THE APP'S ORDER (Graview HQ feature:f-nav-styles-declared):
- * the home and the jobs it asks, then each of the app's views as
- * `appViews` lists them — each kind's list, then every other view — and
- * last whatever else the bar offers (Connections). Only what the bar offers
+ * A NAV'S PLACES, IN THE APP'S ORDER (Graview HQ features f-nav-styles-declared,
+ * f-nav-one-list-of-places): the home and the jobs it asks, then each of the
+ * app's views as `appViews` lists them — in the order `views.items` says
+ * them, a kind's list where its item is — and last whatever else the bar
+ * offers (Connections). The row, More, the one control, a phone's sheet and
+ * the side nav all list them so. A place the bar keeps beside the one
+ * before it — a form right after its kind's list, a host's view where
+ * `pages.order` puts it — goes with that one. Only what the bar offers
  * this seat: `barPlaces` has judged that.
  */
-export function sideNavPlaces(places: readonly BarPlace[], views: readonly AppView[]): readonly BarPlace[] {
+export function navPlaces(places: readonly BarPlace[], views: readonly AppView[]): readonly BarPlace[] {
   const out: BarPlace[] = [];
+  const kept = (place: BarPlace) => place.group === "lists" && place.key.startsWith("place:");
   const take = (place: BarPlace | undefined) => {
-    if (place && !out.includes(place)) out.push(place);
+    if (!place || out.includes(place)) return;
+    out.push(place);
+    for (let at = places.indexOf(place) + 1; at < places.length && kept(places[at]!); at++) if (!out.includes(places[at]!)) out.push(places[at]!);
   };
   for (const place of places) if (place.group === "home" || place.key.startsWith("job:")) take(place);
   for (const view of views) {

@@ -16,6 +16,8 @@
  *   reached and followed by the keyboard;
  *   a side nav's views open as a sheet from the pill on a phone, and
  *   Escape gives the keyboard back to the control that opened it;
+ *   whatever the style, a phone's sheet is one list of the places in the
+ *   app's order, with no heading: no Lists, no Pictures;
  *   what the app leaves out is not drawn;
  *   a `set-nav` edit switches the style in place, without a reload;
  *   axe finds nothing in the bar or the rail, in either scheme;
@@ -330,28 +332,34 @@ try {
         );
       }
       check(`aLongAppNameStaysOnOneLineInThePill.${style}.${scheme}`, long.every((one) => one.lines === 1 && one.cut && one.shown >= 40 && one.across <= one.width), long);
+      // The views open as a sheet from the pill, in the app's order, as wide as the bar; Escape gives the keyboard back.
+      const opener = `${BAR} .graview-bar-views [data-testid="app-places-open"]`;
+      let sheet = null;
+      if (at.viewsInThePill) {
+        await page.click(opener);
+        await page.waitForSelector('[data-testid="app-places"][data-sheet]:not([hidden])', { timeout: 10_000 });
+        await page.waitForTimeout(300);
+        sheet = await page.evaluate(() => {
+          const pane = document.querySelector('[data-testid="app-places"]');
+          const r = pane.getBoundingClientRect();
+          const key = (entry) => (entry?.getAttribute("data-testid") ?? "").replace(/^app-place-/, "");
+          // What a reader sees in it besides the places themselves: a heading, a group's name (feature:f-nav-one-list-of-places).
+          const places = [...pane.querySelectorAll("[data-place-path]")];
+          const lists = [...pane.querySelectorAll("ul")].filter((list) => list.querySelector("[data-place-path]"));
+          const headings = [...pane.querySelectorAll("p, [role=group]")].filter((one) => !one.closest('[data-place-group="hidden"],[data-place-group="removed"]')).map((one) => one.textContent.trim() || one.getAttribute("aria-label"));
+          return { left: Math.round(r.left), right: Math.round(r.right), names: places.map(key), current: key(pane.querySelector('[aria-current="page"]')), lists: lists.length, headings, saysTheSplit: /\b(Lists|Pictures)\b/.test(pane.textContent) };
+        });
+        await shot(page, `${style}-phone-sheet-${scheme}`);
+        await page.keyboard.press("Escape");
+        await page.waitForTimeout(300);
+        sheet.keyboardBack = await page.evaluate((selector) => document.activeElement === document.querySelector(selector), opener);
+      }
+      const inOrder = sheet && inTheAppsOrder(sheet.names, at.views);
+      // Whatever the style, the sheet is one column of the places in the app's order, with no heading: no Lists, no Pictures.
+      check(`theSheetIsOneListInTheAppsOrder.${style}.${scheme}`, inOrder && sheet.lists === 1 && sheet.headings.length === 0 && !sheet.saysTheSplit, { sheet, views: at.views });
       if (style !== "side") {
         check(`${style}DrawsAsThePillOnAPhone.${scheme}`, pill && !at.placeLine && at.viewsInThePill, at);
       } else {
-        // The views open as a sheet from the pill, in the app's order, as wide as the bar; Escape gives the keyboard back.
-        const opener = `${BAR} .graview-bar-views [data-testid="app-places-open"]`;
-        let sheet = null;
-        if (at.viewsInThePill) {
-          await page.click(opener);
-          await page.waitForSelector('[data-testid="app-places"][data-sheet]:not([hidden])', { timeout: 10_000 });
-          await page.waitForTimeout(300);
-          sheet = await page.evaluate(() => {
-            const pane = document.querySelector('[data-testid="app-places"]');
-            const r = pane.getBoundingClientRect();
-            const key = (entry) => (entry?.getAttribute("data-testid") ?? "").replace(/^app-place-/, "");
-            return { left: Math.round(r.left), right: Math.round(r.right), names: [...pane.querySelectorAll("[data-place-path]")].map(key), current: key(pane.querySelector('[aria-current="page"]')) };
-          });
-          await shot(page, `side-phone-sheet-${scheme}`);
-          await page.keyboard.press("Escape");
-          await page.waitForTimeout(300);
-          sheet.keyboardBack = await page.evaluate((selector) => document.activeElement === document.querySelector(selector), opener);
-        }
-        const inOrder = sheet && inTheAppsOrder(sheet.names, at.views);
         check(`sideDrawsAsThePillOnAPhoneItsViewsASheet.${scheme}`, pill && !at.placeLine && at.viewsInThePill && inOrder && sheet.left >= 0 && sheet.right <= at.window.width && sheet.current === "home" && sheet.keyboardBack, { at, sheet });
       }
       const axe = await axeOn(page);

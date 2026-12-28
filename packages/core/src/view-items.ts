@@ -173,14 +173,17 @@ export function arrangedPagesOf<P extends { readonly order?: readonly string[]; 
 export type AppView = ViewItem & { readonly derived?: true };
 
 /**
- * THE APP'S VIEWS, IN ORDER — the one list a nav (a bar, a pill, a side
- * nav) lists what an app shows from. Each kind's list first, in the order
- * the arrangement says (`pages.order`, then as declared), a kind with no
- * list item given the one it is derived with (`{ id: <its kind>, of,
- * draws: "list", derived: true }`); then every other view, in the order
- * `views.items` says them. Every one is here, kept off the lists or not
- * (`hidden`), and drawn for a role or not (`roles`): which a seat is
- * offered is the nav's to judge, as the bar does.
+ * THE APP'S VIEWS, IN THE ORDER THE APP SAYS THEM — the one list a nav (a
+ * bar, a pill, a side nav, a phone's sheet) lists what an app shows from,
+ * one flat column: a reader is not told which are lists and which are
+ * pictures. `views.items` says the order: each view where it is said, a
+ * kind's list where its item is. The lists `pages.order` names lead the
+ * lists, in its order, where the first list is said (an owner's "Projects
+ * comes first" is so in the nav), and a kind's list no item says (`{ id: <its kind>, of, draws: "list", derived: true }`)
+ * follows the declared list before it, or leads where none is before it.
+ * Every one is here, kept off the lists or not (`hidden`), and drawn for a
+ * role or not (`roles`): which a seat is offered is the nav's to judge, as
+ * the bar does.
  */
 export function appViews(app: { readonly viewItems?: readonly ViewItem[] | undefined; readonly schema: { readonly kinds: readonly string[] }; readonly pages?: { readonly order?: readonly string[] } | undefined }): readonly AppView[] {
   const items = itemsOf(app);
@@ -188,7 +191,30 @@ export function appViews(app: { readonly viewItems?: readonly ViewItem[] | undef
   const arranged = arrangedPagesOf(app.pages, items)?.order ?? [];
   const listed = [...new Set([...arranged.filter((kind) => kinds.includes(kind)), ...kinds])];
   const lists: AppView[] = listed.map((kind) => listItemOf(items, kind) ?? { id: kind, of: kind, draws: DRAWS_LIST, derived: true });
-  return [...lists, ...items.filter((item) => !isListItem(item))];
+  const out: AppView[] = [];
+  const ordered = new Set(arranged);
+  const emit = (list: AppView) => {
+    if (!out.includes(list)) out.push(list);
+  };
+  // A list, and after it the derived ones up to the next a declared item says.
+  const listAt = (at: number) => {
+    emit(lists[at]!);
+    for (let after = at + 1; after < lists.length && lists[after]!.derived; after++) emit(lists[after]!);
+  };
+  // Derived lists before the first declared one lead; with no declared list at all, every list leads, as before any picture.
+  const firstSaid = lists.findIndex((list) => !list.derived);
+  lists.slice(0, firstSaid < 0 ? lists.length : firstSaid).forEach(emit);
+  // The lists `pages.order` names lead the lists: where the first list is said, they are, in that order.
+  const named = lists.filter((list) => ordered.has(ofKinds(list)[0] ?? ""));
+  for (const item of items) {
+    if (!isListItem(item)) out.push(item);
+    else if (lists.includes(item)) {
+      named.forEach((list) => listAt(lists.indexOf(list)));
+      listAt(lists.indexOf(item));
+    }
+  }
+  lists.forEach(emit);
+  return out;
 }
 
 /** What a kind's list item calls the list, where it says: its kind's plural otherwise, which the caller knows. */
