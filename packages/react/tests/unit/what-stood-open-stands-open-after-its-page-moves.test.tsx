@@ -253,10 +253,28 @@ describe("a pane the browser closed while its owner says open is shown again", (
     await act(async () => react.unmount());
   });
 
+  it("does not put the keyboard back where the person had gone on from the pane", async () => {
+    const { root, elsewhere, react, pane } = await mounted(true);
+    const row = document.createElement("button");
+    pane.append(row);
+    const field = document.createElement("input");
+    document.body.append(field);
+    row.focus();
+    field.focus();
+    elsewhere.appendChild(root);
+    field.blur();
+    await turn();
+    expect(inTopLayer(pane)).toBe(true);
+    expect(document.activeElement).toBe(document.body);
+    await act(async () => react.unmount());
+  });
+
   it("is not shown again once its owner has closed it", async () => {
-    const { react, pane } = await mounted(true);
+    const { root, elsewhere, react, pane } = await mounted(true);
     await act(async () => react.render(<Pane open={false} />));
     expect(inTopLayer(pane)).toBe(false);
+    // The page's tree changes after it, as a move changes it.
+    elsewhere.appendChild(root);
     await turn();
     expect(inTopLayer(pane)).toBe(false);
     await act(async () => react.unmount());

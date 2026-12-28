@@ -220,8 +220,8 @@ export function useTopLayer(pane: RefObject<HTMLElement | null>, open: boolean, 
      * stood closed while its owner, and its trigger's `aria-expanded`,
      * said open. While its owner says open, a change to the page's tree
      * that leaves the pane in the page and out of the top layer shows it
-     * again, placed where it now hangs from. A pane closed by a call
-     * (`hidePopover`) changes no tree, and is left as it was.
+     * again, placed where it now hangs from. A pane of this hook's is
+     * closed only through its owner (`open`), which stops the watch first.
      */
     /*
      * Where the keyboard last stood in the pane: a focused element taken
@@ -231,6 +231,10 @@ export function useTopLayer(pane: RefObject<HTMLElement | null>, open: boolean, 
     let lastIn: HTMLElement | null = null;
     const entered = (event: FocusEvent) => {
       if (event.target instanceof HTMLElement) lastIn = event.target;
+    };
+    // Gone on to something outside the pane: not to be put back. A removal lets go to no element, and keeps it.
+    const leftFor = (event: FocusEvent) => {
+      if (event.relatedTarget instanceof Node && !element.contains(event.relatedTarget)) lastIn = null;
     };
     const reconcile = () => {
       if (!element.isConnected || !supportsTopLayer(element) || inTopLayer(element)) return;
@@ -248,6 +252,7 @@ export function useTopLayer(pane: RefObject<HTMLElement | null>, open: boolean, 
     const moved = typeof MutationObserver === "undefined" ? null : new MutationObserver(reconcile);
     moved?.observe(document.documentElement, { childList: true, subtree: true });
     element.addEventListener("focusin", entered);
+    element.addEventListener("focusout", leftFor);
     // Shown again by the mover (`keepTopLayerAcross`): placed from where its anchor stands now.
     const placeAgain = () => place();
     element.addEventListener(TOP_LAYER_KEPT, placeAgain);
@@ -260,6 +265,7 @@ export function useTopLayer(pane: RefObject<HTMLElement | null>, open: boolean, 
       // First, so its own closing below is not opened again.
       moved?.disconnect();
       element.removeEventListener("focusin", entered);
+      element.removeEventListener("focusout", leftFor);
       element.removeEventListener(TOP_LAYER_KEPT, placeAgain);
       removeEventListener("resize", place);
       removeEventListener("scroll", place, true);
