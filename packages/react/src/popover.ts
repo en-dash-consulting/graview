@@ -249,8 +249,28 @@ export function useTopLayer(pane: RefObject<HTMLElement | null>, open: boolean, 
       if (back && back.isConnected && element.contains(back) && (active === null || active === document.body)) back.focus({ preventScroll: true });
       place();
     };
-    const moved = typeof MutationObserver === "undefined" ? null : new MutationObserver(reconcile);
-    moved?.observe(document.documentElement, { childList: true, subtree: true });
+    /*
+     * Watched where it can be taken out, and nowhere else: the child lists
+     * of the pane's own chain up to the document (through a shadow root's
+     * host), watched again from where it stands after each change — not
+     * every change in the page, which a scene makes many of while it draws.
+     * Only while it is out of the page is the page watched whole.
+     */
+    const moved = typeof MutationObserver === "undefined" ? null : new MutationObserver(() => {
+      reconcile();
+      watchChain();
+    });
+    const watchChain = () => {
+      if (!moved) return;
+      moved.disconnect();
+      // Out of the page for now: the page whole, until it is back.
+      if (!element.isConnected) {
+        moved.observe(document.documentElement, { childList: true, subtree: true });
+        return;
+      }
+      for (let at: Node | null = element.parentNode; at; at = at.parentNode ?? (at instanceof ShadowRoot ? at.host : null)) moved.observe(at, { childList: true });
+    };
+    watchChain();
     element.addEventListener("focusin", entered);
     element.addEventListener("focusout", leftFor);
     // Shown again by the mover (`keepTopLayerAcross`): placed from where its anchor stands now.
