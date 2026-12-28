@@ -19,8 +19,8 @@ const policy: Policy = {
     { roles: ["parent"], kinds: ["player"], hide: ["phone"] },
   ],
 } as unknown as Policy;
-const coach: Principal = { id: "person:coach", roles: ["coach"] } as Principal;
-const parent: Principal = { id: "person:parent", roles: ["parent"] } as Principal;
+const coach: Principal = { kind: "human", id: "person:coach", roles: ["coach"] };
+const parent: Principal = { kind: "human", id: "person:parent", roles: ["parent"] };
 
 describe("a kind asked for a page at a time", () => {
   it("is held to the fields of the declaration the seat reads, and lists only those", () => {
