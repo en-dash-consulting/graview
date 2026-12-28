@@ -17,9 +17,11 @@ import { hmacSha256 } from "../sha256.js";
  * encrypted: the position XORed with HMAC-SHA-256 blocks keyed apart from
  * the tag and drawn from the nonce, then the tag an HMAC-SHA-256 over what
  * it is sealed for, the nonce and the encrypted position, checked before
- * anything is decrypted. The position is padded to a whole number of
- * `PAD` bytes. Each sealing draws a fresh nonce, so two cursors at the same
- * place read differently.
+ * anything is decrypted. The position is sealed as its key's bytes, padded
+ * to `PAD` bytes, so every cursor is one length but where a key is longer
+ * than `PAD` allows. Each sealing draws a fresh nonce, so two cursors at
+ * the same place read differently. A cursor is read only as the one text
+ * it was written as.
  */
 
 /** Where a page ended, as the door hands it back to the store. */
@@ -41,15 +43,13 @@ export interface CursorSeal {
 const PREFIX = "c.";
 const NONCE = 16;
 const TAG = 16;
-/** A position is padded to a whole number of these bytes. */
-const PAD = 256;
+/** A position is padded to a whole number of these bytes: one block holds a key of 636 bytes. */
+const PAD = 640;
 /** The longest cursor taken: four times what the door takes as a kind's name, padded. */
 const MOST_CURSOR = 4096;
 /** The shortest host key taken, in characters. */
 export const LEAST_CURSOR_KEY = 32;
 
-const ENCODER = new TextEncoder();
-const DECODER = new TextDecoder("utf-8", { fatal: true });
 
 function base64url(bytes: Uint8Array): string {
   let binary = "";
@@ -60,11 +60,14 @@ function base64url(bytes: Uint8Array): string {
 function fromBase64url(text: string): Uint8Array | undefined {
   if (!/^[A-Za-z0-9_-]*$/.test(text) || text.length % 4 === 1) return undefined;
   const padded = text.replace(/-/g, "+").replace(/_/g, "/");
+  let bytes: Uint8Array;
   try {
-    return Uint8Array.from(atob(padded + "=".repeat((4 - (padded.length % 4)) % 4)), (c) => c.charCodeAt(0));
+    bytes = Uint8Array.from(atob(padded + "=".repeat((4 - (padded.length % 4)) % 4)), (c) => c.charCodeAt(0));
   } catch {
     return undefined;
   }
+  // Only the one way of writing these bytes: no other text opens to the same cursor.
+  return base64url(bytes) === text ? bytes : undefined;
 }
 
 const hex = (bytes: Uint8Array): string => Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -99,10 +102,15 @@ export function cursorSeal(key: string): CursorSeal {
   const tagOf = (bound: string, nonce: string, sealed: Uint8Array): Uint8Array => hmacSha256(tagKey, JSON.stringify([bound, nonce, base64url(sealed)])).subarray(0, TAG);
   return {
     seal(bound, position) {
-      const text = JSON.stringify([1, position.cut ? 1 : 0, position.after]);
-      const plain = ENCODER.encode(text);
-      const padded = new Uint8Array(Math.ceil((plain.length + 1) / PAD) * PAD).fill(0x20);
-      padded.set(plain);
+      const key = fromBase64url(position.after);
+      if (!key || key.length > 0xffff) throw new RangeError("A cursor seals a key the store wrote.");
+      // A version, whether the read stopped there, the key's length, and its bytes, then nothing.
+      const padded = new Uint8Array(Math.ceil((key.length + 4) / PAD) * PAD);
+      padded[0] = 1;
+      padded[1] = position.cut ? 1 : 0;
+      padded[2] = key.length >> 8;
+      padded[3] = key.length & 0xff;
+      padded.set(key, 4);
       const nonceBytes = globalThis.crypto.getRandomValues(new Uint8Array(NONCE));
       const nonce = base64url(nonceBytes);
       const sealed = xor(padded, nonce);
@@ -120,14 +128,10 @@ export function cursorSeal(key: string): CursorSeal {
       const nonce = base64url(whole.subarray(0, NONCE));
       const sealed = whole.subarray(NONCE + TAG);
       if (!same(whole.subarray(NONCE, NONCE + TAG), tagOf(bound, nonce, sealed))) return undefined;
-      let read: unknown;
-      try {
-        read = JSON.parse(DECODER.decode(xor(sealed, nonce)).trimEnd());
-      } catch {
-        return undefined;
-      }
-      if (!Array.isArray(read) || read.length !== 3 || read[0] !== 1 || (read[1] !== 0 && read[1] !== 1) || typeof read[2] !== "string") return undefined;
-      return { after: read[2], cut: read[1] === 1 };
+      const plain = xor(sealed, nonce);
+      const length = (plain[2]! << 8) | plain[3]!;
+      if (plain[0] !== 1 || (plain[1] !== 0 && plain[1] !== 1) || 4 + length > plain.length) return undefined;
+      return { after: base64url(plain.subarray(4, 4 + length)), cut: plain[1] === 1 };
     },
   };
 }

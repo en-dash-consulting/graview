@@ -59,8 +59,8 @@ import { cursorSeal, freshCursorKey, type CursorPosition } from "./window-cursor
  *   record the seat is no longer shown are refused in the words a
  *   malformed one is.
  * - `asOf` counts what this socket was told: it starts at 0 and moves by
- *   one with each change told to one of its windows, never with a change
- *   it was not told.
+ *   one for each window of it a change is told to, never with a change it
+ *   was not told.
  * - When a window is read again for the sight clock turns on the clock's
  *   instant alone: a window opened, or brought to the present, at another
  *   instant than it was read at is read again.
@@ -69,8 +69,11 @@ import { cursorSeal, freshCursorKey, type CursorPosition } from "./window-cursor
  * not: a count that is "at least" (`exact: false`), and `partly`, say a
  * read stopped under its budget, which turns on how many records it judged
  * as well as how many it served; how many records a page that stopped
- * holds; and how long a read takes, which grows with the records it judges.
- * A host that must say less keeps its pages within the budget.
+ * holds, page after page, which a seat paging on by cursors reads across
+ * the whole kind as how many records it is not shown lie between those it
+ * is; and how long a read takes, which grows with the records it judges.
+ * A host that must say less keeps its pages within the budget, for a seat
+ * bounded by another's sight above all.
  *
  * One door a store: a second door on the same store holds its own limits.
  * On no page: a page holds windows, never a port.
@@ -168,8 +171,10 @@ export interface WindowAskOptions {
   /**
    * The secret cursors are sealed with, at least 32 characters, kept by the
    * host and never sent to a page. A cursor sealed under it is good on any
-   * door the host opens with the same key, after a restart too. Where none
-   * is handed, the door draws its own, and its cursors are good on it alone.
+   * door the host opens with the same key, after a restart too. One key an
+   * app: a cursor names a place in its app's records, and a key two apps
+   * share lets a cursor from one be handed to the other. Where none is
+   * handed, the door draws its own, and its cursors are good on it alone.
    */
   readonly cursorKey?: string;
 }

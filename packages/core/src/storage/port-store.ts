@@ -216,7 +216,7 @@ interface MatchContext {
   readonly anyKindChanged: boolean;
   readonly rebound: boolean;
   readonly clock: number | undefined;
-  /** A window brought to the present on its own (`followWindow`): read again wherever the clock's instant is not the one it was read at. */
+  /** A window brought to the present on its own (`followWindow`): read again, whatever it was read at. */
   readonly follow?: true;
   /** By seat: whether it sees each named record now. */
   readonly seen: Map<string, Map<string, boolean | null>>;
@@ -536,6 +536,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   private readonly queued: (readonly Key[])[] = [];
   private readonly listeners = new Set<(update: WindowUpdate) => void>();
   private readonly matchedListeners = new Set<() => void>();
+  /** The sight clock's instant each window was opened or last brought to the present at (`followWindow`), whatever a change read it at since. */
+  private readonly followedAt = new Map<string, number | undefined>();
   private windowsOpened = 0;
   private kept: number;
   private readonly budget: number;
@@ -2517,6 +2519,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const window = { id, seat, ask } as PortWindow;
     this.holdWindow(window, held);
     this.windows.set(id, window);
+    this.followedAt.set(id, clock);
     return window;
   }
 
@@ -2644,6 +2647,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   closeWindow(id: string): void {
     this.windows.delete(id);
     this.held.delete(id);
+    this.followedAt.delete(id);
   }
 
   /**
@@ -2658,15 +2662,17 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   /**
    * One window brought to the sight clock's present, and only it: read
    * again and told what moved wherever the clock's instant is not the one it
-   * was read at, and nothing read where it is. When it is read turns on the
-   * clock alone, never on the records it judges. False while the store is
+   * was opened or last brought to the present at, and nothing read where it
+   * is. When it is read turns on the clock and on its own calls alone. False while the store is
    * telling windows of a change, when it cannot be read yet.
    */
   followWindow(id: string): boolean {
     const held = this.held.get(id);
     if (!held) return true;
     if (this.matching) return false;
-    if (held.clock === this.clockNow()) return true;
+    const clock = this.clockNow();
+    if (this.followedAt.get(id) === clock) return true;
+    this.followedAt.set(id, clock);
     let failed: { readonly error: unknown } | undefined;
     try {
       this.matchNow([], new Set([held]), true);
@@ -3657,8 +3663,8 @@ function merging(streams: readonly Stream[], mayRead: () => number, read: () => 
 }
 
 /** Whether the sight clock has moved past what a window holds: back, or past the first instant a judgment it holds may flip at. */
-/** Whether a match reads a window again for the clock: where it follows one window, on any other instant; otherwise where the clock has passed what it holds. */
-const clockMoved = (held: Held, ctx: Pick<MatchContext, "clock" | "follow">): boolean => (ctx.follow ? held.clock !== ctx.clock : clockPassed(held, ctx.clock));
+/** Whether a match reads a window again for the clock: always where it follows one window; otherwise where the clock has passed what it holds. */
+const clockMoved = (held: Held, ctx: Pick<MatchContext, "clock" | "follow">): boolean => ctx.follow === true || clockPassed(held, ctx.clock);
 
 const clockPassed = (held: Held, clock: number | undefined): boolean => held.clock !== clock && (clock === undefined || held.clock === undefined || clock < held.clock || clock >= held.flipAt);
 
