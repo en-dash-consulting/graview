@@ -131,8 +131,10 @@ export const RULES_METHODS = {
    */
   holdRulesDay<S extends AnySchema>(this: Store<S>, day?: NonNullable<Store<S>["heldRulesDay"]>): NonNullable<Store<S>["heldRulesDay"]> {
     this.heldRulesDay = undefined;
-    // A day held already (an act's earlier run) is held again as it was.
-    const held = day ?? { days: this.rulesDay(this.allInvariants()), today: this.today() };
+    // A day held already (an act's earlier run) is held again as it was: its rules' day, and the instant an act's own day is read at.
+    const at = Date.now();
+    const today = this.today();
+    const held = day ?? { days: today ?? this.rulesDay(this.allInvariants()), today, at };
     this.heldRulesDay = held;
     return held;
   },

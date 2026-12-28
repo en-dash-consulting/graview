@@ -259,6 +259,18 @@ export function keptKindsSeat(principal: Principal, depth = 0): string | undefin
   return JSON.stringify([kind ?? null, id ?? null, roles, profile ? [profile.id, profile.name] : null, boundPersonOf(principal) ?? null, behind, ...visiting, ...(within === null ? [] : [within])]);
 }
 
+/** The most a store counts its own batches to: as wide as a server takes a client's (`batch:<tag>:<n>`, `n` up to 12 digits). Past it, it mints under a tag of its own drawn again. */
+export const MOST_OWN_BATCH = 999_999_999_999;
+/** The most a store counts its own op ids to (`op<n>`, `n` up to 15 digits), an exact number with room to spare. Past it, it mints `op<tag>-<n>` under a tag drawn again. */
+export const MOST_OWN_OP = 999_999_999_999_999;
+
+/** The count a batch is of a store's own, minted under `tag` (`<kind>:<tag>:<n>`, `n` up to 12 digits); 0 for any other. */
+export function ownBatchCount(tag: string | undefined, batch: unknown): number {
+  if (tag === undefined || typeof batch !== "string") return 0;
+  const parts = batch.split(":");
+  return parts.length === 3 && parts[1] === tag && /^\d{1,12}$/.test(parts[2]!) ? Number(parts[2]) : 0;
+}
+
 export function storeTag(): string {
   const random = (globalThis as { crypto?: { getRandomValues?: (array: Uint8Array) => Uint8Array } }).crypto;
   const bytes = new Uint8Array(6);

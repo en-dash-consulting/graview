@@ -24,9 +24,11 @@ import { layout } from "./layouts.js";
  * judged by the seat's whole sight after. Where some sight that shows the
  * kind has no part an index answers (a sight with no condition, a time
  * test alone, a membership, a field that names the seat), there is no
- * reach, and the kind is read whole. So is a kind that `follows` one
- * whose reach is read from F or C: those list live records alone, and a
- * record set aside may still be followed.
+ * reach, and the kind is read whole. A kind that `follows` one whose
+ * reach is read from F or C reads beside each the records set aside its
+ * entries cover, which those index keep apart (`F.aside`, `C.aside`), since
+ * a record set aside may still be followed; where the port keeps none
+ * apart (written by an earlier version), it is read whole.
  */
 
 /** Entries in rank order, each key ending in a record's rank and id: F of a `where`'s leading value, C of what the seat made. */
@@ -34,6 +36,8 @@ export interface RankedReach {
   readonly range: KeyRange;
   /** The key at a rank and id, to read on from there. */
   readonly at: (rank: string, id: string) => Key;
+  /** The records set aside the same entries would hold, were they live: what a sight that follows them reads beside them. */
+  readonly aside: KeyRange;
 }
 
 export interface Reach {
@@ -47,6 +51,8 @@ export interface ReachContext {
   readonly policy: Policy | undefined;
   readonly schema: { tryDefinition(kind: string): { readonly edges?: Readonly<Record<string, { readonly to: readonly string[] | "*" }>> } | undefined };
   readonly turnedOff: ReadonlySet<string>;
+  /** Whether the port keeps the records set aside apart (`PortStore.keepsAside`). */
+  readonly keepsAside: boolean;
   /** A range's entries in key order, a page at a time as they are asked for. */
   readonly paged: (range: KeyRange) => Iterable<[Key, Bytes]>;
 }
@@ -61,9 +67,12 @@ function* farEnds(context: ReachContext, ranges: Iterable<KeyRange>): Generator<
   for (const range of ranges) for (const [key] of context.paged(range)) yield lastOf(key);
 }
 
-/** Every record a reach holds, of whatever kind, each as read: its ranked entries whole, then its ids. */
-export function* everyIn(context: ReachContext, reach: Reach): Generator<string> {
-  for (const one of reach.ranked) for (const [key] of context.paged(one.range)) yield lastOf(key);
+/** Every record a reach holds, of whatever kind, each as read: its ranked entries whole, then its ids; with `aside`, the records set aside its ranked entries cover too. */
+export function* everyIn(context: ReachContext, reach: Reach, aside = false): Generator<string> {
+  for (const one of reach.ranked) {
+    for (const [key] of context.paged(one.range)) yield lastOf(key);
+    if (aside) for (const [key] of context.paged(one.aside)) yield lastOf(key);
+  }
   yield* reach.ids();
 }
 
@@ -114,14 +123,14 @@ function sightReach(context: ReachContext, seat: Principal, acting: Principal, s
   }
   // The records that hold one of a `where`'s leading values.
   const test = leadingTest(sight);
-  if (test) return { ranked: test.values.map((value) => ({ range: layout.F.ofValue(kind, test.field, value), at: (rank: string, id: string) => layout.F.entry(kind, test.field, value, rank, id) })), ids: () => [] };
+  if (test) return { ranked: test.values.map((value) => ({ range: layout.F.ofValue(kind, test.field, value), at: (rank: string, id: string) => layout.F.entry(kind, test.field, value, rank, id), aside: layout.F.asideOfValue(kind, test.field, value) })), ids: () => [] };
   // The seat's own records, what it made, and what its own records link to; by one relation where the sight names it (read as `via` alone, as via-own.ts reads it).
   if (sight.own === true || sight.via !== undefined) {
     const me = ownIds(acting);
     const account = ownAccountOf(acting);
     const via = sight.via;
     return {
-      ranked: via === undefined && account !== undefined ? [{ range: layout.C.of(account, kind), at: (rank: string, id: string) => layout.C.entry(account, kind, rank, id) }] : [],
+      ranked: via === undefined && account !== undefined ? [{ range: layout.C.of(account, kind), at: (rank: string, id: string) => layout.C.entry(account, kind, rank, id), aside: layout.C.asideOf(account, kind) }] : [],
       ids: function* () {
         yield* me;
         yield* farEnds(context, me.flatMap((id) => (via === undefined ? [layout.E.ofRecord(id)] : [layout.E.of(id, via, "in"), layout.E.of(id, via, "out")])));
@@ -158,12 +167,12 @@ function sightReach(context: ReachContext, seat: Principal, acting: Principal, s
       // A record that names one of its own kind is shown by nothing here.
       if (other === kind) continue;
       const reach = reachOf(context, acting, other, through);
-      // F and C list live records alone, and a record set aside is still the one it names, and may be seen: only a reach of ids (its links, its credential) holds those too.
-      if (reach === undefined || reach.ranked.length > 0) return undefined;
+      // F and C list live records alone, and a record set aside is still the one it names, and may be seen: read beside them where the port keeps those apart, or else the kind whole.
+      if (reach === undefined || (reach.ranked.length > 0 && !context.keepsAside)) return undefined;
       named.push(reach);
     }
     const relation = followed.relation;
-    return { ranked: [], ids: () => farEnds(context, lazily(chained(named.map((one) => everyIn(context, one))), (id) => layout.E.of(id, relation, "in"))) };
+    return { ranked: [], ids: () => farEnds(context, lazily(chained(named.map((one) => everyIn(context, one, true))), (id) => layout.E.of(id, relation, "in"))) };
   }
   return undefined;
 }

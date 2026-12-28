@@ -32,9 +32,12 @@ const documentOf = (timeZone?: string) => ({
   ...(timeZone ? { brand: { timeZone } } : {}),
   kinds: {
     chore: {
-      fields: { title: { type: "string" }, due: { type: "date" }, done: { type: "boolean" } },
+      fields: { title: { type: "string" }, due: { type: "date" }, done: { type: "boolean" }, doneOn: { type: "date" } },
       label: "{title}",
     },
+  },
+  acts: {
+    "finish-chore": { title: "Finish a chore", on: "chore", sets: { done: true, doneOn: "$today" } },
   },
   rules: {
     "not-overdue": { title: "A chore is done by its due day", over: "chore", when: "present(due) && !done", require: "due >= today()" },
@@ -57,7 +60,10 @@ const rename = defineMutation("rename-chore", {
 const appOf = (timeZone?: string): GraviewApp<AnySchema> => {
   const compiled = compileDocument(documentOf(timeZone) as never);
   if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings));
-  return { ...compiled.app, mutations: [...(compiled.app.mutations ?? []), rename] } as GraviewApp<AnySchema>;
+  // The document's own act, the clock moved as it begins to run: as if the day turned between the store holding its day and the act stamping it.
+  const finish = (compiled.app.mutations ?? []).find((one) => one.name === "finish-chore")!;
+  const finishing = { ...finish, apply: (ctx: never, args: never) => (during !== undefined && vi.setSystemTime(during), finish.apply(ctx, args)) };
+  return { ...compiled.app, mutations: [...(compiled.app.mutations ?? []).filter((one) => one !== finish), finishing, rename] } as GraviewApp<AnySchema>;
 };
 
 /** A port that counts the records it is asked for, by `get` and by `scan`. */
@@ -150,6 +156,40 @@ describe("an act through the port that crosses a quarter hour", () => {
         during = undefined;
       }
     }
+  });
+});
+
+describe("an act through the port that stamps $today across the day's turn", () => {
+  it.each([["in the app's zone", "UTC"], ["with no zone given", undefined]])("stamps the day it began on, whatever the clock reads by the time it stamps, %s", (_, timeZone) => {
+    vi.useFakeTimers();
+    const midnight = Date.parse("2026-10-17T00:00:00.000Z");
+    vi.setSystemTime(midnight - 1);
+    const crossing = seeded(timeZone);
+    during = midnight + 1;
+    try {
+      const done = crossing.store.apply({ name: "finish-chore", args: { id: "chore:3" } }, { author: sam });
+      expect(done.ok ? "ok" : `${(done.error as Error).name}: ${(done.error as Error).message}`).toBe("ok");
+    } finally {
+      during = undefined;
+    }
+    expect((crossing.store.node("chore:3") as { doneOn?: string } | undefined)?.doneOn).toBe("2026-10-16");
+    // And the next act, begun on the new day, stamps the new day.
+    expect(crossing.store.apply({ name: "finish-chore", args: { id: "chore:4" } }, { author: sam }).ok).toBe(true);
+    expect((crossing.store.node("chore:4") as { doneOn?: string } | undefined)?.doneOn).toBe("2026-10-17");
+  });
+
+  it("stamps the day the app's own clock says, where it was given one", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(Date.parse("2026-10-17T00:00:00.000Z") - 1);
+    const app = appOf();
+    const pinned = compileDocument(documentOf() as never, { today: () => "2001-02-03" });
+    if (!pinned.ok) throw new Error("no app");
+    const kept = memoryPort();
+    const store = openPortStore<AnySchema>({ port: kept, app: { schema: app.schema, mutations: pinned.app.mutations as never, policy } });
+    const seed = new Store<AnySchema>({ schema: app.schema });
+    store.commitOps(seed.applyPrimitives([{ op: "add-node", node: { id: "chore:1", kind: "chore", title: "Sweep", done: false } }] as never, { author: { kind: "system" } }).ops as readonly Operation[]);
+    expect(store.apply({ name: "finish-chore", args: { id: "chore:1" } }, { author: sam }).ok).toBe(true);
+    expect((store.node("chore:1") as { doneOn?: string } | undefined)?.doneOn).toBe("2001-02-03");
   });
 });
 

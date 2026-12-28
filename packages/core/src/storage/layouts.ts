@@ -18,11 +18,11 @@ import { formatKey, HEAD_KEY } from "./port.js";
 export const INDEX_FORMATS = {
   records: 1,
   log: 1,
-  K: 1,
+  K: 2,
   E: 4,
   EP: 1,
-  F: 2,
-  C: 1,
+  F: 3,
+  C: 2,
   T: 1,
   R: 1,
   X: 1,
@@ -92,6 +92,10 @@ export const layout = {
     /** Past a cursor's rank and id, to the end of the kind. */
     after: (kind: string, rank: string, id: string): KeyRange => ({ from: prefixRange(["K", kind, rank, id]).to, to: prefixRange(["K", kind]).to }),
     all: (): KeyRange => prefixRange(["K"]),
+    /** A kind's records set aside, in their rank (from format 2): what F's entries of them are built again from. */
+    aside: (kind: string, rank: string, id: string): Key => encodeKey(["Ka", kind, rank, id]),
+    asideOfKind: (kind: string): KeyRange => prefixRange(["Ka", kind]),
+    allAside: (): KeyRange => prefixRange(["Ka"]),
   },
 
   /** E: a record's links, by relation and direction, in link rank, with a count per (record, relation, direction). */
@@ -157,7 +161,10 @@ export const layout = {
    * alike, so a `unique` field, compared by `nameKey`, is one read of the
    * fold's range. A range over a folded text field is cut by the fold
    * (`between`), so case and marks land on the same side of a bound. Kept
-   * for live records only, as K is.
+   * for live records only, as K is; a record set aside is kept by the same
+   * values apart, with no count (`aside`, from format 3), so the records a
+   * `where` shows, set aside or not, are two reads (what a sight that
+   * `follows` them reads, since a record set aside is still followed).
    */
   F: {
     entry: (kind: string, fields: IndexedFields, values: IndexedValues, rank: string, id: string): Key => encodeKey(["F", kind, fieldsName(fields), ...valuesOf(values), rank, id]),
@@ -194,15 +201,23 @@ export const layout = {
     countsOfField: (kind: string, fields: IndexedFields): KeyRange => prefixRange(["F#", kind, fieldsName(fields)]),
     all: (): KeyRange => prefixRange(["F"]),
     counts: (): KeyRange => prefixRange(["F#"]),
+    /** A record set aside under its values, in rank order, as `entry` keeps a live one. */
+    aside: (kind: string, fields: IndexedFields, values: IndexedValues, rank: string, id: string): Key => encodeKey(["Fa", kind, fieldsName(fields), ...valuesOf(values), rank, id]),
+    asideOfValue: (kind: string, fields: IndexedFields, values: IndexedValues): KeyRange => prefixRange(["Fa", kind, fieldsName(fields), ...valuesOf(values)]),
+    asideOfField: (kind: string, fields: IndexedFields): KeyRange => prefixRange(["Fa", kind, fieldsName(fields)]),
+    allAside: (): KeyRange => prefixRange(["Fa"]),
   },
 
-  /** C: the records a seat made, by kind and rank, for `own` sight and `mine`; with a count per seat and kind (D3). */
+  /** C: the live records a seat made, by kind and rank, for `own` sight and `mine`; with a count per seat and kind (D3). Those set aside apart, with no count (`aside`, from format 2). */
   C: {
     entry: (seat: string, kind: string, rank: string, id: string): Key => encodeKey(["C", seat, kind, rank, id]),
     of: (seat: string, kind: string): KeyRange => prefixRange(["C", seat, kind]),
     count: (seat: string, kind: string): Key => encodeKey(["C#", seat, kind]),
     all: (): KeyRange => prefixRange(["C"]),
     counts: (): KeyRange => prefixRange(["C#"]),
+    aside: (seat: string, kind: string, rank: string, id: string): Key => encodeKey(["Ca", seat, kind, rank, id]),
+    asideOf: (seat: string, kind: string): KeyRange => prefixRange(["Ca", seat, kind]),
+    allAside: (): KeyRange => prefixRange(["Ca"]),
   },
 
   /**
@@ -265,8 +280,9 @@ export const layout = {
    * takes back is read by key. And an op that may say no to a change (an
    * undo with the op it takes back, a person's link made or broken), kept
    * under each text the change names, with those texts by the op, which
-   * the app's own actor is held to (`declinesIn`). Each value empty, but
-   * an op's seq.
+   * the app's own actor is held to (`declinesIn`). And each suggestion
+   * under each text its calls say, so the same change proposed again finds
+   * the one that waits (`propose`). Each value empty, but an op's seq.
    */
   S: {
     entry: (suggestion: string, seq: number): Key => encodeKey(["S", suggestion, seq]),
@@ -280,7 +296,9 @@ export const layout = {
     declinesOf: (named: string): KeyRange => prefixRange(["Sd", named]),
     declineName: (op: string, named: string): Key => encodeKey(["Sr", op, named]),
     declineNamesOf: (op: string): KeyRange => prefixRange(["Sr", op]),
-    all: (): readonly KeyRange[] => [prefixRange(["S"]), prefixRange(["Sk"]), prefixRange(["Ss"]), prefixRange(["Sq"]), prefixRange(["Sd"]), prefixRange(["Sr"])],
+    named: (named: string, suggestion: string): Key => encodeKey(["Sn", named, suggestion]),
+    namedBy: (named: string): KeyRange => prefixRange(["Sn", named]),
+    all: (): readonly KeyRange[] => [prefixRange(["S"]), prefixRange(["Sk"]), prefixRange(["Ss"]), prefixRange(["Sq"]), prefixRange(["Sd"]), prefixRange(["Sr"]), prefixRange(["Sn"])],
   },
 
   /** N: counters, each value `encodeNumber(n)`. */
@@ -298,4 +316,4 @@ export const layout = {
 } as const;
 
 /** Every key prefix the layouts write, so a test can hold that no two indexes share one. */
-export const LAYOUT_PREFIXES: readonly KeyPart[] = ["meta", "records", "log", "K", "E", "E#", "Ek", "Ek#", "Ekr#", "El", "EP", "F", "F#", "C", "C#", "Td", "Tp", "Tg", "Rr", "Ru", "X", "V", "Vr", "Vs", "S", "Sk", "Ss", "Sq", "Sd", "Sr", "N"];
+export const LAYOUT_PREFIXES: readonly KeyPart[] = ["meta", "records", "log", "K", "Ka", "E", "E#", "Ek", "Ek#", "Ekr#", "El", "EP", "F", "F#", "Fa", "C", "C#", "Ca", "Td", "Tp", "Tg", "Rr", "Ru", "X", "V", "Vr", "Vs", "S", "Sk", "Ss", "Sq", "Sd", "Sr", "Sn", "N"];

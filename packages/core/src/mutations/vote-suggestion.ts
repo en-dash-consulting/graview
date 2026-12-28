@@ -100,6 +100,15 @@ export function voteSuggestionMutation<S extends AnySchema>(): AnyMutationDefini
   } as AnyMutationDefinition<S>;
 }
 
+/** What an answer to a suggestion takes besides who answers: of a suggestion of several, the places taken, and the gesture's words, where it came from and the batch it joins, as `ApplyOptions` say them. */
+export interface SuggestionAnswerOptions {
+  readonly author: Principal;
+  readonly items?: readonly number[];
+  readonly intent?: string;
+  readonly via?: string;
+  readonly batch?: string;
+}
+
 /** What `@graview/core/tidying` teaches the store about votes when it is loaded, as `PUBLISHING` does for a publish. */
 export interface VotingServed {
   /** The vote's op, judged as the voter sees the suggestion: a sentence when it is not waiting for them. */
@@ -120,13 +129,16 @@ export interface VotingServed {
    */
   waiting?: (store: object, id: string, author: Principal) => { readonly items: readonly { readonly at: number; readonly call: MutationCall }[]; readonly suggested: number } | undefined;
   /**
-   * A suggestion voted on, accepted or declined, as `voteSuggestion`,
-   * `acceptSuggestion` and `declineSuggestion` answer it: what a store that
-   * keeps the log apart runs on the store an act runs on
-   * (`PortStore.acceptSuggestion`, Graview HQ
+   * A suggestion voted on, accepted, declined or withdrawn, as
+   * `voteSuggestion`, `acceptSuggestion`, `declineSuggestion` and
+   * `withdrawSuggestion` answer it, with the gesture's words, where it came
+   * from and the batch it joins: what a store that keeps the log apart runs
+   * on the store an act runs on (`PortStore.acceptSuggestion`, Graview HQ
    * feature:f-port-votes-and-suggestions).
    */
-  answer?: (store: object, id: string, answer: "accept" | "decline" | { readonly vote: Vote }, options: { readonly author: Principal; readonly items?: readonly number[] }) => { readonly ops: readonly Operation[] };
+  answer?: (store: object, id: string, answer: "accept" | "decline" | "withdraw" | { readonly vote: Vote }, options: SuggestionAnswerOptions) => { readonly ops: readonly Operation[] };
+  /** Changes proposed for review, as `propose` proposes them: the same change already waiting is answered with the suggestion that waits (Graview HQ feature:f-port-suggestions-follow-ups). */
+  propose?: (store: object, principal: Principal, calls: readonly MutationCall[], intent: string | undefined) => Operation | undefined;
 }
 /*
  * One object for the store and `@graview/core/tidying`, found by a key

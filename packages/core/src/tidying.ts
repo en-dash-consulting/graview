@@ -1404,12 +1404,17 @@ VOTING.waiting = (held, id, author) => {
 
 VOTING.answer = (held, id, answer, options) => {
   const store = held as Store<AnySchema>;
+  const { items: _items, ...applying } = options;
   if (typeof answer === "object")
-    return voteSuggestion(store, id, answer.vote, { author: options.author });
-  return answer === "accept"
-    ? acceptSuggestion(store, id, options)
-    : declineSuggestion(store, id, { author: options.author });
+    return voteSuggestion(store, id, answer.vote, applying);
+  if (answer === "accept") return acceptSuggestion(store, id, options);
+  return answer === "decline"
+    ? declineSuggestion(store, id, applying)
+    : withdrawSuggestion(store, id, applying);
 };
+
+VOTING.propose = (held, principal, calls, intent) =>
+  propose(held as Store<AnySchema>, principal, calls, intent);
 
 VOTING.accepting = (held, vote) => {
   const store = held as Store<AnySchema>;

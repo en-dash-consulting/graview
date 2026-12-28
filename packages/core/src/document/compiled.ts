@@ -655,10 +655,10 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
      * judgment, which `apply` throws on and the act hands as its `condition`,
      * so the two cannot say different things. Undefined where it holds.
      */
-    const refusedBy = (graph: GraphReader, subject: AnyGraphNode, bindings: Record<string, Value>): string | undefined => {
+    const refusedBy = (graph: GraphReader, subject: AnyGraphNode, bindings: Record<string, Value>, day: string = today()): string | undefined => {
       let allowed: { readonly value: Value; readonly touched: boolean };
       try {
-        allowed = tracked(graph, (onTouched) => evaluateExpr(guard!, { graph, subject, kinds: shapes, bindings, args: bindings, today: today(), ...saying, onHeld: stillLoading, ...(onTouched ? { onTouched } : {}) }));
+        allowed = tracked(graph, (onTouched) => evaluateExpr(guard!, { graph, subject, kinds: shapes, bindings, args: bindings, today: day, ...saying, onHeld: stillLoading, ...(onTouched ? { onTouched } : {}) }));
       } catch (e) {
         if (e instanceof ExprEvalError) throw new ActRefusal(`"${title}" could not be judged: ${e.sentence}`);
         throw e;
@@ -669,19 +669,19 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
       const plain = `"${title}" is not allowed for ${labelFor(subject)} right now`;
       if (!refusal) return plain;
       // Its words, unless what they say is one of the four a seat told none of them is not told.
-      const said = tracked(graph, (onTouched) => renderTemplate(refusal, { node: subject, kinds: shapes, graph, bindings, args: bindings, today: today(), money, ...(onTouched ? { onTouched } : {}) }));
+      const said = tracked(graph, (onTouched) => renderTemplate(refusal, { node: subject, kinds: shapes, graph, bindings, args: bindings, today: day, money, ...(onTouched ? { onTouched } : {}) }));
       return said.touched ? plain : said.value;
     };
     /** What an effect's value is, as the act works it out: an expression, a literal (`$$` saying one `$`), the time or an argument. */
-    const valueOf = (value: ValueSpec, bindings: Record<string, unknown>, graph: GraphReader, subject: AnyGraphNode | null = null): unknown => {
+    const valueOf = (value: ValueSpec, bindings: Record<string, unknown>, graph: GraphReader, subject: AnyGraphNode | null = null, day: string = today()): unknown => {
       if (isRecord(value) && "expr" in value) {
-        const worked = tracked(graph, (onTouched) => evaluateExpr(exprs.get(value.expr)!, { graph, subject, kinds: shapes, bindings: bindings as Record<string, Value>, args: bindings as Record<string, Value>, today: today(), ...saying, onHeld: stillLoading, ...(onTouched ? { onTouched } : {}) }));
+        const worked = tracked(graph, (onTouched) => evaluateExpr(exprs.get(value.expr)!, { graph, subject, kinds: shapes, bindings: bindings as Record<string, Value>, args: bindings as Record<string, Value>, today: day, ...saying, onHeld: stillLoading, ...(onTouched ? { onTouched } : {}) }));
         // A value worked out from one of the four, by an actor told none of them: refused, so it is never written where others read it.
         if (worked.touched) throw new ActRefusal(unjudged(subject));
         return worked.value;
       }
       const ref = refName(value);
-      return ref === undefined ? (typeof value === "string" && value.startsWith("$$") ? value.slice(1) : value) : ref === "now" ? new Date().toISOString() : ref === "today" ? today() : bindings[ref];
+      return ref === undefined ? (typeof value === "string" && value.startsWith("$$") ? value.slice(1) : value) : ref === "now" ? new Date().toISOString() : ref === "today" ? day : bindings[ref];
     };
     /*
      * Labeled as it would be made: its defaults, then what the act sets (the review before 0.1.27).
@@ -760,6 +760,9 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
           // Nothing here does the host's act: a store with no host for it refuses it before this, and this refuses it too.
           if (act.host !== undefined) throw new ActRefusal(`"${title}" changes records the host keeps, and none are kept here`);
           const graph = context.graph as unknown as GraphReader;
+          // The app's day at the instant the store held one for the act (`holdRulesDay`), on every run of it, else its clock now, read once: its `$today`, its condition and what it carries read that day.
+          const held = context.heldDay;
+          const day = held ? (options.today ? options.today() : isoToday(zone, held.at)) : today();
           const subjectId = typeof input[SUBJECT_ARG] === "string" ? (input[SUBJECT_ARG] as string) : undefined;
           const subject = subjectId ? graph.getNode(subjectId) : undefined;
           if (subjectId && !subject) noRecord(subjectId);
@@ -774,7 +777,7 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
           const defaulted: Record<string, Value> = { ...bindings };
           for (const [k, a] of args) if (defaulted[k] === undefined && "field" in a && a.field.default !== undefined) defaulted[k] = a.field.default as Value;
           if (guard && subject) {
-            const no = refusedBy(graph, subject, defaulted);
+            const no = refusedBy(graph, subject, defaulted, day);
             if (no !== undefined) throw new ActRefusal(no);
           }
           const made = new Map<string, string>();
@@ -820,7 +823,7 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
             }
             if (made.has(ref!)) return made.get(ref!);
             try {
-              return valueOf(value, making ? defaulted : bindings, graph, current ?? subject ?? null);
+              return valueOf(value, making ? defaulted : bindings, graph, current ?? subject ?? null, day);
             } catch (e) {
               if (e instanceof ExprEvalError) throw new ActRefusal(`"${title}" could not work out a value: ${e.sentence}`);
               throw e;
@@ -894,7 +897,7 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
                   if (refName(value) === "to") v = node.id;
                   else if (isRecord(value) && "expr" in value) {
                     try {
-                      v = evaluateExpr(exprs.get(value.expr)!, { graph, subject, kinds: shapes, bindings: { ...bindings, to: node }, args: bindings, today: today(), ...saying });
+                      v = evaluateExpr(exprs.get(value.expr)!, { graph, subject, kinds: shapes, bindings: { ...bindings, to: node }, args: bindings, today: day, ...saying });
                     } catch (e) {
                       if (e instanceof ExprEvalError) throw new ActRefusal(`"${title}" could not work out a value for ${labelFor(node)}: ${e.sentence}`);
                       throw e;

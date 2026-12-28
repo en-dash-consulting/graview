@@ -103,7 +103,8 @@ describe("the embed's bundle budget", () => {
     // 497_000 with the 0.4.6 batch (2026-12-27): a long text read in one pass (#1123), a frame handed who is looking and a brand face falling back to its kind (#1125), an act under a name the store answers refused (#1126), a seat reading a log with visitors in it in what is new (#1124), each signed-out visitor editing what they made (#1131), a storage port holding an app to its limits and answering votes and suggestions (#1129, #1128), a value held within sight read in bounded steps (#1130), a seat's view reading the store as it is while nothing is kept from it (#1134), and security and reliability fixes (#1132, #1133), measured at 496_010, 5_510 over the 490_500 line before it, with every build of the batch merged.
     // 498_500 with the 0.4.6 release (2026-12-27): security and reliability fixes for a seat's view, measured at 497_277, 277 over the 497_000 line before it, raised to keep a kilobyte of room.
     // 506_500 with the 0.4.7 batch (2026-12-27): a port write across a quarter hour kept to its working set (#1137), a keystroke after a withheld change taken (#1142), and security and reliability fixes (#1136, #1139, #1140, #1141), measured at 505_190, 6_690 over the 498_500 line before it, raised to keep a kilobyte of room.
-    if (budgetMode() === "fail") expect(form.minified).toBeLessThan(506_500);
+    // 508_000 with the 0.4.8 batch (2026-12-27): a write through a port held to what people declined (#1145), a seat that follows records it owns reaching its holders in a few reads (#1148), and security and reliability fixes (#1146, #1147), measured at 506_617, 117 over the 506_500 line before it, raised to keep a kilobyte of room.
+    if (budgetMode() === "fail") expect(form.minified).toBeLessThan(508_000);
     expect(form.minified).toBeLessThan(pages.minified * 0.6);
   }, 60_000);
 
