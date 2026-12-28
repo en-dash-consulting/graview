@@ -2638,7 +2638,8 @@ async function menuOpenAcrossArrival(browser, engine) {
     page.evaluate(() => {
       const shown = (one) => Boolean(one && one.getClientRects().length > 0 && getComputedStyle(one).visibility !== "hidden");
       const mark = [...document.querySelectorAll('[data-testid="app-menu-open"]')].find(shown) ?? null;
-      const menu = document.querySelector('[data-testid="app-menu"]');
+      const menus = [...document.querySelectorAll('[data-testid="app-menu"]')];
+      const menu = menus.find(shown) ?? menus[0] ?? null;
       const active = document.activeElement;
       let open = false;
       try {
@@ -2654,6 +2655,8 @@ async function menuOpenAcrossArrival(browser, engine) {
         keyboardInMenu: Boolean(menu && active && menu.contains(active)),
         keyboardOnMark: Boolean(mark && active === mark),
         keyboardNowhere: active === null || active === document.body,
+        // The fault is a browser's that moves by taking out and putting back: one with moveBefore never had it, and proves nothing here.
+        movesByTakingOut: !("moveBefore" in Element.prototype),
       };
     });
   const result = { where };

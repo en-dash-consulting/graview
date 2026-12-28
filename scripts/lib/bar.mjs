@@ -25,7 +25,9 @@
  * gives up after `timeout` and the claim downstream says what it found.
  */
 export async function oneFaceArrived(page, { timeout = 60_000 } = {}) {
-  await page.waitForFunction(() => !document.documentElement.hasAttribute("data-graview-one-face-arriving"), null, { timeout }).catch(() => {});
+  await page.waitForFunction(() => !document.documentElement.hasAttribute("data-graview-one-face-arriving"), null, { timeout }).catch(() => {
+    process.stderr.write(`the one face had not come after ${timeout} ms; pressing the bar where it stands\n`);
+  });
 }
 
 const at = (page, within, selector) => (within ? page.locator(within).locator(selector) : page.locator(selector)).locator("visible=true").first();
@@ -40,7 +42,7 @@ const at = (page, within, selector) => (within ? page.locator(within).locator(se
  * was opening, and the press after it found nothing.
  */
 async function openFromTheMark(page, { within, timeout }) {
-  await oneFaceArrived(page);
+  await oneFaceArrived(page, { timeout: Math.max(timeout, 30_000) });
   const menu = at(page, within, '[data-testid="app-menu"]');
   const mark = at(page, within, '[data-testid="app-menu-open"]');
   const expanded = async () => (await mark.getAttribute("aria-expanded", { timeout: 1_000 }).catch(() => null)) === "true";

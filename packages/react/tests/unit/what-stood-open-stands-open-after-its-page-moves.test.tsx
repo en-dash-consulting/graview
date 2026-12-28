@@ -3,7 +3,7 @@
 import { act, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { inTopLayer, keepTopLayerAcross, useTopLayer } from "../../src/popover.js";
+import { inTopLayer, keepTopLayerAcross, TOP_LAYER_LOST, usePopover, useTopLayer } from "../../src/popover.js";
 
 /**
  * WHAT STOOD OPEN STANDS OPEN AFTER ITS PAGE MOVES. The routed page moves
@@ -12,8 +12,8 @@ import { inTopLayer, keepTopLayerAcross, useTopLayer } from "../../src/popover.j
  * open in its bar left the top layer, its mark still said open, and the
  * keyboard fell to <body>. jsdom has no top layer, so this one is the
  * browser's as far as it matters: shown and hidden by the popover API, a
- * dialog shown modal, and both closed — with a `toggle` and nothing else —
- * when the element they are in is taken out of the page.
+ * dialog shown modal, and both closed — with no event at all — when the
+ * element they are in is taken out of the page.
  */
 const shown = new Set<Element>();
 const modal = new Set<Element>();
@@ -46,7 +46,7 @@ beforeAll(() => {
   Node.prototype.appendChild = function <T extends Node>(this: Node, node: T): T {
     if (node.isConnected && node instanceof Element) {
       for (const one of [node, ...node.querySelectorAll("*")]) {
-        if (shown.delete(one)) toggled(one, "closed");
+        shown.delete(one);
         modal.delete(one);
       }
     }
@@ -123,6 +123,17 @@ describe("what stood open stands open after its page moves", () => {
     expect(dialog.open).toBe(true);
   });
 
+  it("tells what it could not show again, moved out of the page", () => {
+    const { host, menu } = aPage();
+    menu.showPopover();
+    let told = 0;
+    menu.addEventListener(TOP_LAYER_LOST, () => (told += 1));
+    const away = document.createElement("div");
+    keepTopLayerAcross(host, () => away.appendChild(host));
+    expect(inTopLayer(menu)).toBe(false);
+    expect(told).toBe(1);
+  });
+
   it("leaves what stood open outside the moved element alone", () => {
     const { to, host } = aPage();
     const toast = document.createElement("div");
@@ -146,6 +157,41 @@ function Pane({ open }: { readonly open: boolean }) {
   );
 }
 
+function Menu() {
+  const popover = usePopover("app-menu");
+  return (
+    <div data-testid="bar">
+      <button {...popover.trigger} data-testid="mark" onClick={popover.toggle}>
+        Menu
+      </button>
+      <section {...popover.pane} data-testid="menu">
+        <button>History</button>
+      </section>
+    </div>
+  );
+}
+
+describe("a menu that could not be shown again is closed and says so", () => {
+  it("turns its mark's aria-expanded false and gives the keyboard back to it", async () => {
+    const root = document.createElement("div");
+    document.body.append(root);
+    const react = createRoot(root);
+    await act(async () => react.render(<Menu />));
+    const mark = root.querySelector<HTMLButtonElement>('[data-testid="mark"]')!;
+    await act(async () => mark.click());
+    const menu = root.querySelector<HTMLElement>('[data-testid="menu"]')!;
+    expect(mark.getAttribute("aria-expanded")).toBe("true");
+    expect(inTopLayer(menu)).toBe(true);
+    await act(async () => {
+      menu.hidePopover();
+      menu.dispatchEvent(new Event(TOP_LAYER_LOST));
+    });
+    expect(mark.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(mark);
+    await act(async () => react.unmount());
+  });
+});
+
 describe("a pane the browser closed while its owner says open is shown again", () => {
   async function mounted(open: boolean) {
     const root = document.createElement("div");
@@ -156,7 +202,7 @@ describe("a pane the browser closed while its owner says open is shown again", (
     return { root, elsewhere, react, pane: root.querySelector<HTMLElement>('[data-testid="pane"]')! };
   }
 
-  it("is shown again once the browser has said it closed, moved by no helper", async () => {
+  it("is shown again once it is in the page again, moved by no helper and told by no event", async () => {
     const { root, elsewhere, react, pane } = await mounted(true);
     expect(inTopLayer(pane)).toBe(true);
     elsewhere.appendChild(root);

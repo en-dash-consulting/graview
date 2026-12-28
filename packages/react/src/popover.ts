@@ -215,26 +215,26 @@ export function useTopLayer(pane: RefObject<HTMLElement | null>, open: boolean, 
     };
     /*
      * CLOSED BY THE BROWSER, OPENED AGAIN. An element taken out of the
-     * page leaves the top layer, and the browser says so with a `toggle`
-     * and tells nobody else: a menu whose page moved (`keepTopLayerAcross`)
+     * page leaves the top layer and the browser tells nobody — no event:
+     * a pane whose page was moved by taking it out and putting it back
      * stood closed while its owner, and its trigger's `aria-expanded`,
-     * said open. While its owner says open, a pane the browser closed and
-     * that is in the page again is shown again, and placed where it now
-     * hangs from.
+     * said open. While its owner says open, a change to the page's tree
+     * that leaves the pane in the page and out of the top layer shows it
+     * again, placed where it now hangs from. A pane closed by a call
+     * (`hidePopover`) changes no tree, and is left as it was.
      */
     const reconcile = () => {
-      if (!element.isConnected) return;
-      if (supportsTopLayer(element) && !inTopLayer(element)) {
-        try {
-          element.showPopover();
-          raiseAgain();
-        } catch {
-          // Shown already, or not to be shown: placed all the same.
-        }
+      if (!element.isConnected || !supportsTopLayer(element) || inTopLayer(element)) return;
+      try {
+        element.showPopover();
+        raiseAgain();
+      } catch {
+        return;
       }
       place();
     };
-    element.addEventListener("toggle", reconcile);
+    const moved = typeof MutationObserver === "undefined" ? null : new MutationObserver(reconcile);
+    moved?.observe(document.documentElement, { childList: true, subtree: true });
     addEventListener("resize", place);
     addEventListener("scroll", place, true);
     const watch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => steady());
@@ -242,7 +242,7 @@ export function useTopLayer(pane: RefObject<HTMLElement | null>, open: boolean, 
     return () => {
       cancelAnimationFrame(frame);
       // First, so its own closing below is not opened again.
-      element.removeEventListener("toggle", reconcile);
+      moved?.disconnect();
       removeEventListener("resize", place);
       removeEventListener("scroll", place, true);
       watch?.disconnect();
@@ -262,22 +262,26 @@ export function useTopLayer(pane: RefObject<HTMLElement | null>, open: boolean, 
 /** What stood in the top layer under an element, and how: a popover, or a dialog shown modal. */
 type Standing = { readonly element: HTMLElement; readonly modal: boolean };
 
+/** Said on an element `keepTopLayerAcross` could not show again: its owner closes it (`usePopover`). */
+export const TOP_LAYER_LOST = "graview:top-layer-lost";
+
+const isModal = (element: Element): boolean => {
+  try {
+    return element.matches(":modal");
+  } catch {
+    return false;
+  }
+};
+
 function standingIn(subtree: Element): Standing[] {
   const stood: Standing[] = [];
-  const candidates = [subtree, ...subtree.querySelectorAll("[popover], dialog")];
-  for (const element of candidates) {
+  for (const element of [subtree, ...subtree.querySelectorAll("[popover], dialog")]) {
     if (!(element instanceof HTMLElement)) continue;
-    if (element.localName === "dialog") {
-      let modal = false;
-      try {
-        modal = element.matches(":modal");
-      } catch {
-        modal = false;
-      }
-      if (modal) stood.push({ element, modal: true });
-    } else if (inTopLayer(element)) stood.push({ element, modal: false });
+    if (element.localName === "dialog" && isModal(element)) stood.push({ element, modal: true });
+    else if (inTopLayer(element)) stood.push({ element, modal: false });
   }
-  return stood;
+  // The dialogs first: a modal dialog shown closes the auto popovers shown before it.
+  return [...stood.filter((one) => one.modal), ...stood.filter((one) => !one.modal)];
 }
 
 /**
@@ -288,30 +292,30 @@ function standingIn(subtree: Element): Standing[] {
  * being told: the menu's mark still said open, its pane was nowhere, and
  * the keyboard fell to `<body>`. `move` runs here, and what stood in the
  * top layer under `subtree` before it and does not after is shown again,
- * in the order it stands in the page, with the notices over it still. The
- * keyboard is the mover's to put back, after this: it can land only on
- * what is shown.
+ * with the notices over it still. What cannot be shown again (moved out
+ * of the page, or refused) is told so (`TOP_LAYER_LOST`), and its owner
+ * closes it. The keyboard is the mover's to put back, after this: it can
+ * land only on what is shown.
  */
 export function keepTopLayerAcross(subtree: Element, move: () => void): void {
   const stood = standingIn(subtree);
   move();
   let shown = false;
   for (const { element, modal } of stood) {
-    if (!element.isConnected) continue;
+    if (modal ? isModal(element) : inTopLayer(element)) continue;
+    const dialog = element as HTMLDialogElement;
     try {
+      if (!element.isConnected) throw new Error("out of the page");
       if (modal) {
-        if (element.matches(":modal")) continue;
-        const dialog = element as HTMLDialogElement;
         // Still `open`, as a dialog taken out of the page is: showModal() refuses one that is.
         if (dialog.open) dialog.removeAttribute("open");
         dialog.showModal();
-      } else {
-        if (inTopLayer(element)) continue;
-        element.showPopover();
-      }
+      } else element.showPopover();
       shown = true;
     } catch {
-      // Not to be shown again here: its owner's own reconciling (`useTopLayer`) is the rest.
+      // Open as it was, if not over the page, and its owner told.
+      if (modal && !dialog.open) dialog.setAttribute("open", "");
+      element.dispatchEvent(new Event(TOP_LAYER_LOST));
     }
   }
   if (shown) raiseAgain();
@@ -489,6 +493,15 @@ export function usePopover(name: PopoverName, options: PopoverOptions = {}): Pop
   );
 
   useTopLayer(paneRef, enabled && open, at ?? triggerRef, options.align ? { align: options.align } : {});
+
+  // Lost from the top layer where it could not be shown again (`keepTopLayerAcross`): closed, its trigger told, the keyboard back on it.
+  useEffect(() => {
+    const pane = paneRef.current;
+    if (!enabled || !open || !pane) return;
+    const lost = () => close(true);
+    pane.addEventListener(TOP_LAYER_LOST, lost);
+    return () => pane.removeEventListener(TOP_LAYER_LOST, lost);
+  }, [enabled, open, close]);
 
   useEffect(() => {
     if (!enabled || !open) return;
