@@ -421,8 +421,7 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
   /** How many records of `kind` it holds, without walking them while none is archived: the live ones, unless `archived` asks for others. */
   count(kind: string, options?: ArchivedOption): number {
     this.tracking?.kinds.add(kind);
-    if (this.hosted?.kinds.has(kind)) return this.nodesOfKind(kind as never, options).length;
-    return options || this.archived.size ? this.nodesOfKind(kind, options).length : (this.counts.get(kind) ?? 0);
+    return this.hosted?.kinds.has(kind) || options || this.archived.size ? this.nodesOfKind(kind as never, options).length : (this.counts.get(kind) ?? 0);
   }
 
   /**
