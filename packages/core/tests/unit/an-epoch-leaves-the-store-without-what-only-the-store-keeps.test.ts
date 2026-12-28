@@ -56,7 +56,7 @@ function compactedUnder(policy?: object): Store<AnySchema> {
 }
 
 describe("an epoch leaving the store", () => {
-  it("is served without them to a seat a sight shows everything", () => {
+  it("is served without them to a seat its sights are judged for", () => {
     const store = compactedUnder({ grants: [{ roles: "*", mutations: "*" }], sees: [{ roles: "*", kinds: ["note"] }] });
     const seat = store.seenBy(pat).log;
     for (const epoch of seat.epochs()) holdsNone(epoch);
