@@ -1,4 +1,5 @@
 import { instantIn, usableZone, wallIn } from "../../days.js";
+import { stampOfWritten, storedAsWritten } from "../../document/expr/when.js";
 import type { Sight, SightTest } from "../types.js";
 import { fieldOf, isEmptyValue, isTimeTest, judgedBy, testsOf, type Judging, type SightCondition, type SightConditionSaid } from "./types.js";
 
@@ -58,18 +59,23 @@ export function dayBeginsAt(day: string, timeZone?: string): number {
   return at;
 }
 
-/** A field's value as an instant, or undefined when it holds none — or one past what a `Date` can hold, which no day can be said of. */
-function instantOf(value: unknown): number | undefined {
+/**
+ * A field's value as an instant, or undefined when it holds none — or one
+ * past what a `Date` can hold, which no day can be said of. A value that
+ * names its instant (`…Z`, `…+02:00`) is that instant; a day, or a date and
+ * time written with no zone, is on the wall of the app's zone, else UTC's.
+ * Anything else is no time.
+ */
+function instantOf(value: unknown, timeZone?: string): number | undefined {
   if (typeof value === "number") return Number.isFinite(value) && Math.abs(value) <= MOST_MS ? value : undefined;
   if (typeof value !== "string") return undefined;
-  const at = Date.parse(value);
-  return Number.isNaN(at) ? undefined : at;
+  return stampOfWritten(storedAsWritten(value), usableZone(timeZone) ?? "UTC");
 }
 
 /** A field's value as a day in a zone: a date as it is, a date and time as the day it falls on there. */
 function dayOfValue(value: unknown, timeZone?: string): string | undefined {
   if (typeof value === "string" && DAY.test(value)) return value;
-  const at = instantOf(value);
+  const at = instantOf(value, timeZone);
   return at === undefined ? undefined : dayAt(at, timeZone);
 }
 
@@ -86,7 +92,7 @@ export function timeHolds(test: Extract<SightTest, { after: string }> | Extract<
   if (offset === undefined || now === undefined || !Number.isFinite(now)) return undefined;
   if (isEmptyValue(value)) return test.ifEmpty === true;
   if (offset.from === "now") {
-    const at = instantOf(value);
+    const at = instantOf(value, timeZone);
     if (at === undefined) return undefined;
     const mark = now + offset.ms;
     return "after" in test ? at > mark : at < mark;
@@ -108,7 +114,7 @@ export function flipOf(test: Extract<SightTest, { after: string }> | Extract<Sig
   const offset = typeof said === "string" ? offsetOf(said) : undefined;
   if (offset === undefined || isEmptyValue(value)) return undefined;
   if (offset.from === "now") {
-    const at = instantOf(value);
+    const at = instantOf(value, timeZone);
     if (at === undefined) return undefined;
     // `after`: at > now + ms, so it holds while now < at - ms. `before`: at < now + ms, so from now > at - ms.
     const edge = at - offset.ms;

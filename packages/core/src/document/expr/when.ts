@@ -85,6 +85,19 @@ export function whenOf(value: string, zone: string): When | undefined {
 /** Whether a stored value names its instant (`…T…Z`, `…T…+02:00`): what the date functions read on the app's wall when the other side is one. */
 export const namesAnInstant = (value: string): boolean => INSTANT_WRITTEN.test(value);
 
+/**
+ * A value a record already holds, written as the framework writes an
+ * instant: a lowercase `z` made a `Z`, and a space before a time that ends
+ * in a zone made the `T` ("2026-12-28 10:00z" is "2026-12-28T10:00Z"). What
+ * a reader of stored records (a sight's clock, a connection, a template, a
+ * seed) reads through, so a value kept before `isMoment` was strict reads
+ * as it did; the rule language reads only what it writes.
+ */
+export function storedAsWritten(value: string): string {
+  const at = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?) ?([Zz]|[+-]\d{2}:?\d{2})$/.exec(value);
+  return at ? `${at[1]}T${at[2]}${at[3]!.toUpperCase()}` : value;
+}
+
 /** The instant a wall time names in a zone, or undefined where no clock there can say it: a year before 1000 (or within a day of it, where the zone's clock is in the year before). */
 function instantOrNone(day: string, minutes: number, zone: string): number | undefined {
   if (!/^[1-9]/.test(day)) return undefined;

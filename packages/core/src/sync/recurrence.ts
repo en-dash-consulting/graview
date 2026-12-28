@@ -1,4 +1,5 @@
 import { instantIn, wallIn } from "../days.js";
+import { stampOfWritten, storedAsWritten } from "../document/expr/when.js";
 import { WEEKDAYS, isRepeat, type Repeat, type Weekday } from "../repeat.js";
 import { addDays, pad, weekdayOf as weekdayIndexOf } from "../wall-time.js";
 
@@ -65,8 +66,9 @@ export function wallOfMoment(value: unknown, zone: string): { readonly day: stri
   if (DAY.test(value)) return { day: value };
   const written = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?$/.exec(value);
   if (written) return { day: written[1]!, minutes: Number(written[2]) * 60 + Number(written[3]) };
-  const stamp = Date.parse(value);
-  return Number.isNaN(stamp) ? undefined : wallIn(stamp, zone);
+  // Only a value that names its instant is left: read by its letters, never on the clock of the machine syncing.
+  const stamp = stampOfWritten(storedAsWritten(value), zone);
+  return stamp === undefined ? undefined : wallIn(stamp, zone);
 }
 
 /** The instant a record's moment names: a wall time in the zone, or the instant it carries. Not a date. */
@@ -79,8 +81,9 @@ export function instantOfMoment(value: unknown, zone: string): string | undefine
 /** An instant as a record keeps a wall time in the zone: "2026-10-20T18:00". */
 export function momentOfInstant(value: unknown, zone: string): unknown {
   if (typeof value !== "string") return value;
-  const stamp = Date.parse(value);
-  if (Number.isNaN(stamp)) return value;
+  // A wall time is one already, and anything that names no instant is kept as it came; never read on the machine's own clock.
+  const stamp = stampOfWritten(storedAsWritten(value), zone);
+  if (stamp === undefined) return value;
   const wall = wallIn(stamp, zone);
   return `${wall.day}T${hhmm(wall.minutes)}`;
 }

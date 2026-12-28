@@ -115,13 +115,16 @@ export function readDateTime(input: unknown, options: DayOptions = {}): string |
     return `${readDay(input)}T${pad(input.getUTCHours())}:${pad(input.getUTCMinutes())}`;
   }
   const text = String(input).trim();
-  const iso = /^(\d{4}-\d{2}-\d{2})[T ](\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?\s*(Z|[+-]\d{2}:?\d{2})?$/.exec(text);
+  const iso = /^(\d{4}-\d{2}-\d{2})[T ](\d{1,2}):(\d{2})(:\d{2}(?:\.\d+)?)?\s*([Zz]|[+-]\d{2}:?\d{2})?$/.exec(text);
   if (iso) {
-    const written = text.replace(" ", "T");
-    // With a zone it is an instant, kept as written; without one, the day and the time of day.
-    if (iso[4]) return Number.isNaN(Date.parse(written)) ? undefined : written;
     const [hour, minute] = [Number(iso[2]), Number(iso[3])];
-    return readDay(iso[1]) && hour < 24 && minute < 60 ? `${iso[1]}T${pad(hour)}:${pad(minute)}` : undefined;
+    if (!readDay(iso[1]) || hour > 23 || minute > 59) return undefined;
+    // With a zone it is an instant, written as a date and time field keeps one (`…T14:30Z`); without one, the day and the time of day.
+    if (iso[5]) {
+      const written = `${iso[1]}T${pad(hour)}:${iso[3]}${iso[4] ?? ""}${iso[5].toUpperCase()}`;
+      return Number.isNaN(Date.parse(written)) ? undefined : written;
+    }
+    return `${iso[1]}T${pad(hour)}:${pad(minute)}`;
   }
   const timed = timeAtTheEnd(text);
   if (timed) {

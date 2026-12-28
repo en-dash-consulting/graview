@@ -37,7 +37,15 @@ export type MigrationStep =
    * names, a value→a list of one, and back where nothing is lost — and
    * cleared, counted, where it does not.
    */
-  | { readonly what: "coerce-field"; readonly kind: string; readonly field: string; readonly from: FieldType; readonly to: Pick<FieldSpec, "type" | "options" | "of" | "multiple"> }
+  | {
+      readonly what: "coerce-field";
+      readonly kind: string;
+      readonly field: string;
+      readonly from: FieldType;
+      readonly to: Pick<FieldSpec, "type" | "options" | "of" | "multiple">;
+      /** The app's zone (`brand.timeZone`) a date and time written with none is read on, as the change planned it; UTC when unsaid. */
+      readonly timeZone?: string;
+    }
   /*
    * CONTENT STEPS. The ones above move a stored graph when the DECLARATION
    * moves; these move it when the DEFAULT CONTENT does — a new question in
@@ -268,7 +276,7 @@ export function primitivesFor(step: MigrationStep, stored: GraphSnapshot): Primi
     case "coerce-field":
       for (const node of stored.nodes) {
         if (node.kind !== step.kind || node[step.field] === undefined || node[step.field] === null) continue;
-        const value = coerce(node[step.field], step.from, step.to as FieldSpec);
+        const value = coerce(node[step.field], step.from, step.to as FieldSpec, step.timeZone);
         if (JSON.stringify(value) === JSON.stringify(node[step.field])) continue;
         out.push({ op: "patch-node", id: node.id, before: { [step.field]: node[step.field] }, after: { [step.field]: value === undefined ? UNSET : value } });
       }
