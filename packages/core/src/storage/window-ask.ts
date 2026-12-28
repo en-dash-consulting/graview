@@ -500,7 +500,15 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
   // A change a listener makes while the held windows are told is told once this pass is done, so every socket hears the changes in the order they were made.
   let passing = false;
   let again = false;
+  /** The sight clock's instant the store's windows and the held ones were last matched at. */
+  let matchedAt: number | undefined = store.sightInstant;
   const stopMatched = store.onMatched(() => {
+    try {
+      matchedAt = fixed ? fixed.instant : store.sightInstant;
+    } catch {
+      // A clock that fails says no instant: the next open asks it again.
+      matchedAt = undefined;
+    }
     if (passing) {
       // What the pass read is as of before this change: read again from here, and the change told once the pass is done.
       again = true;
@@ -643,6 +651,19 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
     const held = holds(socket, ask.kind);
     // Windows are shared by seats served alike (`seatKeyOf`): two tabs of one person, whatever else their host put in each.
     const key = JSON.stringify([seatKeyOf(socket.seat), held, stateOf(ask)]);
+    // A window open already, matched at another instant of the sight clock, is matched at this one before its page is handed on: a judgment the clock turned since is never handed to a new socket.
+    if (shared.has(key) && !passing) {
+      const instant = fixed ? fixed.instant : store.sightInstant;
+      if (instant !== undefined && instant !== matchedAt) {
+        try {
+          store.followClock();
+        } catch (error) {
+          reported(error);
+          return refused("limit", "This window cannot be read just now. Try again in a moment.");
+        }
+        if (socket.ended) return refused("invalid", "This page's connection was closed; nothing was read.");
+      }
+    }
     // A held window a change was not told to is read again, and its sockets told, before anything is counted or its page handed on; one that still cannot be read is not handed on.
     const behind = shared.get(key);
     if (behind?.shown?.stale) {

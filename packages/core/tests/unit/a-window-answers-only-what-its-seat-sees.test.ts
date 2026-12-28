@@ -934,4 +934,34 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
     opened(door.connect(reader, { heldKinds: ["note"] }).open({ kind: "note", limit: 20 }));
     expect(handed).toEqual(["note-c"]);
   });
+
+  it("hands a new socket a window open already as the sight clock judges it now, not as it judged at the last change", () => {
+    const slot = defineNode("slot", { fields: z.object({ label: z.string().min(1), until: z.string() }), plural: "Slots" });
+    const memo = defineNode("memo", { fields: z.object({ label: z.string().min(1), about: z.string().optional() }), plural: "Memos" });
+    const timedSchema = createSchema([slot, memo, ...installation.kinds]);
+    const addSlot = defineMutation("add-slot", { title: "Add a slot", creates: ["slot"], input: z.object({ id: z.string(), until: z.string() }), apply: (ctx, args) => ctx.addNode({ id: args.id, kind: "slot", label: args.id, until: args.until } as never) });
+    const addMemo = defineMutation("add-memo", { title: "Add a memo", creates: ["memo"], input: z.object({ id: z.string(), about: z.string().optional() }), apply: (ctx, args) => ctx.addNode({ id: args.id, kind: "memo", label: args.id, ...(args.about ? { about: args.about } : {}) } as never) });
+    const timed = defineApp({ name: "timed", schema: timedSchema, mutations: [addSlot, addMemo, ...installation.mutations] as never, policy: installation.withPolicy({ grants: [{ roles: ["keeper"], mutations: "*" }], sees: [{ roles: ["reader"], kinds: ["slot"], where: { field: "until", after: "now" } }] }) });
+    let at = Date.parse("2026-12-24T10:00:00.000Z");
+    const store = openPortStore<AnySchema>({ port: makePort(), app: timed as never, now: () => NOW, sightClock: () => at });
+    const memory = new Store<AnySchema>({ schema: timed.schema, mutations: timed.mutations as never, policy: timed.policy, now: () => NOW });
+    const make = (name: string, args: Record<string, unknown>) => store.commitOps(memory.apply({ name, args }, { author: keeper }).ops as Operation[]);
+    make("add-slot", { id: "slot-soon", until: "2026-12-24T11:00:00.000Z" });
+    make("add-slot", { id: "slot-late", until: "2026-12-25T11:00:00.000Z" });
+    make("add-memo", { id: "memo-1", about: "slot-soon" });
+    const door = windowAskOf(store);
+    const ids = (answer: ReturnType<WindowSocket["open"]> | ReturnType<WindowSocket["page"]>) => (answer.ok ? answer.items.map((node) => [node.id, (node as { about?: string }).about ?? null]) : answer.words);
+    door.connect(reader).open({ kind: "slot", limit: 20 });
+    door.connect(reader, { heldKinds: ["memo"] }).open({ kind: "memo", limit: 20 });
+    // Past slot-soon's end, with no change and no tick of the host's clock yet.
+    at = Date.parse("2026-12-24T12:00:00.000Z");
+    const slots = door.connect(reader);
+    expect(ids(slots.open({ kind: "slot", limit: 20 }))).toEqual(ids(slots.page({ kind: "slot", limit: 20 })));
+    expect(ids(slots.page({ kind: "slot", limit: 20 }))).toEqual([["slot-late", null]]);
+    const memos = door.connect(reader, { heldKinds: ["memo"] });
+    const fresh = windowAskOf(store).connect(reader, { heldKinds: ["memo"] });
+    const now = ids(fresh.open({ kind: "memo", limit: 20 }));
+    expect(now).not.toEqual([["memo-1", "slot-soon"]]);
+    expect(ids(memos.open({ kind: "memo", limit: 20 }))).toEqual(now);
+  });
 });
