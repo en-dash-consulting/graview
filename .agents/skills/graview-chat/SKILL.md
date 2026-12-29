@@ -82,7 +82,7 @@ change.
   name whose mention tells nobody says that beside it.
 - **More than people.** `@` offers the people, an agent's personas
   (`personaKind()`: a name, an `owner`, `rules`) and any kind marked
-  `mentionable: true` (it needs a label; the edit `set-mentionable` switches
+  `mentionable: true` (it needs a label; the owner's edit `set-mentionable` switches
   it), grouped and badged. `{ "op": "add-persona-kind" }` declares the persona kind
   as `personaKind()` does, and a people kind with it where there is none. A persona
   reaches whoever holds it (`graview:act-as`, one holder, it expires),

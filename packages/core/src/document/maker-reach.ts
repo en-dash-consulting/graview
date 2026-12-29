@@ -30,7 +30,7 @@ const NAMED = ["kinds", "acts", "computed", "rules"] as const;
 const KIND_WORDS = ["noun", "plural", "aliases", "description", "figure", "page"];
 const ACT_WORDS = ["title", "description", "fromTheOtherEnd"];
 /** What a kind or an act says of who may reach it, wherever it is: the owner's to change on any of them. */
-const KIND_HOLDS = ["people", "membership", "credential", "persona", "content", "tidying", "archives", "host", "derives", "renamedFrom"];
+const KIND_HOLDS = ["people", "membership", "credential", "persona", "mentionable", "content", "tidying", "archives", "host", "derives", "renamedFrom"];
 const ACT_HOLDS = ["host", "by"];
 /** What says nothing of the parts it names. */
 const QUIET = new Set(["workflows", "forms", "policy", "roles", "format", "formatVersion", "address"]);

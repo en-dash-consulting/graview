@@ -80,10 +80,11 @@ describe("a room", () => {
 });
 
 describe("whether a kind may be named in chat", () => {
-  it("is an editor's to switch on a kind nothing short of everything reaches, and not on one that is", () => {
+  it("is the owner's alone, since it says who may be named and told, even on a kind nothing else reaches", () => {
     expect(refused(SHOP, [{ op: "set-mentionable", kind: "task", mentionable: true }], EDITOR)).toEqual(["change-beyond-its-maker kinds.task"]);
     expect(refused(SHOP, [{ op: "set-mentionable", kind: "task", mentionable: true }], OWNER)).toEqual([]);
-    expect(refused(OPEN, [{ op: "set-mentionable", kind: "task", mentionable: true }], EDITOR)).toEqual([]);
+    expect(refused(OPEN, [{ op: "set-mentionable", kind: "task", mentionable: true }], EDITOR)).toEqual(["change-beyond-its-maker kinds.task"]);
+    expect(refused(OPEN, [{ op: "set-mentionable", kind: "task", mentionable: true }], OWNER)).toEqual([]);
   });
 });
 
