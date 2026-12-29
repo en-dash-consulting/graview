@@ -40,6 +40,8 @@ export interface ResolvedWorkflow {
   readonly reaches?: readonly FarReach[];
   /** The role it acts as (`runsAs`), when it says one: its run is that seat (`workflowSeat`). */
   readonly runsAs?: string;
+  /** Its setter's mark (`WorkflowSetter.mark`), when it was set with one: what names the seat it runs as (`workflowSeat`). */
+  readonly mark?: string;
   /** Dreaming: the framework's, not the declaration's. */
   readonly builtIn?: true;
 }
@@ -59,8 +61,7 @@ export const workflowAuthor = (workflow: { readonly name: string; readonly title
  */
 export const workflowSeat = (workflow: { readonly name: string; readonly title: string; readonly runsAs?: string }, setBy?: { readonly mark?: string }): Principal => (workflow.runsAs === undefined ? workflowAuthor(workflow) : { kind: "agent", id: seatId(workflow.name, setBy), name: workflow.title, automated: true, roles: [workflow.runsAs] });
 
-/** A seat's id: the workflow's name, and who set it. */
-/** Its setter's mark (`WorkflowSetter.mark`), minted at random when it was set; a setter kept before marks were is the workflow's own name alone. */
+/** A seat's id: the workflow's name, and its setter's mark (`WorkflowSetter.mark`), minted at random when it was set; a setter kept before marks were is the workflow's own name alone. */
 const seatId = (name: string, setBy?: { readonly mark?: string }): string => (typeof setBy?.mark === "string" && /^[0-9a-f]{1,64}$/.test(setBy.mark) ? `workflow:${name}~${setBy.mark}` : `workflow:${name}`);
 
 /** What a workflow's steps read and write, and whether one writes through a connection. */
@@ -79,7 +80,7 @@ export function workflowReach(steps: readonly WorkflowStep[], world: WorkflowWor
 /** One declared workflow, resolved against what the app may name. */
 export function resolveWorkflow(name: string, declared: WorkflowDeclaration, world: WorkflowWorld): ResolvedWorkflow {
   const reach = workflowReach(declared.steps ?? [], world);
-  const resolved = { name, title: declared.title, when: declared.when ?? [], status: declared.status ?? "active", approve: declared.approve ?? (reach.sendsOut ? "ask" : "apply"), steps: declared.steps ?? [], ...(declared.runsAs !== undefined ? { runsAs: declared.runsAs } : {}) } as const;
+  const resolved = { name, title: declared.title, when: declared.when ?? [], status: declared.status ?? "active", approve: declared.approve ?? (reach.sendsOut ? "ask" : "apply"), steps: declared.steps ?? [], ...(declared.runsAs !== undefined ? { runsAs: declared.runsAs } : {}), ...(typeof declared.setBy?.mark === "string" ? { mark: declared.setBy.mark } : {}) } as const;
   const reaches = farReachOf(resolved.steps);
   return { ...resolved, words: workflowWords(resolved, world.noun), ...reach, ...(reaches.length > 0 ? { reaches } : {}) };
 }

@@ -2,7 +2,7 @@ import { heldBehindOf } from "../ops/held-behind.js";
 import type { GraphEdge } from "../graph/types.js";
 import type { Epoch, LogReading } from "../ops/log.js";
 import type { Operation } from "../ops/types.js";
-import { actingAs, boundPersonOf, grantsTo, isBounded, isLinkVisitor, isSystem, isVisitorSeat, makerIdOf, seatsOf } from "./policy.js";
+import { actingAs, boundPersonOf, rolesListed, grantsTo, isBounded, isLinkVisitor, isSystem, isVisitorSeat, makerIdOf, seatsOf } from "./policy.js";
 import type { SeatLens } from "../ops/withheld.js";
 import type { Policy, Principal, Sight } from "./types.js";
 import type { AnySchema } from "../schema/schema.js";
@@ -239,7 +239,7 @@ export function ownerBoundKinds(policy: Pick<Policy, "sees"> | undefined): Reado
  */
 export const holdsOwner = (principal: Principal): boolean => {
   if (isSystem(principal)) return false;
-  for (let seat: Principal | undefined = principal; seat; seat = seat.onBehalfOf) if ((seat.roles ?? []).includes(OWNER_ROLE)) return true;
+  for (let seat: Principal | undefined = principal; seat; seat = seat.onBehalfOf) if (rolesListed(seat.roles).includes(OWNER_ROLE)) return true;
   return false;
 };
 

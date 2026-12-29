@@ -5,7 +5,7 @@ import type { GraviewApp } from "../app.js";
 import { defineMutation } from "../mutations/define-mutation.js";
 import { refTo } from "../mutations/node-ref.js";
 import type { ActingSeat, AnyMutationDefinition, MutationContext } from "../mutations/types.js";
-import { accountAsker, actingSeat, rolesSaid, servedAsker, visitorShaped } from "../permissions/policy.js";
+import { accountAsker, actingSeat, rolesListed, rolesSaid, servedAsker, visitorShaped } from "../permissions/policy.js";
 import { membersOnly, OWNER_ROLE } from "../permissions/sight.js";
 import type { Grant, Policy, Principal, Sight } from "../permissions/types.js";
 import { ActRefusal } from "../refused.js";
@@ -211,7 +211,7 @@ export function messageKind(rooms: AppRooms, talk?: TalkSettings): AnyNodeDefini
 
 /** Whether a seat holding these roles is one a list of roles admits: unsaid, everybody. The host's own seat, acting for nobody, is always admitted. */
 const admits = (allowed: readonly string[] | undefined, by: ActingSeat | undefined): boolean =>
-  allowed === undefined || by?.system === true || (by?.roles ?? []).some((role) => allowed.includes(role));
+  allowed === undefined || by?.system === true || rolesListed(by?.roles).some((role) => allowed.includes(role));
 
 /** Eight letters nobody guesses: what a message's id is made unguessable by. */
 function unguessable(): string {
@@ -325,7 +325,7 @@ export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsO
   const talk = options.talk;
   /** Whether the acting seat is on a conversation with the owners: whoever began it, the app's owners, or the host's own seat. */
   const ownersSide = (ctx: MutationContext<AnySchema>, _rooms: AppRooms, asker: string | undefined): boolean =>
-    ctx.by?.system === true || (asker !== undefined && (askerOf(ctx) === asker || (!isVisitorSeat(ctx.by) && authorOf(ctx) === asker))) || (!talksAsVisitorSeat(ctx.by) && (options.editors === "*" || (options.editors ?? []).some((role) => (ctx.by?.roles ?? []).includes(role))));
+    ctx.by?.system === true || (asker !== undefined && (askerOf(ctx) === asker || (!isVisitorSeat(ctx.by) && authorOf(ctx) === asker))) || (!talksAsVisitorSeat(ctx.by) && (options.editors === "*" || (options.editors ?? []).some((role) => rolesListed(ctx.by?.roles).includes(role))));
   const post = defineMutation(POST_MESSAGE, {
     title: "Post a message",
     description: "Say something in one of the app's rooms, or in the thread on a record. It may carry pictures the host's upload answered (pictures), with or without words.",
@@ -716,7 +716,7 @@ export function aiRoomActs(schema?: AnySchema, rooms: AppRooms = {}, acts?: () =
     const message = messageNamed(ctx, id);
     const room = rooms[message.room];
     if (room?.to !== "owners") throw new ActRefusal(`Only a message in a room to the owners ${what}.`, "invalid");
-    if (!(ctx.by?.system === true || (!talksAsVisitorSeat(ctx.by) && (owners === "*" || owners.some((role) => (ctx.by?.roles ?? []).includes(role)))))) throw new ActRefusal(`Only the app's owners, or its host, may ${may}.`, "forbidden");
+    if (!(ctx.by?.system === true || (!talksAsVisitorSeat(ctx.by) && (owners === "*" || owners.some((role) => rolesListed(ctx.by?.roles).includes(role)))))) throw new ActRefusal(`Only the app's owners, or its host, may ${may}.`, "forbidden");
     return { message, room };
   };
   const setStatus = defineMutation(SET_REQUEST_STATUS, {

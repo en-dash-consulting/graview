@@ -1,4 +1,4 @@
-import { actingAs, cameByLink, isBounded, isSystem, isVisitorSeat } from "../permissions/policy.js";
+import { actingAs, cameByLink, heldRoles, isBounded, isSystem, isVisitorSeat } from "../permissions/policy.js";
 import type { Policy, Principal } from "../permissions/types.js";
 import { canonicalize } from "../document/canonical.js";
 import { ownerRolesOfFolded } from "../rooms/kind.js";
@@ -17,7 +17,7 @@ export function workflowSetterOf(by: Principal): WorkflowSetter | undefined {
   if (isSystem(by)) return undefined;
   const acting = actingAs(by);
   const name = by.onBehalfOf?.name ?? by.name;
-  return { ...(acting.id !== undefined ? { id: acting.id } : {}), ...(name !== undefined ? { name } : {}), mark: freshMark(), roles: Array.isArray(acting.roles) ? [...acting.roles] : [] };
+  return { ...(acting.id !== undefined ? { id: acting.id } : {}), ...(name !== undefined ? { name } : {}), mark: freshMark(), roles: [...heldRoles(by)] };
 }
 
 /** A mark nobody can work out from who set a workflow: sixteen random hex digits. */
@@ -33,9 +33,7 @@ export const workflowOwnersOf = (policy: Policy | undefined): readonly string[] 
 /** Whether a seat is one of the app's owners (`workflowOwnersOf`), an agent judged by the roles it shares with the person it acts for: who is told why a run did not go ahead. */
 export function isWorkflowOwner(seat: Principal, owners: readonly string[] | "*"): boolean {
   if (isSystem(seat) || cameByLink(seat) || isVisitorSeat(seat) || isBounded(seat)) return false;
-  const held = actingAs(seat).roles;
-  const roles = Array.isArray(held) ? held : [];
-  return owners === "*" || roles.some((role) => owners.includes(role));
+  return owners === "*" || heldRoles(seat).some((role) => owners.includes(role));
 }
 
 /**
@@ -55,9 +53,7 @@ export function workflowSetterRefusal(workflow: { readonly title: string; readon
   if (isWorkflowOwner(setter, owners)) return undefined;
   // A role's name means what it does here only: in another app the same name may give more.
   if (reachesAnotherApp(workflow.steps)) return `“${workflow.title}” reaches another app, which only the app's owner may have a workflow do, and ${who} is not the owner. Have the owner set it.`;
-  const held = actingAs(setter).roles;
-  const roles = Array.isArray(held) ? held : [];
-  if (workflow.runsAs !== undefined) return roles.includes(workflow.runsAs) ? undefined : `“${workflow.title}” runs as “${workflow.runsAs}”, a role ${who} does not hold: a workflow acts with no more than whoever set it may. Somebody who holds “${workflow.runsAs}” can set it again, or it can run as a role ${who} holds.`;
+  if (workflow.runsAs !== undefined) return heldRoles(setter).includes(workflow.runsAs) ? undefined : `“${workflow.title}” runs as “${workflow.runsAs}”, a role ${who} does not hold: a workflow acts with no more than whoever set it may. Somebody who holds “${workflow.runsAs}” can set it again, or it can run as a role ${who} holds.`;
   return `“${workflow.title}” says no role to run as, so it runs as the app's own actor, which only the app's owner may set, and ${who} is not the owner. Say the role it runs as (runsAs), or have the owner set it.`;
 }
 
@@ -192,23 +188,11 @@ export function workflowsSetBy(before: Doc | undefined, after: Doc, by: Principa
 }
 
 /**
- * WHO IS SHOWN WHO SET EACH WORKFLOW (`setBy`): the app's owners
- * (`isWorkflowOwner`), who are told why a run of theirs did not go ahead,
- * and the host's own system, which runs the workflows by it. Nobody else —
- * not a member who may change every record, not a seat handed the
- * declaration whole for that, not a visitor — whatever else of the
- * declaration they are shown.
- */
-export function seesWorkflowSetters(seat: Principal, owners: readonly string[] | "*"): boolean {
-  return isSystem(seat) || isWorkflowOwner(seat, owners);
-}
-
-/**
  * THE DECLARATION WITHOUT WHO SET EACH WORKFLOW: every workflow as it is,
  * less its `setBy`. The same object where no workflow says one, so a host
  * can tell nothing changed. What every read of the declaration a seat is
  * handed goes through, unless `seesWorkflowSetters` says the seat is shown
- * it; a host that writes a seat's declaration back (`workflowsSetBy`)
+ * it (`@graview/core/document`); a host that writes a seat's declaration back (`workflowsSetBy`)
  * keeps the setter each unchanged workflow had.
  */
 export function withoutWorkflowSetters<D>(document: D): D {
@@ -225,11 +209,6 @@ export function withoutWorkflowSetters<D>(document: D): D {
     out[name] = rest;
   }
   return { ...document, workflows: out } as D;
-}
-
-/** The declaration as `seat` is shown its workflows: whole for whoever `seesWorkflowSetters` names (or the host says, `sees`), else without who set each. */
-export function workflowSettersSeenBy<D>(document: D, seat: Principal, sees?: boolean): D {
-  return (sees ?? seesWorkflowSetters(seat, documentOwnersOf(isDoc(document) ? document : {}))) ? document : withoutWorkflowSetters(document);
 }
 
 /** Whether a workflow's steps name another app's kind or act (`@<address>/<name>`), in any of their words. */
