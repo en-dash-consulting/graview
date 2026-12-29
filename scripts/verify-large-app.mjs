@@ -192,8 +192,6 @@ async function metrics(cdp) {
   return { task: of("TaskDuration"), script: of("ScriptDuration"), layout: of("LayoutDuration"), style: of("RecalcStyleDuration") };
 }
 const spent = (before, after) => Object.fromEntries(Object.keys(after).map((key) => [key, Math.round(after[key] - before[key])]));
-/** What the open spent: since `before` where the page kept its counts across the navigation, from nothing where it began them again. */
-const sinceOpen = (before, after) => Object.fromEntries(Object.keys(after).map((key) => [key, Math.round(after[key] - (after[key] >= before[key] ? before[key] : 0))]));
 
 /*
  * THE MACHINE, MEASURED IN THE SAME THROTTLED PAGE. GitHub's runners differ:
@@ -203,16 +201,22 @@ const sinceOpen = (before, after) => Object.fromEntries(Object.keys(after).map((
  * each timed step the page times a fixed piece of script work — objects
  * made, kept in a map and read back, like a fold — its best of three, and
  * each time is held to its budget as `measured / factor`, factor
- * `max(1, observed / REFERENCE_MS)`. The reference is the work's time on
- * the fastest runner seen, an Intel Xeon 6975P-C (25–29 ms at a desk,
- * 94–112 ms on the phone's throttle; an AMD EPYC 7763 took 34–42 and
- * 128–168, a third longer, as it took the steps a third to two thirds
- * longer), so there the budgets are the ones set, and a slower machine is
- * given room in step with how much slower it is, with no cliff. A step
- * slowed by the code and not by the machine still fails: the work timed is
- * the same on every build.
+ * `max(1, observed / REFERENCE_MS)` and at most FACTOR_MOST (below). The
+ * reference is the low end of the work's time on the fastest runner seen,
+ * an Intel Xeon 6975P-C (25–29 ms at a desk, 94–112 ms on the phone's
+ * throttle; an AMD EPYC 7763 took 34–42 and 128–168, a third longer, as it
+ * took the steps a third to two thirds longer), so there the budgets are
+ * the ones set, within the work's own noise of a tenth, and a slower
+ * machine is given room in step with how much slower it is, with no cliff.
+ * A step slowed by the code and not by the machine still fails: the work
+ * timed is the same on every build. It runs beside the app's heap, so the
+ * heap's size is kept with each time (`heap`), and a collection before and
+ * after it leaves the step that follows a heap with none of its garbage —
+ * which main's steps never had, a little room the budgets did not count.
+ * The open's machine is timed on a page of its own, throttled alike, so
+ * the open's own counts carry none of it.
  */
-const REFERENCE_MS = { desk: 26, phone: 100 };
+const REFERENCE_MS = { desk: 25, phone: 94 };
 
 /** The fixed work's best of three, in milliseconds, timed in the page as it is throttled. */
 const referenceWork = (page) =>
@@ -230,17 +234,31 @@ const referenceWork = (page) =>
     return Math.round(best * 10) / 10;
   });
 
-/** The machine timed, and what its work left collected, so no collection of it lands inside the step that follows. */
+/** The machine timed, collected before and after so no collection of the page's or the work's lands in the work or in the step that follows: the work's time, and the page's heap in MB. */
 async function timeTheMachine(page, cdp) {
+  await cdp.send("HeapProfiler.collectGarbage");
   const reference = await referenceWork(page);
   await cdp.send("HeapProfiler.collectGarbage");
-  return reference;
+  const { usedSize } = await cdp.send("Runtime.getHeapUsage");
+  return { reference, heap: Math.round(usedSize / 1e5) / 10 };
 }
 
-/** A step, its machine timed just before it in the same page: the step's result, with the work's time (`reference`) on it. */
+/** A step, its machine timed just before it in the same page: the step's result, with the work's time (`reference`) and the heap beside it on it. */
 async function besideTheMachine(page, cdp, step) {
-  const reference = await timeTheMachine(page, cdp);
-  return { ...(await step()), reference };
+  const machine = await timeTheMachine(page, cdp);
+  return { ...(await step()), ...machine };
+}
+
+/** The machine before the open, timed on a page of its own in the same context, throttled as the profile is, then closed. */
+async function machineBeforeTheOpen(context, profile) {
+  const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  if (profile.cpu > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: profile.cpu });
+  try {
+    return await timeTheMachine(page, cdp);
+  } finally {
+    await page.close();
+  }
 }
 
 /** Wait until the main thread has been quiet `quiet` ms since `from`, and say when its last long task ended. */
@@ -380,10 +398,8 @@ async function measure(browser, base, served, profile) {
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     const result = { errors };
-    // The machine, on the blank page as it is throttled, before the home is opened on it.
-    const openReference = await timeTheMachine(page, cdp);
-    // What the main thread had spent before the home was asked for, so the open counts none of the machine's work.
-    const beforeOpen = await metrics(cdp);
+    // The machine, on a page of its own throttled alike, before the home is opened.
+    const openMachine = await machineBeforeTheOpen(context, profile);
     // Cold: the home, from nothing.
     await traced(cdp, `${profile.name}-${run}-open`, async () => {
       // The routed face, whose first draw and renewals its budgets were measured on: the preview draws the one face unless told (`?graview-one-face=0`, HQ feature:f-preview-draws-the-one-face).
@@ -393,7 +409,7 @@ async function measure(browser, base, served, profile) {
       const { useful, drawn } = await page.evaluate(() => ({ useful: window.__useful, drawn: window.__drawn[0] }));
       const settled = await settledAfter(page, useful);
       const long = await longSince(page, 0);
-      result.open = { useful: Math.round(useful), drawn: Math.round(drawn), settled: Math.round(Math.max(settled, drawn)), longTasks: long.total, longest: long.longest, main: sinceOpen(beforeOpen, await metrics(cdp)), reference: openReference };
+      result.open = { useful: Math.round(useful), drawn: Math.round(drawn), settled: Math.round(Math.max(settled, drawn)), longTasks: long.total, longest: long.longest, main: spent({ task: 0, script: 0, layout: 0, style: 0 }, await metrics(cdp)), ...openMachine };
     });
     const roadmap = await page.evaluate(() => [...document.querySelectorAll("a[href]")].map((one) => new URL(one.href).pathname).find((path) => /roadmap$/.test(path)));
     if (!roadmap) throw new Error("the home links to no Roadmap");
@@ -418,6 +434,8 @@ async function measure(browser, base, served, profile) {
     errors: runs.flatMap((one) => one.errors),
     // The fixed work's time before each step, by run: what each step's factor is worked out from.
     reference: Object.fromEntries(["open", "homeScroll", "homeRenewed", "toRoadmap", "roadmapScroll", "roadmapRenewed", "toHome"].map((step) => [step, runs.map((one) => one[step]?.reference)])),
+    // The page's heap in MB beside each of those, so a build whose heap grew, and whose reference slowed with it, shows.
+    heap: Object.fromEntries(["open", "homeScroll", "homeRenewed", "toRoadmap", "roadmapScroll", "roadmapRenewed", "toHome"].map((step) => [step, runs.map((one) => one[step]?.heap)])),
     runs,
   };
 }
@@ -453,8 +471,9 @@ const factorOf = (profile, reference) => Math.min(FACTOR_MOST, Math.max(1, refer
 
 /**
  * A time held to its budget beside the machine: in each run the reference
- * and the step take turns, so a moment the runner was busy slows both
- * alike, and each run's pair (the step's time, the factor measured just
+ * is timed just before the step, so a runner slow for a while slows both
+ * alike (a moment busy during the step alone is not matched; the median
+ * is for that), and each run's pair (the step's time, the factor measured just
  * before it) gives a scaled time. The claim holds the median of them, as
  * the harness held the median of the times before: the least would favor
  * the run whose reference noise slowed most, and let one run in three
