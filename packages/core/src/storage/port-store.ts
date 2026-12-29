@@ -253,7 +253,7 @@ interface RecordHeld {
 
 /** The most links of one relation one way a record window's read judges: past it, its count is "at least". */
 const MOST_LINKS_JUDGED = 2_000;
-/** The most links of every relation together one record window's read judges. */
+/** About how many links of every relation together one record window's read judges: each relation one way is given its share, by the declaration alone, at least 64. */
 const MOST_LINKS_READ = 8_000;
 /** The most neighbors of a relation the store itself serves a record window: a door holds it lower (`AppLimits.recordNeighbors`). */
 const MOST_NEIGHBORS = 500;
@@ -3255,11 +3255,10 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     }
     const neighbors = new Map<string, AnyGraphNode>();
     const links: RecordLinks[] = [];
-    const budget = Math.min(this.budget, MOST_LINKS_JUDGED);
-    // Each relation is judged under its own budget, so links of one the seat may not see never cut another's count short; every relation together, no more than the read's.
-    let left = Math.max(budget, MOST_LINKS_READ);
-    let partly = false;
     const relations = this.relations;
+    // Each relation one way is judged under a budget of its own, set by the declaration alone, so links of one the seat may not see never cut another's count short.
+    const budget = Math.min(this.budget, MOST_LINKS_JUDGED, Math.max(64, Math.floor(MOST_LINKS_READ / Math.max(1, 2 * relations.length))));
+    let partly = false;
     for (const direction of ["out", "in"] as const)
       for (const relation of relations) {
         const range = layout.E.of(ask.id, relation, direction);
@@ -3269,17 +3268,18 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         let cut = false;
         let from = range.from;
         reading: for (;;) {
-          const rows = [...this.port.scan({ from, to: range.to, limit: 64 })];
+          // One row past the budget says whether there is more than it judged; nothing past that is read.
+          const asked = Math.min(64, budget - judged + 1);
+          const rows = [...this.port.scan({ from, to: range.to, limit: asked })];
           if (rows.length === 0) break;
           const others = rows.map(([key]) => String(decodeKey(key).at(-1)));
           const ends = this.load(others);
           for (let at = 0; at < others.length; at++) {
-            if (judged >= budget || left <= 0) {
+            if (judged >= budget) {
               cut = true;
               break reading;
             }
             judged++;
-            left--;
             const other = others[at]!;
             watched.add(other);
             if (ends[at]) kinds.add(ends[at]!.node.kind);
@@ -3291,7 +3291,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
               if (other !== ask.id && !neighbors.has(other)) neighbors.set(other, end);
             }
           }
-          if (rows.length < 64) break;
+          if (rows.length < asked) break;
           from = past(rows.at(-1)![0]);
         }
         // A relation none of whose far ends the seat sees is not said at all, as one with no links is not, cut or not: a cut is said only where a link the seat sees is.

@@ -292,6 +292,8 @@ describe.each(PORTS)("a record window answers only what its seat sees, through %
     for (let at = 3; at <= 12; at++) act("link", { relation: "about", from: "t-hub", to: `s-${at}` });
     expect(told.filter((one) => one.window === readers.id)).toEqual([]);
     expect(readers.page.links.map((one) => one.relation)).toEqual(["after"]);
+    // The hidden links of a relation read first leave a later relation's count as it was.
+    expect(store.openRecordWindow(reader, { id: "t-hub", neighbors: 2 }).page.links).toEqual(readers.page.links);
     // Past the budget a count the seat sees says "at least".
     expect(readers.page.links[0]!.count).toMatchObject({ count: 3, exact: false });
     expect(store.openRecordWindow(keeper, { id: "t-hub", neighbors: 2 }).page.links.find((one) => one.relation === "about")!.count).toMatchObject({ count: 5, exact: false });
