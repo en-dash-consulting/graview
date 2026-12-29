@@ -22,7 +22,7 @@ const part = (doc: Doc, key: string): Doc => (isDoc(doc[key]) ? (doc[key] as Doc
 const listOf = (value: unknown): Doc[] => (Array.isArray(value) ? value.filter(isDoc) : []);
 
 /** What any member may change without the owner: how the app looks and is laid out, never what it holds or who reaches it. */
-const DRAWN = new Set(["$schema", "name", "description", "lenses", "views", "brand", "purpose", "devices", "pages"]);
+const DRAWN = new Set(["$schema", "name", "description", "lenses", "views", "brand", "purpose", "pages"]);
 /** The named parts read by name, judged one by one. */
 const NAMED = ["kinds", "acts", "computed", "rules"] as const;
 /** What a kind or an act says only to be read by people. */
@@ -56,7 +56,7 @@ function wordsIn(value: unknown, out: Set<string> = new Set()): Set<string> {
       if (!word) continue;
       out.add(word);
       const parts = word.split("-");
-      if (parts.length > 1 && parts.length <= 12) for (let i = 0; i < parts.length; i++) for (let j = i + 1; j <= parts.length; j++) out.add(parts.slice(i, j).join("-"));
+      if (parts.length > 1) for (let i = 0; i < parts.length; i++) for (let j = i + 1; j <= parts.length; j++) out.add(parts.slice(i, j).join("-"));
     }
   };
   if (typeof value === "string") add(value);
@@ -150,7 +150,8 @@ function reachedIn(doc: Doc, maker: readonly string[]): Map<string, string> {
   const pointing = new Map<string, string[]>();
   for (const [kind, spec] of Object.entries(kinds))
     for (const [edge, one] of Object.entries(isDoc(spec) ? part(spec, "edges") : {})) {
-      declaring.set(edge, [...(declaring.get(edge) ?? []), kind]);
+      // By its name, and as a derived act spells it (`assignedTo`, `assigned-to`).
+      for (const said of new Set([edge, edge.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)])) declaring.set(said, [...(declaring.get(said) ?? []), kind]);
       const to = isDoc(one) ? one["to"] : undefined;
       for (const target of to === "*" ? Object.keys(kinds) : Array.isArray(to) ? to.map(String) : typeof to === "string" ? [to] : []) pointing.set(target, [...(pointing.get(target) ?? []), kind]);
     }
@@ -251,11 +252,13 @@ function ownerNamed(doc: Doc): boolean {
 /** In an app with no policy, what a member who is not its named owner may not change: what people beyond its members may do. */
 function beyondMembers(was: Doc, now: Doc): ChangeBeyondItsMaker[] {
   const out: ChangeBeyondItsMaker[] = [];
+  // A policy where there was none says who the owner is from then on: the owner's to write.
+  if (!isDoc(was["policy"]) && now["policy"] !== undefined) out.push({ code: "change-beyond-its-maker", path: "policy", why: ownersOnly("who may see and do what", "it says who the app's owner is") });
   // Every grant and sight that reaches whoever is not a member: everybody's, the visitor's, and each role a visitors' form runs as.
   const outsiders = (doc: Doc) => new Set(["visitor", ...Object.values(part(doc, "forms")).flatMap((form) => (isDoc(form) && typeof form["role"] === "string" ? [form["role"]] : []))]);
   const reachesOut = (doc: Doc, one: Doc) => one["visitors"] || one["roles"] === "*" || (Array.isArray(one["roles"]) && (one["roles"] as unknown[]).some((role) => outsiders(was).has(String(role)) || outsiders(doc).has(String(role))));
   const visitors = (doc: Doc) => canonicalize([...listOf(part(doc, "policy")["grants"]), ...listOf(part(doc, "policy")["sees"])].filter((one) => reachesOut(doc, one)));
-  if (visitors(was) !== visitors(now)) out.push({ code: "change-beyond-its-maker", path: "policy", why: ownersOnly("what people who come by the app's link may do", "they only read") });
+  if (out.length === 0 && visitors(was) !== visitors(now)) out.push({ code: "change-beyond-its-maker", path: "policy", why: ownersOnly("what people who come by the app's link may do", "they only read") });
   if (canonicalize(part(was, "pages")["site"] ?? null) !== canonicalize(part(now, "pages")["site"] ?? null)) out.push({ code: "change-beyond-its-maker", path: "pages.site", why: ownersOnly("who is shown the app's own face", "it says who is a visitor") });
   const then = part(was, "workflows");
   for (const [name, workflow] of Object.entries(part(now, "workflows"))) {
@@ -269,10 +272,16 @@ function beyondMembers(was: Doc, now: Doc): ChangeBeyondItsMaker[] {
 }
 
 /** Each value under a key that says who a place or a view is for, anywhere in what the app draws. */
+const FOR_WHOM = ["roles", "hidden", "visitors", "members", "export"];
 function forWhom(value: unknown, at = "", out: string[] = []): string[] {
-  if (Array.isArray(value)) value.forEach((one, i) => forWhom(one, `${at}.${i}`, out));
-  else if (isDoc(value)) for (const [key, one] of Object.entries(value)) ["roles", "hidden", "visitors", "members"].includes(key) ? out.push(`${at}.${key}=${canonicalize(one ?? null)}`) : forWhom(one, `${at}.${key}`, out);
-  return out;
+  if (Array.isArray(value)) value.forEach((one, i) => forWhom(one, isDoc(one) && typeof one["id"] === "string" ? `${at}.${one["id"]}` : `${at}.${i}`, out));
+  else if (isDoc(value)) {
+    // A place says who it is for even where it says nothing: unsaid, it is for everybody.
+    if (typeof value["id"] === "string") for (const key of FOR_WHOM) out.push(`${at}.${key}=${canonicalize(value[key] ?? null)}`);
+    for (const [key, one] of Object.entries(value)) if (!FOR_WHOM.includes(key)) forWhom(one, `${at}.${key}`, out);
+    else if (typeof value["id"] !== "string") out.push(`${at}.${key}=${canonicalize(one ?? null)}`);
+  }
+  return out.sort();
 }
 
 /** Each relation and field a kind takes from another kind's by its old name (`renamedFrom`). */
@@ -298,7 +307,7 @@ function beyondItsMaker(was: Doc, after: Doc, by: Principal): ChangeBeyondItsMak
     }
     if (key === "brand") {
       // The app's clock: a sight, a rule or an act that reads today reads it in this zone.
-      if (canonicalize(part(was, "brand")["timeZone"] ?? null) !== canonicalize(part(after, "brand")["timeZone"] ?? null)) out.push({ code: "change-beyond-its-maker", path: "brand.timeZone", why: ownersOnly("the app's time zone", "what is shown and allowed by the day is read in it") });
+      for (const key of ["timeZone", "locale"]) if (canonicalize(part(was, "brand")[key] ?? null) !== canonicalize(part(after, "brand")[key] ?? null)) out.push({ code: "change-beyond-its-maker", path: `brand.${key}`, why: ownersOnly(key === "timeZone" ? "the app's time zone" : "the app's locale", "what is shown and allowed by the day is read in it") });
       continue;
     }
     if (key === "views" && forWhom(was[key]).join("\n") !== forWhom(after[key]).join("\n")) out.push({ code: "change-beyond-its-maker", path: "views", why: ownersOnly("who a place is for", "it says who is shown it") });
@@ -307,6 +316,11 @@ function beyondItsMaker(was: Doc, after: Doc, by: Principal): ChangeBeyondItsMak
   }
   const roles = actingAs(by).roles ?? [];
   const reached = new Map([...reachedIn(was, roles), ...reachedIn(after, roles)]);
+  // What the maker is not shown whole is not theirs to change, though nobody else is shown it either; nor the kind the app's conversations are kept as.
+  const sights = listOf(part(was, "policy")["sees"]);
+  const forMaker = (sight: Doc) => sight["roles"] === "*" || (Array.isArray(sight["roles"]) && (sight["roles"] as unknown[]).some((role) => roles.includes(String(role))));
+  for (const kind of Object.keys(part(was, "kinds"))) if (sights.length > 0 && (boundOn(sights, kind) || !sights.some((sight) => forMaker(sight) && names(sight, kind) && Object.keys(sight).every((key) => WHOLE_SIGHT.has(key))))) reached.set(`kinds.${kind}`, reached.get(`kinds.${kind}`) ?? "what you are not shown whole");
+  if (!Object.hasOwn(part(was, "kinds"), "message")) reached.set("kinds.message", "the app's conversations");
   // A relation or a field that takes another's by its old name takes that one's values or links: held as a change to the one it takes from.
   const taken = takenFrom(was);
   for (const one of takenFrom(after)) {

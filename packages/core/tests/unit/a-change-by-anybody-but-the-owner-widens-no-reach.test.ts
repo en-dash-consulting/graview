@@ -427,3 +427,42 @@ describe("what a change writes as it is made, who a workflow runs as, and who is
     expect(paths(shared, more({ roles: ["editor"], kinds: ["staff"] }))).toEqual([]);
   });
 });
+
+describe("a long relation's act, a new place, a device's screens and the locale", () => {
+  const night = handed((doc) => {
+    doc["roles"] = ["owner", "editor", "viewer"];
+    doc["policy"] = { grants: [{ roles: ["owner", "editor"], mutations: "*" }, { roles: ["viewer"], mutations: ["connect-task-assigned-to-the-person-who-runs-the-night-shift-this-week"] }] };
+    ((doc["kinds"] as Doc)["task"] as Doc)["edges"] = { assignedToThePersonWhoRunsTheNightShiftThisWeek: { to: ["note"] } };
+  }) as unknown as GraviewDocument;
+
+  it("reaches the kind a granted relation act writes, however long its name", () => {
+    expect(paths(night, handed((doc) => ((((doc["kinds"] as Doc)["task"] as Doc)["edges"] as Doc)["assignedToThePersonWhoRunsTheNightShiftThisWeek"] = { to: ["staff"] }), night))).toContain("kinds.task");
+  });
+
+  it("leaves to the owner a new place for everybody, its export, the device's screens and the locale", () => {
+    const placed = handed((doc) => (doc["views"] = { items: [{ id: "desk", title: "Desk", roles: ["owner"], export: false }] })) as unknown as GraviewDocument;
+    expect(paths(placed, handed((doc) => (doc["views"] as { items: Doc[] }).items.push({ id: "pay", title: "Pay" }), placed))).toEqual(["views"]);
+    expect(paths(placed, handed((doc) => delete (doc["views"] as { items: Doc[] }).items[0]!["export"], placed))).toEqual(["views"]);
+    expect(paths(placed, handed((doc) => ((doc["views"] as { items: Doc[] }).items[0]!["title"] = "The desk"), placed))).toEqual([]);
+    expect(paths(SHOP, handed((doc) => (doc["devices"] = { screens: [{ place: "staff", label: "Staff" }] })))).toEqual(["devices"]);
+    expect(paths(SHOP, handed((doc) => (doc["brand"] = { locale: "de-DE" })))).toEqual(["brand.locale"]);
+  });
+});
+
+describe("what the maker is not shown, and a policy where there was none", () => {
+  it("refuses a change to a kind the maker is not shown whole, though nobody short of everything reaches it", () => {
+    const narrow = handed((doc) => {
+      doc["policy"] = { grants: [{ roles: ["owner"], mutations: ["finish", "jot"] }, { roles: ["editor"], mutations: ["finish"] }], sees: [{ roles: ["owner", "editor"], kinds: ["task"] }, { roles: ["owner"], kinds: ["note"] }] };
+    }) as unknown as GraviewDocument;
+    expect(codes(editDocument(narrow, [{ op: "remove-field", kind: "staff", field: "salary" }], { by: EDITOR }))).toEqual(["change-beyond-its-maker"]);
+    expect(paths(narrow, handed((doc) => ((doc["kinds"] as Doc)["message"] = { label: "{text}", fields: { text: { type: "string" } } }), narrow))).toContain("kinds.message");
+  });
+
+  it("leaves a policy where there was none to the owner", () => {
+    const { policy: _none, ...open } = structuredClone(SHOP) as unknown as Doc;
+    const member = { kind: "human" as const, id: "u:m", roles: ["editor"] };
+    const taken = handed((doc) => (doc["policy"] = { grants: [{ roles: ["editor"], mutations: "*" }], sees: [{ roles: ["editor"], kinds: ["task"] }] }), open as unknown as GraviewDocument);
+    expect(paths(open as unknown as GraviewDocument, taken, member as never)).toEqual(["policy"]);
+    expect(paths(open as unknown as GraviewDocument, taken, OWNER as never)).toEqual([]);
+  });
+});
