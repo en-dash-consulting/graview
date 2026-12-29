@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { diffDocuments, editDocument, readDocument, type GraviewDocument } from "../../src/document/index.js";
+import { diffDocuments, editDocument, readDocument, upgradeDocument, type GraviewDocument } from "../../src/document/index.js";
+import { VISITOR_UNDECLARED } from "../../src/document/policy-words.js";
 import { checkApp, compileDocument } from "../../src/check.js";
 import { declaredRolesOf } from "../../src/views/seen-by-role.js";
 import { rolesOf } from "../../src/permissions/policy.js";
@@ -98,9 +99,51 @@ describe("a grant to visitors adds no role", () => {
     expect(documentRoomFindings({ ...room, rooms: { lobby: { title: "Lobby", read: ["guest"] } } }).map((finding) => finding.code)).toContain("room-role-unknown");
   });
 
-  it("the checker warns where visitor is declared as one of the app's roles (role-visitor-declared)", () => {
-    const compiled = compiledApp({ ...structuredClone(santa), roles: [...santa.roles!, "visitor"] });
-    const finding = checkApp(compiled.app).findings.find((one) => one.code === "role-visitor-declared");
-    expect(finding).toMatchObject({ severity: "warning", where: "roles" });
+  it("the checker warns where a declaration in code declares visitor among its roles (role-visitor-declared)", () => {
+    const { app } = compiledApp(santa);
+    // As defineApp declares it: the policy's roles, with no document behind them.
+    const inCode = { ...app, policy: { ...app.policy!, roles: [...app.policy!.roles!, "visitor"] } };
+    delete (inCode as { document?: unknown }).document;
+    const finding = checkApp(inCode as typeof app).findings.find((one) => one.code === "role-visitor-declared");
+    expect(finding).toMatchObject({ severity: "warning" });
+  });
+});
+
+describe("a stored document that declares visitor among its roles", () => {
+  const stored = (): GraviewDocument => ({ ...structuredClone(santa), roles: [...santa.roles!, "visitor"], policy: { ...structuredClone(santa.policy!), grants: [...santa.policy!.grants, { roles: ["visitor"], mutations: ["draw"] }] } });
+
+  it("is read with visitor taken out of its roles, in any format, and says where it was", () => {
+    const up = upgradeDocument(stored());
+    expect((up.document as GraviewDocument).roles).toEqual(santa.roles);
+    expect(up.undeclared).toEqual(["roles.2"]);
+    expect(up.from).toBeUndefined();
+    expect(upgradeDocument(santa).undeclared).toBeUndefined();
+    expect(upgradeDocument(santa).document).toBe(santa);
+  });
+
+  it("compiles with no role-visitor-declared, its visitor grant judged as before", () => {
+    const { app } = compiledApp(stored());
+    expect(app.policy!.roles).toEqual(santa.roles);
+    expect(rolesOf(app.policy!)).toEqual([...santa.roles!, "visitor"]);
+    expect(checkApp(app).findings.map((finding) => finding.code)).not.toContain("role-visitor-declared");
+  });
+
+  it("is written without it by the next edit, which says so, and the diff says nothing of it", () => {
+    const before = stored();
+    const outcome = edited(before, [{ op: "add-grant", roles: ["participant"], mutations: ["draw"] }]);
+    expect(outcome.document.roles).toEqual(santa.roles);
+    expect(outcome.said[0]).toBe(VISITOR_UNDECLARED);
+    expect(diffDocuments(before, outcome.document).sentences).toEqual(['A participant may "Draw a match".']);
+  });
+});
+
+describe("visitors, said", () => {
+  it("a sight to visitors says they see it", () => {
+    expect(edited(santa, [{ op: "add-sight", roles: ["visitor"], kinds: ["participant"] }]).said).toEqual(["Visitors (people who never joined) see participants."]);
+  });
+
+  it("a grant to visitors and a role says visitors last, in the same voice", () => {
+    expect(edited(santa, [{ op: "add-grant", roles: ["visitor", "elf"], mutations: ["draw"] }]).said).toEqual(["An elf is a new role.", 'An elf or visitors (people who never joined) may "Draw a match".']);
+    expect(edited(santa, [{ op: "add-sight", roles: ["visitor", "organizer"], kinds: ["participant"] }]).said).toEqual(["An organizer or visitors (people who never joined) see participants."]);
   });
 });

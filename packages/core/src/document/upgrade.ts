@@ -1,6 +1,7 @@
 import { respellDocument } from "./respell.js";
 import { FORMAT, FORMAT_VERSION } from "./format.js";
 import { upgradeToFormat2, type FoldedView, type UpgradeNotes } from "./upgrade-to-2.js";
+import { VISITOR_SEAT } from "../visitor-seat.js";
 
 export type { FoldedView, UpgradeNotes } from "./upgrade-to-2.js";
 
@@ -27,6 +28,11 @@ export type { FoldedView, UpgradeNotes } from "./upgrade-to-2.js";
  * Before any step, a key renamed within a format is read as its current
  * name (respell.ts, FR-134): 0.1.16 renamed a setting's `honored` (was `honoured`)
  * without moving the format, so a document of any version may say the old one.
+ *
+ * And "visitor" declared among the roles is read as no role, whatever the
+ * version (Graview HQ feature:f-visitor-grant-is-not-a-role): a visitor is
+ * whoever never joined, and `add-grant` to visitors declared it before
+ * 0.4.13. A grant or a sight still names it, and is judged as it was.
  */
 
 /** One step, n to n+1: the document it makes, and what it did that a person would want said in `notes` (a titled place folded into a kind's list). */
@@ -48,13 +54,38 @@ export interface Upgraded {
    * says them in `said`.
    */
   readonly folded?: readonly FoldedView[];
+  /** Each declared role read as no role, by its path in the document handed (`roles.2`): "visitor", which is whoever never joined. */
+  readonly undeclared?: readonly string[];
+}
+
+/** The document with "visitor" taken out of its declared roles, and where it was; the one handed, untouched, where it declares none. */
+function visitorUndeclared(doc: Record<string, unknown>): { readonly document: Record<string, unknown>; readonly undeclared: readonly string[] } {
+  const undeclared: string[] = [];
+  const without = (roles: unknown, at: string): unknown => {
+    if (!Array.isArray(roles) || !roles.includes(VISITOR_SEAT)) return roles;
+    roles.forEach((role, index) => role === VISITOR_SEAT && undeclared.push(`${at}.${index}`));
+    return roles.filter((role) => role !== VISITOR_SEAT);
+  };
+  const roles = without(doc["roles"], "roles");
+  const policy = doc["policy"];
+  const policyRoles = policy && typeof policy === "object" && !Array.isArray(policy) ? without((policy as Record<string, unknown>)["roles"], "policy.roles") : undefined;
+  if (undeclared.length === 0) return { document: doc, undeclared };
+  return {
+    document: {
+      ...doc,
+      ...(roles !== doc["roles"] ? { roles } : {}),
+      ...(policyRoles !== undefined && policyRoles !== (policy as Record<string, unknown>)["roles"] ? { policy: { ...(policy as Record<string, unknown>), roles: policyRoles } } : {}),
+    },
+    undeclared,
+  };
 }
 
 export function upgradeDocument(handed: unknown, upgrades: Readonly<Record<number, Upgrade>> = UPGRADES, target = FORMAT_VERSION): Upgraded {
-  const { document: raw, respelled } = respellDocument(handed);
-  const said = respelled.length > 0 ? { respelled } : {};
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { document: raw };
-  const doc = raw as Record<string, unknown>;
+  const { document: spelled, respelled } = respellDocument(handed);
+  if (!spelled || typeof spelled !== "object" || Array.isArray(spelled)) return { document: spelled };
+  const { document: doc, undeclared } = visitorUndeclared(spelled as Record<string, unknown>);
+  const raw = doc;
+  const said = { ...(respelled.length > 0 ? { respelled } : {}), ...(undeclared.length > 0 ? { undeclared } : {}) };
   if (doc["format"] !== FORMAT || typeof doc["formatVersion"] !== "number" || doc["formatVersion"] >= target) return { document: raw, ...said };
   const from = doc["formatVersion"] as number;
   let current: Record<string, unknown> = structuredClone(doc);
