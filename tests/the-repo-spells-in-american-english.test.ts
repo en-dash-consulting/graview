@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
  * stranger gets wrong the other way.
  *
  * What is left alone: the platform's own names (`aria-labelledby`), a
- * third party's values (Google Calendar's and MCP's `cancelled`), proper
+ * third party's values (Google Calendar's, MCP's and GitHub's `cancelled`), proper
  * nouns, and what was written somewhere else and is kept verbatim —
  * published changelogs, the PRD and run records under `.ndx/`, Graview
  * Cloud's documents among the test fixtures, the harness verdicts and the
@@ -95,6 +95,7 @@ const ALLOWED_IN: Readonly<Record<string, readonly RegExp[]>> = {
   "packages/core/tests/integration/google-calendar-meets-what-google-does.test.ts": [/"cancelled"/g],
   "packages/core/tests/integration/a-connection-is-declared-and-kept-in-step.test.ts": [/"cancelled"/g],
   "packages/core/tests/integration/a-weekly-record-is-one-recurring-event.test.ts": [/"cancelled"/g],
+  "tests/a-release-runs-only-when-its-gates-hold.test.ts": [/"cancelled"/g],
   "packages/core/tests/integration/calendar-events-invite-the-people-they-are-about.test.ts": [/"cancelled"/g],
   "packages/core/tests/integration/a-connection-pass-says-whom-it-invited.test.ts": [/"cancelled"/g],
   "packages/core/tests/integration/a-record-set-aside-keeps-its-page-and-its-event.test.ts": [/"cancelled"/g],

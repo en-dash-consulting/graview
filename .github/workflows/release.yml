@@ -180,7 +180,7 @@ jobs:
       # minutes here after the approval, and their only failures were a
       # loaded runner's. A green CI run on this very tree, every `test` job
       # of it green (each typechecks first), already ran both, so they are
-      # not run again; the log names that run. With none (cancelled, a shard
+      # not run again; the log names that run. With none (canceled, a shard
       # red, another tree, or the API not answering), they run here as before.
       # The advisory and signature checks above and the build always run.
       - name: A green CI run on this tree, or the tests run here

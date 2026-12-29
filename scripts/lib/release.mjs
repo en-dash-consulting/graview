@@ -73,7 +73,7 @@ export const CI_TEST_JOBS = 6;
  * and `pnpm test` again only when there is none: every test job typechecks
  * the same tree first, so a run that counts already did both. Matched by
  * tree, as the Nightly is, since a batch's merge is a new commit carrying
- * the batch head's tree. A run that was cancelled, failed, is still running,
+ * the batch head's tree. A run that was canceled, failed, is still running,
  * or lacks a test job (`CI_TEST_JOBS` of them, each `success`) never
  * counts, nor one a fork's branch started.
  *

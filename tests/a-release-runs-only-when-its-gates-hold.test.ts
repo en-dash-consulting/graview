@@ -115,7 +115,7 @@ describe("the CI run that spares the publish job its tests", () => {
     expect(ciOnTree(TREE, [ci({ tree: "d".repeat(40) })], REPO)).toBeNull();
   });
 
-  it("is never a run with a test shard cancelled, failed, skipped or missing, nor a run cancelled whole", () => {
+  it("is never a run with a test shard canceled, failed, skipped or missing, nor a run canceled whole", () => {
     expect(ciOnTree(TREE, [ci({ jobs: shards((i) => (i === 4 ? "cancelled" : "success")) })], REPO)).toBeNull();
     expect(ciOnTree(TREE, [ci({ jobs: shards((i) => (i === 0 ? "failure" : "success")) })], REPO)).toBeNull();
     expect(ciOnTree(TREE, [ci({ jobs: shards((i) => (i === 2 ? "skipped" : "success")) })], REPO)).toBeNull();
