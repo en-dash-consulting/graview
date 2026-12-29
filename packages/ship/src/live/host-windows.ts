@@ -1,6 +1,6 @@
 import type { AnySchema, HostWindowPart, Operation, Principal, Store } from "@graview/core";
 import { limitsHeldBy } from "@graview/core/limits";
-import { type PastTheCut, hostIdsWrittenFor, pastTheCut, readHostWindow, touchPastTheCut } from "@graview/core/host";
+import type { HostBinding, PastTheCut } from "@graview/core/host";
 import type { LiveServerMessage } from "../live.js";
 import type { LivePeer, LiveProtocolOptions } from "./shape.js";
 
@@ -37,9 +37,9 @@ export function hostWindowsOf<S extends AnySchema>({ options, served, say, store
    * hello.
    */
   const hostPast = new WeakMap<object, PastTheCut>();
-  const keptPastTheCut = (peer: LivePeer): PastTheCut => {
+  const keptPastTheCut = (binding: HostBinding, peer: LivePeer): PastTheCut => {
     let kept = hostPast.get(peer);
-    if (!kept) hostPast.set(peer, (kept = pastTheCut()));
+    if (!kept) hostPast.set(peer, (kept = binding.door.pastTheCut()));
     return kept;
   };
   const sendHost = (peer: LivePeer, seat: Principal, asked: { readonly kind?: string; readonly ids?: readonly string[]; readonly linked?: boolean } = {}, afresh = false): Promise<void> => {
@@ -66,8 +66,8 @@ export function hostWindowsOf<S extends AnySchema>({ options, served, say, store
      */
     const linked = asked.ids === undefined || asked.linked === true;
     // The host said a whole kind changed (`hostChanged`, an act's answer): what was kept of it past the cut is asked again first, not served as it was (Graview HQ feature:f-host-window-rereads-bounded).
-    if (asked.kind !== undefined && asked.ids === undefined) touchPastTheCut(keptPastTheCut(peer), seat, asked.kind);
-    const parts = await readHostWindow(binding, served, seat, { ...(asked.kind !== undefined ? { kind: asked.kind } : {}), ...(asked.ids !== undefined ? { ids: asked.ids } : {}), ...(linked ? { linked: true } : {}), kept: keptPastTheCut(peer) }).catch(() => [] as HostWindowPart[]);
+    if (asked.kind !== undefined && asked.ids === undefined) binding.door.touchPastTheCut(keptPastTheCut(binding, peer), seat, asked.kind);
+    const parts = await binding.door.readWindow(binding, served, seat, { ...(asked.kind !== undefined ? { kind: asked.kind } : {}), ...(asked.ids !== undefined ? { ids: asked.ids } : {}), ...(linked ? { linked: true } : {}), kept: keptPastTheCut(binding, peer) }).catch(() => [] as HostWindowPart[]);
     // What was sent is the seat's: a socket whose seat changed is sent its window whole again.
     const seatKey = JSON.stringify(seat);
     let sent = hostSent.get(peer);
@@ -120,16 +120,17 @@ export function hostWindowsOf<S extends AnySchema>({ options, served, say, store
    * by its name or "no access" as one within the window does.
    */
   const readLinkedPastTheCut = (peer: LivePeer, seat: Principal, ops: readonly Operation[]): void => {
-    if (!options.kindHost) return;
+    const binding = options.kindHost;
+    if (!binding) return;
     const sent = hostSent.get(peer);
     if (!sent || sent.seat !== JSON.stringify(seat)) return;
     const cutKinds = [...sent.kinds].filter(([, kind]) => kind.cut);
     if (cutKinds.length === 0) return;
-    const written = hostIdsWrittenFor(served, seat, ops);
+    const written = binding.door.idsWrittenFor(served, seat, ops);
     for (const [kind, had] of cutKinds) {
       const all = [...(written.get(kind) ?? [])];
       // Linked again by a changed record: asked again at the next read of the window, whatever its age (Graview HQ feature:f-host-window-rereads-bounded).
-      touchPastTheCut(keptPastTheCut(peer), seat, kind, all.filter((id) => had.outside.has(id)));
+      binding.door.touchPastTheCut(keptPastTheCut(binding, peer), seat, kind, all.filter((id) => had.outside.has(id)));
       // Within the bound: what is left is read at the next read of the window, never read first.
       const ids = all.filter((id) => !had.versions.has(id) && !had.outside.has(id)).slice(0, limitsHeldBy(store).pastCut);
       if (ids.length > 0) void sendHost(peer, seat, { kind, ids, linked: true });
