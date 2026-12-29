@@ -1,5 +1,15 @@
 # @graview/guest
 
+## 0.4.12
+
+### Patch Changes
+
+- Updated dependencies [5ff3a38]
+- Updated dependencies [591085a]
+- Updated dependencies [4880533]
+  - @graview/core@0.4.12
+  - @graview/react@0.4.12
+
 ## 0.4.11
 
 ### Patch Changes

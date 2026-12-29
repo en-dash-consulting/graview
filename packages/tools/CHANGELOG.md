@@ -1,5 +1,21 @@
 # @graview/tools
 
+## 0.4.12
+
+### Patch Changes
+
+- 591085a: A server reaches a host's own kinds only through the binding `bindKindHost` hands it: a `HostBinding` carries its `door` (`HostDoor`: the window read, the host's acts, the link judge and the reads past a seat's cut, the same functions `@graview/core/host` exports), and the live protocol and a workflow run call them through it. So a worker that binds no host carries none of them: the names Cloud's worker imports come to 3,776,706 bytes bundled, 15,934 fewer, and a test holds them to carrying none of the storage port, its migration jobs and windows, SQLite's adapter, the door to a host's kinds, or a kind read a page at a time. A raise file of Cloud's worker may now give bytes back, below 0.
+  
+  Compatibility: the wire is unchanged; every host read and act runs the same function as before. A `HostBinding` written by hand rather than made by `bindKindHost` needs a `door` now.
+- 4880533: Security and reliability fixes to workflows.
+  
+  Compatibility: additive for a host that passes nothing new. A host that lets anybody but the app's owner change the declaration passes the seat on every change (`EditOptions.by`) and who set a workflow is now on every run (`RunWorkflowOptions.setter`, `seatWorkflows({ setter })`); a run it holds says so in its notes, and why in `WorkflowRun.ownerNote`, for the owner alone. New on `@graview/core/workflows`: `WorkflowDeclaration.setBy`, `WorkflowSetter`, `workflowSetterOf`, `workflowSetterRefusal`, `setterAsKept`, `workflowOwnersOf`, `documentOwnersOf`, `isWorkflowOwner`, `actsNamedBy`, `workflowsSetBy` (for a host that takes a declaration whole) and `WORKFLOW_SETTER_REFUSED`; the check code `workflow-beyond-its-setter` is new.
+- Updated dependencies [5ff3a38]
+- Updated dependencies [591085a]
+- Updated dependencies [4880533]
+  - @graview/core@0.4.12
+  - @graview/ship@0.4.12
+
 ## 0.4.11
 
 ### Patch Changes

@@ -153,7 +153,7 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 
 ## 0.4.11
 
-Published December 28, 2026 · the current version
+Published December 28, 2026
 
 A large app moves onto a storage port and changes there in steps, a view reads a kind a page at a time, and every date reads the same on every machine.
 

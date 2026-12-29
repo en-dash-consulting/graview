@@ -1136,7 +1136,7 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
     </section>
     <section id="v0-4-11" aria-labelledby="h-v0-4-11">
       <div class="head"><span class="tick" aria-hidden="true"></span><h2 id="h-v0-4-11">0.4.11</h2></div>
-      <p class="release-when sm dim">Published December 28, 2026 · the current version</p>
+      <p class="release-when sm dim">Published December 28, 2026</p>
       <p class="release-headline">A large app moves onto a storage port and changes there in steps, a view reads a kind a page at a time, and every date reads the same on every machine.</p>
       <ul>
 <li><strong>A change to an app kept in a storage port runs in steps.</strong> <code>beginPortMigration</code> plans it over the port and shows a preview, <code>applyPortMigration</code> and <code>stepPortMigration</code> apply it under held writes, build again what it changed of the indexes, and flip to the new declaration in one batch, and <code>undoPortMigration</code> takes the last one back while nobody has written since. A migration is planned record by record (<code>migrationPlanner</code>).</li>
