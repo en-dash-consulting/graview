@@ -54,30 +54,16 @@ export interface Upgraded {
    * says them in `said`.
    */
   readonly folded?: readonly FoldedView[];
-  /** Each declared role read as no role, by its path in the document handed (`roles.2`): "visitor", which is whoever never joined. */
+  /** Each declared role read as no role, by its path in the document handed (`roles.2`): "visitor", which is whoever never joined. A document's policy declares no roles of its own (`PolicySpec`). */
   readonly undeclared?: readonly string[];
 }
 
 /** The document with "visitor" taken out of its declared roles, and where it was; the one handed, untouched, where it declares none. */
 function visitorUndeclared(doc: Record<string, unknown>): { readonly document: Record<string, unknown>; readonly undeclared: readonly string[] } {
-  const undeclared: string[] = [];
-  const without = (roles: unknown, at: string): unknown => {
-    if (!Array.isArray(roles) || !roles.includes(VISITOR_SEAT)) return roles;
-    roles.forEach((role, index) => role === VISITOR_SEAT && undeclared.push(`${at}.${index}`));
-    return roles.filter((role) => role !== VISITOR_SEAT);
-  };
-  const roles = without(doc["roles"], "roles");
-  const policy = doc["policy"];
-  const policyRoles = policy && typeof policy === "object" && !Array.isArray(policy) ? without((policy as Record<string, unknown>)["roles"], "policy.roles") : undefined;
-  if (undeclared.length === 0) return { document: doc, undeclared };
-  return {
-    document: {
-      ...doc,
-      ...(roles !== doc["roles"] ? { roles } : {}),
-      ...(policyRoles !== undefined && policyRoles !== (policy as Record<string, unknown>)["roles"] ? { policy: { ...(policy as Record<string, unknown>), roles: policyRoles } } : {}),
-    },
-    undeclared,
-  };
+  const roles = doc["roles"];
+  if (!Array.isArray(roles) || !roles.includes(VISITOR_SEAT)) return { document: doc, undeclared: [] };
+  const undeclared = roles.flatMap((role, index) => (role === VISITOR_SEAT ? [`roles.${index}`] : []));
+  return { document: { ...doc, roles: roles.filter((role) => role !== VISITOR_SEAT) }, undeclared };
 }
 
 export function upgradeDocument(handed: unknown, upgrades: Readonly<Record<number, Upgrade>> = UPGRADES, target = FORMAT_VERSION): Upgraded {

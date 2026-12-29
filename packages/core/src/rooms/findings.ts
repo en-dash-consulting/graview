@@ -135,7 +135,8 @@ export function roomFindings(rooms: AppRooms | undefined, world: RoomWorld): Roo
         out.push({ code: "room-role-unknown", severity: "error", room: id, key, message: `${said} says ${key} is ${JSON.stringify(roles)}, which names no role.`, fix: `List the roles, or drop "${key}" for ${key === "moderate" ? "nobody but each message's author" : "everybody who may see the app"}.` });
         continue;
       }
-      const strangers = known ? roles.filter((role) => !known.has(role)) : [];
+      // Visitors are whoever never joined, named as they are and never declared (Graview HQ feature:f-visitor-grant-is-not-a-role).
+      const strangers = known ? roles.filter((role) => role !== VISITOR_SEAT && !known.has(role)) : [];
       if (strangers.length > 0) out.push({ code: "room-role-unknown", severity: "error", room: id, key, message: `${said} lets ${quoted(strangers)} ${key}, ${strangers.length === 1 ? "a role" : "roles"} the policy does not know.`, fix: `Name the policy's roles: ${quoted(known ?? [])}.` });
     }
     if (room?.post && room.read) {
@@ -167,10 +168,7 @@ export function documentRoomFindings(document: { readonly rooms?: unknown; reado
   const rooms = (document.rooms ?? {}) as AppRooms;
   if (typeof rooms !== "object" || rooms === null) return [];
   const policy = document.policy;
-  const declared = document.roles ?? policy?.roles;
-  // A visitor a grant names is judged beside the declared roles, as `rolesOf` judges it: a visitor is never declared.
-  const visitors = declared !== undefined && !declared.includes(VISITOR_SEAT) && (policy?.grants ?? []).some((grant) => grant.roles !== "*" && grant.roles.includes(VISITOR_SEAT));
-  const roles = declared ? (visitors ? [...declared, VISITOR_SEAT] : declared) : policy ? [...new Set((policy.grants ?? []).flatMap((grant) => (grant.roles === "*" ? [] : grant.roles)))] : undefined;
+  const roles = document.roles ?? policy?.roles ?? (policy ? [...new Set((policy.grants ?? []).flatMap((grant) => (grant.roles === "*" ? [] : grant.roles)))] : undefined);
   const findings = roomFindings(rooms, {
     kinds: Object.keys(document.kinds ?? {}),
     roles,

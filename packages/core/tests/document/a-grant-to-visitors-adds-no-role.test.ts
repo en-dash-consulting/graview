@@ -121,6 +121,12 @@ describe("a stored document that declares visitor among its roles", () => {
     expect(upgradeDocument(santa).document).toBe(santa);
   });
 
+  it("compiles where a room names visitors and only a sight names them too", () => {
+    const document = { ...structuredClone(santa), roles: [...santa.roles!, "visitor"], policy: { ...structuredClone(santa.policy!), sees: [...santa.policy!.sees!, { roles: ["visitor"], kinds: ["participant"] }] }, rooms: { lobby: { title: "Lobby", read: ["organizer", "visitor"] } } } as GraviewDocument;
+    const { app } = compiledApp(document);
+    expect(app.policy!.roles).toEqual(santa.roles);
+  });
+
   it("compiles with no role-visitor-declared, its visitor grant judged as before", () => {
     const { app } = compiledApp(stored());
     expect(app.policy!.roles).toEqual(santa.roles);
