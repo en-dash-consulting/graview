@@ -1,18 +1,5 @@
 schema: "rex/v2"
 items:
-  "fc3b7278-dd7d-4402-8adf-5faeb10762d5":
-    status: "in_progress"
-    startedAt: "2026-12-27T23:34:00Z"
-    resolutionDetail: "Piece 1 (windowAskOf, the one door, and its sealed cursor) built in #1168 and #1180, shipped in 0.4.11; piece 2 (record windows) built in #1205; pieces 3 to 11 open."
-    lastModified: "2026-12-29T21:00:00Z"
-  "b30626fc-03c1-464b-959d-89fe77338392":
-    status: "completed"
-    startedAt: "2026-12-27T23:34:00Z"
-    completedAt: "2026-12-28T00:30:00Z"
-    endedAt: "2026-12-28T00:30:00Z"
-    resolutionType: "code-change"
-    resolutionDetail: "Built in #1168."
-    lastModified: "2026-12-28T00:30:00Z"
   "34d9af22-604e-4661-b113-00678d7d37ad":
     status: "completed"
     startedAt: "2026-12-28T01:30:00Z"
@@ -21,6 +8,22 @@ items:
     resolutionType: "code-change"
     resolutionDetail: "Built in #1180."
     lastModified: "2026-12-28T03:00:00Z"
+  "89acb41e-9e2f-4cf6-9a51-59884ebe7d36":
+    status: "completed"
+    startedAt: "2026-12-29T21:30:00Z"
+    completedAt: "2026-12-29T22:01:26Z"
+    endedAt: "2026-12-29T22:01:26Z"
+    resolutionType: "code-change"
+    resolutionDetail: "Built in #1208."
+    lastModified: "2026-12-29T22:01:26Z"
+  "b30626fc-03c1-464b-959d-89fe77338392":
+    status: "completed"
+    startedAt: "2026-12-27T23:34:00Z"
+    completedAt: "2026-12-28T00:30:00Z"
+    endedAt: "2026-12-28T00:30:00Z"
+    resolutionType: "code-change"
+    resolutionDetail: "Built in #1168."
+    lastModified: "2026-12-28T00:30:00Z"
   "bc816d37-d2a8-4374-aa8f-d0c39b9b36ba":
     status: "completed"
     startedAt: "2026-12-29T20:40:00Z"
@@ -29,3 +32,8 @@ items:
     resolutionType: "code-change"
     resolutionDetail: "Built in #1205."
     lastModified: "2026-12-29T22:00:00Z"
+  "fc3b7278-dd7d-4402-8adf-5faeb10762d5":
+    status: "in_progress"
+    startedAt: "2026-12-27T23:34:00Z"
+    resolutionDetail: "Piece 1 (windowAskOf, the one door, and its sealed cursor) built in #1168 and #1180, shipped in 0.4.11; piece 2 (record windows) built in #1205; pieces 3 to 11 open."
+    lastModified: "2026-12-29T21:00:00Z"

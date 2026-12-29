@@ -422,7 +422,7 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
 
   it("holds every window limit to the design's defaults, and to a host's lower tier", () => {
     const { store } = ledger(makePort());
-    expect(windowAskOf(store).limits).toEqual({ windowsPerSocket: 48, windowsPerSeat: 128, windowsPerApp: 2_000, windowsForVisitors: 500, windowOpensPerSecond: 20, windowPage: 200, recordNeighbors: 24 });
+    expect(windowAskOf(store).limits).toEqual({ windowsPerSocket: 48, windowsPerSeat: 128, windowsPerApp: 2_000, windowsForVisitors: 500, windowOpensPerSecond: 20, windowPage: 200, recordNeighbors: 24, asksPerSecond: 10 });
     expect(DEFAULT_LIMITS).toMatchObject({ windowsPerSocket: 48, windowsPerSeat: 128, windowsPerApp: 2_000, windowsForVisitors: 500, windowOpensPerSecond: 20, windowPage: 200 });
     const time = clock();
     const door = windowAskOf(store, { now: time.now, limits: { windowsPerSocket: 2, windowsPerSeat: 3, windowsPerApp: 4, windowOpensPerSecond: 5 } });

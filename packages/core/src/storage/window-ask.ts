@@ -10,7 +10,12 @@ import { layout } from "./layouts.js";
 import type { PortRecordWindow, PortStore, PortWindow, RecordLinks, RecordWindowAsk, RecordWindowUpdate, SeatPage, SeatPageAsk, WindowUpdate } from "./port-store.js";
 import { decodeKey } from "./key.js";
 import { cursorAfter, cursorKey, type Count, type Cursor } from "./windows.js";
+import { prefixRange } from "./key.js";
 import { cursorSeal, freshCursorKey, type CursorPosition } from "./window-cursor.js";
+import type { MayRunAnswer, MayRunAsk } from "../may-run.js";
+import { refusalOf } from "../refusal.js";
+import type { PortAct } from "./port-store.js";
+import type { PreviewedLink, PreviewedRecord } from "./port-preview.js";
 
 /*
  * `windowAskOf` — WHAT A PAGE MAY ASK OF AN APP SERVED THROUGH ITS PORT
@@ -35,6 +40,13 @@ import { cursorSeal, freshCursorKey, type CursorPosition } from "./window-cursor
  *   seat sees, "at least" where the read was cut. Nothing says when records
  *   the seat may not see last changed, and a catch-up sends again every
  *   record it held that is on the page, never which of them an op touched.
+ * - What a seat may do and what a gesture would do are answered as the
+ *   store answers them for the seat (`PortStore.mayRun`, `preview`), read
+ *   field by field as a window's ask is: a record the seat may not see as
+ *   one that does not exist, and of a gesture only what the seat is served
+ *   before or after it, said as of what the socket was told. Held to
+ *   `asksPerSecond`, apart from the windows' own asks, eight acts asked of
+ *   or previewed a token, so a menu of many acts costs a page no more than a few.
  * - Windows are held to the app's limits (`AppLimits`): `windowsPerSocket`
  *   open on a socket, `windowsPerSeat` different windows a seat across its
  *   sockets (a socket at a time for the seat every signed-out visitor
@@ -92,8 +104,8 @@ import { cursorSeal, freshCursorKey, type CursorPosition } from "./window-cursor
  * On no page: a page holds windows, never a port.
  */
 
-/** Why an ask was refused: it was not one a window can answer, or it was over one of the app's limits. */
-export type WindowRefusalReason = "invalid" | "limit";
+/** Why an ask was refused: it was not one a window can answer, it was over one of the app's limits, or the gesture a preview asked of was refused (`refused`, in the act's own sentence). */
+export type WindowRefusalReason = "invalid" | "limit" | "refused";
 
 /** An ask refused, in its sentence. Nothing was opened for it. */
 export interface WindowRefused {
@@ -179,6 +191,27 @@ export interface RecordWindowTold {
   readonly partly?: true;
 }
 
+/** Which acts the seat may run, as the store answers for it (`PortStore.mayRun`), as of what the socket was told. */
+export interface WindowMayRun {
+  readonly ok: true;
+  /** How many changes this socket was told before this answer: the page asks again once a record it was answered of changes. */
+  readonly asOf: number;
+  /** Sealed by the host: handed back, as it is, with the act the page presses on this answer, and read by the host with `WindowSocket.since` as that act's `ifUnchangedSince`, so a record changed since is refused as a change since. */
+  readonly since: string;
+  readonly answers: readonly MayRunAnswer[];
+}
+
+/** What a gesture would do, as the seat would be served it (`PortStore.preview`), as of what the socket was told. */
+export interface WindowPreview {
+  readonly ok: true;
+  readonly asOf: number;
+  /** As `WindowMayRun.since`: the preview's own instant, for the act that makes what it showed. */
+  readonly since: string;
+  readonly records: readonly PreviewedRecord[];
+  readonly links: { readonly added: readonly PreviewedLink[]; readonly removed: readonly PreviewedLink[] };
+  readonly said: string;
+}
+
 /** What a host says of a socket beyond its seat, from its own sign-in. */
 export interface WindowConnectOptions {
   /**
@@ -204,6 +237,12 @@ export interface WindowSocket {
   openRecord(asked: unknown): RecordWindowOpened | WindowRefused;
   /** Opens a record window again after a reconnect: what the page held (`held`, the ids it drew, as of `from`) against the window now. */
   catchUpRecord(asked: unknown, since: unknown): RecordWindowCaughtUp | WindowRefused;
+  /** Which of `{ asks: [{ act, record?, args? }] }` the seat may run, each answered as `mayRun` answers it, nothing run. */
+  may(asked: unknown): WindowMayRun | WindowRefused;
+  /** What `{ calls: [{ name, args }] }`, as one gesture, would do, as the seat would be served it, nothing written; refused (`refused`) in the act's own sentence where it would be. */
+  preview(asked: unknown): WindowPreview | WindowRefused;
+  /** What a `since` this socket was handed says, as an act's `ifUnchangedSince` for its host to ask the store with; undefined for one sealed for another socket's seat or store, changed, or made up. A host takes an act's `ifUnchangedSince` from a page only this way, never as a number the page sent. */
+  since(token: unknown): number | undefined;
   /** Closes one of this socket's windows; an id it does not hold is passed over. */
   close(window: unknown): void;
   /** Closes every window of the socket: the socket is gone, or its seat changed. */
@@ -243,7 +282,7 @@ export interface WindowAskOptions {
 }
 
 /** The window limits a door holds to. */
-export type WindowLimits = Pick<AppLimits, "windowsPerSocket" | "windowsPerSeat" | "windowsPerApp" | "windowsForVisitors" | "windowOpensPerSecond" | "windowPage" | "recordNeighbors">;
+export type WindowLimits = Pick<AppLimits, "windowsPerSocket" | "windowsPerSeat" | "windowsPerApp" | "windowsForVisitors" | "windowOpensPerSecond" | "windowPage" | "recordNeighbors" | "asksPerSecond">;
 
 /** The door over a store: a socket for each seat a host signs in, and how many windows are open across them. */
 export interface WindowAsk {
@@ -265,6 +304,16 @@ const INVALID = "This is not a list a window can open: it names a kind, how many
 const INVALID_CATCH_UP = "This is not what a window held: it names the seq it was held as of and the ids it drew, no more of them than its page holds.";
 const INVALID_KIND = "This is not a kind a count can be asked of.";
 const INVALID_RECORD = "This is not a record window: it names a record by its id, and how many of each relation's links it holds.";
+
+/** The most acts one ask of what may be done, or one gesture previewed, may name. */
+const MOST_ASKED = 64;
+/** How many acts asked of, or previewed, one token of `asksPerSecond` pays for. */
+const ASKED_A_TOKEN = 8;
+/** The most characters an act's arguments may take as JSON, in an ask or a preview. */
+const MOST_ARGS = 64 * 1024;
+
+const INVALID_MAY = `This is not an ask of what may be done: it names at most ${MOST_ASKED} acts, each by its name, with the record it is on and the arguments known so far.`;
+const INVALID_PREVIEW = `This is not a gesture a preview can be asked of: it names at most ${MOST_ASKED} acts, each by its name, with its arguments.`;
 
 /** The most characters of a kind's name, or a held id, an ask may carry. */
 const MOST_NAME = 256;
@@ -327,6 +376,63 @@ function sinceOf(raw: unknown, limit: number): { readonly from: number; readonly
   const ids = [...(held as unknown[])];
   if (ids.length > limit || !ids.every(isName)) return undefined;
   return { from, held: ids as string[] };
+}
+
+/** What a page is told of a gesture over the app's limits: never the app's totals, which count what the seat may not see. */
+const OVER_LIMITS = "This change would take the app past what it may hold, so nothing changed.";
+
+/** A refusal's sentence as a page is told it: one over the app's limits in words that say no total. */
+const saidToPage = (error: unknown): string => {
+  const said = refusalOf(error);
+  return said.reason === "limit" ? OVER_LIMITS : said.sentence;
+};
+
+/** An answer of what may be done as a page is told it: one refused over the app's limits in words that say no total. */
+const answerToPage = (answer: MayRunAnswer): MayRunAnswer => (answer.answer === "refused" && answer.reason === "limit" ? { ...answer, message: OVER_LIMITS } : answer);
+
+/** An act's arguments as plain data, read once: a JSON object within `MOST_ARGS`, or undefined where they are not one. */
+function argsOf(raw: unknown): Record<string, unknown> | undefined {
+  if (!isRecord(raw)) return undefined;
+  try {
+    const text = JSON.stringify(raw);
+    if (text === undefined || text.length > MOST_ARGS) return undefined;
+    const args: unknown = JSON.parse(text);
+    return isRecord(args) ? (args as Record<string, unknown>) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Asks of what may be done, read from what a page sent: each act's name, the record it is on and its arguments, nothing else of them. */
+function mayAsksOf(raw: unknown): readonly MayRunAsk[] | undefined {
+  if (!isRecord(raw) || !Array.isArray(raw["asks"])) return undefined;
+  const given = [...(raw["asks"] as unknown[])];
+  if (given.length > MOST_ASKED) return undefined;
+  const asks: MayRunAsk[] = [];
+  for (const one of given) {
+    if (!isRecord(one) || !isName(one["act"])) return undefined;
+    const record = one["record"];
+    if (record !== undefined && !isName(record)) return undefined;
+    const args = one["args"] === undefined ? undefined : argsOf(one["args"]);
+    if (one["args"] !== undefined && !args) return undefined;
+    asks.push({ act: one["act"], ...(record !== undefined ? { record } : {}), ...(args ? { args } : {}) });
+  }
+  return asks;
+}
+
+/** A gesture to preview, read from what a page sent: each act's name and arguments, nothing else of them. */
+function previewCallsOf(raw: unknown): readonly PortAct[] | undefined {
+  if (!isRecord(raw) || !Array.isArray(raw["calls"])) return undefined;
+  const given = [...(raw["calls"] as unknown[])];
+  if (given.length > MOST_ASKED) return undefined;
+  const calls: PortAct[] = [];
+  for (const one of given) {
+    if (!isRecord(one) || !isName(one["name"])) return undefined;
+    const args = argsOf(one["args"]);
+    if (!args) return undefined;
+    calls.push({ name: one["name"], args });
+  }
+  return calls;
 }
 
 /** The id a cursor ends on, within a kind: undefined where it is not a cursor of the kind. */
@@ -422,6 +528,8 @@ interface Socket {
   seq: number;
   tokens: number;
   filled: number;
+  /** Its asks of what may be done and what a gesture would do, a bucket apart from its windows'. */
+  readonly asks: Bucket;
   ended: boolean;
 }
 
@@ -504,6 +612,7 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
     windowOpensPerSecond: tier.windowOpensPerSecond,
     windowPage: Math.min(tier.windowPage, HOST_WINDOW_MOST),
     recordNeighbors: Math.min(tier.recordNeighbors, HOST_WINDOW_MOST),
+    asksPerSecond: tier.asksPerSecond,
   };
   const now = options.now ?? monotonic;
   if (options.cursorKey !== undefined && (typeof options.cursorScope !== "string" || options.cursorScope.length === 0)) throw new TypeError("A cursor key is handed with the store it seals for (`cursorScope`): a cursor names a place in one app's records.");
@@ -521,10 +630,12 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
   /** Each window on the store a seat holds, by the key it is counted under, and how many of its sockets' windows hold it. */
   const states = new Map<string, Map<string, number>>();
   /** Each person's asks a second, across their sockets, and how many sockets they hold: kept past their last socket until it has filled again, so a page that connects again starts no fuller. */
-  const seatBuckets = new Map<string, Bucket & { sockets: number }>();
+  const seatBuckets = new Map<string, Bucket & { sockets: number; readonly asks: Bucket }>();
   /** Every signed-out visitor's asks a second together: as many sockets' worth as their windows are (`windowsForVisitors`). */
   const visitorRate = limits.windowOpensPerSecond * Math.max(1, Math.ceil(limits.windowsForVisitors / Math.max(1, limits.windowsPerSocket)));
   const visitorsBucket: Bucket = { tokens: visitorRate, filled: now() };
+  const visitorAskRate = limits.asksPerSecond * Math.max(1, Math.ceil(limits.windowsForVisitors / Math.max(1, limits.windowsPerSocket)));
+  const visitorsAsks: Bucket = { tokens: visitorAskRate, filled: now() };
   /** A person's bucket no socket holds that has filled again is let go. */
   const sweepBuckets = (at: number): void => {
     if (seatBuckets.size < 1_000) return;
@@ -532,7 +643,8 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
     for (const [key, bucket] of seatBuckets) {
       if (bucket.sockets > 0) continue;
       fill(bucket, rate, at);
-      if (bucket.tokens >= rate) seatBuckets.delete(key);
+      fill(bucket.asks, limits.asksPerSecond * SEAT_SOCKETS_OF_ASKS, at);
+      if (bucket.tokens >= rate && bucket.asks.tokens >= limits.asksPerSecond * SEAT_SOCKETS_OF_ASKS) seatBuckets.delete(key);
     }
   };
   /** The windows on the store, by seat and ask, and by the store's window id. */
@@ -798,6 +910,22 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
     return undefined;
   };
 
+  /** Takes `cost` asks of what may be done from the socket's bucket and its person's, or says it asked too many this second. */
+  const spendAsks = (socket: Socket, cost: number): WindowRefused | undefined => {
+    const rate = limits.asksPerSecond;
+    const at = now();
+    fill(socket.asks, rate, at);
+    const seat = socket.visitor ? visitorsAsks : seatBuckets.get(socket.seatKey)?.asks;
+    if (seat) fill(seat, socket.visitor ? visitorAskRate : rate * SEAT_SOCKETS_OF_ASKS, at);
+    if (socket.asks.tokens < cost || (seat && seat.tokens < cost)) return refused("limit", `A page may ask ${count(rate)} times a second what may be done or what a change would do, and this one asked more. Ask again in a moment.`);
+    socket.asks.tokens -= cost;
+    if (seat) seat.tokens -= cost;
+    return undefined;
+  };
+  /** What an ask of `n` acts costs: one token for each `ASKED_A_TOKEN`, at least one. */
+  // Never more than the bucket holds: an ask of many acts on a tier of few asks is still answered, once a second.
+  const costOf = (n: number): number => Math.max(1, Math.min(Math.ceil(n / ASKED_A_TOKEN), Math.floor(limits.asksPerSecond)));
+
   /** Whether one more window may open for the socket, or the limit it would pass. */
   const room = (socket: Socket, key: string): WindowRefused | undefined => {
     if (socket.windows.size >= limits.windowsPerSocket) return refused("limit", `A page may hold ${count(limits.windowsPerSocket)} windows open at once, and this one holds that many. Close one to open another.`);
@@ -985,15 +1113,19 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
       const serial = ++sockets.serial;
       const seatKey = visitor ? JSON.stringify(["visitor", serial]) : whoOf(seat);
       const at = now();
-      const socket: Socket = { seat, seatKey, visitor, serial, next: 0, heldKinds: new Set(heldKinds), windows: new Map(), listeners: new Set(), recordListeners: new Set(), seq: 0, tokens: limits.windowOpensPerSecond, filled: at, ended: false };
+      const socket: Socket = { seat, seatKey, visitor, serial, next: 0, heldKinds: new Set(heldKinds), windows: new Map(), listeners: new Set(), recordListeners: new Set(), seq: 0, tokens: limits.windowOpensPerSecond, filled: at, asks: { tokens: limits.asksPerSecond, filled: at }, ended: false };
       sockets.add(socket);
       if (!visitor) {
         sweepBuckets(at);
         const bucket = seatBuckets.get(seatKey);
         if (bucket) bucket.sockets++;
-        else seatBuckets.set(seatKey, { tokens: limits.windowOpensPerSecond * SEAT_SOCKETS_OF_ASKS, filled: at, sockets: 1 });
+        else seatBuckets.set(seatKey, { tokens: limits.windowOpensPerSecond * SEAT_SOCKETS_OF_ASKS, filled: at, sockets: 1, asks: { tokens: limits.asksPerSecond * SEAT_SOCKETS_OF_ASKS, filled: at } });
       }
       const ended = (): WindowRefused => refused("invalid", "This page's connection was closed; nothing was read.");
+      // The instant an answer was judged at, sealed for the app's store and who the seat is served as: a page reads nothing from it.
+      const sinceBound = JSON.stringify([scope, seatKeyOf(socket.seat), "since"]);
+      const sinceRange = prefixRange(["since"]);
+      const sealSince = (head: number): string => seal.seal(sinceBound, { after: cursorAfter(encodeKey(["since", String(head)]), 0).after, cut: false });
       // A cursor is sealed for the app's store, who the seat is served as, whether its host shows it the kind whole, and the kind.
       const boundOf = (kind: string): string => JSON.stringify([scope, seatKeyOf(socket.seat), holds(socket, kind), kind]);
       const read = (asked: unknown) => askOf(asked, limits.windowPage, (kind, cursor) => seal.open(boundOf(kind), cursor));
@@ -1106,6 +1238,47 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
             const counted = holds(socket, kind) ? heldPage(socket.seat, { kind, limit: 0 }, false)!.count : countSaid(store.countSeen(socket.seat, kind));
             return { ok: true, count: { ...counted, asOf: socket.seq } };
           });
+        },
+        may(asked) {
+          return atOneInstant(() => {
+            if (socket.ended) return ended();
+            const asks = mayAsksOf(asked);
+            const spent = spendAsks(socket, costOf(asks?.length ?? 1));
+            if (spent) return spent;
+            if (!asks) return refused("invalid", INVALID_MAY);
+            let judged: { readonly asOf: number; readonly answers: readonly MayRunAnswer[] };
+            try {
+              judged = store.mayRun(socket.seat, asks);
+            } catch (error) {
+              return refused("refused", saidToPage(error));
+            }
+            if (socket.ended) return ended();
+            return { ok: true, asOf: socket.seq, since: sealSince(judged.asOf), answers: judged.answers.map(answerToPage) };
+          });
+        },
+        preview(asked) {
+          return atOneInstant(() => {
+            if (socket.ended) return ended();
+            const calls = previewCallsOf(asked);
+            const spent = spendAsks(socket, costOf(calls?.length ?? 1));
+            if (spent) return spent;
+            if (!calls) return refused("invalid", INVALID_PREVIEW);
+            const done = store.preview(calls, { author: socket.seat });
+            if (!done.ok) return refused("refused", saidToPage(done.error));
+            if (socket.ended) return ended();
+            return { ok: true, asOf: socket.seq, since: sealSince(done.asOf), records: done.records, links: done.links, said: done.said };
+          });
+        },
+        since(token) {
+          const position = seal.open(sinceBound, token);
+          if (!position || position.cut) return undefined;
+          try {
+            const tuple = decodeKey(cursorKey({ after: position.after, asOf: 0 }, sinceRange));
+            const head = tuple.length === 2 && typeof tuple[1] === "string" && /^(0|[1-9][0-9]*)$/.test(tuple[1]) ? Number(tuple[1]) : undefined;
+            return head !== undefined && Number.isSafeInteger(head) ? head : undefined;
+          } catch {
+            return undefined;
+          }
         },
         close(window) {
           if (typeof window === "string") release(socket, window);
