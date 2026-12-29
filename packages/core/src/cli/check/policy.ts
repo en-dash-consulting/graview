@@ -131,7 +131,7 @@ export function checkPolicy<S extends AnySchema>(ctx: CheckContext<S>): void {
           where: `policy.grants (mutation "${mutation.name}")`,
           message: `No role may ever run "${mutation.name}", so it is declared and unreachable.`,
           fix: `Grant it to a role, or remove the mutation.${
-            roles.length > 0 ? ` Roles in this policy: ${roles.join(", ")}.` : ""
+            roles.some((role) => role !== VISITOR_SEAT) ? ` Roles in this policy: ${roles.filter((role) => role !== VISITOR_SEAT).join(", ")}.` : ""
           }`,
         });
       }

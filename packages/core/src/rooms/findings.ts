@@ -1,6 +1,7 @@
 import type { GraviewApp } from "../app.js";
 import type { AnySchema } from "../schema/schema.js";
 import { rolesOf } from "../permissions/policy.js";
+import { VISITOR_SEAT } from "../visitor-seat.js";
 import type { Policy } from "../permissions/types.js";
 import { unfoldedApp } from "./kind.js";
 import { AI_ROOM_ACTS, ANY_RECORD, FRAMEWORK_ACT_PREFIX, FRAMEWORK_ROOMS, frameworkRoomTitle, isFrameworkActName, LONGEST_ROOM_TITLE, MESSAGE_KIND, MOST_ROOMS, ROOM_ACTS, type AppRooms } from "./shape.js";
@@ -166,7 +167,10 @@ export function documentRoomFindings(document: { readonly rooms?: unknown; reado
   const rooms = (document.rooms ?? {}) as AppRooms;
   if (typeof rooms !== "object" || rooms === null) return [];
   const policy = document.policy;
-  const roles = document.roles ?? policy?.roles ?? (policy ? [...new Set((policy.grants ?? []).flatMap((grant) => (grant.roles === "*" ? [] : grant.roles)))] : undefined);
+  const declared = document.roles ?? policy?.roles;
+  // A visitor a grant names is judged beside the declared roles, as `rolesOf` judges it: a visitor is never declared.
+  const visitors = declared !== undefined && !declared.includes(VISITOR_SEAT) && (policy?.grants ?? []).some((grant) => grant.roles !== "*" && grant.roles.includes(VISITOR_SEAT));
+  const roles = declared ? (visitors ? [...declared, VISITOR_SEAT] : declared) : policy ? [...new Set((policy.grants ?? []).flatMap((grant) => (grant.roles === "*" ? [] : grant.roles)))] : undefined;
   const findings = roomFindings(rooms, {
     kinds: Object.keys(document.kinds ?? {}),
     roles,

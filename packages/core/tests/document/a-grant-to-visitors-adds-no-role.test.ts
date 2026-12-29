@@ -4,6 +4,7 @@ import { diffDocuments, editDocument, readDocument, type GraviewDocument } from 
 import { checkApp, compileDocument } from "../../src/check.js";
 import { declaredRolesOf } from "../../src/views/seen-by-role.js";
 import { rolesOf } from "../../src/permissions/policy.js";
+import { documentRoomFindings } from "../../src/rooms/findings.js";
 
 /**
  * A GRANT TO VISITORS ADDS NO ROLE (Graview HQ
@@ -89,6 +90,12 @@ describe("a grant to visitors adds no role", () => {
     const compiled = compiledApp(outcome.document);
     const hidden = checkApp(compiled.app).findings.find((finding) => finding.code === "act-reads-hidden-kind" && finding.message.includes('"visitor"'));
     expect(hidden?.message).toContain('"draw" asks for participant records');
+  });
+
+  it("lets a document's room name the visitors a grant names, as the roles it knows", () => {
+    const room = { kinds: {}, roles: ["host"], policy: { grants: [{ roles: ["host"], mutations: "*" as const }, { roles: ["visitor"], mutations: ["rsvp"] }] } };
+    expect(documentRoomFindings({ ...room, rooms: { lobby: { title: "Lobby", read: ["host", "visitor"] } } }).filter((finding) => finding.code === "room-role-unknown")).toEqual([]);
+    expect(documentRoomFindings({ ...room, rooms: { lobby: { title: "Lobby", read: ["guest"] } } }).map((finding) => finding.code)).toContain("room-role-unknown");
   });
 
   it("the checker warns where visitor is declared as one of the app's roles (role-visitor-declared)", () => {

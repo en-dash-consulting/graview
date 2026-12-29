@@ -1,6 +1,7 @@
 import { navFindings } from "../../nav-findings.js";
 import { siteOf } from "../../site.js";
 import { rolesOf } from "../../permissions/policy.js";
+import { VISITOR_SEAT } from "../../visitor-seat.js";
 import { walkKinds } from "../../schema/path.js";
 import type { AnySchema } from "../../schema/schema.js";
 
@@ -449,7 +450,7 @@ export function checkPagesArrangement<S extends AnySchema>(ctx: CheckContext<S>)
         code: "site-member-role-unknown",
         where: "pages.site.members",
         message: `pages.site says members hold the role "${role}", which the policy names nowhere, so nobody holding it keeps the app's face.`,
-        fix: `Name one of ${known.map((one) => `"${one}"`).join(", ") || "the policy's roles"}, or grant "${role}" something first.`,
+        fix: `Name one of ${known.filter((one) => one !== VISITOR_SEAT).map((one) => `"${one}"`).join(", ") || "the policy's roles"}, or grant "${role}" something first.`,
       });
     }
   }
