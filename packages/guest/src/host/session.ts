@@ -1111,9 +1111,11 @@ export function createGuestHost<S extends AnySchema>(given: GuestHostOptions<S>)
     /* Judged by the store as this seat — its grants, its sight, the act's own arguments — before the person or the host is asked: the host is handed only what the seat could have asked of the store itself. */
     const would = applyCalls(calls, undefined, true);
     if (!would.ok) return would;
-    if (asking || (host && hostWaiting >= MOST_HOST_ACTS_WAITING)) return refused("rate-limited", "Another change this view asked for is waiting for an answer; this one was not applied.");
+    /* A visitor's act the store answers waits on a press too, so it is held to the same cap as one the host answers. */
+    const waits = host !== undefined || visitor;
+    if (asking || (waits && hostWaiting >= MOST_HOST_ACTS_WAITING)) return refused("rate-limited", "Another change this view asked for is waiting for an answer; this one was not applied.");
     /* Counted as waiting from here, so several asked at once wait their turn. */
-    if (host) hostWaiting += 1;
+    if (waits) hostWaiting += 1;
     try {
       const needsPress = visitor || (host !== undefined && stranger);
       let pressed = !needsPress;
@@ -1137,7 +1139,7 @@ export function createGuestHost<S extends AnySchema>(given: GuestHostOptions<S>)
       if (!options.confirm) return refused("press-only", "This change is confirmed before it applies, and this page has no way to ask.");
       return await confirmed(calls, options.confirm, needsPress && sure ? true : undefined, apply);
     } finally {
-      if (host) hostWaiting -= 1;
+      if (waits) hostWaiting -= 1;
     }
   };
   const hostRun = async (host: HostActs, calls: readonly { name: string; args: Record<string, unknown> }[], pressed: boolean): Promise<Outcome> => {
