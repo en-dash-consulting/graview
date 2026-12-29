@@ -1,0 +1,10 @@
+schema: "rex/v2"
+items:
+  "62756379-87ed-41d2-9833-6aac986cb062":
+    status: "completed"
+    startedAt: "2026-12-29T20:31:00Z"
+    completedAt: "2026-12-29T21:30:00Z"
+    endedAt: "2026-12-29T21:30:00Z"
+    resolutionType: "code-change"
+    resolutionDetail: "Built in PR_PENDING."
+    lastModified: "2026-12-29T21:30:00Z"

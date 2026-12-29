@@ -1138,6 +1138,7 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
 </ol>
 <p>``<code>json    "forms": {      "rsvp": {        "act": "add-guest",        "title": "RSVP",        "intro": "Tell us whether you can come on June 14.",        "fields": ["name", "email", "coming", "note"],        "say": "The hosts will write to you a week before."      }    }    </code>``</p>
 <p><code>act</code> makes a record or acts on none — a visitor is shown no record to    pick. <code>fields</code> is the order asked; unsaid, every argument a visitor    could fill, its name first and then what must be answered. <code>say</code> is what the visitor reads under "Received — thank    you." <code>submit</code> is the button (the act's title, unsaid). <code>role</code> is the    role the visitor holds: <code>visitor</code>, unsaid.</p>
+<p>To a declaration already there, <code>editDocument</code> adds or replaces one with    <code>{ "op": "set-form", "name": "rsvp", "form": { … } }</code> and takes it away    with <code>{ "op": "remove-form", "name": "rsvp" }</code>, each said in a sentence,    and the preview says the same of a form however it was changed. A form    is the owner's to change: anybody else's edit to one is refused.</p>
 <ol>
 <li><strong>Grant the role the act, and name it in no sight.</strong></li>
 </ol>

@@ -73,14 +73,26 @@ const ONE_OF_EACH: Record<(typeof EDIT_OPS)[number], Record<string, unknown>> = 
   "remove-workflow": { op: "remove-workflow", name: "tidy-vendors" },
   "pause-workflow": { op: "pause-workflow", name: "tidy-vendors" },
   "resume-workflow": { op: "resume-workflow", name: "tidy-vendors" },
+  "set-form": { op: "set-form", name: "suggest", form: { act: "add-category", title: "Suggest a category", fields: ["name"] } },
+  "remove-form": { op: "remove-form", name: "suggest" },
+  "add-room": { op: "add-room", room: "planning", title: "Planning" },
+  "set-room": { op: "set-room", room: "planning", title: "The plan", read: ["owner", "planner"] },
+  "remove-room": { op: "remove-room", room: "planning" },
+  "set-mentionable": { op: "set-mentionable", kind: "vendor", mentionable: true },
+  "add-persona-kind": { op: "add-persona-kind" },
 };
+/** What a visitors' form needs first: a sight, so its visitor is served only what it names, and the act granted to the visitor. */
+const FORM_FIRST = [
+  { op: "add-sight", roles: ["owner", "planner"], kinds: ["vendor", "category"] },
+  { op: "add-grant", roles: ["visitor"], mutations: ["add-category"] },
+];
 /** An edit that needs something the fixture does not have, and what to do first. */
-const FIRST: Partial<Record<(typeof EDIT_OPS)[number], Record<string, unknown>>> = { "remove-view": ONE_OF_EACH["add-view"], "set-view-hidden": ONE_OF_EACH["add-view"], "set-view-roles": ONE_OF_EACH["add-view"], "remove-grant": ONE_OF_EACH["add-grant"], "remove-sight": ONE_OF_EACH["add-sight"], "edit-job": ONE_OF_EACH["add-job"], "remove-job": ONE_OF_EACH["add-job"], "move-device-screen": ONE_OF_EACH["add-device-screen"], "remove-device-screen": ONE_OF_EACH["add-device-screen"], "rename-view": { op: "arrange-pages", first: "view:eagles-nest" }, "set-connection": { op: "add-field", kind: "vendor", field: "until", spec: { type: "date" } }, "set-workflow": ONE_OF_EACH["add-workflow"], "remove-workflow": ONE_OF_EACH["add-workflow"], "pause-workflow": ONE_OF_EACH["add-workflow"], "resume-workflow": ONE_OF_EACH["add-workflow"] };
+const FIRST: Partial<Record<(typeof EDIT_OPS)[number], Record<string, unknown> | readonly Record<string, unknown>[]>> = { "remove-view": ONE_OF_EACH["add-view"], "set-view-hidden": ONE_OF_EACH["add-view"], "set-view-roles": ONE_OF_EACH["add-view"], "remove-grant": ONE_OF_EACH["add-grant"], "remove-sight": ONE_OF_EACH["add-sight"], "edit-job": ONE_OF_EACH["add-job"], "remove-job": ONE_OF_EACH["add-job"], "move-device-screen": ONE_OF_EACH["add-device-screen"], "remove-device-screen": ONE_OF_EACH["add-device-screen"], "rename-view": { op: "arrange-pages", first: "view:eagles-nest" }, "set-connection": { op: "add-field", kind: "vendor", field: "until", spec: { type: "date" } }, "set-workflow": ONE_OF_EACH["add-workflow"], "remove-workflow": ONE_OF_EACH["add-workflow"], "pause-workflow": ONE_OF_EACH["add-workflow"], "resume-workflow": ONE_OF_EACH["add-workflow"], "set-form": FORM_FIRST, "remove-form": [...FORM_FIRST, ONE_OF_EACH["set-form"]], "set-room": ONE_OF_EACH["add-room"], "remove-room": ONE_OF_EACH["add-room"] };
 
 describe("every edit says what it did", () => {
   it.each(EDIT_OPS.map((op) => [op]))("%s", (op) => {
     const first = FIRST[op];
-    const base = first ? editDocument(vendors, [first]) : undefined;
+    const base = first ? editDocument(vendors, Array.isArray(first) ? first : [first]) : undefined;
     if (base && !base.ok) throw new Error(JSON.stringify(base.findings));
     const outcome = editDocument(base?.ok ? base.document : vendors, [ONE_OF_EACH[op]]);
     if (!outcome.ok) throw new Error(JSON.stringify(outcome.findings));

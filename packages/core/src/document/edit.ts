@@ -54,6 +54,7 @@ import {
   UNIQUE_TYPES,
   FORMAT_VERSION,
   FieldSpec,
+  FormSpec,
   GrantSpec,
   KindSpec,
   MembershipSpec,
@@ -84,7 +85,11 @@ import { kindsALensStandsOn, ofSaid } from "./lens-stands-on.js";
 import { refName } from "./compiled.js";
 import { isStoreActName, storeActRename, storeActTaken, talkMayCome } from "../store-act-names.js";
 import { kindUnnamed } from "./kind-unnamed.js";
-import { MESSAGE_KIND } from "../rooms/shape.js";
+import { MESSAGE_KIND, type RoomDeclaration } from "../rooms/shape.js";
+import { documentRoomFindings } from "../rooms/findings.js";
+import { PERSONA_HELD_FIELDS, PERSONA_OWNER, PERSONA_RULES } from "../rooms/persona-acts.js";
+import { formAddedSentence, formChangedSentence, formRemovedSentence } from "./form-words.js";
+import { roomAddedSentence, roomChangedSentence, roomRemovedSentence } from "./room-words.js";
 import { derivesSentence, localeSentence, timeZoneSentence } from "./diff.js";
 import { accentProblem } from "../theme/accent.js";
 import { darkPageFor, groundProblem } from "../theme/ground-check.js";
@@ -97,7 +102,7 @@ import { capitalize, listed as listOf } from "../capital.js";
 import { quoted } from "./quote.js";
 import { grantHeldInProblems, membershipProblems, sightConditionProblems } from "./sight-conditions.js";
 import { testsOf } from "../permissions/conditions/types.js";
-import { FIRST_GRANT, FIRST_SIGHT, VISITOR_UNDECLARED, grantBody, grantGone, grantSentence, NO_GRANT_LEFT, NO_SIGHT_LEFT, membershipSentence, credentialSentence, peopleKinds, peopleSentence, appTidyingSentence, archivesSentence, tidyingSentence, nounWords, pluralWords as pluralOf, sightGone, sightSentence, sightWords, whoWords, type GrantWords, type SightWords } from "./policy-words.js";
+import { FIRST_GRANT, FIRST_SIGHT, VISITOR_UNDECLARED, grantBody, grantGone, grantSentence, NO_GRANT_LEFT, NO_SIGHT_LEFT, membershipSentence, credentialSentence, mentionableSentence, peopleKinds, peopleSentence, appTidyingSentence, archivesSentence, tidyingSentence, nounWords, pluralWords as pluralOf, sightGone, sightSentence, sightWords, whoWords, type GrantWords, type SightWords } from "./policy-words.js";
 import { own, plainData } from "../own.js";
 import { navFindings, navSentences } from "../nav-findings.js";
 
@@ -325,6 +330,13 @@ export const EDIT_OPS = [
   "remove-workflow",
   "pause-workflow",
   "resume-workflow",
+  "set-form",
+  "remove-form",
+  "add-room",
+  "set-room",
+  "remove-room",
+  "set-mentionable",
+  "add-persona-kind",
 ] as const;
 export type EditOp = (typeof EDIT_OPS)[number];
 
@@ -355,6 +367,22 @@ function buildShapes(): Record<EditOp, z.ZodMiniType> {
   const actName = z.string().check(z.regex(NAME, 'act names are lower-case words joined by hyphens, like "mark-paid"'));
   const lensTitle = z.string().check(z.minLength(1), z.maxLength(80));
   const jobName = z.string().check(z.regex(NAME, 'job names are lower-case words joined by hyphens, like "unbooked-soon"'));
+  const formName = z.string().check(z.regex(NAME, 'form names are lower-case words joined by hyphens, like "sign-up"'));
+  const roomName = z.string().check(z.regex(NAME, 'a room\'s address word is lower-case words joined by hyphens, like "household"'));
+  const roomTitle = z.string().check(z.minLength(1), z.maxLength(80));
+  const roomRoles = z.array(z.string().check(z.minLength(1), z.maxLength(80))).check(z.maxLength(40));
+  const roomDescription = z.string().check(z.minLength(1), z.maxLength(500));
+  const roomAbout = z.string().check(z.minLength(1), z.maxLength(80));
+  /** A room's parts beside its title, as `rooms.<id>` says them (`rooms/shape.ts`). */
+  const roomParts = {
+    description: z.optional(roomDescription),
+    about: z.optional(roomAbout),
+    read: z.optional(roomRoles),
+    post: z.optional(roomRoles),
+    moderate: z.optional(roomRoles),
+    mentions: z.optional(z.boolean()),
+    to: z.optional(z.literal("owners")),
+  };
 
   return {
     "add-kind": z.looseObject({ op: z.literal("add-kind"), kind: kindName, act: z.optional(z.boolean()) }),
@@ -543,6 +571,28 @@ function buildShapes(): Record<EditOp, z.ZodMiniType> {
     "remove-workflow": z.strictObject({ op: z.literal("remove-workflow"), name: kindName }),
     "pause-workflow": z.strictObject({ op: z.literal("pause-workflow"), name: kindName }),
     "resume-workflow": z.strictObject({ op: z.literal("resume-workflow"), name: kindName }),
+    // A visitors' form by its name (Graview HQ feature:f-visitor-form-has-its-own-edit): set whole where there was none, or replaced; removed.
+    "set-form": z.strictObject({ op: z.literal("set-form"), name: formName, form: z.record(z.string(), z.unknown()) }),
+    "remove-form": z.strictObject({ op: z.literal("remove-form"), name: formName }),
+    // A room by its address word (Graview HQ feature:f-rooms-edit-ops-and-diff): added, changed part by part (null takes a part away) keeping what was said in it, or removed with it.
+    "add-room": z.strictObject({ op: z.literal("add-room"), room: roomName, ...roomParts, title: roomTitle }),
+    "set-room": z.strictObject({
+      op: z.literal("set-room"),
+      room: roomName,
+      title: z.optional(roomTitle),
+      description: z.optional(z.union([roomDescription, z.null()])),
+      about: z.optional(z.union([roomAbout, z.null()])),
+      read: z.optional(z.union([roomRoles, z.null()])),
+      post: z.optional(z.union([roomRoles, z.null()])),
+      moderate: z.optional(z.union([roomRoles, z.null()])),
+      mentions: z.optional(z.union([z.boolean(), z.null()])),
+      to: z.optional(z.union([z.literal("owners"), z.null()])),
+    }),
+    "remove-room": z.strictObject({ op: z.literal("remove-room"), room: roomName }),
+    // Whether a kind's records may be named in chat with "@" (Graview HQ feature:f-personas-mentionable-edit-and-people-kind).
+    "set-mentionable": z.strictObject({ op: z.literal("set-mentionable"), kind: kindName, mentionable: z.boolean() }),
+    // An agent's persona kind, as personaKind() declares one, and a kind of the people its owner is, where the app has none.
+    "add-persona-kind": z.strictObject({ op: z.literal("add-persona-kind"), kind: z.optional(kindName), people: z.optional(kindName), plural: z.optional(z.string().check(z.minLength(1), z.maxLength(80))) }),
   };
 }
 let shapes: Record<EditOp, z.ZodMiniType> | undefined;
@@ -1395,7 +1445,147 @@ class Editor {
       case "pause-workflow":
       case "resume-workflow":
         return this.setWorkflowStatus(i, e.name, e.op === "pause-workflow" ? "paused" : "active");
+      case "set-form":
+        return this.setForm(i, e.name, e.form);
+      case "remove-form":
+        return this.removeForm(i, e.name);
+      case "add-room":
+      case "set-room":
+        return this.placeRoom(i, e);
+      case "remove-room":
+        return this.removeRoom(i, e.room);
+      case "set-mentionable":
+        return this.setMentionable(i, e);
+      case "add-persona-kind":
+        return this.addPersonaKind(i, e);
     }
+  }
+
+  // ── a visitors' form, by its name (Graview HQ feature:f-visitor-form-has-its-own-edit) ──
+
+  /**
+   * A FORM SET BY NAME: its shape judged here, as the document's is; the act
+   * it runs, the fields it asks for and what its visitor may do and see the
+   * checker judges of the document it leaves (`form-*`). Said as
+   * `diffDocuments` says the same change.
+   */
+  private setForm(i: number, name: string, form: Doc) {
+    const parsed = FormSpec.safeParse(form);
+    if (!parsed.success) {
+      this.refuse(i, parsed.error.issues.map((issue) => ({ ...issue, path: ["form", ...issue.path] })), "a form");
+      return;
+    }
+    const was = this.doc.forms?.[name];
+    (this.doc.forms ??= {})[name] = parsed.data;
+    const acts = this.doc.acts as Record<string, { title?: string }> | undefined;
+    if (!was) this.said.push(formAddedSentence(name, parsed.data, acts));
+    else if (canonicalize(was) === canonicalize(parsed.data)) this.said.push(`The form for visitors “${parsed.data.title ?? name}” stays as it was.`);
+    else this.said.push(formChangedSentence(name, was, parsed.data, acts));
+  }
+
+  private removeForm(i: number, name: string) {
+    const was = this.doc.forms?.[name];
+    const names = Object.keys(this.doc.forms ?? {});
+    if (!was) return this.fail(i, "name", `there is no form called "${name}"${names.length > 0 ? `; the forms are ${names.map((one) => `"${one}"`).join(", ")}` : ""}`);
+    delete this.doc.forms[name];
+    if (Object.keys(this.doc.forms).length === 0) delete this.doc.forms;
+    this.said.push(formRemovedSentence(name, was));
+  }
+
+  // ── a room, by its address word (Graview HQ feature:f-rooms-edit-ops-and-diff) ──
+
+  /**
+   * A ROOM ADDED, OR CHANGED PART BY PART: kept under its address word, so
+   * what was said in it stays its own (a message names its room by that
+   * word); judged as `graview check` judges rooms (`room-*`), and refused
+   * for an error the change made.
+   */
+  private placeRoom(i: number, e: Doc) {
+    const id: string = e.room;
+    const rooms: Doc = { ...(this.doc.rooms ?? {}) };
+    const was: Doc | undefined = rooms[id];
+    if (e.op === "add-room" && was) return this.fail(i, "room", `there is already a room "${id}"`, `Change it with {"op": "set-room", "room": "${id}", …}, or give this one another address word.`);
+    if (e.op === "set-room" && !was) {
+      const ids = Object.keys(rooms);
+      return this.fail(i, "room", `there is no room "${id}"${ids.length > 0 ? `; the rooms are ${ids.map((one) => `"${one}"`).join(", ")}` : ""}`, `Add it with {"op": "add-room", "room": "${id}", "title": "…"}.`);
+    }
+    const { op: _op, room: _room, ...parts } = e;
+    if (e.op === "set-room" && Object.keys(parts).length === 0) return this.fail(i, "", "a set-room edit names at least one part of the room to change, or null to take one away", `{"op": "set-room", "room": "${id}", "title": "…"}`);
+    const room: Doc = { ...(was ?? {}) };
+    for (const [key, value] of Object.entries(parts)) {
+      if (value === null) delete room[key];
+      else room[key] = value;
+    }
+    rooms[id] = room;
+    const before = new Set(documentRoomFindings(this.doc).filter((finding) => finding.severity === "error").map((finding) => finding.message));
+    const made = documentRoomFindings({ ...this.doc, rooms }).filter((finding) => finding.severity === "error" && !before.has(finding.message));
+    if (made.length > 0) {
+      for (const finding of made) this.failAs(finding.code, i, finding.path.startsWith(`rooms.${id}.`) ? finding.path.slice(`rooms.${id}.`.length) : "room", finding.message, finding.fix);
+      return;
+    }
+    this.doc.rooms = rooms;
+    this.said.push(was ? roomChangedSentence(id, was as RoomDeclaration, room as RoomDeclaration) : roomAddedSentence(id, room as RoomDeclaration));
+  }
+
+  private removeRoom(i: number, id: string) {
+    const was = this.doc.rooms?.[id];
+    const ids = Object.keys(this.doc.rooms ?? {});
+    if (!was) return this.fail(i, "room", `there is no room "${id}"${ids.length > 0 ? `; the rooms are ${ids.map((one) => `"${one}"`).join(", ")}` : ""}`);
+    const { [id]: _gone, ...rest } = this.doc.rooms as Doc;
+    if (Object.keys(rest).length === 0) delete this.doc.rooms;
+    else this.doc.rooms = rest;
+    this.said.push(roomRemovedSentence(id, was));
+  }
+
+  // ── who chat may name, and an agent's personas (Graview HQ feature:f-personas-mentionable-edit-and-people-kind) ──
+
+  /** Whether a kind's records may be named in chat with "@": only a kind whose records have a name of their own, so "@" never offers them by id. */
+  private setMentionable(i: number, e: Doc) {
+    const spec = this.kind(i, e.kind);
+    if (!spec) return;
+    const already = (spec.mentionable === true) === e.mentionable;
+    if (e.mentionable && !already) {
+      const fields = Object.keys(spec.fields ?? {});
+      if (spec.label === undefined && !["name", "title", "label"].some((field) => fields.includes(field)))
+        return this.failAs("mention-kind-unlabeled", i, "mentionable", `${capitalize(pluralOf(this.doc.kinds, e.kind))} have no name of their own, so "@" would offer them by their ids`, `{"op": "set-label", "kind": "${e.kind}", "label": "{${fields[0] ?? "name"}}"} first, in the same change`);
+      spec.mentionable = true;
+    } else if (!e.mentionable) delete spec.mentionable;
+    this.said.push(mentionableSentence(this.doc.kinds, e.kind, e.mentionable, already));
+  }
+
+  /**
+   * AN AGENT'S PERSONA KIND, AS personaKind() DECLARES ONE: a name people
+   * can mention, what it is for (`rules`), who acts as it now and an
+   * `owner` relation to the people. Where the app has no kind of the
+   * people, one is made with it, so an app gets personas in one change.
+   */
+  private addPersonaKind(i: number, e: Doc) {
+    const kind: string = e.kind ?? "persona";
+    if (this.doc.kinds[kind]) return this.fail(i, "kind", `there is already a kind "${kind}"`, `{"op": "add-persona-kind", "kind": "agent-persona"}`);
+    const [people] = peopleKinds(this.doc.kinds);
+    if (people !== undefined && e.people !== undefined && e.people !== people) return this.failAs("people-ambiguous", i, "people", `${capitalize(pluralOf(this.doc.kinds, people))} are the people who sign in, and a persona's owner is one of them`, `leave "people" out, or say "${people}"`);
+    const owner: string = people ?? e.people ?? "person";
+    if (people === undefined && this.doc.kinds[owner]) return this.fail(i, "people", `"${owner}" is a kind already, and not the people who sign in`, `{"op": "set-people", "kind": "${owner}", "people": true} first, in the same change, or name another kind for the people`);
+    if (owner === kind) return this.fail(i, "people", "a persona's owner is a person, of another kind than the persona's");
+    if (people === undefined) {
+      this.lastPolicyEdit = i;
+      this.addKind(i, { op: "add-kind", kind: owner, label: "{name}", ...(owner === "person" ? { plural: "People" } : {}), people: true, fields: { name: { type: "string", required: true } } });
+      if (this.findings.length > 0) return;
+      this.said.push(peopleSentence(this.doc.kinds, owner, true));
+    }
+    const text = { type: "string" };
+    this.addKind(i, {
+      op: "add-kind",
+      kind,
+      description: "An agent's persona: a name people can mention, whose it is, what it is for, and who acts as it now.",
+      ...(e.plural !== undefined ? { plural: e.plural } : kind === "persona" ? { plural: "Personas" } : {}),
+      persona: true,
+      label: "{name}",
+      fields: { name: { type: "string", required: true }, [PERSONA_RULES]: { type: "text" }, ...Object.fromEntries(PERSONA_HELD_FIELDS.map((field) => [field, text])) },
+      edges: { [PERSONA_OWNER]: { to: [owner], cardinality: "one", description: "whose persona it is", inverse: "the personas they own" } },
+    });
+    if (this.findings.length > 0) return;
+    this.said.push(`${capitalize(pluralOf(this.doc.kinds, kind))} may be named in chat with “@”, and an agent acts as one for ${withArticle(this.doc.kinds[owner]?.noun ?? words(owner))} who owns it.`);
   }
 
   // ── a connection, declared whole (FR-229) ──

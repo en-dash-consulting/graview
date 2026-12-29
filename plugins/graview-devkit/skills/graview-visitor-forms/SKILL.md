@@ -35,6 +35,12 @@ told afterwards.
    you." `submit` is the button (the act's title, unsaid). `role` is the
    role the visitor holds: `visitor`, unsaid.
 
+   To a declaration already there, `editDocument` adds or replaces one with
+   `{ "op": "set-form", "name": "rsvp", "form": { … } }` and takes it away
+   with `{ "op": "remove-form", "name": "rsvp" }`, each said in a sentence,
+   and the preview says the same of a form however it was changed. A form
+   is the owner's to change: anybody else's edit to one is refused.
+
 2. **Grant the role the act, and name it in no sight.**
 
    ```json

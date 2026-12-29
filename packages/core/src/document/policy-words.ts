@@ -201,6 +201,13 @@ export function peopleSentence(kinds: Kinds, kind: string, people: boolean, alre
   return already ? `${plural} were not the people who sign in.` : `${plural} are no longer the people who sign in.`;
 }
 
+/** Whether a kind's records may be named in chat with `@`, beside the people (Graview HQ feature:f-personas-mentionable-edit-and-people-kind), as an edit and a preview say it. */
+export function mentionableSentence(kinds: Kinds, kind: string, mentionable: boolean, already = false): string {
+  const plural = capitalize(pluralWords(kinds, kind));
+  if (mentionable) return already ? `${plural} may already be named in chat with “@”.` : `${plural} may be named in chat with “@”, beside the people.`;
+  return already ? `${plural} were not named in chat with “@”.` : `${plural} may no longer be named in chat with “@”.`;
+}
+
 /** Whether a kind's records are archived and merged, or only kept and removed (FR-173), as an edit and a preview say it. */
 export function archivesSentence(kinds: Kinds, kind: string, archives: boolean, already = false): string {
   const plural = capitalize(pluralWords(kinds, kind));

@@ -1,0 +1,10 @@
+schema: "rex/v2"
+items:
+  "4599cd8e-4fa6-4047-9b7e-c202c3e1b62e":
+    status: "completed"
+    startedAt: "2026-12-29T20:31:00Z"
+    completedAt: "2026-12-29T21:30:00Z"
+    endedAt: "2026-12-29T21:30:00Z"
+    resolutionType: "code-change"
+    resolutionDetail: "Built in PR_PENDING."
+    lastModified: "2026-12-29T21:30:00Z"

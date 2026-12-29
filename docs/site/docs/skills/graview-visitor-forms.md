@@ -18,6 +18,8 @@ An RSVP link is a page with nothing on it but the question. The visitor has no a
 
 `act` makes a record or acts on none — a visitor is shown no record to pick. `fields` is the order asked; unsaid, every argument a visitor could fill, its name first and then what must be answered. `say` is what the visitor reads under "Received — thank you." `submit` is the button (the act's title, unsaid). `role` is the role the visitor holds: `visitor`, unsaid.
 
+To a declaration already there, `editDocument` adds or replaces one with `{ "op": "set-form", "name": "rsvp", "form": { … } }` and takes it away with `{ "op": "remove-form", "name": "rsvp" }`, each said in a sentence, and the preview says the same of a form however it was changed. A form is the owner's to change: anybody else's edit to one is refused.
+
 1. **Grant the role the act, and name it in no sight.**
 
 ```json "policy": { "grants": [{ "roles": ["host"], "mutations": "*" }, { "roles": ["visitor"], "mutations": ["add-guest"] }], "sees": [{ "roles": ["host"], "kinds": ["guest", "table"] }] } ```
