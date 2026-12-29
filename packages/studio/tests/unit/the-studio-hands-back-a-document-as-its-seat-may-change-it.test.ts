@@ -62,3 +62,18 @@ describe("the studio's whole change, for a seat", () => {
     expect(owned.apply().ok).toBe(true);
   });
 });
+
+describe("the studio's change, for a member of an app every member may change", () => {
+  it("is the document's or none, never the studio's own reading", () => {
+    const { policy: _policy, roles: _roles, ...open } = doc as unknown as Record<string, unknown>;
+    const compiled = compileDocument(open);
+    if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings));
+    const member = { kind: "human" as const, id: "u:m", roles: ["member"] };
+    const s = createStudio(compiled.app, { document: open as unknown as GraviewDocument, by: member });
+    s.store.apply({ name: "add-role", args: { label: "member" } });
+    s.store.apply({ name: "grant", args: { role: "role:member", act: "act:finish" } });
+    s.store.apply({ name: "add-sight", args: { kind: "declared:task", role: "role:member" } });
+    expect(s.check().errors).toBeGreaterThan(0);
+    expect(s.apply().ok).toBe(false);
+  });
+});

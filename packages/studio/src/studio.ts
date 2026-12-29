@@ -1,6 +1,6 @@
-import { actingAs, diffSnapshots, isEmptyDiff, isSystem, Store, untouched, type AnySchema, type Batch, type GraphSnapshot, type GraviewApp, type MigrationDeclaration, type MutationCall, type Principal } from "@graview/core";
+import { diffSnapshots, isEmptyDiff, isSystem, Store, untouched, type AnySchema, type Batch, type GraphSnapshot, type GraviewApp, type MigrationDeclaration, type MutationCall, type Principal } from "@graview/core";
 import { checkApp, type CheckResult, compileDocument } from "@graview/core/check";
-import { documentOf, error, isOwnersChange, toDocument, warning, type CompiledDocument, type RefusedDocument, type DocumentEdit, type EditOutcome, type Fill, type Finding, type GraviewDocument } from "@graview/core/document";
+import { documentOf, error, heldRoles, isOwnersChange, toDocument, warning, type CompiledDocument, type RefusedDocument, type DocumentEdit, type EditOutcome, type Fill, type Finding, type GraviewDocument } from "@graview/core/document";
 import { resolveProposal } from "@graview/tools";
 import { documentAfter, documentEdits } from "./edits.js";
 import { declarationToGraph } from "./from-declaration.js";
@@ -199,7 +199,9 @@ export function createStudio<S extends AnySchema>(base: GraviewApp<S>, options: 
   const following = { ...holding, previous: base };
   // A seat that is not the app's owner changes only what its document says it may: never judged again as the studio's own reading.
   const seat = options.by;
-  const heldToSeat = seat !== undefined && !isSystem(seat) && !(opened ? isOwnersChange(opened as never, seat) : (actingAs(seat).roles ?? []).includes("owner"));
+  const heldToSeat = seat !== undefined && !isSystem(seat) && !(opened ? isOwnersChange(opened as never, seat) : heldRoles(seat).includes("owner"));
+  // A change said for any seat is the document's or none: what it cannot say, or what an edit refuses, is never applied as the studio's own reading.
+  const saidForSeat = seat !== undefined && !isSystem(seat);
   const judge = (graph: GraphSnapshot): { readonly check: CheckResult; readonly compiled?: CompiledDocument | RefusedDocument; readonly said?: EditOutcome } => {
     if (heldToSeat && !opened) return { check: verdictOf(base.name, [error("change-beyond-its-maker", "", "only the app's owner may change an app declared in code")]) };
     if (opened) {
@@ -209,7 +211,7 @@ export function createStudio<S extends AnySchema>(base: GraviewApp<S>, options: 
         return { check: verdictOf(base.name, compiled.findings), compiled, said };
       }
       // A change beyond the seat the studio was opened for is refused as it is said, never judged again as the studio's own reading.
-      const beyond = heldToSeat ? said.findings : said.findings.filter((finding) => SEAT_REFUSALS.has(finding.code));
+      const beyond = saidForSeat ? said.findings : said.findings.filter((finding) => SEAT_REFUSALS.has(finding.code));
       if (beyond.length > 0) return { check: verdictOf(base.name, beyond.map((finding) => ({ ...finding, severity: "error" as const }))), said };
       return { check: checkApp(graphToDeclaration(graph, { base: base, name: base.name }), following), said };
     }

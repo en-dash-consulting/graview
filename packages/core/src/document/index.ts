@@ -23,7 +23,7 @@ export { lensOptionsRefused } from "./lens-options.js";
 export type { PatchOp } from "./patch.js";
 export { planMigration, migrationPlanner, MIGRATION_PARTS, coerce, losesData } from "./migrate.js";
 export { editDocument, EDIT_OPS, renameIn } from "./edit.js";
-export { changeBeyondItsMaker, changeSetBy, fillsBeyondItsMaker, isOwnersChange, type ChangeBeyondItsMaker } from "./maker-reach.js";
+export { changeBeyondItsMaker, changeSetBy, fillsBeyondItsMaker, heldRoles, isOwnersChange, type ChangeBeyondItsMaker } from "./maker-reach.js";
 export type { CarriedView, DeclaredKinds, DocumentEdit, EditOptions, EditOutcome, EditOp, Fill, NameChange } from "./edit.js";
 export type { ChangeNotice } from "./sight-notices.js";
 export type { MigrationPlan, MigrationOptions, StoredGraph, MigrationFill, MigrationPlanner, MigrationStep, MigrationPart, MigrationEnds, MigrationKeeping, MigrationKept, MigrationPlannerState } from "./migrate.js";

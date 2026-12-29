@@ -1,8 +1,8 @@
 import { lowerFirst } from "@graview/core/words";
-import { actingAs, isLensItem, isSystem, ofKinds, placeSlug, pluralOf, type AnySchema, type AppPlace, type GraviewApp, type Principal, type ShippedLensName, type ViewItem } from "@graview/core";
+import { isLensItem, isSystem, ofKinds, placeSlug, pluralOf, type AnySchema, type AppPlace, type GraviewApp, type Principal, type ShippedLensName, type ViewItem } from "@graview/core";
 import { placesOf } from "@graview/core/seat";
 import { checkApp, compileDocument } from "@graview/core/check";
-import { diffDocuments, editDocument, upgradeDocument, type DocumentEdit, type GraviewDocument } from "@graview/core/document";
+import { diffDocuments, editDocument, heldRoles, upgradeDocument, type DocumentEdit, type GraviewDocument } from "@graview/core/document";
 import { lensEditOf, takeBackEditOf, viewItemOfLens, type AddViewEdit, type DraftLens, type RemoveViewEdit } from "./draft.js";
 
 /*
@@ -89,7 +89,7 @@ async function changeLenses<S extends AnySchema>(holder: LensHolder<S>, edit: Ad
     return { ok: true, said, sentences: diffDocuments(holder.document, edited.document).sentences, edit, undo, document: edited.document, app, ...(place ? { place } : {}) };
   }
   // An app declared in code is its owner's to change: a member's change has no document to be judged by.
-  if (options.by && !isSystem(options.by) && !(actingAs(options.by).roles ?? []).includes("owner")) return refused([{ path: "views.items", message: "only the app's owner may change an app declared in code" }]);
+  if (options.by && !isSystem(options.by) && !heldRoles(options.by).includes("owner")) return refused([{ path: "views.items", message: "only the app's owner may change an app declared in code" }]);
   const app = holder.app;
   const items = app.viewItems ?? [];
   const lenses = items.filter((item) => isLensItem(item));

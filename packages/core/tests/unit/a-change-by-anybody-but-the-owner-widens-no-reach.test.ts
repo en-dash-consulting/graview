@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { editDocument, changeBeyondItsMaker, changeSetBy } from "../../src/document/index.js";
+import { editDocument, changeBeyondItsMaker, changeSetBy, isOwnersChange } from "../../src/document/index.js";
 import { composeAppChange } from "../../src/compose.js";
 import { composeAppChange as composeOnAPage } from "../../src/composer.js";
 import { acceptAppSuggestion } from "../../src/learn.js";
@@ -512,7 +512,7 @@ describe("what people beyond the members reach", () => {
     const unowned = handed((doc) => (doc["roles"] = ["editor", "visitor"]), open) as unknown as GraviewDocument;
     const renamed = handed((doc) => (((doc["kinds"] as Doc)["task"] as Doc)["fields"] = { title: { type: "string", required: true }, done: { type: "boolean", renamedFrom: "title" } }), unowned);
     expect(paths(unowned, renamed)).toContain("kinds.task");
-    expect(paths(unowned, handed((doc) => ((((doc["kinds"] as Doc)["note"] as Doc)["fields"] as Doc)["more"] = { type: "string" }), unowned))).toEqual([]);
+    expect(paths(unowned, handed((doc) => (((doc["kinds"] as Doc)["note"] as Doc)["description"] = "Notes"), unowned))).toEqual([]);
   });
 });
 
@@ -646,5 +646,55 @@ describe("what a place says, read in time", () => {
     const started = performance.now();
     expect(paths(placed, handed((doc) => ((doc["views"] as { items: Doc[] }).items[0]!["options"] = inner), placed))).not.toEqual([]);
     expect(performance.now() - started).toBeLessThan(1000);
+  });
+});
+
+describe("each side judged in its own time, a seat's roles as a list, and who set a workflow", () => {
+  const MEMBER = { kind: "human" as const, id: "u:m", roles: ["member"] };
+  const { policy: _policy, roles: _roles, ...plain } = structuredClone(SHOP) as unknown as Doc;
+  const costly = (doc: Doc) => {
+    for (let i = 0; i < 2000; i++) (doc["kinds"] as Doc)[`k${i}`] = { label: "{t}", fields: { t: { type: "string" } } };
+    doc["rules"] = { r: { over: "task", require: "title != ''", repairs: Array.from({ length: 600 }, () => "finish") } };
+  };
+
+  it("judges a cheap change after a costly one", () => {
+    const after = handed(costly, plain as unknown as GraviewDocument);
+    expect(changeBeyondItsMaker(plain, after, MEMBER)).toEqual([]);
+    expect(changeBeyondItsMaker(after, handed((doc) => (doc["description"] = "Now"), after as unknown as GraviewDocument), MEMBER)).toEqual([]);
+  });
+
+  it("refuses a change that leaves the app too large to judge, as it is made", () => {
+    const after = handed((doc) => {
+      for (let parts = 2; parts <= 200; parts++) (doc["acts"] as Doc)[Array.from({ length: parts }, () => "a").join("-")] = { title: "A", on: "task", sets: { done: true } };
+      (doc["policy"] as { grants: Doc[] }).grants.push({ roles: ["viewer"], mutations: [Array.from({ length: 20_000 }, () => "a").join("-")] });
+    });
+    const started = performance.now();
+    expect(changeBeyondItsMaker(SHOP as unknown as Doc, after, EDITOR).map((one) => one.why).join(" ")).toMatch(/too large/);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
+  it("reads a seat's roles only as a list of names", () => {
+    const after = handed((doc) => ((doc["policy"] as { grants: Doc[] }).grants = [{ roles: ["editor"], mutations: "*" }]));
+    for (const roles of ["co-owner", "owner", 7]) {
+      const by = { kind: "human", id: "u:x", roles } as never;
+      expect(isOwnersChange(SHOP as unknown as Doc, by)).toBe(false);
+      expect(changeBeyondItsMaker(SHOP as unknown as Doc, after, by)).not.toEqual([]);
+    }
+  });
+
+  it("holds what a sight for everybody shows, and the app's modules, settings and devices, where every member may change the app", () => {
+    const open = handed((doc) => {
+      doc["policy"] = { grants: [{ roles: "*", mutations: "*" }], sees: [{ roles: "*", kinds: ["staff", "task", "note"] }] };
+      delete doc["roles"];
+    }) as unknown as GraviewDocument;
+    expect(paths(open, handed((doc) => (((doc["kinds"] as Doc)["task"] as Doc)["fields"] = { title: { type: "string", required: true }, done: { type: "boolean", renamedFrom: "title" } }), open), MEMBER as never)).toContain("kinds.task");
+    for (const key of ["modules", "settings", "devices"]) expect(paths(open, handed((doc) => (doc[key] = { on: true }), open), MEMBER as never)).toContain(key);
+  });
+
+  it("refuses a workflow the change says somebody else set", () => {
+    const forged = handed((doc) => (doc["workflows"] = { w: { title: "W", runsAs: "editor", when: [{ every: "day 03:00" }], steps: [{ act: "finish" }], setBy: { id: "u:owner", roles: ["owner"] } } }));
+    expect(changeBeyondItsMaker(SHOP as unknown as Doc, forged, EDITOR).map((one) => one.code)).toContain("workflow-beyond-its-setter");
+    const mine = handed((doc) => (((doc["workflows"] as Doc)["w"] as Doc)["setBy"] = { id: "u:editor", roles: ["editor"] }), forged as unknown as GraviewDocument);
+    expect(changeBeyondItsMaker(SHOP as unknown as Doc, mine, EDITOR)).toEqual([]);
   });
 });
