@@ -202,12 +202,15 @@ const spent = (before, after) => Object.fromEntries(Object.keys(after).map((key)
  * made, kept in a map and read back, like a fold — its best of three, and
  * each time is held to its budget as `measured / factor`, factor
  * `max(1, observed / REFERENCE_MS)`. The reference is the work's time on
- * the fastest runner seen (EPYC 9V74), so there the budgets are the ones
- * set, and a slower machine is given room in step with how much slower it
- * is, with no cliff. A step slowed by the code and not by the machine still
- * fails: the work timed is the same on every build.
+ * the fastest runner seen, an Intel Xeon 6975P-C (25–29 ms at a desk,
+ * 94–112 ms on the phone's throttle; an AMD EPYC 7763 took 34–42 and
+ * 128–168, a third longer, as it took the steps a third to two thirds
+ * longer), so there the budgets are the ones set, and a slower machine is
+ * given room in step with how much slower it is, with no cliff. A step
+ * slowed by the code and not by the machine still fails: the work timed is
+ * the same on every build.
  */
-const REFERENCE_MS = { desk: 30, phone: 120 };
+const REFERENCE_MS = { desk: 26, phone: 100 };
 
 /** The fixed work's best of three, in milliseconds, timed in the page as it is throttled. */
 const referenceWork = (page) =>
