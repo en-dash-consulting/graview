@@ -6,6 +6,7 @@ import type { GraviewDocument } from "./schema.js";
 import { testsOf } from "../permissions/conditions/types.js";
 import { followsOf } from "../permissions/conditions/follows.js";
 import type { SightTest } from "../permissions/types.js";
+import { VISITOR_SEAT } from "../visitor-seat.js";
 
 /*
  * WHO MAY DO WHAT AND SEE WHAT, IN THE DECLARATION'S WORDS (FR-170).
@@ -34,8 +35,19 @@ export function pluralWords(kinds: Kinds, kind: string): string {
 /** The one kind whose records are the people who sign in, when exactly one says so. */
 export const peopleKinds = (kinds: Kinds): string[] => Object.keys(kinds).filter((kind) => kinds[kind]!.people === true);
 
-/** "everyone", "an organizer", "an organizer or a participant". */
-export const whoWords = (roles: readonly string[] | "*"): string => (roles === "*" ? "everyone" : listed(roles.map((role) => withA(spoken(role))), "or"));
+/** Whoever never joined, as a roles list names them (`VISITOR_SEAT`): never a role, so never "a visitor". */
+const VISITORS = "visitors (people who never joined)";
+
+/**
+ * "everyone", "an organizer", "an organizer or a participant", and visitors
+ * last where it names them: "an elf or visitors (people who never joined)",
+ * so the verb agrees with them (`namesVisitors`).
+ */
+export const whoWords = (roles: readonly string[] | "*"): string =>
+  roles === "*" ? "everyone" : listed([...roles.filter((role) => role !== VISITOR_SEAT).map((role) => withA(spoken(role))), ...(roles.includes(VISITOR_SEAT) ? [VISITORS] : [])], "or");
+
+/** Whether a roles list names visitors, said last and plural: "Visitors (people who never joined) see …". */
+export const namesVisitors = (roles: readonly string[] | "*"): boolean => roles !== "*" && roles.includes(VISITOR_SEAT);
 
 /** Who a grant reaches: "everyone", "everyone (people who came by the link too)", or the roles it names. */
 export const grantWho = (grant: Pick<GrantWords, "roles" | "visitors">): string => (grant.roles === "*" && grant.visitors === true ? "everyone (people who came by the link too)" : whoWords(grant.roles));
@@ -178,7 +190,7 @@ function offsetWords(said: string): string {
 }
 
 /** A sight, said: "A participant sees matches, only those "givenBy" joins to their own participant." */
-export const sightSentence = (document: GraviewDocument, sight: SightWords): string => `${capitalize(whoWords(sight.roles))} sees ${sightWords(document, sight)}${sight.description ? `: ${quotedAtTheEnd(sight.description)}` : "."}`;
+export const sightSentence = (document: GraviewDocument, sight: SightWords): string => `${capitalize(whoWords(sight.roles))} ${namesVisitors(sight.roles) ? "see" : "sees"} ${sightWords(document, sight)}${sight.description ? `: ${quotedAtTheEnd(sight.description)}` : "."}`;
 
 export const sightGone = (document: GraviewDocument, sight: SightWords): string => `The sight is removed that showed ${whoWords(sight.roles)} ${sightWords(document, sight)}.`;
 
@@ -219,6 +231,8 @@ export function appTidyingSentence(autoAcceptAt: number | undefined, already = f
   return already ? `The app already made a suggestion on its own once ${people} voted for it.` : `The app makes a suggestion on its own once ${people} ${autoAcceptAt === 1 ? "votes" : "vote"} for it.`;
 }
 
+/** Said where a stored document declared "visitor" among its roles and is read without it (Graview HQ feature:f-visitor-grant-is-not-a-role). */
+export const VISITOR_UNDECLARED = "Visitors are no longer declared among the roles: a visitor is whoever never joined, and every grant and sight that names visitors still does.";
 export const FIRST_GRANT = "The app gets a policy: from now on, only what a grant gives is allowed.";
 export const FIRST_SIGHT = "From now on, a kind no sight names is seen by nobody but the system.";
 export const NO_GRANT_LEFT = "No grant is left, so nobody but the system may do anything.";

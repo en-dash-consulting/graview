@@ -1,7 +1,7 @@
 import type { AnyMutationDefinition } from "./mutations/types.js";
 import type { Epoch, OperationLog } from "./ops/log.js";
 import type { Operation } from "./ops/types.js";
-import { actingAs, isSystem } from "./permissions/policy.js";
+import { heldRoles, isSystem } from "./permissions/policy.js";
 import type { Principal, Refusal } from "./permissions/types.js";
 import * as z from "./schema/zod.js";
 
@@ -44,7 +44,7 @@ export const onPublish = (publishing: Publishing | undefined): publishing is Pub
  * person it acts for.
  */
 export const readsPublished = (publishing: Publishing | undefined, principal: Principal, as?: "head" | "published"): boolean =>
-  onPublish(publishing) && !isSystem(principal) && (as === "published" || !(actingAs(principal).roles ?? []).some((role) => publishing.working.includes(role)));
+  onPublish(publishing) && !isSystem(principal) && (as === "published" || !heldRoles(principal).some((role) => publishing.working.includes(role)));
 
 /** What `@graview/core/publishing` teaches the store and the seat views when it is loaded. */
 export interface PublishingServed {

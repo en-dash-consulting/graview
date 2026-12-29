@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { Store } from "@graview/core";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { lin, offersApp, offersSeed } from "../../../../scripts/fixtures/offers-app.js";
-import { mountWorkerView, type WorkerViewLimits } from "../../src/host/view.js";
+import { mountWorkerView, type WorkerViewFailureFacts, type WorkerViewLimits } from "../../src/host/view.js";
 import { GUEST_PROTOCOL, type HostHello } from "../../src/protocol.js";
 
 /**
@@ -39,8 +39,9 @@ Object.assign(window, { Worker: FakeWorker });
 Object.assign(window.URL, { createObjectURL: () => "blob:https://host.example/1", revokeObjectURL: () => undefined });
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/* By the wall clock, not the page's: a test below moves the page's clock on (`pageClock`). */
 const until = async (done: () => boolean, ms = 3_000) => {
-  for (const start = performance.now(); !done() && performance.now() - start < ms; ) await wait(10);
+  for (const start = Date.now(); !done() && Date.now() - start < ms; ) await wait(10);
 };
 const store = () => new Store({ schema: offersApp.schema, mutations: offersApp.mutations ?? [], policy: offersApp.policy!, snapshot: structuredClone(offersSeed) as never });
 const manifest = { name: "packages", title: "The packages", attach: "package", cardinality: "many", reads: { kinds: ["offer"], edges: ["includes"] } } as const;
@@ -50,13 +51,51 @@ afterEach(() => {
   for (const one of live.splice(0)) one.dispose();
   FakeWorker.made = [];
   document.body.replaceChildren();
+  vi.restoreAllMocks();
+  Reflect.deleteProperty(document, "visibilityState");
 });
+
+/**
+ * THE PAGE PUT AWAY, AS A BROWSER PUTS IT: hidden (`visibilityState` and
+ * `visibilitychange`), or frozen (`freeze`, `resume`). Its clock moves on
+ * by what the test says, half a second at a time as a hidden page's
+ * slowed timers tick, while the test waits only long enough for each tick to run.
+ */
+function pageClock() {
+  const real = performance.now.bind(performance);
+  let ahead = 0;
+  vi.spyOn(window.performance, "now").mockImplementation(() => real() + ahead);
+  let state: DocumentVisibilityState = "visible";
+  Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
+  return {
+    hide() {
+      state = "hidden";
+      document.dispatchEvent(new Event("visibilitychange"));
+    },
+    show() {
+      state = "visible";
+      document.dispatchEvent(new Event("visibilitychange"));
+    },
+    freeze: () => document.dispatchEvent(new Event("freeze")),
+    resume: () => document.dispatchEvent(new Event("resume")),
+    /* At once, no tick of the page's between. */
+    jump(ms: number) {
+      ahead += ms;
+    },
+    async pass(ms: number) {
+      for (let gone = 0; gone < ms; gone += 500) {
+        ahead += Math.min(500, ms - gone);
+        await wait(25);
+      }
+    },
+  };
+}
 
 /** A view past its ready, whose runtime the test speaks for: it answers heartbeats, and acks each push unless told not to. */
 function started(limits: WorkerViewLimits, runtime: { readonly acks?: boolean | { readonly ms: number } } = {}, script = "/* the view */") {
   const element = document.createElement("div");
   document.body.appendChild(element);
-  const failures: { reason: string; detail?: string; at: number }[] = [];
+  const failures: { reason: string; detail?: string; at: number; facts?: WorkerViewFailureFacts }[] = [];
   const problems: { said: string; code: string }[] = [];
   const view = mountWorkerView(element, {
     manifest,
@@ -64,7 +103,7 @@ function started(limits: WorkerViewLimits, runtime: { readonly acks?: boolean | 
     store: store(),
     principal: lin,
     limits: { silentMs: 5_000, ...limits },
-    onFailure: (reason, detail) => failures.push({ reason, ...(detail ? { detail } : {}), at: performance.now() }),
+    onFailure: (reason, detail, facts) => failures.push({ reason, ...(detail ? { detail } : {}), at: performance.now(), ...(facts ? { facts } : {}) }),
     onProblem: (said, { code }) => problems.push({ said, code }),
   });
   live.push(view);
@@ -169,6 +208,137 @@ describe("a worker view past its limits", () => {
     }
     expect(failures).toEqual([]);
     expect(pushes!.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("is not stopped when its page is hidden for 30 s while a push waits, and its push is timed afresh once the page is shown", async () => {
+    const clock = pageClock();
+    const { failures, worker, say, pushes } = started({ pushMs: 300 }, { acks: false });
+    await until(() => pushes!.length > 0);
+    clock.hide();
+    await clock.pass(30_000);
+    expect(failures).toEqual([]);
+    clock.show();
+    /* Shown again, it has its whole budget afresh: within it, it is kept. */
+    await wait(100);
+    expect(failures).toEqual([]);
+    say!({ type: "pushed", push: pushes![0], ms: 0.27 });
+    await wait(80);
+    expect(failures).toEqual([]);
+    expect(worker!.terminated).toBe(false);
+  });
+
+  it("is not charged a freeze partway through a push its runtime then says took that long", async () => {
+    const clock = pageClock();
+    const { failures, say, pushes } = started({ pushMs: 200 }, { acks: false });
+    await until(() => pushes!.length > 0);
+    clock.freeze();
+    await clock.pass(5_000);
+    clock.resume();
+    say!({ type: "pushed", push: pushes![0], ms: 5_000.27 });
+    await wait(80);
+    expect(failures).toEqual([]);
+  });
+
+  it("is still stopped when it loops forever on a page that was hidden, once the page is shown, and says what the push waited", async () => {
+    const clock = pageClock();
+    const { failures, worker, pushes } = started({ pushMs: 200 }, { acks: false });
+    await until(() => pushes!.length > 0);
+    clock.hide();
+    await clock.pass(30_000);
+    clock.show();
+    await until(() => failures.length > 0);
+    expect(failures[0]).toMatchObject({ reason: "slow", detail: "It took longer than 200 ms to draw what it was shown." });
+    expect(failures[0]!.facts).toMatchObject({ hidden: true, limitMs: 200 });
+    expect(failures[0]!.facts!.awayMs).toBeGreaterThanOrEqual(30_000);
+    expect(failures[0]!.facts!.waitedMs).toBeGreaterThanOrEqual(30_200);
+    expect(failures[0]!.facts!.viewMs).toBeUndefined();
+    expect(worker!.terminated).toBe(true);
+  });
+
+  it("is still stopped when it loops forever on a page that stays hidden, by the longer clock a hidden page allows", async () => {
+    const clock = pageClock();
+    const { failures, worker, pushes } = started({ pushMs: 200 }, { acks: false });
+    await until(() => pushes!.length > 0);
+    clock.hide();
+    await clock.pass(40_000);
+    expect(failures).toEqual([]);
+    await clock.pass(22_000);
+    await until(() => failures.length > 0);
+    expect(failures[0]).toMatchObject({ reason: "slow", detail: "It took longer than the 60,000 ms a view may take while its page is hidden to draw what it was shown." });
+    expect(failures[0]!.facts).toMatchObject({ hidden: true, limitMs: 60_000 });
+    expect(worker!.terminated).toBe(true);
+  });
+
+  it("is still charged its own time over a push on a hidden page that never slept, since its worker runs there at its pace", async () => {
+    const clock = pageClock();
+    const { failures, say, pushes } = started({ pushMs: 200 }, { acks: false });
+    await until(() => pushes!.length > 0);
+    clock.hide();
+    await clock.pass(5_000);
+    say!({ type: "pushed", push: pushes![0], ms: 4_500 });
+    await until(() => failures.length > 0);
+    expect(failures[0]).toMatchObject({ reason: "slow", facts: { viewMs: 4_500, hidden: true, limitMs: 200 } });
+  });
+
+  it("is still stopped when it loops forever on a page shown now and then, by the hidden clock summed over every hidden spell", async () => {
+    const clock = pageClock();
+    const { failures, pushes } = started({ pushMs: 300 }, { acks: false });
+    await until(() => pushes!.length > 0);
+    clock.hide();
+    await clock.pass(50_000);
+    clock.show();
+    await wait(60);
+    expect(failures).toEqual([]);
+    clock.hide();
+    await clock.pass(12_000);
+    await until(() => failures.length > 0);
+    expect(failures[0]).toMatchObject({ reason: "slow", facts: { hidden: true, limitMs: 60_000 } });
+  });
+
+  it("is still stopped when it loops forever on a page glanced at now and then, its hidden spells holding no tick of their own", async () => {
+    const clock = pageClock();
+    const { failures, pushes } = started({ pushMs: 300 }, { acks: false });
+    await until(() => pushes!.length > 0);
+    for (let spell = 0; spell < 8 && failures.length === 0; spell += 1) {
+      clock.hide();
+      clock.jump(59_000);
+      clock.show();
+      await wait(40);
+    }
+    expect(failures[0]).toMatchObject({ reason: "slow", facts: { hidden: true, limitMs: 60_000 } });
+  });
+
+  it("is still stopped when it loops forever on a hidden page frozen again and again between its ticks, by what passed before each freeze", async () => {
+    const clock = pageClock();
+    const { failures, pushes } = started({ pushMs: 300 }, { acks: false });
+    await until(() => pushes!.length > 0);
+    clock.hide();
+    for (let spell = 0; spell < 10 && failures.length === 0; spell += 1) {
+      clock.jump(9_000);
+      clock.freeze();
+      clock.jump(300_000);
+      clock.resume();
+      await wait(5);
+    }
+    expect(failures[0]).toMatchObject({ reason: "slow", facts: { hidden: true, limitMs: 60_000 } });
+  });
+
+  it("says, beside a stop, the view's own time, the push's wait, whether the page was hidden and how long it had been open", async () => {
+    const { failures } = started({ pushMs: 200 }, { acks: { ms: 450.5 } });
+    await until(() => failures.length > 0);
+    const facts = failures[0]!.facts!;
+    expect(facts).toMatchObject({ viewMs: 450.5, hidden: false, awayMs: 0, limitMs: 200 });
+    expect(facts.waitedMs).toBeGreaterThanOrEqual(0);
+    expect(facts.sinceLoadMs).toBeGreaterThan(0);
+  });
+
+  it("says how long the page had been open and whether it was hidden beside a stop no push was waiting on", async () => {
+    const { failures, say } = started({ messages: 20, messageWindowMs: 1_000 });
+    for (let i = 0; i < 500; i += 1) say!({ type: "style", sheets: [`.x${i} { color: red }`] });
+    await until(() => failures.length > 0);
+    expect(failures[0]).toMatchObject({ reason: "flood", facts: { hidden: false } });
+    expect(failures[0]!.facts!.sinceLoadMs).toBeGreaterThan(0);
+    expect(failures[0]!.facts!.waitedMs).toBeUndefined();
   });
 
   it("is stopped when it throws before it draws anything, and the engine's words are said", async () => {

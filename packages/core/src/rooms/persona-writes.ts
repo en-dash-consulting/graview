@@ -1,6 +1,6 @@
 import { isUnset, type Primitive } from "../graph/primitives.js";
 import type { GraphEdge } from "../graph/types.js";
-import { actingAs, isSystem, meIn } from "../permissions/policy.js";
+import { heldRoles, isSystem, meIn } from "../permissions/policy.js";
 import { OWNER_ROLE } from "../permissions/sight.js";
 import type { Author } from "../ops/types.js";
 import type { Principal } from "../permissions/types.js";
@@ -78,7 +78,7 @@ export function personaWriteRefusal(write: PersonaWrite, primitives: readonly Pr
     people ??= peopleOf(write.schema, write.author);
     return people.has(id);
   };
-  const above = (): boolean => !write.policed || isHost(write.author) || (actingAs(write.author as Principal).roles ?? []).includes(OWNER_ROLE);
+  const above = (): boolean => !write.policed || isHost(write.author) || heldRoles(write.author as Principal).includes(OWNER_ROLE);
   const owners = write.owners ?? new Map<string, readonly string[]>();
   const ownersOf = (id: string): readonly string[] => {
     let found = owners.get(id);

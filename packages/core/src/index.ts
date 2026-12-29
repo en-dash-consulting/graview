@@ -229,8 +229,8 @@ export type { Epoch, KeptFar, LogArchive, LogReading, StoreOnlyEpochField } from
 export { isWithheld, namesUnseen, redact, touchedBy, touchesUnseen, withhold, WITHHELD_AUTHOR, WITHHELD_INTENT, type SeatLens } from "./ops/withheld.js";
 export { FieldRevisions, fieldsWritten, NEVER_WRITTEN, writtenBy } from "./ops/revisions.js";
 export type { FieldConflict, FieldRevision } from "./ops/revisions.js";
-export { checkUndo, undoPrimitives, UndoBlockedError } from "./ops/undo.js";
-export type { UndoBlock, UndoCheck, UndoCheckOptions, UndoRefused } from "./ops/undo.js";
+export { checkUndo, undoPrimitives, UndoBlockedError, UNDO_REFUSAL_CODES } from "./ops/undo.js";
+export type { UndoBlock, UndoCheck, UndoCheckOptions, UndoRefusalCode, UndoRefused } from "./ops/undo.js";
 export type { Author, AuthorKind, Batch, HostActedOp, Operation, SentOut, Via } from "./ops/types.js";
 export { AUTHOR_KINDS, authorKindOf } from "./ops/types.js";
 export { LINEAGE_BASIS_LIMIT, LINEAGE_EVIDENCE_LIMIT, LINEAGE_LIMIT, LINEAGE_MODEL_LIMIT, lineageOf, type Lineage } from "./ops/lineage.js";
@@ -391,7 +391,9 @@ export type { FieldsKept, RecordedLog, Records, SeesOptions, SightClock } from "
 // Which records the viewer made, and who made each where the seat may be told (HQ feature:f-views-know-who-made-a-record).
 export { madeByFor, type MadeBy, type MadeByStore } from "./made-by.js";
 export { boundPeopleFor, hidesFrom, seatKeyOf, toldTouches, logSeenBy, namedAuthors, readsAsTheStore, seatLens, seenBy, seesId, servesReaders, type SeenOptions } from "./seen.js";
-export { voterApart, visitorsApart } from "./visitors-apart.js";
+export { holdsVisitorKeys, keepsVisitorMakers, voterApart, visitorsApart, visitorsApartKeyOf, type VisitorKeyLog } from "./visitors-apart.js";
+// How a host keys a seat's answer apart as `visitorsApart` serves it: the visitor (`visitorAskerOf`) and the advisory voter (HQ feature:f-core-exports-visitor-key-helpers).
+export { advisoryVoterOf } from "./mutations/vote-suggestion.js";
 // How many records of a kind a seat sees, whether exactly, and as of which seq, led by its sight (HQ feature:f-sighted-count).
 export { COUNT_BUDGET, countedSeen, countSeen, readSeen, seenCountSaid, type CountAsk, type CountOptions, type ReadOptions, type SeenCount, type SeenRead } from "./count-seen.js";
 export { touchesSaid, valuesSaid } from "./touches-said.js";

@@ -1,4 +1,5 @@
 import type { AnyMutationDefinition } from "../mutations/types.js";
+import { VISITOR_SEAT } from "../visitor-seat.js";
 import type { AnySchema } from "../schema/schema.js";
 import { humanizeField, withArticle } from "../schema/define-node.js";
 import { listed } from "../capital.js";
@@ -19,10 +20,24 @@ const matches = (allowed: readonly string[] | "*", value: string): boolean =>
  */
 export function actingAs(principal: Principal): Principal {
   const person = principal.onBehalfOf;
-  if (!person) return principal;
-  const theirs = person.roles ?? [];
-  const roles = principal.roles === undefined ? theirs : principal.roles.filter((role) => theirs.includes(role));
+  // Roles are a list of names, or none: a seat that says them any other way holds none.
+  if (!person) return principal.roles === undefined || Array.isArray(principal.roles) ? principal : { ...principal, roles: [] };
+  // Roles are a list of names on both sides, or none.
+  const theirs = Array.isArray(person.roles) ? person.roles : [];
+  const roles = principal.roles === undefined ? theirs : Array.isArray(principal.roles) ? principal.roles.filter((role) => theirs.includes(role)) : [];
   return { ...principal, ...(person.id !== undefined ? { id: person.id } : {}), roles };
+}
+
+/** Roles as names: none where they are said as anything but a list, and only the names among them. */
+export const rolesListed = (roles: unknown): readonly string[] => (Array.isArray(roles) ? roles.filter((role): role is string => typeof role === "string") : []);
+
+/** The roles a seat acts with (`actingAs`), as names: none where it says them as anything but a list. */
+export function heldRoles(by: Principal): readonly string[] {
+  try {
+    return rolesListed(actingAs(by).roles);
+  } catch {
+    return [];
+  }
 }
 
 /**
@@ -447,7 +462,7 @@ export const isSystem = (principal: Principal): boolean => principal.kind === "s
 
 /** Whether a sight (or a grant's roles alone) covers a principal at all, before looking at the call. A grant asks `grantReaches`. */
 export const grantsTo = (grant: Pick<Grant, "roles">, principal: Principal): boolean =>
-  principal !== NO_SEAT && (grant.roles === "*" || (principal.roles ?? []).some((role) => grant.roles.includes(role)));
+  principal !== NO_SEAT && (grant.roles === "*" || rolesListed(principal.roles).some((role) => grant.roles.includes(role)));
 
 /**
  * WHETHER A GRANT REACHES A PRINCIPAL, before looking at the call: its
@@ -741,7 +756,7 @@ const asksSaid = (principal: Principal, asks: ReturnType<typeof missed>): string
 const othersWhoCould = (holds: readonly string[], wouldNeed: readonly string[]): readonly string[] => wouldNeed.filter((role) => !holds.includes(role));
 
 /** Every role a refusal must not name as one that could: the person's, whose agent's own roles are only a bound on what it may do for them. */
-const heldBy = (principal: Principal): readonly string[] => (principal.onBehalfOf ? heldBy(principal.onBehalfOf) : (principal.roles ?? []));
+const heldBy = (principal: Principal): readonly string[] => (principal.onBehalfOf ? heldBy(principal.onBehalfOf) : rolesListed(principal.roles));
 
 /** The grants of an app that declares no policy, to say a refusal from: none, so it gives no reason of a grant's. */
 const NO_GRANTS: Policy = { grants: [] };
@@ -809,9 +824,17 @@ export function rolesWhoCould(
   return grants.some((grant) => grant.roles === "*") ? [] : [...new Set(grants.flatMap((grant) => grant.roles))].sort();
 }
 
-/** Every role the policy mentions, declared or implied by its grants. */
+/**
+ * Every role the policy mentions, declared or implied by its grants: the
+ * declared roles where it declares them, and "visitor" beside them where a
+ * grant or a sight names it, since a visitor is never declared (Graview HQ
+ * feature:f-visitor-grant-is-not-a-role). What a checker judges each role as.
+ */
 export function rolesOf(policy: Policy): readonly string[] {
-  if (policy.roles) return policy.roles;
+  if (policy.roles) {
+    const visitors = !policy.roles.includes(VISITOR_SEAT) && [...policy.grants, ...(policy.sees ?? [])].some((one) => one.roles !== "*" && one.roles.includes(VISITOR_SEAT));
+    return visitors ? [...policy.roles, VISITOR_SEAT] : policy.roles;
+  }
   const roles = new Set<string>();
   for (const grant of policy.grants) {
     if (grant.roles === "*") continue;

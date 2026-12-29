@@ -177,7 +177,8 @@ const workspace = {
 /**
  * The entry (a name, or a file that imports names) as one esbuild bundle in
  * `dir`, the way wrangler ships a Worker. Returns its path, its bytes, how
- * many of them are zod's, and the workspace modules it carries.
+ * many of them are zod's and how many classic zod's, and the workspace
+ * modules it carries.
  */
 export async function bundleEntry(entry, dir) {
   const { build } = await import("esbuild");
@@ -203,12 +204,16 @@ export async function bundleEntry(entry, dir) {
   const zod = Object.entries(output.inputs)
     .filter(([path]) => /node_modules\/(\.pnpm\/[^/]+\/node_modules\/)?zod\//.test(path))
     .reduce((sum, [, input]) => sum + input.bytesInOutput, 0);
+  // Of zod's, classic zod's: its methods, and the JSON Schema writer every classic schema carries (`zod/v4/classic/`, and what only it reaches).
+  const classicZod = Object.entries(output.inputs)
+    .filter(([path]) => /node_modules\/(\.pnpm\/[^/]+\/node_modules\/)?zod\/v4\/classic\//.test(path))
+    .reduce((sum, [, input]) => sum + input.bytesInOutput, 0);
   // Every workspace module the bundle carries a byte of, from its package's directory ("core/dist/store.js"); esbuild names each from `absWorkingDir`.
   const modules = Object.entries(output.inputs)
     .filter(([, input]) => input.bytesInOutput > 0)
     .map(([path]) => relative(join(ROOT, "packages"), resolve(ROOT, path)).split("\\").join("/"))
     .filter((path) => !path.startsWith(".."));
-  return { file: outfile, bytes: output.bytes, zod, modules };
+  return { file: outfile, bytes: output.bytes, zod, classicZod, modules };
 }
 
 /** One fresh process: the CPU and wall milliseconds `await import(entry)` took (entry is a name or a file). */

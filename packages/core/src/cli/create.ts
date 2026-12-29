@@ -7,6 +7,7 @@ import { nodeWarning } from "../node-floor.js";
 import { SHARED_VIEW_SCRIPT, templateViewSources } from "../scaffold/from-template.js";
 import type { GraviewTemplate } from "../document/graview-template.js";
 import { instantiateTemplate } from "../document/instantiate-template.js";
+import { withoutWorkflowSetters } from "../workflows/setter.js";
 import { ADDRESS_PART, addressPart, formatAppAddress } from "../app-address.js";
 import { namedStarter, STARTERS_DIR } from "./add-on.js";
 import { siteOfTemplate } from "../scaffold/site.js";
@@ -186,7 +187,9 @@ export async function create(argv: readonly string[], io: CreateIo = defaultIo):
       );
       return 2;
     }
-    template = read.raw as GraviewTemplate;
+    // The new project's workflows are its own: none says who set it in the app the template was made from.
+    const raw = read.raw as GraviewTemplate;
+    template = { ...raw, document: withoutWorkflowSetters(raw.document) };
   }
   /* The views a template comes with: their code is found beside it, `views/<template id>/<name>.js`, or left out and said so. */
   const templateViews = template && templateFlag ? await readTemplateViews(templateFlag, template) : {};

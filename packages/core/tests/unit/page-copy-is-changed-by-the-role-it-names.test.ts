@@ -31,7 +31,7 @@ const site = (content?: unknown) => ({
     },
   },
   acts: { "add-listing": { title: "Add a listing", description: "Put a home on the site.", creates: "listing" } },
-  roles: ["owner", "visitor"],
+  roles: ["owner"],
   policy: { grants: [{ roles: ["owner"], mutations: ["add-listing"] }] },
 });
 
@@ -77,7 +77,7 @@ describe("a content kind", () => {
     document.acts["edit-copy"] = { title: "Retitle a block", description: "Change a block's heading.", on: "copy", args: { name: { type: "string" }, heading: { type: "string" }, body: { type: "text" } }, effects: [{ set: { name: "$name", heading: "$heading", body: "$body" } }] };
     document.acts["add-copy"] = { title: "Add a block", description: "Write a new block of copy.", creates: "copy" };
     // Its own act is the owner's to grant, and here it grants it to the editor alone.
-    (document as { roles: string[] }).roles = ["owner", "editor", "visitor"];
+    (document as { roles: string[] }).roles = ["owner", "editor"];
     (document as { policy: { grants: unknown[] } }).policy.grants.push({ roles: ["editor"], mutations: ["edit-copy", "add-copy"] });
     const app = compiled(document);
     expect(app.policy?.grants.filter((grant) => (grant.mutations as readonly string[] | undefined)?.includes("edit-copy")).map((grant) => grant.roles)).toEqual([["editor"]]);

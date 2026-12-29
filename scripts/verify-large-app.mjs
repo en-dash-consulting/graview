@@ -45,7 +45,7 @@
  */
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpus, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
@@ -193,6 +193,83 @@ async function metrics(cdp) {
 }
 const spent = (before, after) => Object.fromEntries(Object.keys(after).map((key) => [key, Math.round(after[key] - before[key])]));
 
+/*
+ * THE MACHINE, MEASURED IN THE SAME PAGE. GitHub's runners differ:
+ * on one machine 0.4.11, 0.4.12 and main agree within 2%, while across
+ * runner CPUs (AMD EPYC 9V74, EPYC 7763, Intel Xeon 8370C) the same code
+ * takes 15–20% longer, and Nightly lands on slower machines still. So before
+ * each timed step the page times a fixed piece of script work — objects
+ * made, kept in a map and read back, like a fold — its best of three, and
+ * each time is held to its budget as `measured / factor`, factor
+ * `max(1, observed / REFERENCE_MS)` and at most FACTOR_MOST (below). The
+ * work is timed with the phone's throttle lifted, and the throttle put
+ * back before the step: the throttle is a fixed multiple of the machine,
+ * and under it the work's time strayed by the runner (an AMD EPYC 9V45
+ * read 1.35–1.65 times the fastest's on the phone and 1.0 at a desk, and
+ * took the phone's steps in the fastest's time). The reference is the low
+ * end of the work's time on the fastest runner seen, an Intel Xeon
+ * 6975P-C, 25–29 ms (an AMD EPYC 7763 took 34–42, a third longer, as it
+ * took the steps a third to two thirds longer), so there the budgets are
+ * the ones set, within the work's own noise of a tenth, and a slower
+ * machine is given room in step with how much slower it is, with no cliff.
+ * A step slowed by the code and not by the machine still fails: the work
+ * timed is the same on every build. It runs beside the app's heap, so the
+ * heap's size is kept with each time (`heap`), and a collection before and
+ * after it leaves the step that follows a heap with none of its garbage —
+ * which main's steps never had, a little room the budgets did not count.
+ * The open's machine is timed on a page of its own, throttled alike, so
+ * the open's own counts carry none of it.
+ */
+const REFERENCE_MS = 25;
+
+/** The fixed work's best of three, in milliseconds, timed in the page. */
+const referenceWork = (page) =>
+  page.evaluate(() => {
+    let best = Infinity;
+    for (let turn = 0; turn < 3; turn++) {
+      const began = performance.now();
+      const kept = new Map();
+      for (let i = 0; i < 200_000; i++) kept.set(`k${i % 50_000}`, { id: `k${i}`, n: i });
+      let sum = 0;
+      for (const value of kept.values()) sum += value.n;
+      if (sum < 0) throw new Error("unreachable");
+      best = Math.min(best, performance.now() - began);
+    }
+    return Math.round(best * 10) / 10;
+  });
+
+/** The machine timed, its throttle lifted and put back, collected before and after so no collection of the page's or the work's lands in the work or in the step that follows: the work's time, and the page's heap in MB. */
+async function timeTheMachine(page, cdp, profile) {
+  await cdp.send("HeapProfiler.collectGarbage");
+  if (profile.cpu > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+  let reference;
+  try {
+    reference = await referenceWork(page);
+  } finally {
+    if (profile.cpu > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: profile.cpu });
+  }
+  await cdp.send("HeapProfiler.collectGarbage");
+  const { usedSize } = await cdp.send("Runtime.getHeapUsage");
+  return { reference, heap: Math.round(usedSize / 1e5) / 10 };
+}
+
+/** A step, its machine timed just before it in the same page: the step's result, with the work's time (`reference`) and the heap beside it on it. */
+async function besideTheMachine(page, cdp, profile, step) {
+  const machine = await timeTheMachine(page, cdp, profile);
+  return { ...(await step()), ...machine };
+}
+
+/** The machine before the open, timed on a page of its own in the same context, then closed. */
+async function machineBeforeTheOpen(context) {
+  const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  try {
+    return await timeTheMachine(page, cdp, { cpu: 1 });
+  } finally {
+    await page.close();
+  }
+}
+
 /** Wait until the main thread has been quiet `quiet` ms since `from`, and say when its last long task ended. */
 async function settledAfter(page, from, { quiet = 1_500, limit = 30_000 } = {}) {
   return page.evaluate(
@@ -330,6 +407,8 @@ async function measure(browser, base, served, profile) {
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     const result = { errors };
+    // The machine, on a page of its own, before the home is opened.
+    const openMachine = await machineBeforeTheOpen(context);
     // Cold: the home, from nothing.
     await traced(cdp, `${profile.name}-${run}-open`, async () => {
       // The routed face, whose first draw and renewals its budgets were measured on: the preview draws the one face unless told (`?graview-one-face=0`, HQ feature:f-preview-draws-the-one-face).
@@ -339,16 +418,16 @@ async function measure(browser, base, served, profile) {
       const { useful, drawn } = await page.evaluate(() => ({ useful: window.__useful, drawn: window.__drawn[0] }));
       const settled = await settledAfter(page, useful);
       const long = await longSince(page, 0);
-      result.open = { useful: Math.round(useful), drawn: Math.round(drawn), settled: Math.round(Math.max(settled, drawn)), longTasks: long.total, longest: long.longest, main: spent({ task: 0, script: 0, layout: 0, style: 0 }, await metrics(cdp)) };
+      result.open = { useful: Math.round(useful), drawn: Math.round(drawn), settled: Math.round(Math.max(settled, drawn)), longTasks: long.total, longest: long.longest, main: spent({ task: 0, script: 0, layout: 0, style: 0 }, await metrics(cdp)), ...openMachine };
     });
     const roadmap = await page.evaluate(() => [...document.querySelectorAll("a[href]")].map((one) => new URL(one.href).pathname).find((path) => /roadmap$/.test(path)));
     if (!roadmap) throw new Error("the home links to no Roadmap");
-    result.homeScroll = await traced(cdp, `${profile.name}-${run}-home-scroll`, () => scrolled(page, cdp));
-    result.homeRenewed = await traced(cdp, `${profile.name}-${run}-home-renewed`, () => renewed(page, cdp, served));
-    result.toRoadmap = await traced(cdp, `${profile.name}-${run}-to-roadmap`, () => go(page, cdp, roadmap));
-    result.roadmapScroll = await traced(cdp, `${profile.name}-${run}-roadmap-scroll`, () => scrolled(page, cdp));
-    result.roadmapRenewed = await traced(cdp, `${profile.name}-${run}-roadmap-renewed`, () => renewed(page, cdp, served));
-    result.toHome = await traced(cdp, `${profile.name}-${run}-to-home`, () => go(page, cdp, "/"));
+    result.homeScroll = await besideTheMachine(page, cdp, profile, () => traced(cdp, `${profile.name}-${run}-home-scroll`, () => scrolled(page, cdp)));
+    result.homeRenewed = await besideTheMachine(page, cdp, profile, () => traced(cdp, `${profile.name}-${run}-home-renewed`, () => renewed(page, cdp, served)));
+    result.toRoadmap = await besideTheMachine(page, cdp, profile, () => traced(cdp, `${profile.name}-${run}-to-roadmap`, () => go(page, cdp, roadmap)));
+    result.roadmapScroll = await besideTheMachine(page, cdp, profile, () => traced(cdp, `${profile.name}-${run}-roadmap-scroll`, () => scrolled(page, cdp)));
+    result.roadmapRenewed = await besideTheMachine(page, cdp, profile, () => traced(cdp, `${profile.name}-${run}-roadmap-renewed`, () => renewed(page, cdp, served)));
+    result.toHome = await besideTheMachine(page, cdp, profile, () => traced(cdp, `${profile.name}-${run}-to-home`, () => go(page, cdp, "/")));
     runs.push(result);
     await context.close();
   }
@@ -362,6 +441,10 @@ async function measure(browser, base, served, profile) {
     homeRenewed: { longTasks: of("homeRenewed", "longTasks"), longest: of("homeRenewed", "longest"), task: of("homeRenewed", "task"), script: of("homeRenewed", "script"), pushes: runs.flatMap((one) => one.homeRenewed.pushes) },
     roadmapRenewed: { longTasks: of("roadmapRenewed", "longTasks"), longest: of("roadmapRenewed", "longest"), task: of("roadmapRenewed", "task"), script: of("roadmapRenewed", "script"), pushes: runs.flatMap((one) => one.roadmapRenewed.pushes) },
     errors: runs.flatMap((one) => one.errors),
+    // The fixed work's time before each step, by run: what each step's factor is worked out from.
+    reference: Object.fromEntries(["open", "homeScroll", "homeRenewed", "toRoadmap", "roadmapScroll", "roadmapRenewed", "toHome"].map((step) => [step, runs.map((one) => one[step]?.reference)])),
+    // The page's heap in MB beside each of those, so a build whose heap grew, and whose reference slowed with it, shows.
+    heap: Object.fromEntries(["open", "homeScroll", "homeRenewed", "toRoadmap", "roadmapScroll", "roadmapRenewed", "toHome"].map((step) => [step, runs.map((one) => one[step]?.heap)])),
     runs,
   };
 }
@@ -384,30 +467,70 @@ const BUDGETS = {
   phone: { drawn: 5_000, moved: 1_400, frame: 120, roadmapRenewed: 180, homeRenewed: 480 },
 };
 
+/*
+ * At most twice the reference: the slowest runner seen took the steps about
+ * 1.8 times the fastest's time, and a reference slowed past that by a
+ * moment's noise (or by the page it runs in) would hand a step more room
+ * than any machine needs.
+ */
+const FACTOR_MOST = 2;
+
+/** A step's factor in one run: how much slower than the reference this machine did the fixed work just before it, never under 1 nor over FACTOR_MOST. */
+const factorOf = (reference) => Math.min(FACTOR_MOST, Math.max(1, reference / REFERENCE_MS));
+
+/**
+ * A time held to its budget beside the machine: in each run the reference
+ * is timed just before the step, so a runner slow for a while slows both
+ * alike (a moment busy during the step alone is not matched; the median
+ * is for that), and each run's pair (the step's time, the factor measured just
+ * before it) gives a scaled time. The claim holds the median of them, as
+ * the harness held the median of the times before: the least would favor
+ * the run whose reference noise slowed most, and let one run in three
+ * carry a regression the other two show. The pair it names is that run's.
+ */
+function scaledOf(runs, step, key) {
+  const pairs = [];
+  for (const run of runs) {
+    const measured = run[step]?.[key];
+    const reference = run[step]?.reference;
+    if (typeof measured !== "number" || typeof reference !== "number") continue;
+    const factor = factorOf(reference);
+    pairs.push({ measured, reference, factor, scaled: measured / factor });
+  }
+  if (pairs.length === 0) return { measured: null, factor: null, scaled: null };
+  const held = pairs.sort((a, b) => a.scaled - b.scaled)[Math.floor(pairs.length / 2)];
+  return { measured: held.measured, reference: held.reference, factor: Math.round(held.factor * 100) / 100, scaled: Math.round(held.scaled) };
+}
+
 /** The named claims one profile's numbers hold, or fail by name. */
 function claimsOf(profile, measured) {
   const budget = BUDGETS[profile];
   const claim = (ok, measured, budget) => ({ ok, measured, ...(budget !== undefined ? { budget } : {}) });
+  /** A time claim: its scaled time within its budget, with what was measured, the factor and the scaled time on it. */
+  const timed = (step, key, budget) => {
+    const held = scaledOf(measured.runs, step, key);
+    return { ok: held.scaled !== null && held.scaled <= budget, ...held, budget };
+  };
   const pushesOf = (step) => measured[step].pushes;
   const roadmapPushes = pushesOf("roadmapRenewed").flat().filter((push) => push.view === "roadmap").length;
   const homePushes = pushesOf("homeRenewed").map((each) => each.filter((push) => push.view === "factory-floor").length);
   return {
-    [`${profile}: the home opens cold and is drawn within its budget`]: claim(measured.open.drawn <= budget.drawn, measured.open.drawn, budget.drawn),
-    [`${profile}: the Roadmap, gone to from the home, is drawn within its budget`]: claim(measured.toRoadmap.painted <= budget.moved, measured.toRoadmap.painted, budget.moved),
-    [`${profile}: the home, gone back to, is drawn within its budget`]: claim(measured.toHome.painted <= budget.moved, measured.toHome.painted, budget.moved),
-    [`${profile}: no frame scrolling the home takes longer than its budget`]: claim(measured.homeScroll.longest <= budget.frame, measured.homeScroll.longest, budget.frame),
-    [`${profile}: no frame scrolling the Roadmap takes longer than its budget`]: claim(measured.roadmapScroll.longest <= budget.frame, measured.roadmapScroll.longest, budget.frame),
+    [`${profile}: the home opens cold and is drawn within its budget`]: timed("open", "drawn", budget.drawn),
+    [`${profile}: the Roadmap, gone to from the home, is drawn within its budget`]: timed("toRoadmap", "painted", budget.moved),
+    [`${profile}: the home, gone back to, is drawn within its budget`]: timed("toHome", "painted", budget.moved),
+    [`${profile}: no frame scrolling the home takes longer than its budget`]: timed("homeScroll", "longest", budget.frame),
+    [`${profile}: no frame scrolling the Roadmap takes longer than its budget`]: timed("roadmapScroll", "longest", budget.frame),
     [`${profile}: a lease renewed elsewhere hands the Roadmap's view nothing, which reads no lease`]: claim(roadmapPushes === 0, roadmapPushes),
-    [`${profile}: a lease renewed elsewhere costs the page under the Roadmap no task past its budget`]: claim(measured.roadmapRenewed.longest <= budget.roadmapRenewed, measured.roadmapRenewed.longest, budget.roadmapRenewed),
+    [`${profile}: a lease renewed elsewhere costs the page under the Roadmap no task past its budget`]: timed("roadmapRenewed", "longest", budget.roadmapRenewed),
     [`${profile}: a lease renewed elsewhere hands the home's view, which reads leases, what changed once`]: claim(homePushes.every((count) => count === 1), homePushes.join(",")),
-    [`${profile}: a lease renewed elsewhere costs the page under the home no task past its budget`]: claim(measured.homeRenewed.longest <= budget.homeRenewed, measured.homeRenewed.longest, budget.homeRenewed),
+    [`${profile}: a lease renewed elsewhere costs the page under the home no task past its budget`]: timed("homeRenewed", "longest", budget.homeRenewed),
     [`${profile}: no page error`]: claim(measured.errors.length === 0, measured.errors.length),
   };
 }
 
 /* ── the run ──────────────────────────────────────────────────────────── */
 
-const report = { at: new Date().toISOString(), engine: "chromium", runs: RUNS, profiles: PROFILES.map(({ name, viewport, cpu }) => ({ name, viewport, cpu })), measured: {}, checks: {} };
+const report = { at: new Date().toISOString(), engine: "chromium", runner: { cpu: cpus()[0]?.model?.trim() ?? "unknown", cores: cpus().length }, reference: REFERENCE_MS, runs: RUNS, profiles: PROFILES.map(({ name, viewport, cpu }) => ({ name, viewport, cpu })), measured: {}, checks: {} };
 let browser;
 let preview;
 let page;
@@ -428,6 +551,7 @@ try {
     const { runs: _runs, ...said } = measured;
     process.stdout.write(`${profile.name}: ${JSON.stringify(said, null, 1)}\n`);
   }
+  process.stdout.write(`runner: ${report.runner.cpu}, ${report.runner.cores} cores\n`);
   for (const [profile, measured] of Object.entries(report.measured)) Object.assign(report.checks, claimsOf(profile, measured));
   report.passed = Object.values(report.checks).every((check) => check.ok);
 } catch (error) {
@@ -440,6 +564,6 @@ try {
 }
 
 writeFileSync(resolve(repoRoot, OUT), `${JSON.stringify(report, null, 2)}\n`);
-for (const [name, check] of Object.entries(report.checks)) process.stdout.write(`${check.ok ? "ok  " : "FAIL"} ${name}${check.measured !== undefined ? ` (${check.measured})` : ""}\n`);
+for (const [name, check] of Object.entries(report.checks)) process.stdout.write(`${check.ok ? "ok  " : "FAIL"} ${name}${check.measured !== undefined ? ` (${check.measured}${check.factor != null ? ` at ${check.factor}x = ${check.scaled} of ${check.budget}` : ""})` : ""}\n`);
 if (report.error) process.stdout.write(`${report.error}\n`);
 process.exit(report.passed || PROBE ? 0 : 1);

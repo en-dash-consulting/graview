@@ -34,6 +34,8 @@ import { MESSAGE_KIND } from "../../rooms/shape.js";
  * and never a failure.
  */
 import type { CheckContext } from "./context.js";
+import { documentOf } from "../../document/to-document.js";
+import { VISITOR_SEAT } from "../../views/seen-by-role.js";
 import { checkMemberships } from "./memberships.js";
 import { linksOn, makesOrRestores, readBy, writesOn } from "./widens-sight.js";
 import { checkCredentials } from "./credentials.js";
@@ -96,6 +98,16 @@ export function checkPolicy<S extends AnySchema>(ctx: CheckContext<S>): void {
     checkCredentials(ctx);
     sightNameFindings(app.policy.sees ?? [], add);
     const roles = rolesOf(app.policy);
+    // A visitor is whoever never joined, not a role a member is offered (Graview HQ feature:f-visitor-grant-is-not-a-role).
+    if (app.policy.roles?.includes(VISITOR_SEAT)) {
+      add({
+        severity: "warning",
+        code: "role-visitor-declared",
+        where: documentOf(app) ? "roles" : "defineApp(…).policy.roles",
+        message: `"${VISITOR_SEAT}" is declared as one of the app's roles, so a host that offers its roles to members offers it too; a visitor is whoever never joined, not a role a member holds.`,
+        fix: `Take "${VISITOR_SEAT}" out of the roles: a grant, a sight or a place still names it for people who never joined.`,
+      });
+    }
     for (const mutation of app.mutations ?? []) {
       const subjectKinds =
         mutation.subject && mutation.subject.kinds !== "*"
@@ -119,7 +131,7 @@ export function checkPolicy<S extends AnySchema>(ctx: CheckContext<S>): void {
           where: `policy.grants (mutation "${mutation.name}")`,
           message: `No role may ever run "${mutation.name}", so it is declared and unreachable.`,
           fix: `Grant it to a role, or remove the mutation.${
-            roles.length > 0 ? ` Roles in this policy: ${roles.join(", ")}.` : ""
+            roles.some((role) => role !== VISITOR_SEAT) ? ` Roles in this policy: ${roles.filter((role) => role !== VISITOR_SEAT).join(", ")}.` : ""
           }`,
         });
       }

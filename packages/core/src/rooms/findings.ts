@@ -1,6 +1,7 @@
 import type { GraviewApp } from "../app.js";
 import type { AnySchema } from "../schema/schema.js";
 import { rolesOf } from "../permissions/policy.js";
+import { VISITOR_SEAT } from "../visitor-seat.js";
 import type { Policy } from "../permissions/types.js";
 import { unfoldedApp } from "./kind.js";
 import { AI_ROOM_ACTS, ANY_RECORD, FRAMEWORK_ACT_PREFIX, FRAMEWORK_ROOMS, frameworkRoomTitle, isFrameworkActName, LONGEST_ROOM_TITLE, MESSAGE_KIND, MOST_ROOMS, ROOM_ACTS, type AppRooms } from "./shape.js";
@@ -134,7 +135,8 @@ export function roomFindings(rooms: AppRooms | undefined, world: RoomWorld): Roo
         out.push({ code: "room-role-unknown", severity: "error", room: id, key, message: `${said} says ${key} is ${JSON.stringify(roles)}, which names no role.`, fix: `List the roles, or drop "${key}" for ${key === "moderate" ? "nobody but each message's author" : "everybody who may see the app"}.` });
         continue;
       }
-      const strangers = known ? roles.filter((role) => !known.has(role)) : [];
+      // Visitors are whoever never joined, named as they are and never declared (Graview HQ feature:f-visitor-grant-is-not-a-role).
+      const strangers = known ? roles.filter((role) => role !== VISITOR_SEAT && !known.has(role)) : [];
       if (strangers.length > 0) out.push({ code: "room-role-unknown", severity: "error", room: id, key, message: `${said} lets ${quoted(strangers)} ${key}, ${strangers.length === 1 ? "a role" : "roles"} the policy does not know.`, fix: `Name the policy's roles: ${quoted(known ?? [])}.` });
     }
     if (room?.post && room.read) {
