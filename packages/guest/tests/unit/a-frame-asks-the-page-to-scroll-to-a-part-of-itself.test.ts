@@ -64,13 +64,29 @@ describe("guest.scrollTo", () => {
     expect(scrolled).toHaveBeenCalledWith({ top: 300 + 2_000, behavior: "auto" });
   });
 
-  it("goes no further than the frame's own box", async () => {
+  it("goes no further than leaves the frame filling what is seen", async () => {
     const { guest, press, scrolled } = mounted();
     press();
     await guest.scrollTo({ top: 1e6 });
+    /* A second later: a press the page cannot place for sure scrolls once a second. */
+    vi.spyOn(Date, "now").mockImplementation(() => realNow() + 62_000);
     press();
     await guest.scrollTo({ top: -5_000 });
-    expect(scrolled.mock.calls.map(([to]) => to.top)).toEqual([300 + 6_999, 300]);
+    expect(scrolled.mock.calls.map(([to]) => to.top)).toEqual([300 + 7_000 - window.innerHeight, 300]);
+  });
+
+  it("moves the page once a second at most on presses it cannot place for sure", async () => {
+    /* Just come to the view: the page cannot say the press was this frame's alone. */
+    const { guest, press, scrolled } = mounted();
+    press();
+    expect(await guest.scrollTo({ top: 100 })).toEqual({ ok: true });
+    press();
+    expect(await guest.scrollTo({ top: 200 })).toMatchObject({ ok: false, reason: "rate-limited" });
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    vi.spyOn(Date, "now").mockImplementation(() => realNow() + 61_500);
+    press();
+    expect(await guest.scrollTo({ top: 300 })).toEqual({ ok: true });
+    expect(scrolled).toHaveBeenCalledTimes(2);
   });
 
   it("does nothing for a frame as tall as the window, which scrolls itself", async () => {

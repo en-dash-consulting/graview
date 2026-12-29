@@ -471,11 +471,10 @@ function visitorActsProblems(view: FrameViewManifest, app?: FrameViewApp): reado
   const acts = new Set((typeof held.allMutations === "function" ? held.allMutations() : Array.isArray(held.mutations) ? held.mutations : []).map((one) => one.name));
   const known = acts.size > 0;
   const grants = app.policy?.grants ?? [];
-  const granted = (act: string) => grants.some((grant) => Array.isArray(grant.roles) && grant.roles.includes("visitor") && (grant.mutations === "*" || grant.mutations.includes(act)));
+  const granted = (act: string) => grants.some((grant) => Array.isArray(grant.roles) && grant.roles.includes("visitor") && Array.isArray(grant.mutations) && grant.mutations.includes(act));
   return visitorActs.flatMap((act) => {
     if (known && !acts.has(act)) return [`The view's visitorActs names "${act}", which is no act of this app.`];
-    if (!app.policy) return [];
-    return granted(act) ? [] : [`The view's visitorActs names "${act}", which the app grants nobody who has not joined by name: add a grant with roles ["visitor"] that names it. A grant to "*" with visitors true is not enough.`];
+    return granted(act) ? [] : [`The view's visitorActs names "${act}", which the app grants nobody who has not joined by name: add a grant with roles ["visitor"] that names it. A grant to "*" with visitors true, or of every act, is not enough.`];
   });
 }
 

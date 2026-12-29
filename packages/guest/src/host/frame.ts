@@ -15,6 +15,7 @@ import { arriveAt } from "./arrive-at.js";
 import { confirmsWith } from "./confirming.js";
 import { sightIsTotal, signedOut } from "./total.js";
 import { watchFramePress } from "./frame-press.js";
+import { beingAsked } from "./asked.js";
 import type { createGuestAsks, GuestAsksOptions } from "./asks.js";
 import type { WatchedViewport } from "./viewport.js";
 import type { GoTo } from "@graview/react/provider";
@@ -169,9 +170,9 @@ export interface MountGuestViewOptions<S extends AnySchema> {
   /**
    * THE HOST ANSWERS THE FRAME'S ACTS (Graview HQ
    * feature:f-frame-host-acts-hook): each act the frame asks for that
-   * `takes` names — every act, where it is left out — is judged here as any
-   * is (named, within `limits.acts`, put to the person where it would be,
-   * from a press for somebody who has not joined), then handed to `run` in
+   * `takes` names is judged here as any is (named, within `limits.acts`,
+   * one the seat's grants allow, put to the person where it would be, from
+   * a press for a visitor or a person on the link), then handed to `run` in
    * place of the store applying it as `principal`; the frame is told what
    * `run` answered, applied or refused and why. `run` may take its time: at
    * most `MOST_HOST_ACTS_WAITING` are waiting at once, and its `signal` is
@@ -372,7 +373,8 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
     showsForm: () => !signedOut(options.principal) && !sightIsTotal(options.store, [...kindsHanded]),
     act: limiter.act,
     /* A part of itself brought into sight: what scrolls the frame, found as its window is (viewport.ts). */
-    scroll: (top) => viewportChunk().then(({ bringIntoView }) => !resting && bringIntoView(window as Window & typeof globalThis, iframe, top, options.height === "window")),
+    scroll: (top) => viewportChunk().then(({ bringIntoView }) => !resting && !beingAsked() && session?.asking !== true && bringIntoView(window as Window & typeof globalThis, iframe, top, options.height === "window")),
+    mayMove: () => !resting && !beingAsked() && session?.asking !== true,
   };
   /*
    * THE WINDOW IT IS SEEN THROUGH: told once its guest hears it, or watched

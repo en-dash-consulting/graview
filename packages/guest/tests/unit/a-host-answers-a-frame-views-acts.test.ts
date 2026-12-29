@@ -57,7 +57,7 @@ function mounted(principal: Principal, more: Partial<MountGuestViewOptions<Retur
 /** A host's door that keeps what it is asked, and answers as it is told. */
 function door(answer: (calls: readonly HostActCall[]) => ReturnType<HostActs["run"]> = () => Promise.resolve({ ok: true, intent: "Ada is coming, at the gate" })) {
   const asked: { calls: readonly HostActCall[]; by: HostActBy }[] = [];
-  const hostActs: HostActs = { run: (calls, by) => (asked.push({ calls, by }), answer(calls)) };
+  const hostActs: HostActs = { takes: (name) => name === "say-coming", run: (calls, by) => (asked.push({ calls, by }), answer(calls)) };
   return { asked, hostActs };
 }
 const ada = { label: "Ada", people: 2 };
@@ -151,6 +151,29 @@ describe("a frame's act, answered by its host", () => {
     expect(await said).toMatchObject({ ok: true });
     expect(asked).toEqual([]);
     expect(coming()).toBe(before + 1);
+  });
+
+  it("is refused unasked where the seat may not do it, and so is one `takes` throws on", async () => {
+    const { asked, hostActs } = door();
+    const reader: Principal = { kind: "human", id: "person:otto", roles: [] };
+    const { guest, press } = mounted(reader, { hostActs });
+    press();
+    expect(await guest.act("say-coming", ada)).toMatchObject({ ok: false, reason: "refused" });
+    expect(asked).toEqual([]);
+    const throwing = mounted(committee, { hostActs: { ...hostActs, takes: () => { throw new Error("no"); } } });
+    throwing.press();
+    const said = throwing.guest.act("say-coming", ada);
+    await throwing.yes();
+    expect(await said).toMatchObject({ ok: true });
+    expect(asked).toEqual([]);
+  });
+
+  it("needs a press for a person on the link, as for a visitor", async () => {
+    const { asked, hostActs } = door();
+    const onTheLink: Principal = { kind: "human", id: "person:una", roles: ["committee"], linkVisitor: true };
+    const { guest } = mounted(onTheLink, { hostActs });
+    expect(await guest.act("say-coming", ada)).toMatchObject({ ok: false, reason: "press-only" });
+    expect(asked).toEqual([]);
   });
 });
 

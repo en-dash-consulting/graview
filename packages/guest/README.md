@@ -213,9 +213,11 @@ A frame's act (`guest.act`) is the viewer's own click: the page's store
 applies it as them. A host that sends a press through its own door — a
 signed-out visitor's, past its tickets and its limits — says which acts it
 answers in its own code, never the frame's or its manifest's:
-`mountGuestView(element, { hostActs: { takes?, run(calls, by) } })`, or
-`registerFrameView(views, { manifest, url, hostActs })`. Each is judged
-here first, as any act is, and then handed to `run`, which answers in its
+`mountGuestView(element, { hostActs: { takes, run(calls, by) } })`, or
+`registerFrameView(views, { manifest, url, hostActs })`; `takes(name)`
+says which, by name. Each is judged here first, as any act is, and only
+if the seat's own grants allow it — from a press for a visitor or a
+person on the link — and then handed to `run`, which answers in its
 own time `{ ok: true, intent? }` or `{ ok: false, reason?, message }`, and
 the frame is told it. At most four wait at once; once the view is gone
 `by.signal` is aborted and its answer is told nobody.

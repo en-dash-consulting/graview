@@ -355,10 +355,19 @@ export type HostActAnswer = { readonly ok: true; readonly intent?: string } | { 
  * rather than applied to the page's store as whoever is at the keyboard.
  */
 export interface HostActs {
-  /** Whether it answers this act; every act, where left out. One it does not take is applied by the store as ever. */
-  readonly takes?: (name: string) => boolean;
+  /** Whether it answers this act, by its name: one it does not take is applied by the store as ever. Said for every act, so no act goes to the host unnamed. */
+  readonly takes: (name: string) => boolean;
   /** Answer the calls, as one change. A promise that rejects is said to the frame as an act that could not be applied. */
   run(calls: readonly HostActCall[], by: HostActBy): Promise<HostActAnswer>;
+}
+
+/** Whether the host answers an act: only one `takes` names, and none where it throws. */
+function hostTakes(host: HostActs, name: string): boolean {
+  try {
+    return host.takes(name) === true;
+  } catch {
+    return false;
+  }
 }
 
 /** The most acts the host is answering for one frame at once: one more is refused, rate-limited. */
@@ -394,6 +403,8 @@ export interface GuestRest {
 }
 
 export interface GuestHost {
+  /** Whether a change it asked for is put to the person now. */
+  readonly asking?: boolean;
   /**
    * Off the page, to be gone back to (Graview HQ f-custom-pages-do-not-flash),
    * or on it again (undefined). Off it, an act it asks for is refused, and it
@@ -1002,10 +1013,9 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
     const tell = (outcome: Outcome) => options.send(outcome.ok ? ({ type: "answer", id, ok: true, intent: outcome.intent } satisfies GuestAnswer) : ({ type: "answer", id, ok: false, reason: outcome.reason, message: outcome.message } satisfies GuestAnswer));
     /* For somebody who has not joined, only what the manifest lists, from a press; and what the host answers, the host's. */
     const visitor = !options.judgeAct && options.visitorActs !== undefined && signedOut(options.principal);
-    const host = !options.judgeAct && options.hostActs && (options.hostActs.takes?.(name) ?? true) ? options.hostActs : undefined;
+    const host = !options.judgeAct && options.hostActs && hostTakes(options.hostActs, name) ? options.hostActs : undefined;
     if (visitor || host) {
-      if (visitor && !options.visitorActs!.includes(name)) return tell(refused("undeclared", `This view may not run “${name.length > 60 ? `${name.slice(0, 59)}…` : name}” for somebody who has not joined: its manifest lists the acts it may (visitorActs).`));
-      void answeredAsked(asked, visitor, host).then((outcome) => {
+      void answeredAsked(name, asked, visitor, host).then((outcome) => {
         if (!disposed) tell(outcome);
       });
       return;
@@ -1062,37 +1072,50 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
    */
   let hostWaiting = 0;
   const left = () => refused("refused", "The page this view is on has been left.");
-  const answeredAsked = async (asked: readonly { readonly name: string; readonly args: Record<string, unknown> }[], visitor: boolean, host: HostActs | undefined): Promise<Outcome> => {
+  /* Whoever is looking and has not joined as a member: a signed-out visitor, or a person on the link. */
+  const stranger = options.visitorActs !== undefined && (signedOut(options.principal) || options.principal.linkVisitor === true || options.principal.onBehalfOf?.linkVisitor === true);
+  const answeredAsked = async (name: string, asked: readonly { readonly name: string; readonly args: Record<string, unknown> }[], visitor: boolean, host: HostActs | undefined): Promise<Outcome> => {
     const total = sightIsTotal(options.store, [...kindsHanded]);
     const calls = judgeAll(total ? asked : asked.map((one) => ({ name: one.name, args: composed(one.args) })));
     if ("ok" in calls) return calls;
+    if (visitor && !options.visitorActs!.includes(name)) return refused("undeclared", `This view may not run “${name.length > 60 ? `${name.slice(0, 59)}…` : name}” for somebody who has not joined: its manifest lists the acts it may (visitorActs).`);
+    /* What the host answers is still only what this seat may do: its grants are read here, before the host is asked. */
+    if (host && !options.store.permittedMutations(options.principal).some((mutation) => mutation.name === name)) return refused("refused", "You may not do this here.");
+    const ids = seen().graph;
+    if (!total && asked.some((one) => anyText(one.args, (text) => text !== text.normalize("NFC") && ids.has(text)))) return refused("malformed", "This change names a record in a way that would not be shown as it is written, so it was not put to you.");
     if (asking || (host && hostWaiting >= MOST_HOST_ACTS_WAITING)) return refused("rate-limited", "Another change this view asked for is waiting for an answer; this one was not applied.");
-    let pressed = !visitor;
-    if (visitor) {
-      const said = options.pressed ? await options.pressed() : "no";
-      if (disposed || resting) return left();
-      if (said === "no") return refused("press-only", "Nothing was pressed in the view, so this was not done.");
-      pressed = said === "yes";
+    /* Counted as waiting from here, so several asked at once wait their turn. */
+    if (host) hostWaiting += 1;
+    try {
+      const needsPress = visitor || (host !== undefined && stranger);
+      let pressed = !needsPress;
+      let sure = false;
+      if (needsPress) {
+        const said = options.pressed ? await options.pressed() : "no";
+        if (disposed || resting) return left();
+        if (said === "no") return refused("press-only", "Nothing was pressed in the view, so this was not done.");
+        pressed = sure = said === "yes";
+        if (asking) return refused("rate-limited", "Another change this view asked for is waiting for an answer; this one was not applied.");
+      }
+      const apply = (): Outcome | Promise<Outcome> => (host ? hostRun(host, calls, true) : applyCalls(calls));
+      if (total && pressed) return host ? await hostRun(host, calls, needsPress) : applyCalls(calls);
+      if (!host) {
+        const would = applyCalls(calls, undefined, true);
+        if (!would.ok) return would;
+      }
+      if (!options.confirm) return refused("press-only", "This change is confirmed before it applies, and this page has no way to ask.");
+      return await confirmed(calls, options.confirm, needsPress && sure ? true : undefined, apply);
+    } finally {
+      if (host) hostWaiting -= 1;
     }
-    const apply = (): Outcome | Promise<Outcome> => (host ? hostRun(host, calls, true) : applyCalls(calls));
-    if (total && pressed) return host ? hostRun(host, calls, visitor) : applyCalls(calls);
-    if (!host) {
-      const would = applyCalls(calls, undefined, true);
-      if (!would.ok) return would;
-    }
-    if (!options.confirm) return refused("press-only", "This change is confirmed before it applies, and this page has no way to ask.");
-    return confirmed(calls, options.confirm, visitor ? true : undefined, apply);
   };
   const hostRun = async (host: HostActs, calls: readonly { name: string; args: Record<string, unknown> }[], pressed: boolean): Promise<Outcome> => {
     const signal = leaving.signal;
-    hostWaiting += 1;
     let answer: HostActAnswer;
     try {
       answer = await host.run(calls.map(({ name, args }) => ({ name, args })), { view: options.view, principal: options.principal, pressed, signal });
     } catch {
       return refused("failed", "The act could not be applied.");
-    } finally {
-      hostWaiting -= 1;
     }
     if (disposed || resting || signal.aborted) return left();
     if (answer?.ok === true) {
@@ -1337,6 +1360,9 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
     },
     get stats() {
       return stats;
+    },
+    get asking() {
+      return asking;
     },
     dispose() {
       disposed = true;

@@ -27,6 +27,8 @@ const MOST_VALUES = 64_000;
 const MOST_FIELDS = 200;
 /** What a file that could not be read counts as, of a minute's bytes, at the least. */
 const LEAST_UNREAD = 100_000;
+/** How long after one scroll a press the page cannot place for sure may scroll again. */
+const UNSURE_SCROLL_MS = 1_000;
 /** The most files a frame may be waiting for at once. */
 const MOST_WAITING = 50;
 
@@ -71,6 +73,8 @@ export interface GuestAsksOptions {
    * `unsupported`.
    */
   readonly scroll?: (top: number) => Promise<boolean>;
+  /** Whether the page may move now: no dialog stands over it, and the frame is on it. */
+  readonly mayMove?: () => boolean;
   readonly now?: () => number;
 }
 
@@ -334,8 +338,15 @@ export function createGuestAsks(options: GuestAsksOptions): (ask: FrameAsk, by: 
     const pressed = await options.press.take();
     if (by.signal.aborted) return no("refused", GONE);
     if (pressed === "no") return no("no-press", "Nothing was pressed in the view, so the page was not scrolled.");
+    /* A press the page cannot place for sure (one a moment ago answered already) moves the page once a second at most: a tour's next step, not a shaking page. */
+    if (pressed === "unsure") {
+      if (now() - lastUnsure < UNSURE_SCROLL_MS) return no("rate-limited", "The page was scrolled for this view a moment ago.");
+      lastUnsure = now();
+    }
+    if (options.mayMove && !options.mayMove()) return no("rate-limited", "Something is waiting for your answer, so the page was not scrolled.");
     return (await options.scroll(top)) ? { ok: true } : no("failed", "The page could not be scrolled there.");
   };
+  let lastUnsure = -Infinity;
 
   return async (ask, by) => {
     if (ask.type === "file") return file(ask, by);

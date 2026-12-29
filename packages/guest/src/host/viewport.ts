@@ -142,9 +142,12 @@ export function bringIntoView(window: Window & typeof globalThis, iframe: HTMLIF
   const box = iframe.getBoundingClientRect();
   /* A frame drawn smaller or larger than it is (a scaled place) names its own pixels. */
   const scale = iframe.offsetWidth > 0 ? box.width / iframe.offsetWidth || 1 : 1;
-  const within = Math.max(0, Math.min(Math.round(top), Math.max(0, iframe.offsetHeight - 1)));
   const scroller = frameScrollerOf(window, iframe);
-  const seenTop = stuckOver(window, iframe, Math.max(0, scroller?.getBoundingClientRect().top ?? 0));
+  const area = scroller?.getBoundingClientRect();
+  const seenTop = stuckOver(window, iframe, Math.max(0, area?.top ?? 0));
+  const seenHeight = Math.max(0, Math.min(window.innerHeight || 0, area?.bottom ?? Infinity) - seenTop) / scale;
+  /* No further than leaves the frame filling what is seen: the page's own parts are never scrolled under the person's pointer in its place. */
+  const within = Math.max(0, Math.min(Math.round(top), Math.max(0, iframe.offsetHeight - seenHeight)));
   const by = box.top + within * scale - seenTop;
   if (Math.abs(by) < 0.5) return true;
   const behavior: ScrollBehavior = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "instant" : "auto";
