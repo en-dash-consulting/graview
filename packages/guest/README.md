@@ -139,6 +139,13 @@ scrolls and is resized, once an animation frame at most, and only while some
 of the frame is in sight. What the page holds stuck over the top, the one
 bar, is not counted as seen; a bar fixed to the bottom is.
 
+What it is told is what scrolls the frame, wherever it is drawn: on a page,
+the window less the bar; at Nearby, the side panel beside the city, its
+own height, and not the frame's; embedded in another page, the box it is
+mounted in, as much of it as is in the window. So a frame that sizes itself
+to what it is told (`guest.size(viewport.height)`) fills the panel at
+Nearby and holds still there.
+
 Or the frame is the window's height: a manifest's `height: "window"` (a
 place or the home, `guestView({ height: "window" })`) stands it at exactly
 what is seen, follows a resize, and lets it scroll inside itself, where
@@ -169,6 +176,15 @@ message }`.
   handed: one at `/graview/files/<name>`, `/graview/assets/<name>` or the
   dev door's `/__graview/files/<name>`, as the record holds it.
 
+- `guest.scrollTo(element)`, or `guest.scrollTo({ top })` in the frame's
+  own pixels, brings that part of the frame to the top of what is seen: an
+  in-page link, a tour's next step. A page that scrolls inside itself is
+  scrolled there first; then the host scrolls whatever scrolls the frame —
+  the window, the panel at Nearby, the box it is embedded in — held to the
+  frame's own box. A frame as tall as the window has nothing more done. It
+  never names an element of the host's, and with nothing pressed it
+  answers `no-press`, and nobody is asked.
+
 Opening and sending are done from a person's press in the frame, and one
 press does one thing. With none they answer `no-press`. Where the page
 cannot tell that the press was this frame's, just now — another frame is
@@ -190,6 +206,27 @@ the forms in: `forms: { href?, submit?, declared? }` (`HostForms`) to
 view; `mountGuestView` and `mountWorkerView` take `hostForms: () => forms`.
 `remoteForms({ url })` from `@graview/ship/browser` sends them to a store
 `serveStore` serves. With none handed in, a form answers `unsupported`.
+
+### Acts its host answers
+
+A frame's act (`guest.act`) is the viewer's own click: the page's store
+applies it as them. A host that sends a press through its own door — a
+signed-out visitor's, past its tickets and its limits — says which acts it
+answers in its own code, never the frame's or its manifest's:
+`mountGuestView(element, { hostActs: { takes?, run(calls, by) } })`, or
+`registerFrameView(views, { manifest, url, hostActs })`. Each is judged
+here first, as any act is, and then handed to `run`, which answers in its
+own time `{ ok: true, intent? }` or `{ ok: false, reason?, message }`, and
+the frame is told it. At most four wait at once; once the view is gone
+`by.signal` is aborted and its answer is told nobody.
+
+For somebody who has not joined, a frame runs only the acts its manifest
+lists in `visitorActs`, each granted `visitor` by name (a grant whose
+roles list `"visitor"`; one to `"*"` with `visitors: true` is not enough,
+and `checkFrameView` says so), and each only from their press. Any other
+is refused `undeclared`, and they are told of those alone (`props.acts`).
+Where all a visitor does is send an answer that makes a record, a visitor
+form (`forms`) is enough.
 
 A worker view sends the same form with `<button data-form="coming">`: the
 fields beside it, by their names, with `forms: ["coming"]` in its manifest.

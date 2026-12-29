@@ -27,7 +27,7 @@ const inlined = (client) => `<script>${client.replace(/<\/script/gi, "<\\/script
 /* A 7,000 px page: its buttons stand together, and a bar follows the window by what it is told of it. */
 const TALL = (client) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>The fair</title>
 <style>html, body { margin: 0 } body { height: 7000px; position: relative } #asks { position: absolute; top: 300px; display: grid; gap: 4px }</style></head><body>
-<div id="asks"><button id="site">Menu</button><button id="email">Write</button><button id="phone">Call</button><button id="prices">Prices</button><button id="note">Note</button><button id="unseen">Plan</button><button id="page">The form</button><button id="send">I am coming</button><button id="twice">Both</button></div>
+<div id="asks"><button id="site">Menu</button><button id="email">Write</button><button id="phone">Call</button><button id="prices">Prices</button><button id="note">Note</button><button id="unseen">Plan</button><button id="page">The form</button><button id="send">I am coming</button><button id="twice">Both</button><button id="jump">To the cider</button></div><div id="cider" style="position: absolute; top: 5000px; height: 40px">Cider</div>
 ${inlined(client)}
 <script>
 window.__seen = []; window.__told = []; window.__answers = {};
@@ -41,6 +41,7 @@ const opens = { site: ["stall:pies", "site"], email: ["stall:pies", "email"], ph
 for (const [id, [record, field]] of Object.entries(opens)) document.getElementById(id).onclick = () => keep(id, guest.open({ record, field }));
 document.getElementById("page").onclick = () => keep("page", guest.openForm("coming"));
 document.getElementById("send").onclick = () => keep("send", guest.submitForm("coming", { label: "Ada Byron", people: "2", lunch: "pie" }));
+document.getElementById("jump").onclick = () => keep("jump", guest.scrollTo(document.getElementById("cider")));
 document.getElementById("twice").onclick = () => { keep("first", guest.open({ record: "stall:pies", field: "site" })); keep("second", guest.open({ record: "stall:pies", field: "site" })); };
 </script></body></html>`;
 
@@ -65,6 +66,13 @@ const FITS = (client) => `<!doctype html><html lang="en"><head><meta charset="ut
 ${inlined(client)}
 <script>window.__seen = []; window.__told = []; const guest = GraviewGuest.connect(); guest.subscribe((props) => window.__seen.push(props)); guest.onViewport((viewport) => window.__told.push(viewport));</script></body></html>`;
 
+/* As tall as the window it is told of, as a page ported whole sizes itself (guest.size(viewport.height)), and scrolling inside itself. */
+const PANEL = (client) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>The fair</title>
+<style>html, body { margin: 0 } .stall { height: 600px }</style></head><body>
+<div class="stall">Pies</div><div class="stall">Books</div><div class="stall">Plants</div><div class="stall">Cider</div><div class="stall">Cakes</div>
+${inlined(client)}
+<script>window.__seen = []; window.__told = []; const guest = GraviewGuest.connect(); guest.subscribe((props) => window.__seen.push(props)); guest.onViewport((viewport) => { window.__told.push(viewport); guest.size(Math.max(200, viewport.height)); });</script></body></html>`;
+
 /* A worker view with the form drawn in it. */
 const WORKER = `graview.onProps(() => graview.render(graview.html\`<fieldset>
   <label>Your name <input name="label"></label><label>How many <input name="people" type="number"></label>
@@ -88,6 +96,8 @@ import { registerWorkerView } from "@graview/guest/host/views";
 import { remoteForms } from "@graview/ship/browser";
 import { committee, fairApp, fairSeed, passerBy } from ${fair};
 const mode = new URLSearchParams(location.search).get("mode");
+/* Against the window, as a page is (hash routing); in a box of its own by default, as an embed is. */
+const routing = new URLSearchParams(location.search).get("routing");
 const el = document.getElementById("app");
 /* Mail and calls are the person's own apps': the press is kept here, and no app started. */
 window.__went = [];
@@ -108,6 +118,7 @@ if (mode === "form") {
     store,
     principal: passerBy,
     face: "pages",
+    ...(routing === "hash" ? { routing: "hash" } : {}),
     scheme: "light",
     label: "The fair",
     heading: false,
@@ -117,7 +128,7 @@ if (mode === "form") {
     forms: remoteForms({ url: location.origin, headers: { "x-graview-kind": "visitor", "x-graview-seat": "visitor", "x-graview-roles": "visitor" }, href: (form) => "/forms/" + form }),
     views: (schema, registry) => {
       if (mode === "worker") registerWorkerView(registry, { worker: { source: ${JSON.stringify(WORKER)} }, manifest: { name: "front", title: "The fair", attach: "home", cardinality: "many", reads, forms: ["coming"] } });
-      else registerFrameView(registry, { url: ${JSON.stringify(GUEST)} + (mode === "fits" ? "/fits.html" : mode === "comes" ? "/comes.html" : "/tall.html"), limits: { maxHeight: 20000 }, manifest: mode === "fits" ? { ...front, height: "window" } : front });
+      else registerFrameView(registry, { url: ${JSON.stringify(GUEST)} + (mode === "fits" ? "/fits.html" : mode === "comes" ? "/comes.html" : mode === "panel" ? "/panel.html" : "/tall.html"), limits: { maxHeight: 20000 }, manifest: mode === "fits" ? { ...front, height: "window" } : front });
       return registry;
     },
   }); };
@@ -183,7 +194,7 @@ export const serve = () => createStoreHandler({ app: fairApp, adapter: createMem
       }
     }).listen(HOST_PORT, "127.0.0.1"),
     createServer((request, response) => {
-      const body = { "/tall.html": TALL(client), "/fits.html": FITS(client), "/comes.html": COMES(client) }[request.url ?? ""];
+      const body = { "/tall.html": TALL(client), "/fits.html": FITS(client), "/comes.html": COMES(client), "/panel.html": PANEL(client) }[request.url ?? ""];
       response.writeHead(body ? 200 : 404, { "content-type": "text/html", "content-security-policy": VIEW_POLICY });
       response.end(body ?? "");
     }).listen(GUEST_PORT, "localhost"),
@@ -236,11 +247,46 @@ export const serve = () => createStoreHandler({ app: fairApp, adapter: createMem
         }
         document.scrollingElement.scrollTop = to;
       }, top);
+    let frame;
     const frames = (count) => tab.evaluate((left) => new Promise((done) => { const next = () => (left-- > 0 ? requestAnimationFrame(next) : done()); next(); }), count);
+
+    /* The panel beside the city, and what of it a person sees: the frame's own box, and the one it stands in. */
+    const inPanel = () =>
+      tab.evaluate(() => {
+        const iframe = document.querySelector("iframe");
+        const sheet = document.querySelector("[data-graview-one-place]");
+        const box = iframe.getBoundingClientRect();
+        const panel = sheet.getBoundingClientRect();
+        return { level: Number(sheet.getAttribute("data-graview-one-place")), inPanel: sheet.hasAttribute("data-graview-in-panel"), frame: { top: box.top, height: box.height }, panel: { top: panel.top, bottom: panel.bottom, height: panel.height }, window: innerHeight };
+      });
+    const atLevel = async (level) => {
+      await tab.click(`[data-testid="altitude-stop-${level}"]`);
+      await until(inPanel, (now) => now && now.level === level && now.inPanel === (level === 1), 15_000);
+      await tab.waitForTimeout(1_200);
+    };
+
+    // ── a frame that sizes itself to the window it is told of, at Nearby ──
+    for (const [routing, where] of [["box", "embedded in a box"], ["hash", "on a page against the window"]]) {
+      await open(`panel${routing === "hash" ? "&routing=hash" : ""}`);
+      frame = await guest("panel");
+      await until(inPanel, (now) => now && now.frame.height > 300);
+      await frames(10);
+      await atLevel(1);
+      const settled = await inPanel();
+      const toldThere = await frame.evaluate(() => window.__told.map((one) => one.height));
+      await tab.waitForTimeout(1_000);
+      const later = await inPanel();
+      const toldLater = await frame.evaluate(() => window.__told.length);
+      /* What a person sees of the panel: its box, under the window's top and above its foot. */
+      const seen = Math.min(later.panel.bottom, later.window) - Math.max(0, later.panel.top);
+      const said = { settled, later, told: toldThere.slice(-12), seen };
+      claim(`${where}, a frame that sizes itself to the window it is told of fills Nearby's side panel: it is told the panel's height, not its own`, later.level === 1 && later.inPanel && Math.abs(later.frame.height - seen) <= 2, said);
+      claim(`${where}, it holds still in the panel: told nothing more once it fits`, settled.frame.height === later.frame.height && toldLater === toldThere.length, { ...said, more: toldLater - toldThere.length });
+    }
 
     // ── the window a tall frame is seen through ──
     await open("tall");
-    let frame = await guest("tall");
+    frame = await guest("tall");
     await until(stands, (now) => now?.height === 7000);
     await frames(5);
     const told = () => frame.evaluate(() => window.__told);
@@ -292,6 +338,38 @@ export const serve = () => createStoreHandler({ app: fairApp, adapter: createMem
     await tab.evaluate(() => { window.__scroller.scrollTop = 0; });
     const back = await until(told, (now) => now.length > quiet);
     claim("back in sight, it is told again", back.length > quiet, { quiet, now: back.length });
+
+    // ── a part of itself brought into sight ──
+    /* The cider stands 5,000 px down the frame: pressed for, it comes to the top of what is seen. */
+    const jump = async () => {
+      await frame.evaluate(() => { delete window.__answers.jump; });
+      await frame.click("#jump");
+      const answered = await until(() => frame.evaluate(() => window.__answers.jump));
+      await frames(6);
+      return { answered, told: (await told()).at(-1), stands: await stands() };
+    };
+    const atTop = (one) => one.answered?.ok === true && Math.abs(one.told.top - 5000) <= 2;
+    const before0 = await stands();
+    const unpressed = await frame.evaluate(() => window.__guest.scrollTo(document.getElementById("cider")));
+    await frames(4);
+    claim("with nothing pressed, a frame's scroll moves nothing and asks nobody", unpressed.ok === false && unpressed.reason === "no-press" && Math.abs((await stands()).top - before0.top) <= 1 && (await tab.locator("dialog[open]").count()) === 0, { unpressed, before0 });
+    const embedded = await jump();
+    claim("embedded in a box, a pressed jump in a frame brings that part of it to the top of what is seen", atTop(embedded), embedded);
+    await atLevel(1);
+    const nearby = await jump();
+    claim("at Nearby, it brings that part to the top of the side panel", atTop(nearby) && nearby.told.height > 300, nearby);
+    await atLevel(0);
+    await open("tall&routing=hash");
+    frame = await guest("tall");
+    await until(stands, (now) => now?.height === 7000);
+    await frames(5);
+    await until(told, (all) => all?.length > 0);
+    const onPage = await jump();
+    claim("on a page, it scrolls the window to that part, under the one bar", atTop(onPage) && onPage.stands.top < -4000, onPage);
+    await open("tall");
+    frame = await guest("tall");
+    await until(stands, (now) => now?.height === 7000);
+    await frames(5);
 
     // ── what it asks for, from a press and from none ──
     const answer = (name) => until(() => frame.evaluate((key) => window.__answers[key], name));

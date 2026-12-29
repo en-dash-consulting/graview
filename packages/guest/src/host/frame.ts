@@ -5,7 +5,7 @@ import { GUEST_ASKS, GUEST_PROTOCOL, GUEST_SANDBOX, OPAQUE_ORIGIN, isGuestReady,
 import { posterAddress } from "./poster.js";
 import { mintNonce } from "./nonce.js";
 import { linkedHanded } from "./linked-handed.js";
-import { createGuestHost, createGuestLimiter, type GuestHost, type GuestLimits, type GuestReads, type GuestStats, type GuestViewInput } from "./session.js";
+import { createGuestHost, createGuestLimiter, type GuestHost, type GuestLimits, type GuestReads, type GuestStats, type GuestViewInput, type HostActs } from "./session.js";
 import { retryingImport } from "@graview/core/retry";
 import { untilItArrives } from "./arrive.js";
 import type { GuestPictureHand, GuestPictures, PictureServedAt } from "./pictures.js";
@@ -38,7 +38,8 @@ export const FACES_WAIT_MS = 2_000;
  * apart from `@graview/guest/host`, so a page that registers a `guestView`
  * fetches this as the view is first drawn rather than up front (FR-179).
  */
-export { createGuestHost, createGuestLimiter, readAcross } from "./session.js";
+export { createGuestHost, createGuestLimiter, readAcross, MOST_HOST_ACTS_WAITING } from "./session.js";
+export type { HostActAnswer, HostActBy, HostActCall, HostActs } from "./session.js";
 export { readTheme } from "./theme.js";
 export { GUEST_PROTOCOL, GUEST_SANDBOX, OPAQUE_ORIGIN } from "../protocol.js";
 /* What a view's host says went wrong, by a code that stays when the words change (HQ f-view-problem-codes). */
@@ -165,6 +166,29 @@ export interface MountGuestViewOptions<S extends AnySchema> {
   readonly forms?: readonly string[];
   /** How the page opens and sends them. Without it, each is refused `unsupported`. */
   readonly hostForms?: () => HostForms | undefined;
+  /**
+   * THE HOST ANSWERS THE FRAME'S ACTS (Graview HQ
+   * feature:f-frame-host-acts-hook): each act the frame asks for that
+   * `takes` names — every act, where it is left out — is judged here as any
+   * is (named, within `limits.acts`, put to the person where it would be,
+   * from a press for somebody who has not joined), then handed to `run` in
+   * place of the store applying it as `principal`; the frame is told what
+   * `run` answered, applied or refused and why. `run` may take its time: at
+   * most `MOST_HOST_ACTS_WAITING` are waiting at once, and its `signal` is
+   * aborted once the view is gone or off the page, when its answer is told
+   * nobody. Whom `run` acts as is the host's own to say: the frame and its
+   * manifest say nothing of it. For a visitor's answer that makes a record
+   * and nothing else, a visitor form (`forms`) is enough.
+   */
+  readonly hostActs?: HostActs;
+  /**
+   * THE ACTS THE FRAME MAY RUN FOR SOMEBODY WHO HAS NOT JOINED, as its
+   * manifest lists them (`FrameViewManifest.visitorActs`): for a signed-out
+   * visitor any other act is refused `undeclared`, they are told of these
+   * alone (`props.acts`), and each runs only from their press in the frame,
+   * or their word in the host's dialog. None by default.
+   */
+  readonly visitorActs?: readonly string[];
   /** The frame's accessible name. The view's name by default. */
   readonly title?: string;
   /**
@@ -347,6 +371,8 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
     /* A visitor is handed what anybody is; a member's view is held to what its acts are (0.3.8). */
     showsForm: () => !signedOut(options.principal) && !sightIsTotal(options.store, [...kindsHanded]),
     act: limiter.act,
+    /* A part of itself brought into sight: what scrolls the frame, found as its window is (viewport.ts). */
+    scroll: (top) => viewportChunk().then(({ bringIntoView }) => !resting && bringIntoView(window as Window & typeof globalThis, iframe, top, options.height === "window")),
   };
   /*
    * THE WINDOW IT IS SEEN THROUGH: told once its guest hears it, or watched
@@ -685,6 +711,9 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
       handLinked: linkedHanded,
       confirm,
       kindsHanded,
+      ...(options.hostActs ? { hostActs: options.hostActs } : {}),
+      visitorActs: options.visitorActs ?? [],
+      pressed: () => press.take(),
       /* Asked at every push: what the frame is handed now may be of a kind with computed values. */
       computed: () => (wantComputed(options.input?.()), computed),
       ...(pictures ? { hand: pictures.hand } : {}),

@@ -72,7 +72,10 @@ a path of your own) and connect:
   frame a person sees, in its own pixels, as the page scrolls: place a bar
   at `top`. Or say `height: "window"` in the manifest of a place or the
   home: the frame is the visible area and scrolls inside itself, so
-  `position: sticky` pins.
+  `position: sticky` pins. At Nearby it is told the side panel's height,
+  embedded the box's, so `guest.size(viewport.height)` fills either.
+- `guest.scrollTo(element)` brings a part of the frame into sight from a
+  press: an in-page link, a tour's step. With no press nothing moves.
 - `guest.open({ record: id, field: "site" })` opens the link, email, phone
   or file that record holds. The frame cannot open a tab or say an address.
 - `guest.submitForm("rsvp", values)` sends the app's visitor form
@@ -80,6 +83,9 @@ a path of your own) and connect:
   name it in the manifest, `forms: ["rsvp"]`. The answer is
   `{ ok: true, said, next }` or `{ ok: false, message }`: show it.
   Opening and sending are done from a button's press, one thing a press.
+- For somebody who has not joined, `guest.act` runs only the acts the
+  manifest lists in `visitorActs`, each granted `visitor` by name, from a
+  press. An answer that only makes a record is a visitor form's job.
 - `guest.file(id, "prices")` hands a file's bytes, `{ ok, name, type, data }`,
   where the manifest says `files: ["stall.prices"]`; 10 MB at most, and a file the app keeps
   (`/graview/files/…` or `/graview/assets/…`).
