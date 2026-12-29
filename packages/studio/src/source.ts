@@ -1,4 +1,5 @@
 import type { AnyMutationDefinition, GraphEdge, GraphSnapshot, AnySchema, GraviewApp, PageFields, UniqueWithin } from "@graview/core";
+import { VISITOR_SEAT } from "@graview/core";
 import { isMarkdownField } from "@graview/core/words";
 import { fieldTypeOf } from "./from-declaration.js";
 import { computedFor, pageWhile, uniqueWithinOf } from "./to-declaration.js";
@@ -632,7 +633,8 @@ export function declarationFiles(snapshot: GraphSnapshot | Reading, options: Sou
     ``,
   ].join("\n");
 
-  const roles = read.ofKind("role").map(label);
+  // A visitor is whoever never joined, never one of the declared roles: its grants and sights name it as it is.
+  const roles = read.ofKind("role").map(label).filter((role) => role !== VISITOR_SEAT);
   const grants = read.ofKind("grant");
   const files: WrittenFile[] = [
     // A format is a function; the file names the ones it could not write.

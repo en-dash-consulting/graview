@@ -1,6 +1,7 @@
 import { actingAs, isBounded, isSystem, isVisitorSeat, NO_SEAT, rolesOf, seatsOf } from "../permissions/policy.js";
 import type { Policy, Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
+import { VISITOR_SEAT } from "../visitor-seat.js";
 import { listItemOf, type ViewItem } from "../view-items.js";
 import { FIDELITIES, type Fidelity, type HomeRegistration, type ViewCell, type ViewRegistration, type ViewRegistry } from "./types.js";
 
@@ -16,8 +17,7 @@ import { FIDELITIES, type Fidelity, type HomeRegistration, type ViewCell, type V
  * the registry is answered as it is.
  */
 
-/** The word a roles list uses for somebody who never joined the app: a visitor, a shared seat, or an agent acting for one. */
-export const VISITOR_SEAT = "visitor";
+export { VISITOR_SEAT };
 
 /**
  * Whether a seat is drawn a place or a view said for `roles`: everybody

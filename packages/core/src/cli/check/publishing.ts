@@ -1,5 +1,6 @@
 import { rolesOf } from "../../permissions/policy.js";
 import { PUBLISH } from "../../publish.js";
+import { VISITOR_SEAT } from "../../visitor-seat.js";
 import type { AnySchema } from "../../schema/schema.js";
 import type { CheckContext } from "./context.js";
 
@@ -24,7 +25,7 @@ export function checkPublishing<S extends AnySchema>(ctx: CheckContext<S>): void
   for (const [key, roles] of [["working", publishing.working], ["publishers", publishing.publishers ?? []]] as const) {
     const missing = unknown(roles);
     if (missing.length > 0) {
-      add({ severity: "error", code: "publishing-unknown-role", where: `publishing.${key}`, message: `${missing.map((role) => `"${role}"`).join(", ")} ${missing.length === 1 ? "is not a role" : "are not roles"} the policy names, so nobody holds ${missing.length === 1 ? "it" : "them"}.`, fix: known.size > 0 ? `Name the policy's roles: ${[...known].join(", ")}.` : `Declare a policy with the roles that work on the app.` });
+      add({ severity: "error", code: "publishing-unknown-role", where: `publishing.${key}`, message: `${missing.map((role) => `"${role}"`).join(", ")} ${missing.length === 1 ? "is not a role" : "are not roles"} the policy names, so nobody holds ${missing.length === 1 ? "it" : "them"}.`, fix: known.size > 0 ? `Name the policy's roles: ${[...known].filter((role) => role !== VISITOR_SEAT).join(", ") || [...known].join(", ")}.` : `Declare a policy with the roles that work on the app.` });
     }
   }
   const outside = (publishing.publishers ?? []).filter((role) => !publishing.working.includes(role));

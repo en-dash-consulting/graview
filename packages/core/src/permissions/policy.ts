@@ -1,4 +1,5 @@
 import type { AnyMutationDefinition } from "../mutations/types.js";
+import { VISITOR_SEAT } from "../visitor-seat.js";
 import type { AnySchema } from "../schema/schema.js";
 import { humanizeField, withArticle } from "../schema/define-node.js";
 import { listed } from "../capital.js";
@@ -809,9 +810,17 @@ export function rolesWhoCould(
   return grants.some((grant) => grant.roles === "*") ? [] : [...new Set(grants.flatMap((grant) => grant.roles))].sort();
 }
 
-/** Every role the policy mentions, declared or implied by its grants. */
+/**
+ * Every role the policy mentions, declared or implied by its grants: the
+ * declared roles where it declares them, and "visitor" beside them where a
+ * grant or a sight names it, since a visitor is never declared (Graview HQ
+ * feature:f-visitor-grant-is-not-a-role). What a checker judges each role as.
+ */
 export function rolesOf(policy: Policy): readonly string[] {
-  if (policy.roles) return policy.roles;
+  if (policy.roles) {
+    const visitors = !policy.roles.includes(VISITOR_SEAT) && [...policy.grants, ...(policy.sees ?? [])].some((one) => one.roles !== "*" && one.roles.includes(VISITOR_SEAT));
+    return visitors ? [...policy.roles, VISITOR_SEAT] : policy.roles;
+  }
   const roles = new Set<string>();
   for (const grant of policy.grants) {
     if (grant.roles === "*") continue;
