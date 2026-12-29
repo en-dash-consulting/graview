@@ -122,7 +122,7 @@ export interface WorkerViewFailureFacts {
   readonly waitedMs?: number;
   /** The view's own time over that push, as its runtime measured it: absent when it never answered. */
   readonly viewMs?: number;
-  /** How much of that wait the page was hidden or frozen, in ms: not counted against the view. */
+  /** How much of that wait the page was hidden or frozen, in ms. Only what it slept (frozen, or a gap in its slowed timers as long as a page put to sleep) is taken off the view's own time; on the push clock, time hidden is held to the longer budget instead. */
   readonly awayMs?: number;
   /** The budget the push was held to, in ms: `pushMs` as fitted to the device, or the longer one a hidden page allows. */
   readonly limitMs?: number;
@@ -139,6 +139,8 @@ const exact = (ms: number) => Math.round(ms * 100) / 100;
  * keeps a clock of its own while the page is hidden, this long.
  */
 const AWAY_MS = 60_000;
+/* A gap between a hidden page's ticks longer than this is the page asleep: only this much of it is counted. */
+const ASLEEP_MS = 10_000;
 
 export interface WorkerViewLimits extends GuestLimits {
   /** The longest a view's code may be, in bytes as UTF-8, its own alone: the app's shared script is not counted. 256 000 by default. */
@@ -679,43 +681,54 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
   /*
    * THE PAGE PUT AWAY (HQ feature:f-view-push-clock-charges-view-time). A
    * hidden page's timers are slowed and a frozen one runs nothing, worker
-   * and host alike, so time the page was hidden or frozen is not the view's:
-   * the push clock pauses while it is, and starts each waiting push afresh
-   * when it is shown again. Each push the view has not answered keeps when
-   * it was sent, the moment its clock counts from, how long of its wait the
-   * page was away and whether it was.
+   * and host alike, so the push clock does not hold a view to `pushMs`
+   * while its page is hidden or frozen: it starts each waiting push afresh
+   * when the page is shown again. Each push the view has not answered keeps
+   * when it was sent, the moment its shown clock counts from, how long of
+   * its wait the page was away, how long of that the page slept (frozen, or
+   * a gap in its ticks as long as a page put to sleep), how much its hidden
+   * clock has counted across every hidden spell, and whether it was hidden.
    */
-  type Waiting = { readonly sentAt: number; since: number; away: number; hidden: boolean };
+  type Waiting = { readonly sentAt: number; since: number; away: number; asleep: number; counted: number; hidden: boolean };
   const pending = new Map<number, Waiting>();
   let frozen = false;
   const awayNow = () => frozen || document.visibilityState === "hidden";
   let awaySince: number | undefined = awayNow() ? window.performance.now() : undefined;
+  let frozenSince: number | undefined;
   let wentAway = awaySince !== undefined;
   let ticked = window.performance.now();
-  const awayOf = (waiting: Waiting, at: number) => waiting.away + (awaySince === undefined ? 0 : Math.max(0, at - Math.max(awaySince, waiting.sentAt)));
+  const overlap = (from: number | undefined, one: Waiting, at: number) => (from === undefined ? 0 : Math.max(0, at - Math.max(from, one.sentAt)));
+  const awayOf = (one: Waiting, at: number) => one.away + overlap(awaySince, one, at);
+  const asleepOf = (one: Waiting, at: number) => one.asleep + overlap(frozenSince, one, at);
   const awayChanged = () => {
     const at = window.performance.now();
     if (awayNow()) {
       if (awaySince !== undefined) return;
       awaySince = at;
       wentAway = true;
-      for (const waiting of pending.values()) waiting.hidden = true;
+      for (const one of pending.values()) one.hidden = true;
       return;
     }
     if (awaySince === undefined) return;
-    for (const waiting of pending.values()) {
-      waiting.away = awayOf(waiting, at);
-      waiting.since = at;
+    for (const one of pending.values()) {
+      one.away = awayOf(one, at);
+      one.since = at;
     }
     awaySince = undefined;
     ticked = at;
   };
   const froze = () => {
     frozen = true;
+    frozenSince ??= window.performance.now();
     awayChanged();
   };
   const resumed = () => {
+    const at = window.performance.now();
+    for (const one of pending.values()) one.asleep = asleepOf(one, at);
     frozen = false;
+    frozenSince = undefined;
+    /* What it slept through is counted above, not again as a late tick. */
+    ticked = at;
     awayChanged();
   };
   document.addEventListener("visibilitychange", awayChanged);
@@ -1113,26 +1126,38 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
     ticked = clock.now();
     timing = window.setInterval(() => {
       const at = clock.now();
-      const away = awaySince !== undefined;
-      /*
-       * Shown, a tick later than two intervals is the page held up, not the
-       * view. Hidden, the page's timers are slowed and each late tick counts
-       * — only a gap as long as a page put to sleep is forgiven — against
-       * the longer clock a hidden page allows.
-       */
       const gap = at - ticked;
-      const held = gap > (away ? Math.max(AWAY_MS / 6, every * 2) : every * 2) ? gap - every : 0;
+      const from = ticked;
       ticked = at;
-      const allowed = away ? Math.max(AWAY_MS, limits.pushMs) : limits.pushMs;
-      for (const waiting of pending.values()) {
-        waiting.since += held;
-        if (at - waiting.since >= allowed)
-          return fail("slow", away ? `It took longer than the ${allowed.toLocaleString("en-US")} ms a view may take while its page is hidden to draw what it was shown.` : undefined, {
-            waitedMs: exact(at - waiting.sentAt),
-            awayMs: exact(awayOf(waiting, at)),
-            hidden: waiting.hidden,
-            limitMs: allowed,
-          });
+      if (awaySince !== undefined) {
+        /*
+         * HIDDEN, its timers slowed: each tick counts what passed since the
+         * last, up to a page put to sleep's gap (the rest is sleep, not the
+         * view's), against the longer clock a hidden page allows, summed
+         * over every hidden spell of the push so showing the page now and
+         * then gives a view that never answers no way out.
+         */
+        const allowed = Math.max(AWAY_MS, limits.pushMs);
+        for (const one of pending.values()) {
+          const passed = Math.max(0, at - Math.max(from, awaySince, one.sentAt));
+          one.counted += Math.min(passed, ASLEEP_MS);
+          one.asleep += Math.max(0, passed - ASLEEP_MS);
+          if (one.counted >= allowed)
+            return fail("slow", `It took longer than the ${allowed.toLocaleString("en-US")} ms a view may take while its page is hidden to draw what it was shown.`, {
+              waitedMs: exact(at - one.sentAt),
+              awayMs: exact(awayOf(one, at)),
+              hidden: true,
+              limitMs: allowed,
+            });
+        }
+        return;
+      }
+      /* SHOWN, a tick later than two intervals is the page held up, not the view. */
+      const held = gap > every * 2 ? gap - every : 0;
+      for (const one of pending.values()) {
+        one.since += held;
+        if (at - one.since >= limits.pushMs)
+          return fail("slow", undefined, { waitedMs: exact(at - one.sentAt), awayMs: exact(awayOf(one, at)), hidden: one.hidden, limitMs: limits.pushMs });
       }
     }, every);
   };
@@ -1793,7 +1818,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
         send: (message) => {
           if (message.type === "props" && typeof message.push === "number") {
             const at = clock.now();
-            pending.set(message.push, { sentAt: at, since: at, away: 0, hidden: awayNow() });
+            pending.set(message.push, { sentAt: at, since: at, away: 0, asleep: 0, counted: 0, hidden: awayNow() });
             mark();
           }
           /* With the most one part of it may take (`graview.part`), a quarter of the push's time as fitted, and the mark a part it hands on failed carries. */
@@ -1855,13 +1880,17 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
           draw(["render", records, !answered, heard]);
         },
         onPushed: (push, ms) => {
-          const waiting = pending.get(push);
+          const pushWait = pending.get(push);
           pending.delete(push);
-          /* The view's own time, as its runtime measured it, less what of it the page was hidden or frozen: a freeze partway through is not the view's. */
+          /*
+           * The view's own time, as its runtime measured it, less what of it
+           * the page slept: a freeze partway through is not the view's. A
+           * hidden page's worker runs at its pace, so hidden time is charged.
+           */
           const at = clock.now();
-          const away = waiting ? awayOf(waiting, at) : 0;
-          if (ms - away >= limits.pushMs)
-            return fail("slow", undefined, { ...(waiting ? { waitedMs: exact(at - waiting.sentAt), hidden: waiting.hidden } : {}), viewMs: exact(ms), awayMs: exact(away), limitMs: limits.pushMs });
+          const asleep = pushWait ? asleepOf(pushWait, at) : 0;
+          if (ms - asleep >= limits.pushMs)
+            return fail("slow", undefined, { ...(pushWait ? { waitedMs: exact(at - pushWait.sentAt), awayMs: exact(awayOf(pushWait, at)), hidden: pushWait.hidden } : {}), viewMs: exact(ms), limitMs: limits.pushMs });
           answered = true;
           mark();
           /* Brought up to date since its page was gone back to: a press made meanwhile is read now, on what stands now. */

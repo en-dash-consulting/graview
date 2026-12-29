@@ -58,8 +58,8 @@ afterEach(() => {
 /**
  * THE PAGE PUT AWAY, AS A BROWSER PUTS IT: hidden (`visibilityState` and
  * `visibilitychange`), or frozen (`freeze`, `resume`). Its clock moves on
- * by what the test says, a second at a time as a hidden page's slowed
- * timers tick, while the test waits only long enough for each tick to run.
+ * by what the test says, half a second at a time as a hidden page's
+ * slowed timers tick, while the test waits only long enough for each tick to run.
  */
 function pageClock() {
   const real = performance.now.bind(performance);
@@ -79,8 +79,8 @@ function pageClock() {
     freeze: () => document.dispatchEvent(new Event("freeze")),
     resume: () => document.dispatchEvent(new Event("resume")),
     async pass(ms: number) {
-      for (let gone = 0; gone < ms; gone += 1_000) {
-        ahead += Math.min(1_000, ms - gone);
+      for (let gone = 0; gone < ms; gone += 500) {
+        ahead += Math.min(500, ms - gone);
         await wait(25);
       }
     },
@@ -208,17 +208,16 @@ describe("a worker view past its limits", () => {
 
   it("is not stopped when its page is hidden for 30 s while a push waits, and its push is timed afresh once the page is shown", async () => {
     const clock = pageClock();
-    const { failures, worker, say, pushes } = started({ pushMs: 200 }, { acks: false });
+    const { failures, worker, say, pushes } = started({ pushMs: 300 }, { acks: false });
     await until(() => pushes!.length > 0);
     clock.hide();
     await clock.pass(30_000);
     expect(failures).toEqual([]);
     clock.show();
     /* Shown again, it has its whole budget afresh: within it, it is kept. */
-    await wait(120);
+    await wait(100);
     expect(failures).toEqual([]);
-    /* Its runtime's own measure took in the time the page was away; that time is not the view's. */
-    say!({ type: "pushed", push: pushes![0], ms: 30_000.27 });
+    say!({ type: "pushed", push: pushes![0], ms: 0.27 });
     await wait(80);
     expect(failures).toEqual([]);
     expect(worker!.terminated).toBe(false);
@@ -264,6 +263,32 @@ describe("a worker view past its limits", () => {
     expect(failures[0]).toMatchObject({ reason: "slow", detail: "It took longer than the 60,000 ms a view may take while its page is hidden to draw what it was shown." });
     expect(failures[0]!.facts).toMatchObject({ hidden: true, limitMs: 60_000 });
     expect(worker!.terminated).toBe(true);
+  });
+
+  it("is still charged its own time over a push on a hidden page that never slept, since its worker runs there at its pace", async () => {
+    const clock = pageClock();
+    const { failures, say, pushes } = started({ pushMs: 200 }, { acks: false });
+    await until(() => pushes!.length > 0);
+    clock.hide();
+    await clock.pass(5_000);
+    say!({ type: "pushed", push: pushes![0], ms: 4_500 });
+    await until(() => failures.length > 0);
+    expect(failures[0]).toMatchObject({ reason: "slow", facts: { viewMs: 4_500, hidden: true, limitMs: 200 } });
+  });
+
+  it("is still stopped when it loops forever on a page shown now and then, by the hidden clock summed over every hidden spell", async () => {
+    const clock = pageClock();
+    const { failures, pushes } = started({ pushMs: 300 }, { acks: false });
+    await until(() => pushes!.length > 0);
+    clock.hide();
+    await clock.pass(50_000);
+    clock.show();
+    await wait(60);
+    expect(failures).toEqual([]);
+    clock.hide();
+    await clock.pass(12_000);
+    await until(() => failures.length > 0);
+    expect(failures[0]).toMatchObject({ reason: "slow", facts: { hidden: true, limitMs: 60_000 } });
   });
 
   it("says, beside a stop, the view's own time, the push's wait, whether the page was hidden and how long it had been open", async () => {
