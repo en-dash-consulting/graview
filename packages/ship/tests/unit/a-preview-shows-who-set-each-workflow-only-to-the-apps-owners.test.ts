@@ -9,8 +9,7 @@ import { servePreview, type Preview } from "../../src/serve-preview.js";
  * A PREVIEW SHOWS WHO SET EACH WORKFLOW ONLY TO THE APP'S OWNERS: the
  * document, and the app compiled beside it, say who set a workflow to the
  * seat the preview sits in unasked and to an owner, and to no member, no
- * member who may change every record, and no visitor, of an
- * app whose sight keeps nothing from anybody.
+ * member who may change every record, and no visitor.
  */
 const SETTER = { id: "acct_setter_7f3a", name: "rowan.setter", roles: ["owner"] };
 

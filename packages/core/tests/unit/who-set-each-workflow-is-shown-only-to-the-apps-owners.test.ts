@@ -6,9 +6,8 @@ import { Store, type AnySchema, type GraviewApp, type Principal } from "../../sr
 import { documentOwnersOf, seesWorkflowSetters, withoutWorkflowSetters, workflowSettersSeenBy, workflowsSetBy } from "../../src/workflows.js";
 
 /**
- * WHO SET EACH WORKFLOW IS SHOWN ONLY TO THE APP'S OWNERS: an app that keeps
- * nothing from anybody hands every seat its declaration, and each read of
- * it a seat is handed says who set a workflow only to the app's owners and
+ * WHO SET EACH WORKFLOW IS SHOWN ONLY TO THE APP'S OWNERS: each read of the
+ * declaration a seat is handed says who set a workflow only to the app's owners and
  * the host's own system — a member, a member who may change every record
  * and a visitor read the workflow without it, and so does a new app made
  * from it as a template.
@@ -67,7 +66,7 @@ const says = (value: unknown) => {
 };
 
 describe("the declaration a seat reads", () => {
-  it("is cut for nobody in this app: every seat reads every kind", () => {
+  it("shows every seat every kind of this app", () => {
     for (const seat of [member, signedOut, editor]) expect(Object.keys((declarationSeenBy(chores, store, seat) as { kinds: object }).kinds)).toEqual(["chore"]);
   });
 
