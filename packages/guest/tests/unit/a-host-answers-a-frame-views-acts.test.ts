@@ -129,6 +129,25 @@ describe("a frame's act, answered by its host", () => {
     expect(heard).toBe(false);
   });
 
+  it("hands the host only arguments the act takes, judged as the seat", async () => {
+    const { asked, hostActs } = door();
+    const { guest, press } = mounted(passerBy, { visitorActs: ["say-coming"], hostActs });
+    press();
+    expect(await guest.act("say-coming", { label: "Ada", people: 400 })).toMatchObject({ ok: false, reason: "failed" });
+    expect(asked).toEqual([]);
+  });
+
+  it("lists no act for somebody who has not joined where the host answers acts and names none, and takes only a list of names", async () => {
+    const { asked, hostActs } = door();
+    const unlisted = mounted(passerBy, { hostActs, visitorActs: undefined });
+    unlisted.press();
+    expect(await unlisted.guest.act("say-coming", ada)).toMatchObject({ ok: false, reason: "undeclared" });
+    const string = mounted(passerBy, { hostActs, visitorActs: "say-coming-and-more" as never });
+    string.press();
+    expect(await string.guest.act("say-coming", ada)).toMatchObject({ ok: false, reason: "undeclared" });
+    expect(asked).toEqual([]);
+  });
+
   it(`answers no more than ${MOST_HOST_ACTS_WAITING} at once: one more is refused, rate-limited`, async () => {
     const { asked, hostActs } = door(() => new Promise(() => undefined));
     /* An app whose every member reads every record: no dialog stands between a member's act and the host. */

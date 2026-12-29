@@ -358,6 +358,7 @@ export interface HostActs {
   /** Whether it answers this act, by its name: one it does not take is applied by the store as ever. Said for every act, so no act goes to the host unnamed. */
   readonly takes: (name: string) => boolean;
   /** Answer the calls, as one change. A promise that rejects is said to the frame as an act that could not be applied. */
+  /** Its calls are the frame's: judged by the store as the seat first, but a host that acts as somebody else reads them as asked by the frame, not by the host. */
   run(calls: readonly HostActCall[], by: HostActBy): Promise<HostActAnswer>;
 }
 
@@ -771,6 +772,14 @@ export const GROWTH_QUIET_MS = 600;
  * can drive it with plain objects.
  */
 export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S>): GuestHost {
+  /*
+   * Somebody who has not joined — a signed-out visitor, the seat they share,
+   * or an agent for either; a person on the link is a member's guest — and
+   * the acts a frame may run for them: only a list of names counts, and a
+   * host that answers acts itself lists none unless it says so.
+   */
+  const notJoined = signedOut(options.principal) || ((options.principal.onBehalfOf as { readonly shared?: unknown } | undefined)?.shared === true && options.principal.linkVisitor !== true && options.principal.onBehalfOf?.linkVisitor !== true);
+  const visitorActs = Array.isArray(options.visitorActs) ? options.visitorActs.filter((one): one is string => typeof one === "string") : options.hostActs ? [] : undefined;
   const limiter = options.limiter ?? createGuestLimiter(options.limits, options.now);
   const recordsAllowed = limiter.records ?? windowed(RECORDS_A_SECOND, 1_000, options.now ?? Date.now);
   /* What a frame says of its records reaches the host as the latest it said: a line is never left where it was. */
@@ -853,7 +862,7 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
     // A room act only where a room admits the seat (`roomsOpenToPrincipal`): never a button the store refuses.
     const roomed = roomsOpenToPrincipal(store.schema, options.principal).length > 0;
     /* Somebody who has not joined is told only of the acts the frame may run for them (`visitorActs`). */
-    const listed0 = options.visitorActs !== undefined && signedOut(options.principal) ? new Set(options.visitorActs) : undefined;
+    const listed0 = visitorActs !== undefined && notJoined ? new Set(visitorActs) : undefined;
     const acts: GuestAct[] = store.permittedMutations(options.principal).filter((mutation) => (roomed || !isRoomAct(mutation)) && (!listed0 || listed0.has(mutation.name))).map((mutation) => ({
       name: mutation.name,
       title: mutation.title ?? mutation.name,
@@ -1012,7 +1021,7 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
     const asked = (several ? (args as Record<string, unknown>[]) : [args as Record<string, unknown>]).map((one) => ({ name, args: one }));
     const tell = (outcome: Outcome) => options.send(outcome.ok ? ({ type: "answer", id, ok: true, intent: outcome.intent } satisfies GuestAnswer) : ({ type: "answer", id, ok: false, reason: outcome.reason, message: outcome.message } satisfies GuestAnswer));
     /* For somebody who has not joined, only what the manifest lists, from a press; and what the host answers, the host's. */
-    const visitor = !options.judgeAct && options.visitorActs !== undefined && signedOut(options.principal);
+    const visitor = !options.judgeAct && visitorActs !== undefined && notJoined;
     const host = !options.judgeAct && options.hostActs && hostTakes(options.hostActs, name) ? options.hostActs : undefined;
     if (visitor || host) {
       void answeredAsked(name, asked, visitor, host).then((outcome) => {
@@ -1073,16 +1082,19 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
   let hostWaiting = 0;
   const left = () => refused("refused", "The page this view is on has been left.");
   /* Whoever is looking and has not joined as a member: a signed-out visitor, or a person on the link. */
-  const stranger = options.visitorActs !== undefined && (signedOut(options.principal) || options.principal.linkVisitor === true || options.principal.onBehalfOf?.linkVisitor === true);
+  const stranger = notJoined || options.principal.linkVisitor === true || options.principal.onBehalfOf?.linkVisitor === true;
   const answeredAsked = async (name: string, asked: readonly { readonly name: string; readonly args: Record<string, unknown> }[], visitor: boolean, host: HostActs | undefined): Promise<Outcome> => {
     const total = sightIsTotal(options.store, [...kindsHanded]);
     const calls = judgeAll(total ? asked : asked.map((one) => ({ name: one.name, args: composed(one.args) })));
     if ("ok" in calls) return calls;
-    if (visitor && !options.visitorActs!.includes(name)) return refused("undeclared", `This view may not run “${name.length > 60 ? `${name.slice(0, 59)}…` : name}” for somebody who has not joined: its manifest lists the acts it may (visitorActs).`);
+    if (visitor && !visitorActs!.includes(name)) return refused("undeclared", `This view may not run “${name.length > 60 ? `${name.slice(0, 59)}…` : name}” for somebody who has not joined: its manifest lists the acts it may (visitorActs).`);
     /* What the host answers is still only what this seat may do: its grants are read here, before the host is asked. */
     if (host && !options.store.permittedMutations(options.principal).some((mutation) => mutation.name === name)) return refused("refused", "You may not do this here.");
     const ids = seen().graph;
     if (!total && asked.some((one) => anyText(one.args, (text) => text !== text.normalize("NFC") && ids.has(text)))) return refused("malformed", "This change names a record in a way that would not be shown as it is written, so it was not put to you.");
+    /* Judged by the store as this seat — its grants, its sight, the act's own arguments — before the person or the host is asked: the host is handed only what the seat could have asked of the store itself. */
+    const would = applyCalls(calls, undefined, true);
+    if (!would.ok) return would;
     if (asking || (host && hostWaiting >= MOST_HOST_ACTS_WAITING)) return refused("rate-limited", "Another change this view asked for is waiting for an answer; this one was not applied.");
     /* Counted as waiting from here, so several asked at once wait their turn. */
     if (host) hostWaiting += 1;
@@ -1099,10 +1111,6 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
       }
       const apply = (): Outcome | Promise<Outcome> => (host ? hostRun(host, calls, true) : applyCalls(calls));
       if (total && pressed) return host ? await hostRun(host, calls, needsPress) : applyCalls(calls);
-      if (!host) {
-        const would = applyCalls(calls, undefined, true);
-        if (!would.ok) return would;
-      }
       if (!options.confirm) return refused("press-only", "This change is confirmed before it applies, and this page has no way to ask.");
       return await confirmed(calls, options.confirm, needsPress && sure ? true : undefined, apply);
     } finally {
@@ -1117,11 +1125,13 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
     } catch {
       return refused("failed", "The act could not be applied.");
     }
-    if (disposed || resting || signal.aborted) return left();
+    /* Done is said as done to a frame still there to hear it, back on the page or not, so it never asks again for what was applied. */
+    if (disposed) return left();
     if (answer?.ok === true) {
       stats.applied += 1;
       return { ok: true, intent: typeof answer.intent === "string" && answer.intent !== "" ? answer.intent.slice(0, 300) : calls[0]!.name };
     }
+    if (resting || signal.aborted) return left();
     const reason = typeof answer?.reason === "string" && GUEST_REFUSALS.has(answer.reason) ? answer.reason : "refused";
     return refused(reason, typeof answer?.message === "string" && answer.message.trim() !== "" ? answer.message.slice(0, 500) : "This was not done.");
   };
