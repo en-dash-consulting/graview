@@ -555,3 +555,34 @@ describe("what only the owner changes, whoever reaches it", () => {
     expect(changeSetBy(undefined, structuredClone(SHOP) as unknown as Doc, { kind: "human", id: "u:x", roles: [], linkVisitor: true } as never).beyond).not.toEqual([]);
   });
 });
+
+describe("the owner where the declaration names none, and a declaration too large to read", () => {
+  const OWNS = { kind: "human" as const, id: "u:o", roles: ["owner"] };
+  const { policy: _none, roles: _roles, ...plain } = structuredClone(SHOP) as unknown as Doc;
+
+  it("takes any change from a seat holding the owner's role", () => {
+    const shared = handed((doc) => (doc["policy"] = { grants: [{ roles: "*", mutations: "*" }] }), plain as unknown as GraviewDocument) as unknown as GraviewDocument;
+    expect(paths(plain as unknown as GraviewDocument, handed((doc) => (doc["policy"] = { grants: [{ roles: ["owner"], mutations: "*" }] }), plain as unknown as GraviewDocument), OWNS as never)).toEqual([]);
+    expect(paths(shared, handed((doc) => (doc["policy"] as { grants: Doc[] }).grants.push({ roles: "*", mutations: ["finish"], visitors: true }), shared), OWNS as never)).toEqual([]);
+    expect(paths(shared, handed((doc) => (doc["policy"] as { grants: Doc[] }).grants.push({ roles: "*", mutations: ["finish"], visitors: true }), shared))).toEqual(["policy"]);
+  });
+
+  it("refuses, quickly, a declaration that names more acts than it can read", () => {
+    const count = 6000;
+    const after = handed((doc) => {
+      for (let i = 0; i < count; i++) (doc["acts"] as Doc)[`act-number-${i}`] = { title: "A", on: "task", sets: { done: true } };
+      (doc["policy"] as { grants: Doc[] }).grants.push({ roles: ["viewer"], mutations: Array.from({ length: count }, (_, i) => `actNumberX${i}`) });
+    });
+    const started = performance.now();
+    expect(changeSetBy(SHOP as unknown as Doc, after, EDITOR).beyond).not.toEqual([]);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
+  it("refuses a member's resuming of somebody else's workflow, though it runs as their role", () => {
+    const set = editDocument(SHOP, [{ op: "add-workflow", name: "rounds", workflow: { title: "Rounds", when: [{ every: "day 09:00" }], runsAs: "editor", steps: [{ act: "finish" }] } }], { by: OWNER });
+    if (!set.ok) throw new Error(JSON.stringify(set.findings));
+    const paused = editDocument(set.document, [{ op: "pause-workflow", name: "rounds" }], { by: OWNER });
+    if (!paused.ok) throw new Error(JSON.stringify(paused.findings));
+    expect(codes(editDocument(paused.document, [{ op: "resume-workflow", name: "rounds" }], { by: EDITOR }))).toContain("workflow-beyond-its-setter");
+  });
+});

@@ -324,11 +324,13 @@ export function isOwnersChange(before: Doc | undefined, by: Principal | undefine
 }
 
 function ownersChange(was: Doc, by: Principal): boolean {
+  // The role called the owner is the owner, named in the declaration or not (`ownerRolesOf`).
+  const roles = actingAs(by).roles ?? [];
+  if (roles.includes("owner")) return true;
   // No policy: every member may do everything, and so may change everything but who beyond the members reaches it (beyondMembers).
   if (!isDoc(was["policy"])) return true;
-  // The app's own policy, never read as none: a role called the owner is the owner; where none is, a role that may run every act and sees everything.
-  const roles = actingAs(by).roles ?? [];
-  if (ownerNamed(was)) return roles.includes("owner");
+  // The app's own policy, never read as none: where it names the owner, nobody else is; where none is, a role that may run every act and sees everything.
+  if (ownerNamed(was)) return false;
   return reachesEverything(was, "*") || roles.some((role) => reachesEverything(was, role));
 }
 
@@ -340,11 +342,24 @@ function upgraded(doc: Doc): Doc {
   } catch {
     out = doc;
   }
+  spend(spellingWork(out));
   try {
     return actsSpelledAsGiven(out) as Doc;
   } catch {
     return out as Doc;
   }
+}
+
+/** What reading each act a grant or a repair names against every act the app gives costs, roughly. */
+function spellingWork(doc: unknown): number {
+  if (!isDoc(doc)) return 0;
+  const kinds = part(doc, "kinds");
+  let given = Object.keys(part(doc, "acts")).length;
+  for (const spec of Object.values(kinds)) given += 12 + 4 * Object.keys(isDoc(spec) ? part(spec, "edges") : {}).length;
+  let said = 0;
+  for (const grant of listOf(part(doc, "policy")["grants"])) if (Array.isArray(grant["mutations"])) said += grant["mutations"].length;
+  for (const rule of Object.values(part(doc, "rules"))) if (isDoc(rule) && Array.isArray(rule["repairs"])) said += rule["repairs"].length;
+  return said * given * 10;
 }
 
 /** One judgment at a time: what it may read, and what it has worked out, start afresh with it. */
@@ -394,7 +409,7 @@ export function changeBeyondItsMaker(before: Doc | undefined, after: Doc, by: Pr
       judgedKinds = Object.keys(part(was, "kinds"));
       if (!isOwnersChange(was, by)) return beyondItsMaker(was, now, by);
       // The role called the owner may change anything; an owner found as a member who may do everything, all but what reaches beyond the members.
-      return ownerNamed(was) && (actingAs(by).roles ?? []).includes("owner") ? [] : beyondMembers(was, now);
+      return (actingAs(by).roles ?? []).includes("owner") ? [] : beyondMembers(was, now);
     });
   } catch {
     // What cannot be read is the owner's.
@@ -525,8 +540,9 @@ function beyondItsMaker(was: Doc, after: Doc, by: Principal): ChangeBeyondItsMak
   const flowsAfter = part(after, "workflows");
   for (const [name, workflow] of Object.entries(part(was, "workflows"))) {
     const setBy = isDoc(workflow) && isDoc(workflow["setBy"]) ? (workflow["setBy"] as Doc)["id"] : undefined;
-    // Pausing it or resuming it changes when it runs, not what it does (`workflowsSetBy` judges a resumption).
-    const kept = Object.hasOwn(flowsAfter, name) && canonicalize(withoutSetter(workflow)) === canonicalize(withoutSetter(flowsAfter[name]));
+    // Pausing it changes when it runs, not what it does; resuming it sets it running again.
+    const resumed = isDoc(workflow) && workflow["status"] === "paused" && !(isDoc(flowsAfter[name]) && (flowsAfter[name] as Doc)["status"] === "paused");
+    const kept = Object.hasOwn(flowsAfter, name) && !resumed && canonicalize(withoutSetter(workflow)) === canonicalize(withoutSetter(flowsAfter[name]));
     if (!kept && (me === undefined || setBy !== me)) out.push({ code: "workflow-beyond-its-setter", path: `workflows.${name}`, why: ownersOnly(`“${String((isDoc(workflow) ? workflow["title"] : undefined) ?? name)}”`, "somebody else set it") });
   }
   for (const section of NAMED) {
