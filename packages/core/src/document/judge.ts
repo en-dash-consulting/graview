@@ -14,6 +14,7 @@ import { pageFieldFindings } from "./page-fields.js";
 import { workedOutAlone } from "./computed.js";
 import type { GraviewDocument } from "./schema.js";
 import { kindUnnamed } from "./kind-unnamed.js";
+import { VISITOR_SEAT } from "../visitor-seat.js";
 import { validateViews } from "./view-check.js";
 import { saidByTheLimits, viewLimits } from "./view-limits.js";
 
@@ -130,8 +131,9 @@ export function judgeDocument(document: GraviewDocument): Finding[] {
   for (const kind of Object.keys(document.kinds)) for (const problem of membershipProblems(document.kinds, kind)) findings.push(error(problem.code, `kinds.${kind}.${problem.key}`, problem.message, problem.fix));
   const policy = document.policy;
   if (!policy) return findings;
+  // A grant or a sight names "visitor" for whoever never joined, never one of the declared roles.
   policy.grants.forEach((grant, i) => {
-    if (grant.roles !== "*" && roles.size > 0) for (const r of grant.roles) if (!roles.has(r)) findings.push(error("grant-role", `policy.grants.${i}.roles`, `"${r}" is not one of the document's roles`));
+    if (grant.roles !== "*" && roles.size > 0) for (const r of grant.roles) if (r !== VISITOR_SEAT && !roles.has(r)) findings.push(error("grant-role", `policy.grants.${i}.roles`, `"${r}" is not one of the document's roles`));
     // A grant held in a record reads a membership kind of the record it is on, as a sight's does.
     for (const problem of grantHeldInProblems(document.kinds, grant)) findings.push(error(problem.code, `policy.grants.${i}.${problem.key}`, problem.message, problem.fix));
     for (const key of ["mutations", "propose"] as const) {
@@ -143,7 +145,7 @@ export function judgeDocument(document: GraviewDocument): Finding[] {
   });
   (policy.sees ?? []).forEach((sight, i) => {
     for (const k of sight.kinds) if (!kinds.has(k)) findings.push(error("sight-kind", `policy.sees.${i}.kinds`, `"${k}" is not a kind this document declares`));
-    if (sight.roles !== "*" && roles.size > 0) for (const r of sight.roles) if (!roles.has(r)) findings.push(error("sight-role", `policy.sees.${i}.roles`, `"${r}" is not one of the document's roles`));
+    if (sight.roles !== "*" && roles.size > 0) for (const r of sight.roles) if (r !== VISITOR_SEAT && !roles.has(r)) findings.push(error("sight-role", `policy.sees.${i}.roles`, `"${r}" is not one of the document's roles`));
     // What it asks of what a record holds: a field each kind has, a relation it can follow, one that names the people (Graview HQ feature:f-sight-follows-record-state).
     for (const problem of sightConditionProblems(document.kinds, sight, policy.sees)) {
       const path = `policy.sees.${i}.${problem.key}`;

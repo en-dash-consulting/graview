@@ -61,7 +61,10 @@ any other.
    act, label, brand and money field untouched. `check()`, `would()` and
    `apply()` judge by compiling that document, and `apply()` hands back
    `document` with `app` compiled from it. A copied app, or one with its
-   policy swapped, says it: `createStudio(app, { document })`; without one,
+   policy swapped, says it: `createStudio(app, { document })`, and a member's
+   studio says its seat, `{ document, by: seat }`, so `document()` is held to
+   what that seat may change (a declaration handed whole: `changeSetBy(before,
+   after, seat)`). Without a document,
    `whyNoDocument()` says why. A change no op says yet — a relation's
    cardinality, a lifecycle, a role, retyping a money field — comes back
    as `documentFindings`, one sentence each, and no document. Ask ahead

@@ -1987,7 +1987,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const batches = typeof batchIds === "string" ? [batchIds] : [...batchIds];
     // A change to the app's declaration is taken back whole, as a job of its own: never here, at an act's size.
     const changes = batches.filter((batch) => MIGRATION_BATCH.test(batch));
-    if (changes.length > 0) return { ok: false, error: new UndoBlockedError({ ok: false, ops: [], blockedBy: [], includeBatches: [], message: `Cannot undo ${changes.map((batch) => `batch ${batch}`).join(", ")} here: a change to the app's declaration is taken back as a job of its own (\`undoPortMigration\`).` }) };
+    if (changes.length > 0) return { ok: false, error: new UndoBlockedError({ ok: false, ops: [], blockedBy: [], includeBatches: [], code: "declaration-change", message: `Cannot undo ${changes.map((batch) => `batch ${batch}`).join(", ")} here: a change to the app's declaration is taken back as a job of its own (\`undoPortMigration\`).` }) };
     const pending = new Pending(this.port, this.shape);
     const head = this.head;
     this.targetsFor(pending, head);
@@ -2714,7 +2714,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         const rootOf = store.rootOf.bind(store);
         (store as { rootOf: Store<S>["rootOf"] }).rootOf = (op) => {
           const root = rootOf(op);
-          if (root.undoes !== undefined) throw new UndoBlockedError({ ok: false, ops: [], blockedBy: [], includeBatches: [], message: `Cannot undo "${op.intent}" here: the change it puts back was made before the undo horizon at op ${history!.from}, and undo does not reach behind it.` });
+          if (root.undoes !== undefined) throw new UndoBlockedError({ ok: false, ops: [], blockedBy: [], includeBatches: [], reason: "missing", code: "puts-back-before-horizon", message: `Cannot undo "${op.intent}" here: the change it puts back was made before the undo horizon at op ${history!.from}, and undo does not reach behind it.` });
           return root;
         };
       }
@@ -2818,7 +2818,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
           if (isBounded((options?.author ?? asked.author) as Principal)) throw new PermissionDeniedError(boundedRefusal("undo"));
           const ids = typeof batches === "string" ? [batches] : batches;
           const behind = archived.filter((batch) => ids.includes(batch));
-          if (behind.length > 0) throw new UndoBlockedError({ ok: false, ops: [], blockedBy: [], includeBatches: [], reason: "missing", message: `Cannot undo ${behind.map((id) => `batch ${id}`).join(", ")}: it is not after the undo horizon at op ${history!.from}${history!.at ? ` (${history!.at})` : ""}. What was done before the horizon is archived, and undo does not reach behind it.` });
+          if (behind.length > 0) throw new UndoBlockedError({ ok: false, ops: [], blockedBy: [], includeBatches: [], reason: "missing", code: "not-after-horizon", message: `Cannot undo ${behind.map((id) => `batch ${id}`).join(", ")}: it is not after the undo horizon at op ${history!.from}${history!.at ? ` (${history!.at})` : ""}. What was done before the horizon is archived, and undo does not reach behind it.` });
           return undo.call(this, batches, options);
         };
       }

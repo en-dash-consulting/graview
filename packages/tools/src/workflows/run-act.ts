@@ -127,7 +127,7 @@ async function runFarAct(step: ActStep, context: StepContext): Promise<void> {
   const now = { at: new Date(context.now).toISOString(), today: context.today };
   for (const record of recordsOf(step, context, now)) {
     const args: Record<string, unknown> = {};
-    for (const [name, value] of Object.entries(step.args ?? {})) args[name] = workflowValue(value, record, store, now);
+    for (const [name, value] of Object.entries(step.args ?? {})) args[name] = workflowValue(value, record, context.seen, now);
     const basis = `“${context.workflow.title}”${record ? ` for ${String((record as Record<string, unknown>)["name"] ?? (record as Record<string, unknown>)["title"] ?? record.id)}` : ""}`;
     const key = step.key !== undefined ? workflowKey(step.key, { ...(record ?? {}), ...args }) : undefined;
     await context.changeFar({ address: ref.address, app, act: ref.name, args, basis, ...(key !== undefined ? { key } : {}), ...(record !== undefined ? { source: lastWrote(store, record.id) } : {}) });
@@ -144,12 +144,13 @@ function recordsOf(step: ActStep, context: StepContext, now: { readonly at: stri
     ? (context.hostRecords(over.kind) ?? []).filter((record) => {
         if (over.where === undefined) return true;
         try {
-          return workflowValue({ expr: over.where }, record, store, now) === true;
+          return workflowValue({ expr: over.where }, record, context.seen, now) === true;
         } catch {
           return false;
         }
       })
-    : recordsOver(store, over, context.principal as Principal).map((id) => store.graph.getNode(id) as AnyGraphNode | undefined);
+    : // Read as the run's seat sees them: a value it works out says nothing its seat may not see.
+      recordsOver(store, over, context.principal as Principal).map((id) => context.seen.graph.getNode(id) as AnyGraphNode | undefined);
   const picked = over.limit === undefined || !kept ? records : records.slice(0, over.limit);
   if (picked.length === 0) context.note(`Step ${context.index + 1}: no ${pluralOf(store.schema, over.kind).toLowerCase()} to run over.`);
   return picked;
@@ -181,7 +182,7 @@ export const runActStep: StepRunner<ActStep> = {
     const hostKind = (store.declaredAct(step.act) as { readonly hostKind?: string } | undefined)?.hostKind;
     for (const record of recordsOf(step, context, now)) {
       const args: Record<string, unknown> = {};
-      for (const [name, value] of Object.entries(step.args ?? {})) args[name] = workflowValue(value, record, store, now);
+      for (const [name, value] of Object.entries(step.args ?? {})) args[name] = workflowValue(value, record, context.seen, now);
       // The record is the act's subject where the act is on its kind: a host's record is never handed to an act on a kind kept here.
       const fromHost = record !== undefined && (store.schema.tryDefinition(record.kind as string) as { readonly host?: string } | undefined)?.host !== undefined;
       const ownKind = toHost ? fromHost && record?.kind === hostKind : !fromHost;

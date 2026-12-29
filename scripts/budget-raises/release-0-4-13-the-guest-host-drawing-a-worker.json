@@ -1,0 +1,6 @@
+{
+  "budget": "the guest host, drawing a worker",
+  "minified": 400,
+  "gzipped": 100,
+  "note": "Raised by a host keying a seat's answer apart and an undo refused by its code (#1196), a view stopped only for its own time (#1197), a grant to visitors adding no role (#1195), and security and reliability fixes (#1193, #1199) in the 0.4.13 batch, with a little room for gzip's drift between runs. Then Measured at 81,991 / 33,085, 0 / 23 over its ceiling with #1202 merged."
+}

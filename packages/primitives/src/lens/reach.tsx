@@ -1,4 +1,4 @@
-import { nounOf, OFFERED, permits, withArticle, type AnySchema, type Policy, type Principal } from "@graview/core";
+import { nounOf, OFFERED, permits, rolesOf, withArticle, type AnySchema, type Policy, type Principal } from "@graview/core";
 import { useGraview, type ViewProps } from "@graview/react";
 import type { ReactElement } from "react";
 import { hueFor } from "../default-views.js";
@@ -62,7 +62,8 @@ export function buildReach(
 export function ReachView<S extends AnySchema>({ label, fidelity, mode }: ViewProps<S>): ReactElement | null {
   const { store } = useGraview<S>();
   const policy = store.policy;
-  const roles = policy?.roles ?? [];
+  // The declared roles, and visitors where a grant or a sight names them (a visitor is never declared).
+  const roles = policy?.roles ? rolesOf(policy) : [];
   const acts = store
     .allMutations()
     .filter((mutation) => !mutation.derived)

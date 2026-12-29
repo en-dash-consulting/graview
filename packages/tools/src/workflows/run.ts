@@ -97,7 +97,7 @@ export async function runWorkflow<S extends AnySchema>(options: RunWorkflowOptio
   const world = workflowWorldOfApp(options.app);
   const workflow = resolveWorkflow(options.workflow, declared, world);
   // A workflow that says the seat it acts as is that seat, whatever the host hands: never the app's own actor.
-  const principal: Principal = workflow.runsAs !== undefined ? workflowSeat(workflow) : ((options.principal ?? workflowAuthor(workflow)) as Principal);
+  const principal: Principal = workflow.runsAs !== undefined ? workflowSeat(workflow, declared.setBy) : ((options.principal ?? workflowAuthor(workflow)) as Principal);
   if (!isAutomated(principal)) throw new Error("A workflow runs as the app's own actor: an author that says automated: true (a system or agent seat, never a person).");
   const via = options.via ?? (`workflow:${workflow.name}` as never);
   const now = options.now === undefined ? Date.now() : new Date(options.now).getTime();

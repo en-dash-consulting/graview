@@ -1,6 +1,6 @@
-import { diffSnapshots, isEmptyDiff, Store, untouched, type AnySchema, type Batch, type GraphSnapshot, type GraviewApp, type MigrationDeclaration, type MutationCall, type Principal } from "@graview/core";
+import { diffSnapshots, isEmptyDiff, isSystem, Store, untouched, type AnySchema, type Batch, type GraphSnapshot, type GraviewApp, type MigrationDeclaration, type MutationCall, type Principal } from "@graview/core";
 import { checkApp, type CheckResult, compileDocument } from "@graview/core/check";
-import { documentOf, toDocument, warning, type CompiledDocument, type RefusedDocument, type DocumentEdit, type EditOutcome, type Fill, type Finding, type GraviewDocument } from "@graview/core/document";
+import { documentOf, error, heldRoles, isOwnersChange, toDocument, warning, type CompiledDocument, type RefusedDocument, type DocumentEdit, type EditOutcome, type Fill, type Finding, type GraviewDocument } from "@graview/core/document";
 import { resolveProposal } from "@graview/tools";
 import { documentAfter, documentEdits } from "./edits.js";
 import { declarationToGraph } from "./from-declaration.js";
@@ -121,6 +121,13 @@ export interface StudioOptions {
   readonly name?: string;
   readonly principal?: Principal;
   /**
+   * The seat whose change the studio's document is (`EditOptions.by`): a
+   * member's change is held to what that seat may change, in `document()`,
+   * `check`, `would` and `apply` alike. Unsaid, it is the declaration's
+   * author's.
+   */
+  readonly by?: Principal;
+  /**
    * The document the app was compiled from, said outright (FR-54). Without
    * it the studio knows the document only for the very object
    * `compileDocument` returned; a host that copies that app, or swaps its
@@ -173,7 +180,8 @@ export function createStudio<S extends AnySchema>(base: GraviewApp<S>, options: 
   let against: GraviewDocument | undefined;
   const reference = () => opened ?? (against ??= toDocument(base).document);
   const made = () => documentEdits(reference(), seed, held(store));
-  const document = (): EditOutcome | undefined => (opened ? documentAfter(opened, made()) : undefined);
+  const by = options.by ? { by: options.by } : {};
+  const document = (): EditOutcome | undefined => (opened ? documentAfter(opened, made(), by) : undefined);
   /*
    * ONE JUDGE, AND FOR A DOCUMENT IT IS THE DOCUMENT'S. The studio's own
    * TypeScript reading of a document does not carry a removal into the acts
@@ -189,13 +197,22 @@ export function createStudio<S extends AnySchema>(base: GraviewApp<S>, options: 
   const holding = options.held ? { held: options.held } : {};
   // The fallback judge reads the studio's base as the version a change follows: an act it already held under a name the store answers is warned, as the document's compile warns of it.
   const following = { ...holding, previous: base };
+  // A seat that is not the app's owner changes only what its document says it may: never judged again as the studio's own reading.
+  const seat = options.by;
+  const heldToSeat = seat !== undefined && !isSystem(seat) && !(opened ? isOwnersChange(opened as never, seat) : heldRoles(seat).includes("owner"));
+  // A change said for any seat is the document's or none: what it cannot say, or what an edit refuses, is never applied as the studio's own reading.
+  const saidForSeat = seat !== undefined && !isSystem(seat);
   const judge = (graph: GraphSnapshot): { readonly check: CheckResult; readonly compiled?: CompiledDocument | RefusedDocument; readonly said?: EditOutcome } => {
+    if (heldToSeat && !opened) return { check: verdictOf(base.name, [error("change-beyond-its-maker", "", "only the app's owner may change an app declared in code")]) };
     if (opened) {
-      const said = documentAfter(opened, documentEdits(opened, seed, graph));
+      const said = documentAfter(opened, documentEdits(opened, seed, graph), by);
       if (said.ok) {
         const compiled = compileDocument(said.document, holding);
         return { check: verdictOf(base.name, compiled.findings), compiled, said };
       }
+      // A change beyond the seat the studio was opened for is refused as it is said, never judged again as the studio's own reading.
+      const beyond = saidForSeat ? said.findings : said.findings.filter((finding) => SEAT_REFUSALS.has(finding.code));
+      if (beyond.length > 0) return { check: verdictOf(base.name, beyond.map((finding) => ({ ...finding, severity: "error" as const }))), said };
       return { check: checkApp(graphToDeclaration(graph, { base: base, name: base.name }), following), said };
     }
     return { check: checkApp(graphToDeclaration(graph, { base: base, name: base.name }), following) };
@@ -284,6 +301,9 @@ export function createStudio<S extends AnySchema>(base: GraviewApp<S>, options: 
 }
 
 /** What compiling a document says, as the checker's verdict: the same findings, at the document's paths, under the checker's own codes. */
+/** What a document refuses for the seat that changes it (`EditOptions.by`). */
+const SEAT_REFUSALS = new Set(["change-beyond-its-maker", "workflow-beyond-its-setter"]);
+
 function verdictOf(app: string, findings: readonly Finding[]): CheckResult {
   const said = findings.map((finding) => ({
     severity: finding.severity,

@@ -1,6 +1,6 @@
 import { linkedRelations } from "../schema/linked.js";
 import { untouched } from "../graph/touched.js";
-import * as z from "zod";
+import * as z from "../schema/zod.js";
 import type { GraphReader } from "../graph/types.js";
 import type { Primitive } from "../graph/primitives.js";
 import { unseated } from "../binding-served.js";
@@ -59,48 +59,47 @@ export const TEMPLATE_QUESTION_TYPES = ["string", "text", "number", "date", "tim
  * document format and never reads a template builds none of it.
  */
 function buildShapes() {
-  const QuestionSpec = z
-    .object({
-      id: z
-        .string()
-        .regex(QUESTION_ID, 'question ids are one word or camelCase, like "budget" or "startDate"')
-        .refine((id) => id !== ITEM, `"${ITEM}" is kept for the current entry of a forEach`),
-      ask: z.string().min(1).max(200),
-      type: z.enum(TEMPLATE_QUESTION_TYPES),
-      options: z.array(z.string().min(1).max(80)).min(1).max(50).optional(),
-      default: z.unknown().optional(),
-      optional: z.boolean().optional(),
-    })
-    .strict()
-    .superRefine((q, ctx) => {
+  const sized = (min?: number, max?: number) => [...(min === undefined ? [] : [z.minLength(min)]), ...(max === undefined ? [] : [z.maxLength(max)])];
+  const str = (min?: number, max?: number) => z.string().check(...sized(min, max));
+  const some = <T extends z.ZodMiniType>(of: T, min?: number, max?: number) => z.array(of).check(...sized(min, max));
+
+  const QuestionSpec = z.strictObject({
+    id: z.string().check(
+      z.regex(QUESTION_ID, 'question ids are one word or camelCase, like "budget" or "startDate"'),
+      z.refine((id: string) => id !== ITEM, `"${ITEM}" is kept for the current entry of a forEach`),
+    ),
+    ask: str(1, 200),
+    type: z.enum(TEMPLATE_QUESTION_TYPES),
+    options: z.optional(some(str(1, 80), 1, 50)),
+    default: z.optional(z.unknown()),
+    optional: z.optional(z.boolean()),
+  }).check(
+    z.superRefine((q, ctx) => {
       if (q.type === "choice" && !q.options) ctx.addIssue({ code: "custom", message: 'a choice question lists its "options"', path: ["options"] });
       if (q.options && q.type !== "choice" && q.type !== "list") ctx.addIssue({ code: "custom", message: '"options" belongs only on a choice or list question', path: ["options"] });
-    });
+    }),
+  );
 
-  const SetupStepSpec = z
-    .object({
-      act: z.string().regex(KEBAB, 'act names are lower-case words joined by hyphens, like "add-category"'),
-      args: z.record(z.string(), z.unknown()).default({}),
-      /** A rule-language expression over the answers; the step runs only when it is true. */
-      if: z.string().min(1).max(500).optional(),
-      /** `$<listQuestion>`: run the act once per entry, with `$item` bound to the entry. */
-      forEach: z.string().regex(/^\$[a-z][A-Za-z0-9]*$/, 'forEach names a list question, like "$categories"').optional(),
-    })
-    .strict();
+  const SetupStepSpec = z.strictObject({
+    act: z.string().check(z.regex(KEBAB, 'act names are lower-case words joined by hyphens, like "add-category"')),
+    args: z._default(z.record(z.string(), z.unknown()), {}),
+    /** A rule-language expression over the answers; the step runs only when it is true. */
+    if: z.optional(str(1, 500)),
+    /** `$<listQuestion>`: run the act once per entry, with `$item` bound to the entry. */
+    forEach: z.optional(z.string().check(z.regex(/^\$[a-z][A-Za-z0-9]*$/, 'forEach names a list question, like "$categories"'))),
+  });
 
-  const SeedNodeSpec = z.object({ id: z.string().min(1).max(200), kind: z.string().min(1) }).catchall(z.unknown());
+  const SeedNodeSpec = z.catchall(z.object({ id: str(1, 200), kind: str(1) }), z.unknown());
 
-  const SeedSpec = z
-    .object({
-      nodes: z.array(SeedNodeSpec).max(500),
-      edges: z.array(z.object({ kind: z.string().min(1), from: z.string().min(1), to: z.string().min(1) }).strict()).max(2000).default([]),
-      /** The day the examples were written against; their dates move with the calendar. */
-      anchor: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-    })
-    .strict();
+  const SeedSpec = z.strictObject({
+    nodes: some(SeedNodeSpec, undefined, 500),
+    edges: z._default(some(z.strictObject({ kind: str(1), from: str(1), to: str(1) }), undefined, 2000), []),
+    /** The day the examples were written against; their dates move with the calendar. */
+    anchor: z.optional(z.string().check(z.regex(/^\d{4}-\d{2}-\d{2}$/))),
+  });
 
   /** A view's name: 2–40 lower-case letters, digits and hyphens, as a worker view's manifest says it. */
-  const viewName = z.string().regex(/^[a-z][a-z0-9-]{1,39}$/, "a view's name is 2–40 lowercase letters, digits and hyphens");
+  const viewName = z.string().check(z.regex(/^[a-z][a-z0-9-]{1,39}$/, "a view's name is 2–40 lowercase letters, digits and hyphens"));
 
   /*
    * A FRAME VIEW THE TEMPLATE COMES WITH: a page somebody wrote, drawn in a
@@ -108,20 +107,18 @@ function buildShapes() {
    * `one`: on each record's page). The template names it and what it reads;
    * its page is kept beside the template, never inside it.
    */
-  const FrameView = z
-    .object({
-      name: viewName,
-      kind: z.string().min(1),
-      cardinality: z.enum(["one", "many"]),
-      title: z.string().min(1).max(60).optional(),
-      reads: z.object({ kinds: z.array(z.string().min(1)).max(20).optional(), edges: z.array(z.string().min(1)).max(20).optional() }).strict().optional(),
-      /* How its place stands, as a worker view's manifest says it (HQ feature:f-frame-view-bleed-and-own-heading). */
-      bleed: z.union([z.boolean(), z.literal("full")]).optional(),
-      heading: z.literal("own").optional(),
-      create: z.literal(false).optional(),
-      flows: z.boolean().optional(),
-    })
-    .strict();
+  const FrameView = z.strictObject({
+    name: viewName,
+    kind: str(1),
+    cardinality: z.enum(["one", "many"]),
+    title: z.optional(str(1, 60)),
+    reads: z.optional(z.strictObject({ kinds: z.optional(some(str(1), undefined, 20)), edges: z.optional(some(str(1), undefined, 20)) })),
+    /* How its place stands, as a worker view's manifest says it (HQ feature:f-frame-view-bleed-and-own-heading). */
+    bleed: z.optional(z.union([z.boolean(), z.literal("full")])),
+    heading: z.optional(z.literal("own")),
+    create: z.optional(z.literal(false)),
+    flows: z.optional(z.boolean()),
+  });
 
   /*
    * A VIEW CURATED FROM A CHAT (a worker view): its manifest, as a host keeps
@@ -131,39 +128,38 @@ function buildShapes() {
    * judges any view. Its script is kept beside the template, as
    * `views/<template id>/<name>.js`, never inside it: a template is data.
    */
-  const WorkerView = z
-    .object({
+  const WorkerView = z.catchall(
+    z.object({
       name: viewName,
-      attach: z.string().min(1),
+      attach: str(1),
       cardinality: z.enum(["one", "many"]),
-      title: z.string().min(1).max(60).optional(),
-    })
-    .catchall(z.unknown());
+      title: z.optional(str(1, 60)),
+    }),
+    z.unknown(),
+  );
 
-  const TemplateSpec = z
-    .object({
-      format: z.literal(TEMPLATE_FORMAT),
-      formatVersion: z.literal(TEMPLATE_FORMAT_VERSION),
-      id: z.string().regex(KEBAB, 'template ids are lower-case words joined by hyphens, like "vendor-shortlist"'),
-      version: z.number().int().min(1),
-      title: z.string().min(1).max(80),
-      pitch: z.string().min(1).max(200),
-      useCases: z.array(z.string().min(1).max(40)).max(20),
-      document: z.record(z.string(), z.unknown()),
-      seed: SeedSpec.optional(),
-      frameViews: z.array(FrameView).max(5).optional(),
-      views: z.array(WorkerView).max(5).optional(),
-      sharedViewScript: z.literal(true).optional(),
-      questions: z.array(QuestionSpec).max(12),
-      setup: z.array(SetupStepSpec).max(50),
-      readme: z.string().min(1).max(20_000),
-      screenshots: z.array(z.string().min(1)).max(10),
-      author: z.object({ workspace: z.string().min(1), name: z.string().min(1) }).strict(),
-      remixedFrom: z.union([z.string().min(1), z.null()]),
-      license: z.string().min(1).max(40),
-    })
-    .strict()
-    .superRefine((t, ctx) => {
+  const TemplateSpec = z.strictObject({
+    format: z.literal(TEMPLATE_FORMAT),
+    formatVersion: z.literal(TEMPLATE_FORMAT_VERSION),
+    id: z.string().check(z.regex(KEBAB, 'template ids are lower-case words joined by hyphens, like "vendor-shortlist"')),
+    version: z.int().check(z.minimum(1)),
+    title: str(1, 80),
+    pitch: str(1, 200),
+    useCases: some(str(1, 40), undefined, 20),
+    document: z.record(z.string(), z.unknown()),
+    seed: z.optional(SeedSpec),
+    frameViews: z.optional(some(FrameView, undefined, 5)),
+    views: z.optional(some(WorkerView, undefined, 5)),
+    sharedViewScript: z.optional(z.literal(true)),
+    questions: some(QuestionSpec, undefined, 12),
+    setup: some(SetupStepSpec, undefined, 50),
+    readme: str(1, 20_000),
+    screenshots: some(str(1), undefined, 10),
+    author: z.strictObject({ workspace: str(1), name: str(1) }),
+    remixedFrom: z.union([str(1), z.null()]),
+    license: str(1, 40),
+  }).check(
+    z.superRefine((t, ctx) => {
       const seen = new Set<string>();
       t.questions.forEach((q, i) => {
         if (seen.has(q.id)) ctx.addIssue({ code: "custom", message: `two questions are called "${q.id}"`, path: ["questions", i, "id"] });
@@ -174,7 +170,8 @@ function buildShapes() {
         if (named.has(v.name)) ctx.addIssue({ code: "custom", message: `two views are called "${v.name}"`, path: ["views"] });
         named.add(v.name);
       });
-    });
+    }),
+  );
   return { QuestionSpec, SetupStepSpec, SeedNodeSpec, SeedSpec, FrameView, WorkerView, TemplateSpec };
 }
 let shapes: ReturnType<typeof buildShapes> | undefined;
