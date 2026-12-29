@@ -778,7 +778,16 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
    * the acts a frame may run for them: only a list of names counts, and a
    * host that answers acts itself lists none unless it says so.
    */
-  const notJoined = signedOut(options.principal) || ((options.principal.onBehalfOf as { readonly shared?: unknown } | undefined)?.shared === true && options.principal.linkVisitor !== true && options.principal.onBehalfOf?.linkVisitor !== true);
+  const notJoined = ((): boolean => {
+    if (signedOut(options.principal)) return true;
+    /* Down the whole chain of agents acting for somebody: a person on the link anywhere in it is a member's guest. */
+    let shared = false;
+    for (let seat: Principal | undefined = options.principal, depth = 0; seat && depth < 16; seat = seat.onBehalfOf as Principal | undefined, depth += 1) {
+      if (seat.linkVisitor === true) return false;
+      if ((seat as { readonly shared?: unknown }).shared === true || seat.kind === "visitor") shared = true;
+    }
+    return shared;
+  })();
   const visitorActs = Array.isArray(options.visitorActs) ? options.visitorActs.filter((one): one is string => typeof one === "string") : options.hostActs ? [] : undefined;
   const limiter = options.limiter ?? createGuestLimiter(options.limits, options.now);
   const recordsAllowed = limiter.records ?? windowed(RECORDS_A_SECOND, 1_000, options.now ?? Date.now);
@@ -1109,8 +1118,15 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
         pressed = sure = said === "yes";
         if (asking) return refused("rate-limited", "Another change this view asked for is waiting for an answer; this one was not applied.");
       }
-      const apply = (): Outcome | Promise<Outcome> => (host ? hostRun(host, calls, true) : applyCalls(calls));
-      if (total && pressed) return host ? await hostRun(host, calls, needsPress) : applyCalls(calls);
+      /* Judged again at the moment it is handed on: what the seat may do can change while the person is asked, or the press is waited for. */
+      const judgedNow = (): Outcome | undefined => {
+        if (!options.store.permittedMutations(options.principal).some((mutation) => mutation.name === name)) return refused("refused", "You may not do this here.");
+        const again = applyCalls(calls, undefined, true);
+        return again.ok ? undefined : again;
+      };
+      const handed = (sure: boolean): Outcome | Promise<Outcome> => judgedNow() ?? hostRun(host!, calls, sure);
+      const apply = (): Outcome | Promise<Outcome> => (host ? handed(true) : applyCalls(calls));
+      if (total && pressed) return host ? await handed(needsPress) : applyCalls(calls);
       if (!options.confirm) return refused("press-only", "This change is confirmed before it applies, and this page has no way to ask.");
       return await confirmed(calls, options.confirm, needsPress && sure ? true : undefined, apply);
     } finally {

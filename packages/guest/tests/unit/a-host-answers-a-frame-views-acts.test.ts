@@ -137,6 +137,19 @@ describe("a frame's act, answered by its host", () => {
     expect(asked).toEqual([]);
   });
 
+  it("is judged again once the person says yes: an act the seat lost meanwhile is not handed on", async () => {
+    const { asked, hostActs } = door();
+    const { guest, press, store } = mounted(passerBy, { visitorActs: ["say-coming"], hostActs });
+    press();
+    const said = guest.act("say-coming", ada);
+    await vi.waitFor(() => expect(dialog()?.open).toBe(true));
+    vi.spyOn(store, "permittedMutations").mockReturnValue([]);
+    await new Promise((after) => setTimeout(after, 650));
+    dialog()!.querySelector<HTMLElement>("[data-confirm]")!.click();
+    expect(await said).toMatchObject({ ok: false, reason: "refused" });
+    expect(asked).toEqual([]);
+  });
+
   it("lists no act for somebody who has not joined where the host answers acts and names none, and takes only a list of names", async () => {
     const { asked, hostActs } = door();
     const unlisted = mounted(passerBy, { hostActs, visitorActs: undefined });
