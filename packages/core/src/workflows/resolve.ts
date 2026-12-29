@@ -3,6 +3,7 @@ import type { AnySchema } from "../schema/schema.js";
 import type { Author } from "../ops/types.js";
 import type { Principal } from "../permissions/types.js";
 import { documentOf } from "../document/remembered.js";
+import { sha256Hex } from "../sha256.js";
 import type { AppWorkflows, WorkflowApproval, WorkflowDeclaration, WorkflowStep, WorkflowTrigger } from "../workflow-shape.js";
 import { stepKindOf } from "./steps.js";
 import { farReachOf, type FarReach } from "./far.js";
@@ -60,7 +61,19 @@ export const workflowAuthor = (workflow: { readonly name: string; readonly title
 export const workflowSeat = (workflow: { readonly name: string; readonly title: string; readonly runsAs?: string }, setBy?: { readonly id?: string }): Principal => (workflow.runsAs === undefined ? workflowAuthor(workflow) : { kind: "agent", id: seatId(workflow.name, setBy), name: workflow.title, automated: true, roles: [workflow.runsAs] });
 
 /** A seat's id: the workflow's name, and who set it. */
-const seatId = (name: string, setBy?: { readonly id?: string }): string => (setBy?.id ? `workflow:${name}~${setBy.id}`.slice(0, 200) : `workflow:${name}`);
+const seatId = (name: string, setBy?: { readonly id?: string }): string => (setBy?.id ? `workflow:${name}~${setterMark(name, setBy.id)}` : `workflow:${name}`);
+
+/** A setter as its workflow's seat names it: the same for the same setter of the same workflow, and saying nothing of who they are. */
+const MARKS = new Map<string, string>();
+function setterMark(name: string, id: string): string {
+  const key = `${name}\u0000${id}`;
+  let mark = MARKS.get(key);
+  if (mark === undefined) {
+    if (MARKS.size >= 4096) MARKS.clear();
+    MARKS.set(key, (mark = sha256Hex(`graview:workflow-setter\u0000${key}`).slice(0, 16)));
+  }
+  return mark;
+}
 
 /** What a workflow's steps read and write, and whether one writes through a connection. */
 export function workflowReach(steps: readonly WorkflowStep[], world: WorkflowWorld): { reads: string[]; writes: string[]; sendsOut: boolean } {

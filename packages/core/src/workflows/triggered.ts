@@ -56,14 +56,14 @@ export interface FiredTrigger {
 
 /**
  * Which workflow's run made an op: its `lineage.run` (`workflow:<name>:<started>`),
- * else its author (`workflow:<name>`). Undefined for an op a person, a seat
+ * else its author (`workflow:<name>`, or `workflow:<name>~<setter>` for one run as a role). Undefined for an op a person, a seat
  * or anything else made.
  */
 export function workflowOrigin(op: Operation): WorkflowOrigin | undefined {
   const run = op.lineage?.run;
   const fromRun = typeof run === "string" ? /^workflow:([^:]+):/.exec(run) : null;
   if (fromRun) return { workflow: fromRun[1]!, run: run! };
-  const fromAuthor = typeof op.author?.id === "string" ? /^workflow:([^:]+)$/.exec(op.author.id) : null;
+  const fromAuthor = typeof op.author?.id === "string" ? /^workflow:([^:~]+)(?:~[^:]*)?$/.exec(op.author.id) : null;
   return fromAuthor ? { workflow: fromAuthor[1]! } : undefined;
 }
 

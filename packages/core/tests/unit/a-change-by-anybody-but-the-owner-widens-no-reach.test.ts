@@ -3,7 +3,7 @@ import { editDocument, changeBeyondItsMaker, changeSetBy, isOwnersChange } from 
 import { composeAppChange } from "../../src/compose.js";
 import { composeAppChange as composeOnAPage } from "../../src/composer.js";
 import { acceptAppSuggestion } from "../../src/learn.js";
-import { workflowSeat, workflowsSetBy } from "../../src/workflows.js";
+import { workflowOrigin, workflowSeat, workflowsSetBy } from "../../src/workflows.js";
 import type { GraviewDocument } from "../../src/document/schema.js";
 
 /*
@@ -696,5 +696,44 @@ describe("each side judged in its own time, a seat's roles as a list, and who se
     expect(changeBeyondItsMaker(SHOP as unknown as Doc, forged, EDITOR).map((one) => one.code)).toContain("workflow-beyond-its-setter");
     const mine = handed((doc) => (((doc["workflows"] as Doc)["w"] as Doc)["setBy"] = { id: "u:editor", roles: ["editor"] }), forged as unknown as GraviewDocument);
     expect(changeBeyondItsMaker(SHOP as unknown as Doc, mine, EDITOR)).toEqual([]);
+  });
+});
+
+describe("what one member leaves, judged as every member reads it, and whom a workflow's seat names", () => {
+  const ADMIN = { kind: "human" as const, id: "u:a", roles: ["admin"] };
+  const MEMBER = { kind: "human" as const, id: "u:m", roles: ["member"] };
+  const desk = handed((doc) => {
+    doc["roles"] = ["owner", "admin", "member"];
+    (doc["kinds"] as Doc)["yard"] = { label: "{n}", fields: { n: { type: "string" } } };
+    for (let parts = 2; parts <= 60; parts++) (doc["acts"] as Doc)[Array.from({ length: parts }, () => "x").join("-")] = { title: "X", on: "yard", sets: { n: "x" } };
+    doc["policy"] = { grants: [{ roles: ["owner"], mutations: "*" }, { roles: ["admin"], mutations: "*" }, { roles: ["member"], mutations: ["finish"] }] };
+  }) as unknown as GraviewDocument;
+
+  it("refuses a change that leaves the app too large for another member to judge", () => {
+    const step = { act: "x-x", over: { kind: "yard" }, args: { n: Array.from({ length: 20_000 }, () => "x").join("-") } };
+    const out = editDocument(desk, [{ op: "add-workflow", name: "w", workflow: { title: "Tidy", runsAs: "admin", when: [{ every: "day 03:00" }], steps: [step] } }], { by: ADMIN });
+    expect(out.ok).toBe(false);
+    expect(editDocument(desk, [{ op: "set-description", description: "Now" }], { by: MEMBER }).ok).toBe(true);
+  });
+
+  it("reads the roles a seat acts for only as a list of names, on either side", () => {
+    const by = { kind: "agent" as const, id: "ag", roles: ["owner", "member"], onBehalfOf: { kind: "human" as const, id: "u:p", roles: "co-owner" } } as never;
+    expect(editDocument(SHOP, [{ op: "add-grant", roles: ["viewer"], mutations: "*" }], { by }).ok).toBe(false);
+  });
+
+  it("lets a member of an app every member may change, who holds no account, set a workflow", () => {
+    const { policy: _policy, roles: _roles, ...open } = structuredClone(SHOP) as unknown as Doc;
+    open["roles"] = ["member"];
+    const out = editDocument(open as unknown as GraviewDocument, [{ op: "add-workflow", name: "w", workflow: { title: "W", runsAs: "member", when: [{ every: "day 03:00" }], steps: [{ act: "finish" }] } }], { by: { kind: "human", roles: ["member"] } });
+    expect(out.ok ? [] : out.findings.map((one) => one.code)).toEqual([]);
+  });
+
+  it("names its setter by a mark that says nothing of who they are, and is still read as the workflow's", () => {
+    const daily = { name: "daily", title: "Daily", runsAs: "editor" };
+    const seat = workflowSeat(daily, { id: "u:owner" }).id!;
+    expect(seat).not.toContain("u:owner");
+    expect(seat).toEqual(workflowSeat(daily, { id: "u:owner" }).id);
+    expect(seat.startsWith("workflow:daily~")).toBe(true);
+    expect(workflowOrigin({ author: { kind: "agent", id: seat }, primitives: [] } as never)).toEqual({ workflow: "daily" });
   });
 });
