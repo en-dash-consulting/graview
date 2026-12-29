@@ -308,6 +308,21 @@ describe("a worker view past its limits", () => {
     expect(failures[0]).toMatchObject({ reason: "slow", facts: { hidden: true, limitMs: 60_000 } });
   });
 
+  it("is still stopped when it loops forever on a hidden page frozen again and again between its ticks, by what passed before each freeze", async () => {
+    const clock = pageClock();
+    const { failures, pushes } = started({ pushMs: 300 }, { acks: false });
+    await until(() => pushes!.length > 0);
+    clock.hide();
+    for (let spell = 0; spell < 10 && failures.length === 0; spell += 1) {
+      clock.jump(9_000);
+      clock.freeze();
+      clock.jump(300_000);
+      clock.resume();
+      await wait(5);
+    }
+    expect(failures[0]).toMatchObject({ reason: "slow", facts: { hidden: true, limitMs: 60_000 } });
+  });
+
   it("says, beside a stop, the view's own time, the push's wait, whether the page was hidden and how long it had been open", async () => {
     const { failures } = started({ pushMs: 200 }, { acks: { ms: 450.5 } });
     await until(() => failures.length > 0);

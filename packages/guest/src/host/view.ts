@@ -745,8 +745,13 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
       limitMs: hiddenAllowed(),
     });
   const froze = () => {
+    const at = window.performance.now();
+    /* Hidden already, what passed since its last tick is counted before it sleeps. */
+    const over = frozenSince === undefined ? countHidden(at) : undefined;
+    if (over) return void hiddenTooLong(over, at);
+    if (awaySince !== undefined) ticked = at;
     frozen = true;
-    frozenSince ??= window.performance.now();
+    frozenSince ??= at;
     awayChanged();
   };
   const resumed = () => {
