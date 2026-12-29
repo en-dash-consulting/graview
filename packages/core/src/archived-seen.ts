@@ -32,7 +32,7 @@ import { onPublish, readsPublished } from "./publish.js";
 import { servesReaders, touchesRebound } from "./seen.js";
 import type { EvaluateOptions, InvariantDefinition } from "./invariants/types.js";
 import type { ModuleMap } from "./modules.js";
-import type { Epoch, LogArchive } from "./ops/log.js";
+import { epochForExport, type Epoch, type LogArchive } from "./ops/log.js";
 import type { Author, Operation } from "./ops/types.js";
 import type { Principal } from "./permissions/types.js";
 import type { AnySchema } from "./schema/schema.js";
@@ -188,7 +188,7 @@ function servedAlone<S extends AnySchema>(store: Store<S>, epoch: Epoch, princip
     sightClock: () => store.wallClock(),
   });
   // What only the store judges by is never the seat's, whether or not its view is kept from anything (FR-199).
-  const { removed: _removed, writers: _writers, declines: _declines, bound: _bound, far: _far, published: _published, ...served } = unmarked(alone.seenBy(principal).log.epochs()[0]!) as Epoch;
+  const served = epochForExport(unmarked(alone.seenBy(principal).log.epochs()[0]!) as Epoch) as Epoch;
   // Who made or touched each record, as the store now binds them: a store opened on that epoch alone knows none of the bindings made since.
   const rebound = touchesRebound(store as never, principal);
   return { ...served, base: { ...served.base, nodes: served.base.nodes.map((node) => rebound(node)) } };

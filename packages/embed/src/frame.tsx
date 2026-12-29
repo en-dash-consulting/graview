@@ -4,7 +4,7 @@ import type { DisplayOptionsHost } from "@graview/core";
 import { assetSrc, faviconHref, type Store, type AnySchema, type Brand, type GraviewApp, type HostFiles, type HostForms, type KeptViews, type ResolveApp, type LinkedRecords, type Person, type PresenceChannel, type Principal, type SignIn, type ViewerState, type AppVideo, type SubscriptionStore, type DismissalStore } from "@graview/core";
 import type { NavigationHow, PageComponent, PageRegistry } from "@graview/pages";
 import { AppBar, appKeyOf, barPlaceAt, barPlaces, FirstLookDoor, Notices, registerDeclaredLenses, registerReaderLenses, Standing, themeBaseCss, useFavicon, useScenePlaces, useThemeColor, useViewportHeight, type BarAction, type BarFaces, type BarFind, type BarGo, type BarMenu, type BarScheme, type BarMenuItem, type BarShare, type BarStatus, type FirstLook, type NoticeBoard, type NoticeReport, type NoticeReporting } from "@graview/primitives/frame";
-import { layerViews, useGraph, useTidiedViews, useGraview, useTheKeyboardLandsSomewhere, type AwaySummary, type ErrorReport, type FieldTyping, type KeepLensHost, type ProposeChangeHost, type ComposeChangeHost, type DraftChangeHost, type HostMenuItem, type MenuSectionSource, type OnExport, type HostNotification, type ReactViewRegistry, type ReaderMemory, type Scheme, type WorkflowRuns } from "@graview/react/provider";
+import { keepTopLayerAcross, layerViews, useGraph, useTidiedViews, useGraview, useTheKeyboardLandsSomewhere, type AwaySummary, type ErrorReport, type FieldTyping, type KeepLensHost, type ProposeChangeHost, type ComposeChangeHost, type DraftChangeHost, type HostMenuItem, type MenuSectionSource, type OnExport, type HostNotification, type ReactViewRegistry, type ReaderMemory, type Scheme, type WorkflowRuns } from "@graview/react/provider";
 import type { HostAi } from "@graview/tools/frame";
 import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ErrorInfo, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -1119,19 +1119,22 @@ function barHost(): HTMLElement {
   return host;
 }
 
-/** `host` to the end of `to`, the keyboard kept on what had it inside. */
+/** `host` to the end of `to`, the keyboard kept on what had it inside, and what stood open in the top layer under it. */
 function moveInto(to: HTMLElement, host: HTMLElement): void {
   if (host.parentNode === to) return;
   const active = document.activeElement;
   const held = active instanceof HTMLElement && host.contains(active) ? active : null;
   const keeping = to as HTMLElement & { moveBefore?: (node: Node, child: Node | null) => void };
-  if (typeof keeping.moveBefore === "function" && host.isConnected && to.isConnected) {
-    try {
-      keeping.moveBefore(host, null);
-    } catch {
-      to.appendChild(host);
-    }
-  } else to.appendChild(host);
+  // The one menu or the inbox open on the bar stands open after it, before the keyboard goes back into it.
+  keepTopLayerAcross(host, () => {
+    if (typeof keeping.moveBefore === "function" && host.isConnected && to.isConnected) {
+      try {
+        keeping.moveBefore(host, null);
+      } catch {
+        to.appendChild(host);
+      }
+    } else to.appendChild(host);
+  });
   if (held && held.isConnected && document.activeElement !== held) held.focus({ preventScroll: true });
 }
 

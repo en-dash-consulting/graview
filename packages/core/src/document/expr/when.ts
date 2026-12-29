@@ -1,4 +1,7 @@
 import { appLocaleFor, dayZoneFor, instantIn, ISO_DAY, ISO_MOMENT, PARTIAL_DAY, wallIn } from "../../days.js";
+import { INSTANT_WRITTEN, instantWritten, wallWritten } from "./written.js";
+
+export { namesAnInstant, stampOfWritten, storedAsWritten } from "./written.js";
 
 /*
  * The day arithmetic `wall-time.ts` has, said again here on purpose: the
@@ -49,15 +52,18 @@ export const zoneOf = (timeZone: string | undefined): string => dayZoneFor(timeZ
 export function whenOf(value: string, zone: string): When | undefined {
   if (ISO_DAY.test(value)) return dayOfUtc(utcOf(value)) === value ? { day: value } : undefined;
   if (PARTIAL_DAY.test(value)) return { day: value.length === 4 ? `${value}-01-01` : `${value}-01` };
-  if (ISO_MOMENT.test(value) && !namesInstant(value)) {
-    const day = value.slice(0, 10);
-    if (dayOfUtc(utcOf(day)) !== day) return undefined;
-    return { day, minutes: Number(value.slice(11, 13)) * 60 + Number(value.slice(14, 16)) };
+  // An ISO moment that carries its zone (a `T`, then a `Z` or a full offset) is an instant; one with none, a time on the wall. Nothing else is read: "36" or "word 0", which `Date.parse` takes on the machine's own clock, is no date.
+  if (INSTANT_WRITTEN.test(value)) {
+    const stamp = instantWritten(value);
+    if (stamp === undefined) return undefined;
+    // An instant whose day on the app's wall is outside the years 1000 to 9999 is no day the language can count from.
+    const wall = wallIn(stamp, zone);
+    return /^[1-9]\d{3}-/.test(wall.day) ? { ...wall, stamp } : undefined;
   }
-  const stamp = Date.parse(value);
-  if (Number.isNaN(stamp)) return undefined;
-  return { ...wallIn(stamp, zone), stamp };
+  const wall = wallWritten(value);
+  return wall ? { day: wall.day, minutes: wall.minutes } : undefined;
 }
+
 
 /**
  * A STORED VALUE AS IT IS COMPARED WITH A DAY OR A WALL TIME: an instant

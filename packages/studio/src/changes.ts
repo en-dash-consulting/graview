@@ -183,7 +183,7 @@ export function sourceChanges(before: Reading, after: Reading, base?: GraviewApp
    * is written into the app beside the change — its version moved on, the
    * steps as data — so the stored graph opens by running them.
    */
-  const steps = migrationSteps(before, after);
+  const steps = migrationSteps(before, after, { timeZone: base?.brand?.timeZone });
   if (steps.length > 0) {
     const from = base?.version ?? 1;
     changes.push({

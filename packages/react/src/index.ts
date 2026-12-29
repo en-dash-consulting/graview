@@ -96,7 +96,7 @@ export type { DrawnOptions, DrawnSize } from "./drawn.js";
 export { createMotionStore, useSceneStill } from "./motion.js";
 export type { MotionStore } from "./motion.js";
 export { landingIn, useTheKeyboardLandsSomewhere } from "./keyboard.js";
-export { inTopLayer, placePane, POPOVER_STYLE, POPOVERS, raiseOverPopovers, usePopover, useTopLayer } from "./popover.js";
+export { inTopLayer, keepTopLayerAcross, placePane, POPOVER_STYLE, POPOVERS, raiseOverPopovers, TOP_LAYER_KEPT, TOP_LAYER_LOST, usePopover, useTopLayer } from "./popover.js";
 export type { PlaceOptions, Popover, PopoverAnchor, PopoverName, PopoverOptions } from "./popover.js";
 export { useWholeTextFor } from "./whole-text.js";
 export { afterFirstDraw, createPartsWatch, firstDrawn, lazyModule, lazyPart, partArriving, partsArriving, partsWaiting, partsWatchMoved, PartsWatchContext, placeDrawn, placeWatched, retryLazyParts } from "./lazy-part.js";

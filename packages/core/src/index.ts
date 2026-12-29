@@ -221,11 +221,11 @@ export { isMadeRef, made } from "./mutations/made.js";
 export type { MadeRef } from "./mutations/made.js";
 
 // Operation log — attribution, causality, selective undo.
-export { OperationLog } from "./ops/log.js";
+export { epochForExport, OperationLog, STORE_ONLY_EPOCH_FIELDS } from "./ops/log.js";
 export { bareOp, inverseOf, inverted, withInverse } from "./ops/inverse.js";
 export { WRITTEN, argumentMeaning, callOf, writtenField } from "./ops/kept-call.js";
 export { LONG_TEXT } from "./text/long-text.js";
-export type { Epoch, KeptFar, LogArchive, LogReading } from "./ops/log.js";
+export type { Epoch, KeptFar, LogArchive, LogReading, StoreOnlyEpochField } from "./ops/log.js";
 export { isWithheld, namesUnseen, redact, touchedBy, touchesUnseen, withhold, WITHHELD_AUTHOR, WITHHELD_INTENT, type SeatLens } from "./ops/withheld.js";
 export { FieldRevisions, fieldsWritten, NEVER_WRITTEN, writtenBy } from "./ops/revisions.js";
 export type { FieldConflict, FieldRevision } from "./ops/revisions.js";

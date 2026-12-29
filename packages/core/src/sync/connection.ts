@@ -15,6 +15,7 @@ import { SyncEngine, type GuestLeftOut, type SharedLinks, type SyncGuests, type 
 import { googleCalendar, type Fetcher, type GoogleTokenRequest } from "./google-calendar.js";
 import { addressesOf, addressesOfAttendees, attendeesOf, guestBook, type GuestGraph } from "./guests.js";
 import { instantIn, timeZoneFor, wallIn } from "../days.js";
+import { namesAnInstant, stampOfWritten, storedAsWritten } from "../document/expr/written.js";
 import { isRepeat, isRepeatField, repeatKey, type Weekday } from "../repeat.js";
 import { addDays } from "../wall-time.js";
 import { firstWeekday, hhmm, instantOfMoment, isoInstant, minutesOf, momentOfInstant, recurrenceOf, repeatOf, wallOfMoment, weekdayOf, weekdaysOf, weeklyRule } from "./recurrence.js";
@@ -140,14 +141,20 @@ export interface Connection<S extends AnySchema> {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const instant = (value: unknown): unknown => {
+/**
+ * A record's date and time as the instant another system keeps: one that
+ * names its instant is it, a day is its midnight in UTC, and one written
+ * with no zone is on the connection's wall (`zone`) — never the clock of the
+ * machine syncing. Anything else is passed on as it is.
+ */
+const instantOn = (zone: string) => (value: unknown): unknown => {
   if (typeof value !== "string" || !value) return value;
-  const time = Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00Z` : value);
-  return Number.isNaN(time) ? value : new Date(time).toISOString().replace(/\.000Z$/, "Z");
+  const time = stampOfWritten(storedAsWritten(value), /^\d{4}(-\d{2}){0,2}$/.test(value) ? "UTC" : zone);
+  return time === undefined ? value : new Date(time).toISOString().replace(/\.000Z$/, "Z");
 };
 const shiftDay = (value: unknown, days: number): unknown => {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
-  return new Date(Date.parse(`${value}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+  const time = typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? stampOfWritten(value, "UTC") : undefined;
+  return time === undefined ? value : new Date(time + days * DAY_MS).toISOString().slice(0, 10);
 };
 
 /** A kind's fields as a document says them, by name. */
@@ -187,7 +194,7 @@ export interface GoogleMappingOptions {
 /** The mapping a declaration says. */
 export function connectionMapping(app: GraviewApp, declaration: ConnectionDeclaration, options: GoogleMappingOptions = {}): SyncMapping {
   if (declaration.system === "todoist") return todoistMapping(app, declaration, options.zone).mapping;
-  return declaration.system === "notion" ? notionConnectionMapping(app, declaration).mapping : googleMapping(app, declaration, options).mapping;
+  return declaration.system === "notion" ? notionConnectionMapping(app, declaration, undefined, options.zone).mapping : googleMapping(app, declaration, options).mapping;
 }
 
 /** The zone a Google mapping says its times in: the app's (`brand.timeZone`), else the runtime's. */
@@ -248,7 +255,10 @@ function googleMapping(app: GraviewApp, declaration: GoogleCalendarConnectionSpe
       if (named.length === 0) return null;
       return options ? (options.find((option) => weekdayOf(option) === named[0]) ?? null) : named;
     };
-    const timeOfDay = (value: unknown) => (typeof value === "string" ? hhmm(wallIn(Date.parse(value), zone).minutes) : value);
+    const timeOfDay = (value: unknown) => {
+      const stamp = typeof value === "string" ? stampOfWritten(storedAsWritten(value), zone) : undefined;
+      return stamp === undefined ? value : hhmm(wallIn(stamp, zone).minutes);
+    };
     decode[fields.start] = timeOfDay;
     decode[fields.end] = timeOfDay;
   } else if (isRepeatField(shape[repeated])) {
@@ -279,10 +289,10 @@ function googleMapping(app: GraviewApp, declaration: GoogleCalendarConnectionSpe
     encode[fields.end] = (value) => shiftDay(value, 1);
     decode[fields.end] = (value) => shiftDay(value, -1);
   } else {
-    encode[fields.start] = instant;
-    encode[fields.end] = instant;
-    decode[fields.start] = instant;
-    decode[fields.end] = instant;
+    encode[fields.start] = instantOn(zone);
+    encode[fields.end] = instantOn(zone);
+    decode[fields.start] = instantOn(zone);
+    decode[fields.end] = instantOn(zone);
   }
   if (tag) {
     const pattern = tagPattern(tag);
@@ -417,15 +427,15 @@ export interface NotionSourceMapping {
 }
 
 /** What a Notion connection maps: the engine's mapping, and each data source's part of it. */
-export function notionConnectionMapping(app: GraviewApp, declaration: NotionConnectionSpec, say?: (line: string) => void): { readonly mapping: SyncMapping; readonly sources: readonly (NotionSourceMapping & { readonly spec: NotionSourceSpec })[] } {
+export function notionConnectionMapping(app: GraviewApp, declaration: NotionConnectionSpec, say?: (line: string) => void, zone?: string): { readonly mapping: SyncMapping; readonly sources: readonly (NotionSourceMapping & { readonly spec: NotionSourceSpec })[] } {
   const specs = notionSourcesOf(declaration);
   const resourceOfKind = new Map(specs.map((one) => [one.kind, one.resource]));
   const making = declaration.create !== false && declaration.direction !== "read";
-  const sources = specs.map((spec) => ({ spec, ...notionSourceMapping(app, declaration, spec, making ? resourceOfKind : undefined, say) }));
+  const sources = specs.map((spec) => ({ spec, ...notionSourceMapping(app, declaration, spec, making ? resourceOfKind : undefined, say, zone) }));
   return { mapping: { system: "notion", resources: sources.map((one) => one.resource) }, sources };
 }
 
-function notionSourceMapping(app: GraviewApp, declaration: NotionConnectionSpec, source: NotionSourceSpec, making: ReadonlyMap<string, string> | undefined, say?: (line: string) => void): NotionSourceMapping {
+function notionSourceMapping(app: GraviewApp, declaration: NotionConnectionSpec, source: NotionSourceSpec, making: ReadonlyMap<string, string> | undefined, say?: (line: string) => void, zone?: string): NotionSourceMapping {
   const { kind } = source;
   const specs = fieldSpecs(app, kind);
   const relations = edgeSpecs(app, kind);
@@ -493,8 +503,8 @@ function notionSourceMapping(app: GraviewApp, declaration: NotionConnectionSpec,
         decode[field] = (value) => (typeof value === "string" ? value.slice(0, 10) : value);
         break;
       case "datetime":
-        encode[field] = instant;
-        decode[field] = instant;
+        encode[field] = instantOn(connectionZone(app, zone));
+        decode[field] = instantOn(connectionZone(app, zone));
         break;
       case "enum": {
         const options = spec.options ?? [];
@@ -576,7 +586,11 @@ export function todoistMapping(app: GraviewApp, declaration: TodoistConnectionSp
             normalize[field] = (value) => momentOfInstant(momentSaid(value, inZone), inZone) ?? null;
             decode[field] = (value) => momentOfInstant(value, inZone);
           } else normalize[field] = (value) => momentSaid(value, inZone);
-          encode[field] = (value) => momentSaid(value, inZone);
+          encode[field] = (value) => {
+            const said = momentSaid(value, inZone);
+            // A value that names no time on any clock is held unsent, never read on the clock of the machine syncing.
+            return typeof said === "string" && !namesAnInstant(said) ? { held: `${field} is "${said}", which is no date and time Todoist can be told` } : said;
+          };
         }
         break;
       }
@@ -635,8 +649,9 @@ function momentSaid(value: unknown, zone: string): unknown {
   if (typeof value !== "string" || value === "") return value === "" ? null : value;
   const wall = /[zZ]$|[+-]\d{2}:?\d{2}$/.test(value) ? undefined : wallOfMoment(value, zone);
   if (wall) return isoInstant(instantIn(wall.day, wall.minutes ?? 0, zone));
-  const stamp = Date.parse(value);
-  return Number.isNaN(stamp) ? value : isoInstant(stamp);
+  // What is left names its instant (a lowercase `z` too), or is passed on as it came: never read on the machine's own clock.
+  const stamp = stampOfWritten(storedAsWritten(value), zone);
+  return stamp === undefined ? value : isoInstant(stamp);
 }
 
 /**
@@ -811,7 +826,7 @@ function keptGuests<S extends AnySchema>(app: GraviewApp, declaration: GoogleCal
 function notionConnection<S extends AnySchema>(run: ConnectionRun<S>, declaration: NotionConnectionSpec): Connection<S> {
   const { app, store } = run;
   if (!run.databaseId) throw new Error(`connection ${run.name}: a Notion connection needs its database's id`);
-  const { mapping, sources } = notionConnectionMapping(app as GraviewApp, declaration, run.say);
+  const { mapping, sources } = notionConnectionMapping(app as GraviewApp, declaration, run.say, store.timeZone);
   let engine: SyncEngine<S> | undefined;
   const remote = notion({
     databaseId: run.databaseId,

@@ -1,6 +1,6 @@
 {
   "name": "@graview/react",
-  "version": "0.4.10",
+  "version": "0.4.11",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -16,6 +16,10 @@
     "./drawing": {
       "types": "./dist/drawing.d.ts",
       "default": "./dist/drawing.js"
+    },
+    "./windowed": {
+      "types": "./dist/windowed.d.ts",
+      "default": "./dist/windowed.js"
     }
   },
   "scripts": {

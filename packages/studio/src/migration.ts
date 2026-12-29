@@ -21,9 +21,16 @@ const label = (node: Node) => String(node["label"] ?? node.id);
 const targetsOf = (reading: Reading, from: string, kind: string) =>
   reading.edges.filter((edge) => edge.from === from && edge.kind === kind).map((edge) => edge.to);
 
-/** The steps between two declarations' graphs; empty when the stored graph needs nothing. */
-export function migrationSteps(before: Reading, after: Reading): MigrationStep[] {
+/**
+ * The steps between two declarations' graphs; empty when the stored graph
+ * needs nothing. `timeZone` is the app's (`brand.timeZone`): a field retyped
+ * into a date or a date and time carries it, so a value written with no
+ * zone reads the same instant wherever the step runs, as `planMigration`
+ * reads it.
+ */
+export function migrationSteps(before: Reading, after: Reading, options: { readonly timeZone?: string | undefined } = {}): MigrationStep[] {
   const steps: MigrationStep[] = [];
+  const zone = options.timeZone;
   const beforeKinds = new Map(ofKind(before, "kind").map((node) => [node.id, node]));
   const afterKinds = new Map(ofKind(after, "kind").map((node) => [node.id, node]));
   for (const [id, node] of beforeKinds) {
@@ -60,7 +67,15 @@ export function migrationSteps(before: Reading, after: Reading): MigrationStep[]
     const several = later["multiple"] === true;
     const multipleChanged = several !== (node["multiple"] === true);
     if (was !== now || (now === "enum" && (optionsChanged || multipleChanged))) {
-      steps.push({ what: "coerce-field", kind: label(kindNode), field: label(later), from: was, to: { type: now, ...(options ? { options } : {}), ...(several ? { multiple: true } : {}) } });
+      const dated = now === "date" || now === "datetime";
+      steps.push({
+        what: "coerce-field",
+        kind: label(kindNode),
+        field: label(later),
+        from: was,
+        to: { type: now, ...(options ? { options } : {}), ...(several ? { multiple: true } : {}) },
+        ...(dated && zone !== undefined ? { timeZone: zone } : {}),
+      });
     }
   }
   const beforeFields = new Map(ofKind(before, "field").filter((node) => !continued.has(node.id)).map((node) => [fieldKey(before, node), node]));
@@ -122,7 +137,9 @@ export function migrationSteps(before: Reading, after: Reading): MigrationStep[]
  * would show one kind gone and another arrived.
  */
 export function migrationBetween<S extends AnySchema>(before: GraviewApp<S>, after: GraviewApp<AnySchema> | Reading): MigrationDeclaration | null {
-  const steps = migrationSteps(declarationToGraph(before), "nodes" in after ? after : declarationToGraph(after));
+  // The zone the declaration after the change says, as `planMigration` reads it; the studio's own graph cannot change the brand's, so it keeps the one before.
+  const timeZone = "nodes" in after ? before.brand?.timeZone : after.brand?.timeZone;
+  const steps = migrationSteps(declarationToGraph(before), "nodes" in after ? after : declarationToGraph(after), { timeZone });
   if (steps.length === 0) return null;
   const from = before.version ?? 1;
   return stepsMigration({ from, to: from + 1, steps });

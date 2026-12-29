@@ -48,7 +48,9 @@ describe("the index key layouts", () => {
     Sd: layout.S.decline("t1", 12),
     Sr: layout.S.declineName("op9", "t1"),
     Sn: layout.S.named("t1", "op7"),
+    Sp: layout.S.pinned(12),
     N: layout.N.kind("task"),
+    job: layout.job.entry("migration:v2", "change"),
     meta: layout.head(),
   };
 
@@ -77,7 +79,7 @@ describe("the index key layouts", () => {
       S: layout.S.all(),
       N: [layout.N.all()],
     };
-    const OWNS: Record<string, readonly string[]> = { records: ["records"], log: ["log"], K: ["K", "Ka"], E: ["E", "E#", "Ek", "Ek#", "Ekr#", "El"], EP: ["EP"], F: ["F", "F#", "Fa"], C: ["C", "C#", "Ca"], T: ["Td", "Tp", "Tg"], R: ["Rr", "Ru"], X: ["X"], V: ["V", "Vr", "Vs"], S: ["S", "Sk", "Ss", "Sq", "Sd", "Sr", "Sn"], N: ["N"] };
+    const OWNS: Record<string, readonly string[]> = { records: ["records"], log: ["log"], K: ["K", "Ka"], E: ["E", "E#", "Ek", "Ek#", "Ekr#", "El"], EP: ["EP"], F: ["F", "F#", "Fa"], C: ["C", "C#", "Ca"], T: ["Td", "Tp", "Tg"], R: ["Rr", "Ru"], X: ["X"], V: ["V", "Vr", "Vs"], S: ["S", "Sk", "Ss", "Sq", "Sd", "Sr", "Sn", "Sp"], N: ["N"] };
     expect(Object.keys(ranges).sort()).toEqual(Object.keys(INDEX_FORMATS).sort());
     for (const [index, own] of Object.entries(ranges)) {
       const port = memoryPort();
@@ -87,6 +89,7 @@ describe("the index key layouts", () => {
       const gone = Object.keys(entries).filter((name) => !left.includes(name));
       expect(gone.sort(), index).toEqual([...OWNS[index]!].sort());
       expect(left).toContain("meta");
+      expect(left).toContain("job");
     }
   });
 

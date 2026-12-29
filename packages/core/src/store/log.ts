@@ -161,7 +161,7 @@ export const LOG_METHODS = {
   epochAt<S extends AnySchema>(this: Store<S>, seq: number, folded: Epoch): Epoch {
     const ops = this.log.all();
     // What the store keeps of who made what and what was removed is written here, from the log, never carried over from an epoch.
-    const { creators: _creators, removed: _removed, writers: _writers, published: _published, declines: _declines, bound: _bound, far: _far, ...checkpoint } = folded;
+    const { creators: _creators, removed: _removed, writers: _writers, published: _published, declines: _declines, bound: _bound, far: _far, whole: _whole, ...checkpoint } = folded;
     /*
      * Who made each record behind it, so a store opened on it still knows (an `own` sight reads the log for it);
      * what each record removed behind it was, so a field naming one is still judged as naming it; and who wrote
@@ -199,6 +199,8 @@ export const LOG_METHODS = {
       ...(kept(far) && { far }),
       ...given("enabledModules", ops.slice(0, seq - this.log.horizon).reverse().find((op) => op.enabledModules)?.enabledModules ?? this.log.horizonEpoch()?.enabledModules),
       ...given("publishedThrough", PUBLISHING.seq?.(this, seq)),
+      // Every part above written where there was something to keep: one absent kept nothing. Not where what was removed behind it is not known (a store opened on a checkpoint that did not keep it).
+      ...(removed && { whole: true as const }),
     };
   },
 } satisfies Pick<Store<AnySchema>, "countPast" | "verify" | "checkpoint" | "checkpointWithPublished" | "folded" | "epochAt">;

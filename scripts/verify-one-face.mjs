@@ -68,7 +68,7 @@ const STRIPS = resolve(repoRoot, "docs/one-face");
 
 const report = { at: new Date().toISOString(), engines, app: "apps/todo", checks: {} };
 const errors = [];
-const seen = { titleSplits: [], switch: [], button: [], node: [], lines: [], views: [], chosen: [], shear: [], duplicate: [], risen: [], sunk: [], scrubbed: [], takenBack: [], stand: [], cover: [], inside: [], names: [], ground: [], free: [], overshoot: [], bar: [], viewLines: [], resize: [], resizeLines: [], resizeKept: [], pinch: [], standsOut: [], noCityWords: [], connected: [], chosenRecord: [], crossing: [], offSight: [], pointsOut: [], shortcuts: [], keysTurnOff: [], zoomKeys: [], inField: [], shortcutsRun: [], folds: [], dragged: [], keptChoice: [], sliderRun: [], small: [], legend: [], richClear: [], richNamed: [], richWords: [], richLegend: [], richViews: [], richRecords: [], richNearbyViews: [], richPhoneLines: [], richNamesBeside: [], richHomeScale: [], richControls: [], richOwnDistrict: [], richLegible: [], richHomeNearby: [], richOneLevel: [], richSmooth: [], richFocusSeen: [], richProblems: [], richHand: [], richHomeViews: [], richPanelCrossings: [], richBoardsUnder: [], richHomeClear: [], richProblemsOfKind: [], richPosts: [], richPostsUnder: [], recordInPlace: [], oneRuleFades: [], noWordsAfterPress: [], drawnOnce: [], nearbyZoom: [], nearbyPan: [], nearbyBack: [], panelPinch: [], phoneCity: [], panelWidth: [], panelSpacing: [], viewInPanel: [], panStill: [], homeReadSize: [], homeReadBeside: [], pinchPan: [], nearbyReach: [] };
+const seen = { titleSplits: [], switch: [], button: [], node: [], lines: [], views: [], chosen: [], shear: [], duplicate: [], risen: [], sunk: [], scrubbed: [], takenBack: [], stand: [], cover: [], inside: [], names: [], ground: [], free: [], overshoot: [], bar: [], viewLines: [], resize: [], resizeLines: [], resizeKept: [], pinch: [], standsOut: [], noCityWords: [], connected: [], chosenRecord: [], crossing: [], offSight: [], pointsOut: [], shortcuts: [], keysTurnOff: [], zoomKeys: [], inField: [], shortcutsRun: [], folds: [], dragged: [], keptChoice: [], sliderRun: [], small: [], legend: [], richClear: [], richNamed: [], richWords: [], richLegend: [], richViews: [], richRecords: [], richNearbyViews: [], richPhoneLines: [], richNamesBeside: [], richHomeScale: [], richControls: [], richOwnDistrict: [], richLegible: [], richHomeNearby: [], richOneLevel: [], richSmooth: [], richFocusSeen: [], richProblems: [], richHand: [], richHomeViews: [], richPanelCrossings: [], richBoardsUnder: [], richHomeClear: [], richProblemsOfKind: [], richPosts: [], richPostsUnder: [], recordInPlace: [], oneRuleFades: [], noWordsAfterPress: [], drawnOnce: [], menuAcrossArrival: [], nearbyZoom: [], nearbyPan: [], nearbyBack: [], panelPinch: [], phoneCity: [], panelWidth: [], panelSpacing: [], viewInPanel: [], panStill: [], homeReadSize: [], homeReadBeside: [], pinchPan: [], nearbyReach: [] };
 
 /* ------------------------------------------------------------------ */
 /* In the page                                                         */
@@ -2605,6 +2605,94 @@ async function drawnOnce(browser) {
   seen.drawnOnce.push({ ...result, ok: Boolean(!result.error && result.heldBack > 0 && result.meanwhile?.arriving && result.meanwhile.stillArriving && result.meanwhile.find && a?.sameMain && a.sameBar && a.keyboardInFind && a.typed === "fern" && a.inTheSheet && a.barInTheSlot && a.mains === 1) });
 }
 
+/*
+ * AN OPEN MENU STAYS OPEN AS THE ONE FACE ARRIVES. The page and its bar
+ * move into the one face's sheet when its part comes, and a browser that
+ * moves an element by taking it out of the page closed whatever stood open
+ * in the top layer under it: the app menu, opened from the mark while the
+ * part was on its way, was nowhere once it came, its mark still said open,
+ * and the keyboard was on <body>, so the next press did nothing. Here the
+ * part is held back until the menu is open; once it has come the menu is
+ * open where its mark says, the keyboard still in it, and Escape puts it
+ * away with the keyboard on the mark.
+ */
+async function menuOpenAcrossArrival(browser, engine) {
+  const where = { engine, device: "1280×800" };
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  page.on("pageerror", (error) => errors.push(`menu across the arrival: ${error.message}`));
+  let held = 0;
+  let letGo = () => {};
+  const heldUntil = new Promise((resolve) => (letGo = resolve));
+  // The one face's part, told by what it draws: held back until the menu is open.
+  await page.route("**/*.js", async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    if (body.includes("data-graview-one-place") && body.includes("one-place-bar")) {
+      held++;
+      await Promise.race([heldUntil, new Promise((resolve) => setTimeout(resolve, 30_000))]);
+    }
+    await route.fulfill({ response, body });
+  });
+  const state = () =>
+    page.evaluate(() => {
+      const shown = (one) => Boolean(one && one.getClientRects().length > 0 && getComputedStyle(one).visibility !== "hidden");
+      const mark = [...document.querySelectorAll('[data-testid="app-menu-open"]')].find(shown) ?? null;
+      const menus = [...document.querySelectorAll('[data-testid="app-menu"]')];
+      const menu = menus.find(shown) ?? menus[0] ?? null;
+      const active = document.activeElement;
+      let open = false;
+      try {
+        open = Boolean(menu?.matches(":popover-open"));
+      } catch {
+        open = shown(menu);
+      }
+      return {
+        arriving: document.documentElement.hasAttribute("data-graview-one-face-arriving") && !document.querySelector("[data-graview-one-place]"),
+        expanded: mark?.getAttribute("aria-expanded") ?? null,
+        open,
+        shown: shown(menu),
+        keyboardInMenu: Boolean(menu && active && menu.contains(active)),
+        keyboardOnMark: Boolean(mark && active === mark),
+        keyboardNowhere: active === null || active === document.body,
+        // The fault is a browser's that moves by taking out and putting back: one with moveBefore never had it, and proves nothing here.
+        movesByTakingOut: !("moveBefore" in Element.prototype),
+        // Hung from the mark where the mark stands now, not where it stood before the move.
+        hangsFromMark: (() => {
+          const at = mark?.getBoundingClientRect();
+          const box = menu && shown(menu) ? menu.getBoundingClientRect() : null;
+          if (!at || !box) return false;
+          const near = Math.abs(box.top - at.bottom) <= 24 || Math.abs(at.top - box.bottom) <= 24;
+          return near && box.right >= at.left - 8 && box.left <= at.right + 8;
+        })(),
+      };
+    });
+  const result = { where };
+  try {
+    await page.goto(`${richHost.url}/species/${RECORD_FROM}`, { waitUntil: "commit" });
+    const mark = page.locator('[data-testid="app-menu-open"]').locator("visible=true").first();
+    await mark.waitFor({ state: "visible", timeout: 30_000 });
+    await mark.click({ timeout: 10_000 });
+    await page.locator('[data-testid="app-menu"]').locator("visible=true").first().waitFor({ state: "visible", timeout: 10_000 }).catch(() => {});
+    result.meanwhile = await state();
+    letGo();
+    await page.waitForFunction(() => !document.documentElement.hasAttribute("data-graview-one-face-arriving") && document.querySelector("[data-graview-one-place]"), null, { timeout: 30_000 });
+    // Two frames on, and the browser's own closing told (a toggle is a task of its own).
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 50)))));
+    result.after = await state();
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(150);
+    result.putAway = await state();
+  } catch (error) {
+    result.error = String(error?.message ?? error);
+  }
+  letGo();
+  result.heldBack = held;
+  await context.close().catch(() => {});
+  const { meanwhile: m, after: a, putAway: p } = result;
+  seen.menuAcrossArrival.push({ ...result, ok: Boolean(!result.error && held > 0 && m?.arriving && m.expanded === "true" && m.shown && a?.expanded === "true" && a.open && a.shown && a.keyboardInMenu && a.hangsFromMark && p?.expanded === "false" && !p.shown && p.keyboardOnMark) });
+}
+
 /* ------------------------------------------------------------------ */
 /* The city beside the panel, the panel's width, the panel's spacing    */
 /* (Graview HQ f-one-face-explore-city-beside-panel, -wider-panel,      */
@@ -3824,6 +3912,7 @@ const steps = chooseSteps([
   ),
   { name: "recordInPlace", keys: ["rich"], ...CHROMIUM, run: () => recordInPlace(browser) },
   { name: "drawnOnce", keys: ["rich"], ...CHROMIUM, run: () => drawnOnce(browser) },
+  { name: "menuAcrossArrival", keys: ["rich"], run: (engine) => menuOpenAcrossArrival(browser, engine) },
   ...["light", "dark"].map((scheme) => ({
     name: `strips/${scheme}`,
     ...CHROMIUM,
@@ -3932,6 +4021,7 @@ try {
   report.checks.whetherTheRestOfTheCityFadesIsOneRuleOnAFreshLoadAndAfterAPress = { held: seen.oneRuleFades, ok: every(seen.oneRuleFades) };
   report.checks.noLinksWordsFloatOverTheCityAfterARecordIsOpenedThere = { held: seen.noWordsAfterPress, ok: every(seen.noWordsAfterPress) };
   report.checks.thePageIsDrawnOnceAndItsElementsFocusAndTypedWordSurviveTheOneFacesArrival = { held: seen.drawnOnce, ok: every(seen.drawnOnce) };
+  report.checks.anAppMenuOpenAsTheOneFaceArrivesStaysOpenWithTheKeyboardInItAndItsMarkSaysSo = { held: seen.menuAcrossArrival, ok: every(seen.menuAcrossArrival) };
   report.checks.noBoardsPostCrossesADistrictsName = { held: seen.richPosts, ok: every(seen.richPosts) };
   report.checks.aPostCrossesABoardOnlyUnderIt = { held: seen.richPostsUnder, ok: every(seen.richPostsUnder) };
   report.checks.aDistrictsWarningChipOpensTheProblemsOfThatKindAlone = { held: seen.richProblemsOfKind, ok: every(seen.richProblemsOfKind) };

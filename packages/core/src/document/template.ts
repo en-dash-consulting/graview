@@ -2,6 +2,7 @@ import { whoShown } from "../graph/touched.js";
 import type { AnyGraphNode, GraphReader } from "../graph/types.js";
 import { evaluateExpr, ExprEvalError, NodeSet, type KindShape, type Value } from "./expr/evaluate.js";
 import type { Expr } from "./expr/parse.js";
+import { storedAsWritten, whenOf, zoneOf } from "./expr/when.js";
 import { DATE_VALUE, dayAsRead, dayOfMoment, ISO_DAY, ISO_MOMENT, isoToday, momentAsRead, momentAtAGlance, numberAsRead, timeAsRead } from "../days.js";
 import { capitalize, listed } from "../capital.js";
 import { excerpt } from "../excerpt.js";
@@ -178,11 +179,11 @@ function show(value: Value, format: Formatter | undefined, today: string, args: 
     case "datetime":
       return typeof value === "string" && ISO_DAY.test(value) ? dayAsRead(value, money?.locale) : momentAsRead(String(value), money?.locale, money?.timeZone);
     case "relative": {
-      // Counted in the app's days: an instant late in its evening is still today there.
-      const day = dayOfMoment(String(value), money?.timeZone);
-      const t = day === undefined ? Date.parse(String(value)) : Date.parse(`${day}T00:00:00Z`);
-      if (Number.isNaN(t)) return String(value);
-      const days = Math.round((t - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
+      // Counted in the app's days, the ones today() turns in: an instant late in its evening is still today there. Anything that is no day or moment is said as it is, never read on the machine's own clock.
+      const text = String(value);
+      const day = whenOf(storedAsWritten(text), zoneOf(money?.timeZone))?.day;
+      if (day === undefined) return text;
+      const days = Math.round((Date.parse(`${day}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
       return days === 0 ? "today" : days === 1 ? "tomorrow" : days === -1 ? "yesterday" : days > 0 ? `in ${days} days` : `${-days} days ago`;
     }
     default:

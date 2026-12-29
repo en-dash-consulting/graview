@@ -4,6 +4,9 @@ export { GUEST_PROTOCOL, GUEST_SANDBOX, OPAQUE_ORIGIN, isGuestReady, isHostHello
 export type {
   GuestAct,
   GuestAnswer,
+  GuestCount,
+  GuestKindAsk,
+  GuestKindPage,
   GuestEdge,
   GuestDomEvent,
   GuestDroppedFile,

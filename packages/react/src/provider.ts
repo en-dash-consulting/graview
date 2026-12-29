@@ -65,7 +65,7 @@ export type { Ask, LocalIntelligence } from "./local-intelligence.js";
 export { createMotionStore, useSceneStill } from "./motion.js";
 export type { MotionStore } from "./motion.js";
 export { landingIn, useTheKeyboardLandsSomewhere } from "./keyboard.js";
-export { inTopLayer, placePane, POPOVER_STYLE, POPOVERS, raiseOverPopovers, usePopover, useTopLayer } from "./popover.js";
+export { inTopLayer, keepTopLayerAcross, placePane, POPOVER_STYLE, POPOVERS, raiseOverPopovers, TOP_LAYER_KEPT, TOP_LAYER_LOST, usePopover, useTopLayer } from "./popover.js";
 export type { PlaceOptions, Popover, PopoverAnchor, PopoverName, PopoverOptions } from "./popover.js";
 // A part fetched when it is first drawn: the line and "Try again" in its place until it arrives (FR-139).
 export { useWholeTextFor } from "./whole-text.js";

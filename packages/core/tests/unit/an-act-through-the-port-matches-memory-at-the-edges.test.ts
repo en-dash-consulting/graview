@@ -156,12 +156,14 @@ describe("a link that carries its own id, through the port", () => {
     expect(reused.port).toMatch(/^ok/);
   });
 
-  it("is judged among the links an act reads on a port whose links were kept before ids were, which still opens", () => {
+  it("is made at once on a port whose far ends are still to build again, which keeps every link by its own id, and a port whose links were kept before ids were is built again from the log", () => {
     const stores = both([node("a"), node("b")]);
+    const reopen = () => openPortStore<AnySchema>({ port: stores.kept, app: { schema: createSchema([task, secret]), mutations: MUTATIONS as never, policy }, seatMarks, ...options() });
+    stores.kept.batch([{ put: formatKey("E"), value: encodeNumber(4) }]);
+    expect(reopen().keepsLinkIds()).toBe(true);
+    expect(reopen().apply({ name: "chain", args: { id: "a", after: "b", linkId: mine("shift-4") } }, { author: sam }).ok).toBe(true);
     stores.kept.batch([{ put: formatKey("E"), value: encodeNumber(3) }]);
-    const reopened = openPortStore<AnySchema>({ port: stores.kept, app: { schema: createSchema([task, secret]), mutations: MUTATIONS as never, policy }, seatMarks, ...options() });
-    expect(reopened.keepsLinkIds()).toBe(false);
-    expect(reopened.apply({ name: "chain", args: { id: "a", after: "b", linkId: mine("shift-4") } }, { author: sam }).ok).toBe(true);
+    expect(() => reopen()).toThrow(/Build the port again from the app's log/);
   });
 });
 

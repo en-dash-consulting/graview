@@ -76,7 +76,10 @@ values. Its `batch` runs inside `ctx.storage.transactionSync(() => …)`:
 `checkedWrites(writes)` first, then `holdExpect(port, expect)`, then the
 writes; a throw inside rolls the whole batch back. Run `checkStoragePort`
 inside the object (for example within `runInDurableObject` in a Workers
-test) and fail the test on any claim it reports broken.
+test) and fail the test on any claim it reports broken. A trim of the log
+(`store.trimLog`) asks nothing more of it: each step is one `batch` of
+`deleteRange` writes, each one `DELETE … WHERE k >= ? AND k < ?` through
+`exec`, and a few puts, in that one transaction.
 
 ## Proving a port
 
@@ -159,6 +162,95 @@ undo whose first change is behind the horizon, and one that needs what a
 checkpoint keeps of the ops behind it (what was declined, what stood
 published).
 
+`store.trimLog({ below, archived, pins?, step?, budgetMs?, steps? })` drops
+the log's ops before a horizon once the host's own archive holds them, so
+the log stops growing with the app's whole history. The horizon is the
+lowest of `below`, `archived` (the seq the archive holds every op before),
+each pin (a seq somebody is served at or catches up from) and core's undo
+horizon above, moved back to the start of a gesture it would split; the
+answer says which held it (`heldBy`). It deletes in steps of at most `step`
+ops (1,000), each one batch of range deletes held to the head and ending
+where a gesture begins (a gesture longer than a step goes whole in one batch,
+as large as when it was written), and
+none past the first op kept for core's undo horizon by its days, takes at most `steps` (20) a call and starts none after
+`budgetMs` (1 s; on a Worker, whose clock stands still in synchronous code,
+`steps` is what bounds a call): where the log begins is kept in the port's meta
+with each step, so a call stopped by its budget, a commit or a failure goes
+on from there, from a host's alarm say. The log then begins there as a
+compacted memory store's does (`store.horizon`, and `horizon` on every
+`logPage`, which from before it answers from it): an undo of a batch before
+it is refused in the horizon's words; a catch-up from before it serves every
+record it held as changed; a seat's history before it is the archive's,
+served through `HistoryHost.archived` (`archivedSeenBy`). Nothing else the
+port keeps is the log's, so each seat is served what it was. Every op S names
+(a suggestion's, a vote, a decline and the op it took back) is kept in place,
+pinned under `Sp` (S's format 2), so what people declined still holds the app's
+own actor and agents, in the form a store holding it behind its horizon is
+handed it (its links made and broken and what it suggested, voted, accepted
+or took back, not what it wrote to records). `logPage` asked from before
+the horizon answers from it, so page on by `cursor` or by each op's `seq`.
+Trim only once every writer of the port runs this version: an earlier one
+still writing writes S's keys without their pins. Once trimmed, a port that
+must be built again is built from the host's archive and the tail, not from
+the port's own log. A port is written in S's format 1 and opens on an
+earlier version until its first trim, which pins what S names, in steps, and
+writes format 2: an earlier version refuses it from then on. A port that
+keeps no suggestions by key is refused a trim; it is built again first.
+
+`store.fillFromCheckpoint({ checkpoint, incomplete?, step?, steps?, budgetMs? })`
+fills a fresh port from a memory store's checkpoint (`store.checkpoint()`)
+where the ops behind it are in the host's archive, or were written under an
+older declaration and cannot be replayed; then the host commits the ops
+after it (`commitOps`), a page at a time. The port then holds what a port
+that replayed the whole log and was trimmed at the checkpoint's seq holds:
+each record and link with every index entry and count, the records set
+aside apart, who made each record, whom each seat is bound to (and, kept
+apart, whom a seat was bound to before it where that binding has ended, so
+who made or touched a record is said as that person), what each
+record taken out was, the names a record's required fields hold, the
+modules on, the head at the checkpoint's seq and the log beginning there
+(`horizon`), and the same ops from there on. What only the archived ops
+say is not the same bytes: a record's rank and a link's rank are their
+places in the checkpoint's order, not the numbers the log drew (the same
+order, so every list and cursor reads alike); a record keeps who wrote each
+field naming a record, as the checkpoint keeps it, not the ops that wrote
+it; the seq a record or a kind last changed at is the one before the
+checkpoint's; and the ops a trim keeps in place behind its horizon for S,
+S's keys for them and who wrote the fields of a record taken out are not
+there. What people declined behind it
+(`Epoch.declines`) is kept by what each decline means, under `meta`, and
+handed to every act as its checkpoint's, so the app's own actor and agents
+are held to it as a memory store opened on the checkpoint holds them; a
+stop lifted after the checkpoint moves its decline aside, as the lift in a
+memory store's log does. It
+fills in steps of about `step` rows (1,000), each one `batch` held to head
+0 (a record or a link never split), at most `steps` (20) a call and none
+begun after `budgetMs` (1 s); where it stands is kept in the port's meta,
+so a call stopped by its budget or by a failure goes on from there with
+the same checkpoint. Until it says `done`, the port serves nothing and
+commits nothing; a store opened on the port before it was filled, the
+one that filled it included, says to open the port afresh, which serves it. Refused before anything is
+written: a port that holds anything, and a checkpoint of kinds or links the
+declaration does not have. A checkpoint `store.checkpoint` writes says it
+keeps every part (`whole`); one that does not (written before it said so,
+or handed over in part) is refused, naming the parts it lacks (`creators`,
+`removed`, `writers`, `bound`, `declines`, `far`, `published`), unless the
+host passes `incomplete: true`. Then the port knows only what the
+checkpoint keeps, as a memory store opened on it does: without `removed`, a
+string naming a record of a kind the app declares and no record the port
+holds is judged as a record of that kind taken out, so a seat that may not
+see the kind is not told of it; without `writers`, such a field is served
+cleared to whoever wrote it; without `declines`, what people declined
+before it does not hold the actor. The call that finishes says what is not
+carried (`said`), the port keeps it in its meta, and `store.checkpointGaps`
+says it on every open after.
+
+What Cloud keeps for it: the checkpoint whole, as `store.checkpoint` wrote
+it (its graph, `creators`, `removed`, `writers`, `bound`, `declines`,
+`far`, `published`, `enabledModules`, `whole`), and every op from its seq
+on. The ops behind it are the archive's, served to a seat's history through
+`HistoryHost.archived`; the fill reads none of them.
+
 What it keeps in the port, as core's key layouts: each record (with its
 rank, the seq that last changed it, and who wrote its fields), who made it, the log, the head and
 the formats, and the indexes K, C, E and F with their counts, and N's count
@@ -167,7 +259,28 @@ people kind's records (format 3): each link in the order of the record at its
 far end, by that record's kind and rank, with a count of the live records of
 each kind the links reach (each once, however many links join them), of
 those each seat made, and of those each relation joins; and from format 4
-each link that carries its own id, under that id. F holds every field a
+each link that carries its own id, under that id. E is in format 5 now: a
+port written with E in format 4 opens, and a seat's `own` and `via` lists
+are read from its records' links themselves until E's path from format 4
+(`FORMAT_PATHS.E[4]`) has built every people kind's record's far ends
+again, as any index one format back is built: `stepIndexRebuild` takes its
+steps with the rest, and `rebuildFarEnds(options, { limit })` takes E's
+alone, up to `limit` records in id order a step, each held to the head it
+read (`StorageHeadMovedError`: ask again), which a host runs until it
+answers `done` while other writers go on committing, in this process or
+another. Unlike the steps of K, C and F, which only put what an entry
+says, E's delete and write a record's far ends and their counts whole. A
+step moves no head, so while E is in format 4 a group that reads a far end
+writes E's format, where the steps stopped and how many entries they read
+back as it read them (`rebuildCursorKey("E", 5)`, `rebuildReadKey`): a step
+that committed between the group's read and its commit is undone in where
+the steps stopped, format 5 included, and built again
+from what the group left, so `done` holds once a call answers it with
+nothing left to build and no such writer behind it: a host with writers in
+other processes asks again after their next commits. The steps run only
+once every writer runs a version that keeps E in format 5: one before it
+keeps no such fence. A port with E in format 3 is two formats back, and is
+refused until it is built again from its log. F holds every field a
 sight's `where` tests with `is`, on the kinds the sight names (D10), and
 every field a kind declares `unique` (D11), on that kind: each live
 record under its value, then its rank, with a count per value. A text is
@@ -213,7 +326,89 @@ such records each kind holds, and the kind of a record taken out.
   and from those set aside, as K lists them apart (on a port whose K is in
   format 1, which lists none apart, F stays in format 2), in one batch held
   to the head; it refuses, writing nothing, a declaration that differs in
-  more.
+  more. `portShapeOf(app)` says that shape from a declaration alone, and
+  `comparePortShapes(written, now)` says, without opening a port, whether
+  one written under the first opens under the second as it is, once F is
+  built again alone, or only built again from the log, and what differs.
+- **A port in the format right before this version's opens.** Each kept
+  index says how its format before is read (`FORMAT_PATHS`): as it was,
+  with what the store does meanwhile without what the new format adds, and,
+  where that part can be built from what the port holds, how to build it a
+  page at a time. `stepIndexRebuild(store, { limit, wallMs })` takes one
+  step of the first index left (`indexesToRebuild`), at most `limit`
+  entries (1,000) for no longer than `wallMs` (1 s), in one batch held to
+  the head,
+  with where it stopped kept in the port, so a host takes the steps between
+  requests and across invocations; the index's format is written with the
+  last. Until then the store reads the index as it was (`indexBuilt`), so reads stay right
+  while an index is rebuilt; a host that would rather refuse meanwhile
+  calls `holdIndexesBuilt(store)`, which throws `PortNotReady` with how far
+  along it is and when to ask again. A port two formats behind is built again from
+  the log. Bumping an index's format moves its path to the format it bumps
+  from, and a test fails until it does.
+- **A change to the app is migrated in steps** (`@graview/core/storage`).
+  `beginPortMigration` and `stepPortMigration` plan it with writes open,
+  as a preview. `applyPortMigration(port, { head, beforeApp, afterApp })` acknowledges
+  it: from that batch to the flip the app's writes are held
+  (`PortNotReady`), and the steps plan it again into rows of their own.
+  Where that plan loses data the preview did not, or counts otherwise, the
+  job stops, planned with the new preview, writes open. Otherwise it goes
+  straight on to applying, and reads are not ready either. Each staged page
+  goes through the host's `rewritePrimitives` and `judgeMisfits` and is
+  committed as ops of at most `perOp.primitives`, `migration:v<version>:<n>`,
+  all in batch `migration:v<version>`, the last one's intent the plan's
+  words. Then what the shape changed is built again (`indexing`), and one
+  batch writes the new shape, the host's `flipMeta` writes and lets the hold
+  go. Every step is handed `afterApp` and the hooks, since they are
+  functions and the port keeps none of them. A change is planned again with
+  writes held at most `migrationReplans` times an hour (3), and the job's
+  rows (`job`) are swept a step at a time where they are many. A store
+  opened before the flip reads and writes nothing after it (the flip writes
+  `["meta", "migrated"]`), and one opened under the declaration after is
+  refused until the flip; after it, one under the declaration before is
+  refused (`lastPortMigration` says what the flip wrote). The indexing
+  phase builds what the change did to the shape again, through the steps
+  that build an index's format, toward `portShapeOf(afterApp)`: each part
+  of the kept indexes the two shapes say otherwise of (`comparePortShapes`)
+  is cleared a page at a time and written again from every record and link
+  the port holds, not only those the change wrote. F's fields kept under
+  one shape and not the other (a `where` sight's, a `unique` field's,
+  within a relation too); the names and their counts where the kinds,
+  required fields or their choices differ; the people kinds' links by their
+  far ends where which kinds are the people differs; and each id a required
+  choice names under either shape. Seat bindings follow `$seat` alone, so
+  the applied ops keep them. Reads stay not ready until the flip, so reads
+  stay right while a change to the app is applied, and once flipped every
+  key range is byte-equal to a port built under the new declaration from
+  the first op. The hooks may be handed a page in parts, so they work
+  primitive by primitive.
+- **The last change to the app is taken back as a job**
+  (`undoPortMigration(port, { batch, author, beforeApp, afterApp })`), for
+  an app nobody wrote to since (a change that wrote no record is taken
+  back by a change back, and refused here). It holds writes from the call to its flip,
+  and counts among the plans made with writes held in an hour. Its steps,
+  each handed `afterApp` = the app the undo gives back, read the change's
+  ops from the log (`from` to `to`, as `lastPortMigration` says them), then
+  every op since. Any op since (one that writes no record, a vote or a
+  module turned on, among them) refuses the undo before it writes anything
+  live: the job is abandoned, writes open, and its
+  `refused` words say how many records changed and offer a new change back.
+  Otherwise each op of the change is turned round and committed as one op
+  that `undoes` it, `migration:v<version>:undo:<n>` in batch
+  `migration:v<version>:undo`, with no host rewrite or judge, since what it
+  puts back was there: the plan's parts last first, so what the change took
+  out comes back listed in the order it was. What the shape changed is built
+  again toward the app before, and the flip writes it back, with
+  `["meta", "migrated"]` naming the undo, so the port then opens under the
+  app before alone. The apps handed are held to the ones the change was made
+  between, by what they name and the shape the port kept before it. A change
+  whose ops are behind the log's horizon is refused when asked, in the
+  horizon's words; `store.undo` refuses a change's batch with a pointer to
+  the job; a version the app has had is never begun again (after an
+  undo of version N, the next change is N+1 or later); what the change took
+  out comes back after the records and links it kept, in its own order; a
+  renamed kind's fields come back written by whoever wrote them before; and the trim is
+  held while a change holds writes.
 - **What a count leaves out is read no further than its budget.** The
   records past it are left out unjudged, as many as the kept count says, and
   the count is not exact.
@@ -294,9 +489,8 @@ such records each kind holds, and the kind of a record taken out.
   from the act's working set. A link that carries its own id is kept under it (E's
   format 4), so an act is refused an id another link holds anywhere in the
   app, and one that takes a link out by its id alone finds it, as in memory;
-  a port written with E in format 3 opens and acts as before, a link's id
-  judged among the links the act reads, until it is built again from its
-  log. Each record keeps who wrote each of its fields (the last four writes
+  a port written with E in format 4, whose far ends are still to build
+  again, keeps them already. Each record keeps who wrote each of its fields (the last four writes
   of each, by op), so a seat acting on a record is served its own words as
   in memory, an undo's as the words of whoever wrote them before; a record
   written before this was kept is judged as before until it is written
