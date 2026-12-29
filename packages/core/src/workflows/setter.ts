@@ -116,9 +116,15 @@ export function actsByKind(document: Doc): ActsByKind {
 }
 
 /** Whether a change rewrote anything a workflow runs on: a kind or an act it reaches (`actsNamedBy`), the app's own facts, connections or publishing. */
-function rewroteWhatItRunsOn(before: Doc, after: Doc, workflow: unknown, indexes?: readonly [ActsByKind, ActsByKind]): boolean {
+function rewroteWhatItRunsOn(before: Doc, after: Doc, workflow: unknown, indexes?: readonly [ActsByKind, ActsByKind], said: Map<string, boolean> = new Map()): boolean {
   const part = (doc: Doc, key: string) => (isDoc(doc[key]) ? (doc[key] as Doc) : {});
-  const differs = (key: string, name?: string) => canonicalize((name === undefined ? before[key] : part(before, key)[name]) ?? null) !== canonicalize((name === undefined ? after[key] : part(after, key)[name]) ?? null);
+  // Each part read once for every workflow judged against the same change.
+  const differs = (key: string, name?: string) => {
+    const at = name === undefined ? key : `${key}.${name}`;
+    let out = said.get(at);
+    if (out === undefined) said.set(at, (out = canonicalize((name === undefined ? before[key] : part(before, key)[name]) ?? null) !== canonicalize((name === undefined ? after[key] : part(after, key)[name]) ?? null)));
+    return out;
+  };
   if (differs("computed") || differs("connections") || differs("publishing")) return true;
   const reach = [actsNamedBy(workflow, before, indexes?.[0]), actsNamedBy(workflow, after, indexes?.[1])];
   return reach.some((one) => one.kinds.some((kind) => differs("kinds", kind)) || one.acts.some((act) => differs("acts", act)));
@@ -156,6 +162,7 @@ export function workflowsSetBy(before: Doc | undefined, after: Doc, by: Principa
   const workflows: Doc = {};
   const beyond: WorkflowBeyondItsSetter[] = [];
   let indexes: readonly [ActsByKind, ActsByKind] | undefined;
+  const differing = new Map<string, boolean>();
   for (const [name, workflow] of Object.entries(now)) {
     if (!isDoc(workflow)) {
       workflows[name] = workflow;
@@ -168,7 +175,7 @@ export function workflowsSetBy(before: Doc | undefined, after: Doc, by: Principa
     const { setBy: _said, ...own } = workflow;
     const kept = same && isDoc(prior) && prior["setBy"] !== undefined ? { ...own, setBy: prior["setBy"] } : same ? own : setter ? { ...own, setBy: setter } : own;
     workflows[name] = kept;
-    if (!by || (same && !rewroteWhatItRunsOn(before ?? {}, after, own, (indexes ??= [actsByKind(before ?? {}), actsByKind(after)])))) continue;
+    if (!by || (same && !rewroteWhatItRunsOn(before ?? {}, after, own, (indexes ??= [actsByKind(before ?? {}), actsByKind(after)]), differing))) continue;
     const why = workflowSetterRefusal({ title: String(own["title"] ?? name), ...(typeof own["runsAs"] === "string" ? { runsAs: own["runsAs"] } : {}), ...(Array.isArray(own["steps"]) ? { steps: own["steps"] as unknown[] } : {}) }, by, owners);
     if (why) beyond.push({ name, why });
   }

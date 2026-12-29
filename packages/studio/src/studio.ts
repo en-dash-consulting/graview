@@ -204,6 +204,9 @@ export function createStudio<S extends AnySchema>(base: GraviewApp<S>, options: 
         const compiled = compileDocument(said.document, holding);
         return { check: verdictOf(base.name, compiled.findings), compiled, said };
       }
+      // A change beyond the seat the studio was opened for is refused as it is said, never judged again as the studio's own reading.
+      const beyond = said.findings.filter((finding) => SEAT_REFUSALS.has(finding.code));
+      if (beyond.length > 0) return { check: verdictOf(base.name, beyond.map((finding) => ({ ...finding, severity: "error" as const }))), said };
       return { check: checkApp(graphToDeclaration(graph, { base: base, name: base.name }), following), said };
     }
     return { check: checkApp(graphToDeclaration(graph, { base: base, name: base.name }), following) };
@@ -292,6 +295,9 @@ export function createStudio<S extends AnySchema>(base: GraviewApp<S>, options: 
 }
 
 /** What compiling a document says, as the checker's verdict: the same findings, at the document's paths, under the checker's own codes. */
+/** What a document refuses for the seat that changes it (`EditOptions.by`). */
+const SEAT_REFUSALS = new Set(["change-beyond-its-maker", "workflow-beyond-its-setter"]);
+
 function verdictOf(app: string, findings: readonly Finding[]): CheckResult {
   const said = findings.map((finding) => ({
     severity: finding.severity,

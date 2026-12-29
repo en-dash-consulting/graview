@@ -586,3 +586,54 @@ describe("the owner where the declaration names none, and a declaration too larg
     expect(codes(editDocument(paused.document, [{ op: "resume-workflow", name: "rounds" }], { by: EDITOR }))).toContain("workflow-beyond-its-setter");
   });
 });
+
+describe("what the owner sets, judged first, and a large app read in time", () => {
+  const OWNS = { kind: "human" as const, id: "u:o", roles: ["owner"] };
+
+  it("refuses a member's rewrite of the act somebody else's workflow runs, though it runs as a role that reaches everything", () => {
+    const ledger = handed((doc) => {
+      (doc["kinds"] as Doc)["ledger"] = { label: "{title}", fields: { title: { type: "string" }, n: { type: "number" } } };
+      doc["acts"] = { ...(doc["acts"] as Doc), tally: { title: "Tally", on: "ledger", sets: { n: 1 } } };
+      doc["policy"] = { grants: [{ roles: ["owner", "editor"], mutations: "*" }, { roles: ["viewer"], mutations: ["finish"] }] };
+      doc["workflows"] = { nightly: { title: "Nightly", runsAs: "editor", when: [{ every: "day 03:00" }], steps: [{ act: "tally", over: { kind: "ledger" } }], setBy: { id: "u:owner", roles: ["owner"] } } };
+    }) as unknown as GraviewDocument;
+    expect(paths(ledger, handed((doc) => ((doc["acts"] as Doc)["tally"] = { title: "Tally", on: "ledger", removes: true }), ledger))).toContain("acts.tally");
+  });
+
+  it("takes the owner's change to a large app, whatever a member made it", () => {
+    const big = handed((doc) => {
+      for (let i = 0; i < 300; i++) (doc["acts"] as Doc)[`act-${i}`] = { title: "A", on: "task", sets: { done: true } };
+      for (let k = 0; k < 40; k++) (doc["kinds"] as Doc)[`k${k}`] = { label: "{t}", fields: { t: { type: "string" } }, edges: Object.fromEntries(Array.from({ length: 8 }, (_, e) => [`e${e}`, { to: ["task"] }])) };
+      const grants = (doc["policy"] as { grants: Doc[] }).grants;
+      for (let r = 0; r < 6; r++) grants.push({ roles: [`r${r}`], mutations: Array.from({ length: 100 }, (_, i) => `act-${i}`) });
+    }) as unknown as GraviewDocument;
+    expect(paths(big, handed((doc) => (doc["description"] = "Bigger"), big), OWNS as never)).toEqual([]);
+  });
+
+  it("judges a member's change to an app of many forms, sights and workflows in well under a second", () => {
+    const count = 2000;
+    const after = handed((doc) => {
+      const policy = doc["policy"] as { grants: Doc[]; sees: Doc[] };
+      doc["forms"] = {};
+      doc["workflows"] = {};
+      doc["computed"] = {};
+      for (let i = 0; i < count; i++) {
+        policy.grants.push({ roles: [`g${i}`], mutations: ["finish"] });
+        policy.sees.push({ roles: [`g${i}`], kinds: ["task"] });
+        (doc["forms"] as Doc)[`f${i}`] = { act: "finish", role: `g${i}` };
+        (doc["workflows"] as Doc)[`w${i}`] = { title: "W", runsAs: "editor", when: [{ every: "day 03:00" }], steps: [{ act: "finish" }], setBy: { id: "u:editor", roles: ["editor"] } };
+        (doc["computed"] as Doc)[`c${i}`] = { on: "task", value: "1" };
+      }
+    });
+    const started = performance.now();
+    changeSetBy(after, handed((doc) => (doc["description"] = "Now"), after as unknown as GraviewDocument), EDITOR);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
+  it("refuses rather than throws on a workflow nested too deep to read", () => {
+    let steps: unknown = [];
+    for (let i = 0; i < 200_000; i++) steps = [steps];
+    const deep = handed((doc) => (doc["workflows"] = { w: { title: "W", runsAs: "editor", when: [{ every: "day 03:00" }], steps } }));
+    expect(changeSetBy(SHOP as unknown as Doc, deep, EDITOR).beyond).not.toEqual([]);
+  });
+});

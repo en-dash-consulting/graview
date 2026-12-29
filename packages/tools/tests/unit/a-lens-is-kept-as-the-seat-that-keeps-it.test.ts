@@ -38,3 +38,13 @@ describe("a lens kept by a seat", () => {
     expect((await keepLens({ document: doc }, lens)).ok).toBe(true);
   });
 });
+
+describe("a lens kept by a seat on an app declared in code", () => {
+  it("is the owner's alone", async () => {
+    const made = compileDocument(doc);
+    if (!made.ok) throw new Error(JSON.stringify(made.findings));
+    const app = { app: made.app as never };
+    expect((await keepLens(app, lens, { by: EDITOR })).ok).toBe(false);
+    expect((await keepLens(app, lens, { by: OWNER })).ok).toBe(true);
+  });
+});

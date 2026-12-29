@@ -33,6 +33,8 @@ describe("the studio's document, for a seat", () => {
       const s = studio(by);
       s.store.apply({ name: "retype-field", args: { id: "field:task.notes", type: "string" } });
       expect(s.document()?.ok, String(by?.id)).toBe(ok);
+      expect(s.apply().ok, String(by?.id)).toBe(ok);
+      expect(s.check().errors === 0, String(by?.id)).toBe(ok);
     }
   });
 

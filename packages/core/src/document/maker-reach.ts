@@ -127,7 +127,15 @@ let judgedKinds: readonly string[] | undefined;
 const kindsJudged = (doc: Doc): readonly string[] => judgedKinds ?? Object.keys(part(doc, "kinds"));
 
 /** The roles somebody who never joined the app acts as: a visitor, and each role a visitors' form runs as. */
+let OUTSIDERS = new WeakMap<Doc, Set<string>>();
 function outsidersOf(doc: Doc): Set<string> {
+  const kept = OUTSIDERS.get(doc);
+  if (kept) return kept;
+  const out = outsidersSaid(doc);
+  OUTSIDERS.set(doc, out);
+  return out;
+}
+function outsidersSaid(doc: Doc): Set<string> {
   return new Set(["visitor", ...Object.values(part(doc, "forms")).flatMap((form) => (isDoc(form) && typeof form["role"] === "string" ? [form["role"]] : []))]);
 }
 const namesOutsider = (doc: Doc, roles: unknown): boolean => Array.isArray(roles) && (roles as unknown[]).some((role) => outsidersOf(doc).has(String(role)));
@@ -179,7 +187,7 @@ interface Reacher {
 const rolesWords = (roles: unknown): string => (roles === "*" ? "every member" : Array.isArray(roles) ? `the ${(roles as unknown[]).map((role) => `“${String(role)}”`).join(" and ")} role${roles.length === 1 ? "" : "s"}` : "somebody");
 
 /** Everybody short of everything, and what each reaches by name, in one declaration. */
-function reachersOf(doc: Doc, maker: readonly string[]): Reacher[] {
+function reachersOf(doc: Doc, maker: readonly string[], me?: string): Reacher[] {
   // A workflow runs whoever presses nothing: only one run as a role that reaches everything, changed by somebody who reaches everything, does nothing more.
   const makerReachesAll = maker.some((role) => reachesEverything(doc, role)) || reachesEverything(doc, "*");
   const short = (roles: unknown): boolean => roles === "*" ? !reachesEverything(doc, "*") : !Array.isArray(roles) || (roles as unknown[]).some((role) => !reachesEverything(doc, String(role)));
@@ -199,7 +207,9 @@ function reachersOf(doc: Doc, maker: readonly string[]): Reacher[] {
   for (const [name, workflow] of Object.entries(part(doc, "workflows"))) {
     if (!isDoc(workflow)) continue;
     const runsAs = workflow["runsAs"];
-    if (makerReachesAll && typeof runsAs === "string" && reachesEverything(doc, runsAs)) continue;
+    // Only one the maker set themselves: another's runs as they set it, whatever it runs as.
+    const setBy = isDoc(workflow["setBy"]) ? (workflow["setBy"] as Doc)["id"] : undefined;
+    if (makerReachesAll && typeof runsAs === "string" && reachesEverything(doc, runsAs) && me !== undefined && setBy === me) continue;
     const { setBy: _setBy, ...own } = workflow;
     const named = actsNamedBy(own, doc, (index ??= actsByKind(doc)));
     out.push({ who: `the workflow “${String(workflow["title"] ?? name)}”`, words: new Set([...wordsIn(doc, own), ...named.kinds, ...named.acts]) });
@@ -234,8 +244,8 @@ function outsidersReach(doc: Doc): Reacher[] {
 }
 
 /** Each named part (`kinds.task`) somebody short of everything reaches, by name and through what it names in turn, and who reaches it first. */
-function reachedIn(doc: Doc, maker: readonly string[]): Map<string, string> {
-  const reachers = reachersOf(doc, maker);
+function reachedIn(doc: Doc, maker: readonly string[], me?: string): Map<string, string> {
+  const reachers = reachersOf(doc, maker, me);
   return reachedBy(doc, reachers, reachers.length > 1);
 }
 
@@ -315,6 +325,7 @@ function reachedBy(doc: Doc, reachers: readonly Reacher[], acting: boolean): Map
 export function isOwnersChange(before: Doc | undefined, by: Principal | undefined): boolean {
   if (!by || isSystem(by)) return true;
   if (cameByLink(by) || isVisitorSeat(by) || isBounded(by)) return false;
+  if (seatHoldsOwner(by)) return true;
   try {
     return judging(() => ownersChange(upgraded(before ?? {}), by));
   } catch {
@@ -322,6 +333,9 @@ export function isOwnersChange(before: Doc | undefined, by: Principal | undefine
     return false;
   }
 }
+
+/** Whether a member holds the role called the owner (`ownerRolesOf`): never a visitor, a person on the link or a bounded seat. */
+const seatHoldsOwner = (by: Principal): boolean => !cameByLink(by) && !isVisitorSeat(by) && !isBounded(by) && (actingAs(by).roles ?? []).includes("owner");
 
 function ownersChange(was: Doc, by: Principal): boolean {
   // The role called the owner is the owner, named in the declaration or not (`ownerRolesOf`).
@@ -335,7 +349,18 @@ function ownersChange(was: Doc, by: Principal): boolean {
 }
 
 /** A declaration in this build's format, with each act a grant or a repair names written as the act it spells, as the compile reads it: so a change is judged on what it changes and not on how it was spelled; as handed where it cannot be read. */
+let UPGRADED = new WeakMap<object, Doc>();
 function upgraded(doc: Doc): Doc {
+  const kept = isDoc(doc) ? UPGRADED.get(doc) : undefined;
+  if (kept) return kept;
+  const out = upgradedNow(doc);
+  if (isDoc(doc)) {
+    UPGRADED.set(doc, out);
+    UPGRADED.set(out, out);
+  }
+  return out;
+}
+function upgradedNow(doc: Doc): Doc {
   let out: unknown = doc;
   try {
     out = upgradeDocument(doc).document;
@@ -359,7 +384,7 @@ function spellingWork(doc: unknown): number {
   let said = 0;
   for (const grant of listOf(part(doc, "policy")["grants"])) if (Array.isArray(grant["mutations"])) said += grant["mutations"].length;
   for (const rule of Object.values(part(doc, "rules"))) if (isDoc(rule) && Array.isArray(rule["repairs"])) said += rule["repairs"].length;
-  return said * given * 10;
+  return said * given;
 }
 
 /** One judgment at a time: what it may read, and what it has worked out, start afresh with it. */
@@ -369,6 +394,8 @@ function judging<T>(run: () => T): T {
     work = 0;
     REACHES = new WeakMap();
     NAMED_IN = new WeakMap();
+    OUTSIDERS = new WeakMap();
+    UPGRADED = new WeakMap();
   }
   depth += 1;
   try {
@@ -404,6 +431,8 @@ export function changeBeyondItsMaker(before: Doc | undefined, after: Doc, by: Pr
     if (!isDoc(after)) throw new Error("not a declaration");
     // An app made now is its maker's: there is nobody yet whose reach it could change.
     if (before === undefined && !cameByLink(by) && !isVisitorSeat(by) && !isBounded(by)) return [];
+    // The role called the owner may change anything, before anything is read.
+    if (seatHoldsOwner(by)) return [];
     return judging(() => {
       const [was, now] = [upgraded(before ?? {}), upgraded(after)];
       judgedKinds = Object.keys(part(was, "kinds"));
@@ -431,7 +460,7 @@ function beyondMembers(was: Doc, now: Doc): ChangeBeyondItsMaker[] {
   // A policy where there was none says who the owner is from then on: the owner's to write.
   if (!isDoc(was["policy"]) && now["policy"] !== undefined) out.push({ code: "change-beyond-its-maker", path: "policy", why: ownersOnly("who may see and do what", "it says who the app's owner is") });
   // Every grant and sight that reaches whoever is not a member: everybody's, the visitor's, and each role a visitors' form runs as.
-  const outsiders = (doc: Doc) => new Set(["visitor", ...Object.values(part(doc, "forms")).flatMap((form) => (isDoc(form) && typeof form["role"] === "string" ? [form["role"]] : []))]);
+  const outsiders = outsidersOf;
   const reachesOut = (doc: Doc, one: Doc) => one["visitors"] || one["roles"] === "*" || (Array.isArray(one["roles"]) && (one["roles"] as unknown[]).some((role) => outsiders(was).has(String(role)) || outsiders(doc).has(String(role))));
   const visitors = (doc: Doc) => canonicalize([...listOf(part(doc, "policy")["grants"]), ...listOf(part(doc, "policy")["sees"])].filter((one) => reachesOut(doc, one)));
   if (out.length === 0 && visitors(was) !== visitors(now)) out.push({ code: "change-beyond-its-maker", path: "policy", why: ownersOnly("what people who come by the app's link may do", "they only read") });
@@ -518,7 +547,7 @@ function beyondItsMaker(was: Doc, after: Doc, by: Principal): ChangeBeyondItsMak
     if (canonicalize(was[key] ?? null) !== canonicalize(after[key] ?? null)) out.push({ code: "change-beyond-its-maker", path: key, why: ownersOnly(key === "policy" || key === "roles" ? "who may see and do what" : key === "forms" ? "a visitors' form" : `the app's ${key}`, "it says what somebody reaches") });
   }
   const roles = actingAs(by).roles ?? [];
-  const reached = new Map([...reachedIn(was, roles), ...reachedIn(after, roles)]);
+  const reached = new Map([...reachedIn(was, roles, actingAs(by).id), ...reachedIn(after, roles, actingAs(by).id)]);
   // What the maker is not shown whole is not theirs to change, though nobody else is shown it either; nor the kind the app's conversations are kept as.
   const sights = listOf(part(was, "policy")["sees"]);
   const forMaker = (sight: Doc) => sight["roles"] === "*" || (Array.isArray(sight["roles"]) && (sight["roles"] as unknown[]).some((role) => roles.includes(String(role))));
@@ -574,12 +603,13 @@ export function fillsBeyondItsMaker(before: Doc | undefined, after: Doc, by: Pri
   if (!by || isSystem(by) || fills.length === 0) return [];
   try {
     if (before === undefined && !cameByLink(by) && !isVisitorSeat(by) && !isBounded(by)) return [];
+    if (seatHoldsOwner(by)) return [];
     return judging(() => {
       const [was, now] = [upgraded(before ?? {}), upgraded(after)];
       judgedKinds = Object.keys(part(was, "kinds"));
       if (isOwnersChange(was, by)) return [];
       const roles = actingAs(by).roles ?? [];
-      const reached = new Map([...reachedIn(was, roles), ...reachedIn(now, roles)]);
+      const reached = new Map([...reachedIn(was, roles, actingAs(by).id), ...reachedIn(now, roles, actingAs(by).id)]);
       return fills.flatMap((fill) => (cameByLink(by) || isVisitorSeat(by) || isBounded(by) || reached.has(`kinds.${fill.kind}`) ? [{ code: "change-beyond-its-maker" as const, path: `kinds.${fill.kind}.fields.${fill.field}`, why: ownersOnly(`the values of “${fill.field}”`, `${reached.get(`kinds.${fill.kind}`) ?? "somebody"} reaches it`) }] : []));
     });
   } catch {
@@ -598,5 +628,9 @@ export function fillsBeyondItsMaker(before: Doc | undefined, after: Doc, by: Pri
 export function changeSetBy(before: Doc | undefined, after: Doc, by: Principal | undefined): { readonly document: Doc; readonly beyond: readonly ChangeBeyondItsMaker[] } {
   const beyond = changeBeyondItsMaker(before, after, by);
   if (!isDoc(after)) return { document: after, beyond };
-  return { document: workflowsSetBy(before, after, by).document, beyond };
+  try {
+    return { document: workflowsSetBy(before, after, by).document, beyond };
+  } catch {
+    return { document: after, beyond: [...beyond, { code: "change-beyond-its-maker", path: "", why: "Only the app's owner may make this change: it could not be read to say what it reaches." }] };
+  }
 }
