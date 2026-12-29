@@ -5,6 +5,7 @@ import { keptBy } from "./uneditable.js";
 import { heldInOf, membershipOf, sightHeld } from "./sight-held.js";
 import { lensNodeId, type LensIdentity } from "./from-declaration.js";
 import type { Reading } from "./to-declaration.js";
+import { exceptNow } from "./to-declaration.js";
 
 /*
  * THE STUDIO'S CHANGES, IN editDocument's OWN OPS (FR-54).
@@ -616,7 +617,7 @@ export function documentEdits(document: GraviewDocument, before: Reading, after:
     ...(g["ownEnd"] === true ? { ownEnd: true } : {}),
     ...(typeof g["visitors"] === "boolean" ? { visitors: g["visitors"] } : {}),
     ...(Array.isArray(g["propose"]) && g["propose"].length > 0 ? { propose: (g["propose"] as string[]).includes("*") ? "*" : sorted((g["propose"] as string[]).map(String)) } : {}),
-    ...(Array.isArray(g["except"]) && g["except"].length > 0 ? { except: sorted((g["except"] as string[]).map(String)) } : {}),
+    ...(Array.isArray(g["except"]) && g["except"].length > 0 ? { except: sorted(exceptNow(read, (g["except"] as string[]).map(String))) } : {}),
     ...(str(g, "heldIn") !== undefined ? { heldIn: heldInOf(str(g, "heldIn")) } : {}),
   });
   // A sight's own words are the framework's alone: a document's sight has none to keep.

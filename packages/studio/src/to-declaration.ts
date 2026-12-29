@@ -285,6 +285,34 @@ function kept(
   };
 }
 
+/**
+ * THE ACTS A GRANT KEEPS OUT, BY THE NAMES THEY HAVE NOW (Graview HQ
+ * feature:f-grants-can-deny). A grant's `except` is kept on its node as the
+ * names it was written with; an act renamed in the studio, or an act derived
+ * from a kind renamed (`remove-note` once `note` is `memo`), is said by its
+ * new name, so the grant keeps out what it kept out. A name the studio holds
+ * nothing for is kept as written, for the checker to judge.
+ */
+export function exceptNow(read: { node(id: string): Node | undefined; ofKind(kind: string): Node[] }, written: readonly string[]): string[] {
+  const renamed: [string, string][] = [];
+  for (const kind of read.ofKind("kind")) {
+    const was = kind.id.startsWith(DECLARED_KIND) ? kind.id.slice(DECLARED_KIND.length) : undefined;
+    const now = str(kind, "label") ?? kind.id;
+    if (was !== undefined && was !== now) renamed.push([was, now]);
+  }
+  return written.map((act) => {
+    const node = read.node(`act:${act}`);
+    if (node) return str(node, "label") ?? act;
+    // A derived act names its kind after its verb: `remove-note`, `connect-note-tags`.
+    for (const [was, now] of renamed) {
+      const at = act.indexOf(`-${was}`);
+      const end = at + was.length + 1;
+      if (at > 0 && (end === act.length || act[end] === "-")) return `${act.slice(0, at)}-${now}${act.slice(end)}`;
+    }
+    return act;
+  });
+}
+
 /** The studio's graph as a checkable, runnable app. */
 export function graphToDeclaration(snapshot: GraphSnapshot | Reading, options: DeclarationOptions = {}): GraviewApp<AnySchema> {
   const read = new Read(snapshot as Reading);
@@ -493,7 +521,7 @@ export function graphToDeclaration(snapshot: GraphSnapshot | Reading, options: D
       ...(bool(g, "ownEnd") ? { ownEnd: true } : {}),
       ...(typeof g["visitors"] === "boolean" ? { visitors: g["visitors"] } : {}),
       ...(list(g, "propose")?.length ? { propose: list(g, "propose")!.includes("*") ? ("*" as const) : list(g, "propose")! } : {}),
-      ...(list(g, "except")?.length ? { except: list(g, "except")! } : {}),
+      ...(list(g, "except")?.length ? { except: exceptNow(read, list(g, "except")!) } : {}),
       // Held in a record as written; JSON the studio cannot read is held by nobody, never by everybody (Graview HQ feature:f-sights-say-a-control-plane).
       ...(str(g, "heldIn") !== undefined ? { heldIn: heldInOf(str(g, "heldIn")) } : {}),
     };
