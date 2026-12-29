@@ -262,7 +262,16 @@ export const serve = () => createStoreHandler({ app: fairApp, adapter: createMem
     const atLevel = async (level) => {
       await tab.click(`[data-testid="altitude-stop-${level}"]`);
       await until(inPanel, (now) => now && now.level === level && now.inPanel === (level === 1), 15_000);
-      await tab.waitForTimeout(1_200);
+      /* Until the panel has come to rest: WebKit slides it into place for longer than a second. */
+      let was = await inPanel();
+      for (let tries = 0; tries < 40; tries += 1) {
+        await tab.waitForTimeout(250);
+        const now = await inPanel();
+        const still = Math.abs(now.panel.top - was.panel.top) < 0.5 && Math.abs(now.panel.height - was.panel.height) < 0.5 && now.frame.height === was.frame.height;
+        was = now;
+        if (still && tries >= 3) break;
+      }
+      await frames(6);
     };
 
     // ── a frame that sizes itself to the window it is told of, at Nearby ──
