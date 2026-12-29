@@ -34,6 +34,8 @@ import { MESSAGE_KIND } from "../../rooms/shape.js";
  * and never a failure.
  */
 import type { CheckContext } from "./context.js";
+import { documentOf } from "../../document/to-document.js";
+import { VISITOR_SEAT } from "../../views/seen-by-role.js";
 import { checkMemberships } from "./memberships.js";
 import { linksOn, makesOrRestores, readBy, writesOn } from "./widens-sight.js";
 import { checkCredentials } from "./credentials.js";
@@ -96,12 +98,24 @@ export function checkPolicy<S extends AnySchema>(ctx: CheckContext<S>): void {
     checkCredentials(ctx);
     sightNameFindings(app.policy.sees ?? [], add);
     const roles = rolesOf(app.policy);
+    // A visitor is whoever never joined, not a role a member is offered (Graview HQ feature:f-visitor-grant-is-not-a-role).
+    if (app.policy.roles?.includes(VISITOR_SEAT)) {
+      add({
+        severity: "warning",
+        code: "role-visitor-declared",
+        where: documentOf(app) ? "roles" : "defineApp(…).policy.roles",
+        message: `"${VISITOR_SEAT}" is declared as one of the app's roles, so a host that offers its roles to members offers it too; a visitor is whoever never joined, not a role a member holds.`,
+        fix: `Take "${VISITOR_SEAT}" out of the roles: a grant, a sight or a place still names it for people who never joined.`,
+      });
+    }
+    // An act granted only to visitors is reachable, though an app that declares its roles never names them there.
+    const judged = [...new Set([...roles, ...app.policy.grants.some((grant) => grant.roles !== "*" && grant.roles.includes(VISITOR_SEAT)) ? [VISITOR_SEAT] : []])];
     for (const mutation of app.mutations ?? []) {
       const subjectKinds =
         mutation.subject && mutation.subject.kinds !== "*"
           ? (mutation.subject.kinds as readonly string[])
           : [undefined];
-      const reachable = roles.some((role) =>
+      const reachable = judged.some((role) =>
         subjectKinds.some(
           // A self grant counts: a role that may edit its own record may do
           // something, so the role is judged as somebody acting on themselves.

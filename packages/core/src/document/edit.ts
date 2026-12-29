@@ -2975,10 +2975,10 @@ class Editor {
       }
     }
     const said: string[] = [];
-    // A role the app has not declared becomes one of its roles, where it declares them.
+    // A role the app has not declared becomes one of its roles, where it declares them. A visitor is whoever never joined, not a role a member is offered.
     if (Array.isArray(this.doc.roles) && part.roles !== "*") {
       for (const role of part.roles as string[]) {
-        if (this.doc.roles.includes(role)) continue;
+        if (role === VISITOR_SEAT || this.doc.roles.includes(role)) continue;
         this.doc.roles.push(role);
         said.push(`${capitalize(whoWords([role]))} is a new role.`);
       }

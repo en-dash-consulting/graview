@@ -6,6 +6,7 @@ import type { GraviewDocument } from "./schema.js";
 import { testsOf } from "../permissions/conditions/types.js";
 import { followsOf } from "../permissions/conditions/follows.js";
 import type { SightTest } from "../permissions/types.js";
+import { VISITOR_SEAT } from "../visitor-seat.js";
 
 /*
  * WHO MAY DO WHAT AND SEE WHAT, IN THE DECLARATION'S WORDS (FR-170).
@@ -38,7 +39,11 @@ export const peopleKinds = (kinds: Kinds): string[] => Object.keys(kinds).filter
 export const whoWords = (roles: readonly string[] | "*"): string => (roles === "*" ? "everyone" : listed(roles.map((role) => withA(spoken(role))), "or"));
 
 /** Who a grant reaches: "everyone", "everyone (people who came by the link too)", or the roles it names. */
-export const grantWho = (grant: Pick<GrantWords, "roles" | "visitors">): string => (grant.roles === "*" && grant.visitors === true ? "everyone (people who came by the link too)" : whoWords(grant.roles));
+export const grantWho = (grant: Pick<GrantWords, "roles" | "visitors">): string =>
+  grant.roles === "*" && grant.visitors === true ? "everyone (people who came by the link too)" : isVisitorsAlone(grant.roles) ? "visitors (people who never joined)" : whoWords(grant.roles);
+
+/** Whether roles name only the seat of somebody who never joined (`VISITOR_SEAT`, "visitor"): a grant to visitors, not to a role. */
+const isVisitorsAlone = (roles: readonly string[] | "*"): boolean => roles !== "*" && roles.length > 0 && roles.every((role) => role === VISITOR_SEAT);
 
 /** An act as its button says it: its title, or a derived edit's ("Change the participant"). */
 export function actWords(document: GraviewDocument, act: string): string {
