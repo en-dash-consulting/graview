@@ -194,7 +194,7 @@ async function metrics(cdp) {
 const spent = (before, after) => Object.fromEntries(Object.keys(after).map((key) => [key, Math.round(after[key] - before[key])]));
 
 /*
- * THE MACHINE, MEASURED IN THE SAME THROTTLED PAGE. GitHub's runners differ:
+ * THE MACHINE, MEASURED IN THE SAME PAGE. GitHub's runners differ:
  * on one machine 0.4.11, 0.4.12 and main agree within 2%, while across
  * runner CPUs (AMD EPYC 9V74, EPYC 7763, Intel Xeon 8370C) the same code
  * takes 15–20% longer, and Nightly lands on slower machines still. So before
@@ -202,9 +202,13 @@ const spent = (before, after) => Object.fromEntries(Object.keys(after).map((key)
  * made, kept in a map and read back, like a fold — its best of three, and
  * each time is held to its budget as `measured / factor`, factor
  * `max(1, observed / REFERENCE_MS)` and at most FACTOR_MOST (below). The
- * reference is the low end of the work's time on the fastest runner seen,
- * an Intel Xeon 6975P-C (25–29 ms at a desk, 94–112 ms on the phone's
- * throttle; an AMD EPYC 7763 took 34–42 and 128–168, a third longer, as it
+ * work is timed with the phone's throttle lifted, and the throttle put
+ * back before the step: the throttle is a fixed multiple of the machine,
+ * and under it the work's time strayed by the runner (an AMD EPYC 9V45
+ * read 1.35–1.65 times the fastest's on the phone and 1.0 at a desk, and
+ * took the phone's steps in the fastest's time). The reference is the low
+ * end of the work's time on the fastest runner seen, an Intel Xeon
+ * 6975P-C, 25–29 ms (an AMD EPYC 7763 took 34–42, a third longer, as it
  * took the steps a third to two thirds longer), so there the budgets are
  * the ones set, within the work's own noise of a tenth, and a slower
  * machine is given room in step with how much slower it is, with no cliff.
@@ -216,9 +220,9 @@ const spent = (before, after) => Object.fromEntries(Object.keys(after).map((key)
  * The open's machine is timed on a page of its own, throttled alike, so
  * the open's own counts carry none of it.
  */
-const REFERENCE_MS = { desk: 25, phone: 94 };
+const REFERENCE_MS = 25;
 
-/** The fixed work's best of three, in milliseconds, timed in the page as it is throttled. */
+/** The fixed work's best of three, in milliseconds, timed in the page. */
 const referenceWork = (page) =>
   page.evaluate(() => {
     let best = Infinity;
@@ -234,28 +238,33 @@ const referenceWork = (page) =>
     return Math.round(best * 10) / 10;
   });
 
-/** The machine timed, collected before and after so no collection of the page's or the work's lands in the work or in the step that follows: the work's time, and the page's heap in MB. */
-async function timeTheMachine(page, cdp) {
+/** The machine timed, its throttle lifted and put back, collected before and after so no collection of the page's or the work's lands in the work or in the step that follows: the work's time, and the page's heap in MB. */
+async function timeTheMachine(page, cdp, profile) {
   await cdp.send("HeapProfiler.collectGarbage");
-  const reference = await referenceWork(page);
+  if (profile.cpu > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+  let reference;
+  try {
+    reference = await referenceWork(page);
+  } finally {
+    if (profile.cpu > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: profile.cpu });
+  }
   await cdp.send("HeapProfiler.collectGarbage");
   const { usedSize } = await cdp.send("Runtime.getHeapUsage");
   return { reference, heap: Math.round(usedSize / 1e5) / 10 };
 }
 
 /** A step, its machine timed just before it in the same page: the step's result, with the work's time (`reference`) and the heap beside it on it. */
-async function besideTheMachine(page, cdp, step) {
-  const machine = await timeTheMachine(page, cdp);
+async function besideTheMachine(page, cdp, profile, step) {
+  const machine = await timeTheMachine(page, cdp, profile);
   return { ...(await step()), ...machine };
 }
 
-/** The machine before the open, timed on a page of its own in the same context, throttled as the profile is, then closed. */
-async function machineBeforeTheOpen(context, profile) {
+/** The machine before the open, timed on a page of its own in the same context, then closed. */
+async function machineBeforeTheOpen(context) {
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
-  if (profile.cpu > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: profile.cpu });
   try {
-    return await timeTheMachine(page, cdp);
+    return await timeTheMachine(page, cdp, { cpu: 1 });
   } finally {
     await page.close();
   }
@@ -398,8 +407,8 @@ async function measure(browser, base, served, profile) {
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     const result = { errors };
-    // The machine, on a page of its own throttled alike, before the home is opened.
-    const openMachine = await machineBeforeTheOpen(context, profile);
+    // The machine, on a page of its own, before the home is opened.
+    const openMachine = await machineBeforeTheOpen(context);
     // Cold: the home, from nothing.
     await traced(cdp, `${profile.name}-${run}-open`, async () => {
       // The routed face, whose first draw and renewals its budgets were measured on: the preview draws the one face unless told (`?graview-one-face=0`, HQ feature:f-preview-draws-the-one-face).
@@ -413,12 +422,12 @@ async function measure(browser, base, served, profile) {
     });
     const roadmap = await page.evaluate(() => [...document.querySelectorAll("a[href]")].map((one) => new URL(one.href).pathname).find((path) => /roadmap$/.test(path)));
     if (!roadmap) throw new Error("the home links to no Roadmap");
-    result.homeScroll = await besideTheMachine(page, cdp, () => traced(cdp, `${profile.name}-${run}-home-scroll`, () => scrolled(page, cdp)));
-    result.homeRenewed = await besideTheMachine(page, cdp, () => traced(cdp, `${profile.name}-${run}-home-renewed`, () => renewed(page, cdp, served)));
-    result.toRoadmap = await besideTheMachine(page, cdp, () => traced(cdp, `${profile.name}-${run}-to-roadmap`, () => go(page, cdp, roadmap)));
-    result.roadmapScroll = await besideTheMachine(page, cdp, () => traced(cdp, `${profile.name}-${run}-roadmap-scroll`, () => scrolled(page, cdp)));
-    result.roadmapRenewed = await besideTheMachine(page, cdp, () => traced(cdp, `${profile.name}-${run}-roadmap-renewed`, () => renewed(page, cdp, served)));
-    result.toHome = await besideTheMachine(page, cdp, () => traced(cdp, `${profile.name}-${run}-to-home`, () => go(page, cdp, "/")));
+    result.homeScroll = await besideTheMachine(page, cdp, profile, () => traced(cdp, `${profile.name}-${run}-home-scroll`, () => scrolled(page, cdp)));
+    result.homeRenewed = await besideTheMachine(page, cdp, profile, () => traced(cdp, `${profile.name}-${run}-home-renewed`, () => renewed(page, cdp, served)));
+    result.toRoadmap = await besideTheMachine(page, cdp, profile, () => traced(cdp, `${profile.name}-${run}-to-roadmap`, () => go(page, cdp, roadmap)));
+    result.roadmapScroll = await besideTheMachine(page, cdp, profile, () => traced(cdp, `${profile.name}-${run}-roadmap-scroll`, () => scrolled(page, cdp)));
+    result.roadmapRenewed = await besideTheMachine(page, cdp, profile, () => traced(cdp, `${profile.name}-${run}-roadmap-renewed`, () => renewed(page, cdp, served)));
+    result.toHome = await besideTheMachine(page, cdp, profile, () => traced(cdp, `${profile.name}-${run}-to-home`, () => go(page, cdp, "/")));
     runs.push(result);
     await context.close();
   }
@@ -467,7 +476,7 @@ const BUDGETS = {
 const FACTOR_MOST = 2;
 
 /** A step's factor in one run: how much slower than the reference this machine did the fixed work just before it, never under 1 nor over FACTOR_MOST. */
-const factorOf = (profile, reference) => Math.min(FACTOR_MOST, Math.max(1, reference / REFERENCE_MS[profile]));
+const factorOf = (reference) => Math.min(FACTOR_MOST, Math.max(1, reference / REFERENCE_MS));
 
 /**
  * A time held to its budget beside the machine: in each run the reference
@@ -479,13 +488,13 @@ const factorOf = (profile, reference) => Math.min(FACTOR_MOST, Math.max(1, refer
  * the run whose reference noise slowed most, and let one run in three
  * carry a regression the other two show. The pair it names is that run's.
  */
-function scaledOf(profile, runs, step, key) {
+function scaledOf(runs, step, key) {
   const pairs = [];
   for (const run of runs) {
     const measured = run[step]?.[key];
     const reference = run[step]?.reference;
     if (typeof measured !== "number" || typeof reference !== "number") continue;
-    const factor = factorOf(profile, reference);
+    const factor = factorOf(reference);
     pairs.push({ measured, reference, factor, scaled: measured / factor });
   }
   if (pairs.length === 0) return { measured: null, factor: null, scaled: null };
@@ -499,7 +508,7 @@ function claimsOf(profile, measured) {
   const claim = (ok, measured, budget) => ({ ok, measured, ...(budget !== undefined ? { budget } : {}) });
   /** A time claim: its scaled time within its budget, with what was measured, the factor and the scaled time on it. */
   const timed = (step, key, budget) => {
-    const held = scaledOf(profile, measured.runs, step, key);
+    const held = scaledOf(measured.runs, step, key);
     return { ok: held.scaled !== null && held.scaled <= budget, ...held, budget };
   };
   const pushesOf = (step) => measured[step].pushes;
