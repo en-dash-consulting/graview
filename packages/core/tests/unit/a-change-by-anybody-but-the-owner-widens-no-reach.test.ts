@@ -278,3 +278,58 @@ describe("what an editor who reaches everything may change", () => {
     expect(changeSetBy(SHOP as unknown as Doc, handed((doc) => (doc["policy"] = { grants: [null] })), EDITOR).beyond.length).toBeGreaterThan(0);
   });
 });
+
+describe("who is the owner where the policy names none", () => {
+  const viewer = { kind: "human" as const, id: "u:v", roles: ["viewer"] };
+
+  it("is nobody kept from something, though a grant gives every act to everybody", () => {
+    const everybody = handed((doc) => {
+      doc["roles"] = ["lead", "viewer"];
+      doc["policy"] = { grants: [{ roles: "*", mutations: "*" }], sees: [{ roles: ["lead"], kinds: ["staff", "task", "note"] }, { roles: ["viewer"], kinds: ["staff"], hide: ["salary"] }] };
+    }) as unknown as GraviewDocument;
+    expect(paths(everybody, handed((doc) => delete (doc["policy"] as { sees: Doc[] }).sees[1]!["hide"], everybody), viewer as never)).toEqual(["policy"]);
+    expect(codes(editDocument(everybody, [{ op: "add-workflow", name: "sweep", workflow: { title: "Sweep", when: [{ every: "day 03:00" }], steps: [{ archive: "task" }] } }], { by: viewer }))).not.toEqual([]);
+  });
+
+  it("is the role called the owner, in a policy that grants nothing yet", () => {
+    const none = handed((doc) => {
+      doc["roles"] = ["owner", "reader"];
+      doc["policy"] = { grants: [] };
+    }) as unknown as GraviewDocument;
+    const reader = { kind: "human" as const, id: "u:r", roles: ["reader"] };
+    expect(codes(editDocument(none, [{ op: "add-grant", roles: ["reader"], mutations: "*" }], { by: reader }))).toEqual(["change-beyond-its-maker"]);
+  });
+
+  it("in an app with no policy, lets a member change the app but not what people by its link may do", () => {
+    const { policy: _none, ...open } = structuredClone(SHOP) as unknown as Doc;
+    const member = { kind: "human" as const, id: "u:m", roles: ["editor"] };
+    expect(paths(open as unknown as GraviewDocument, handed((doc) => (((doc["kinds"] as Doc)["task"] as { fields: Doc }).fields["due"] = { type: "date" }), open as unknown as GraviewDocument), member as never)).toEqual([]);
+    expect(paths(open as unknown as GraviewDocument, handed((doc) => (doc["policy"] = { grants: [{ roles: "*", visitors: true, mutations: "*" }] }), open as unknown as GraviewDocument), member as never)).toEqual(["policy"]);
+    expect(paths(open as unknown as GraviewDocument, handed((doc) => (doc["forms"] = { join: { act: "finish" } }), open as unknown as GraviewDocument), member as never)).toEqual(["forms"]);
+  });
+});
+
+describe("what reaching everything asks", () => {
+  it("is not met on a kind a sight binds the owner on", () => {
+    const blind = handed((doc) => {
+      doc["roles"] = ["owner", "editor"];
+      ((doc["kinds"] as Doc)["task"] as Doc)["computed"] = { open: "!done" };
+      doc["policy"] = { grants: [{ roles: ["owner", "editor"], mutations: "*" }], sees: [{ roles: "*", kinds: ["staff", "task", "note"] }, { roles: ["owner"], kinds: ["task"], owner: "bound", where: { field: "open", is: [false] } }] };
+    }) as unknown as GraviewDocument;
+    expect(paths(blind, handed((doc) => ((((doc["kinds"] as Doc)["task"] as Doc)["computed"] as Doc)["open"] = "false"), blind))).toContain("kinds.task");
+  });
+
+  it("is not met while a kind is shown by no sight, so nobody else may remove or rewrite it", () => {
+    const vaulted = handed((doc) => {
+      doc["roles"] = ["owner", "editor"];
+      doc["policy"] = { grants: [{ roles: ["owner", "editor"], mutations: "*" }], sees: [{ roles: ["owner", "editor"], kinds: ["staff", "task"] }] };
+    }) as unknown as GraviewDocument;
+    expect(paths(vaulted, handed((doc) => delete (doc["kinds"] as Doc)["note"], vaulted))).toContain("kinds.note");
+  });
+
+  it("refuses rather than throws on a policy it cannot read, before or after", () => {
+    const broken = handed((doc) => ((doc["policy"] as { grants: unknown[] }).grants = [null]));
+    expect(changeBeyondItsMaker(broken, handed((doc) => (doc["name"] = "Shops")), EDITOR).length).toBeGreaterThan(0);
+    expect(changeSetBy(SHOP as unknown as Doc, null as never, EDITOR).beyond.length).toBe(1);
+  });
+});
