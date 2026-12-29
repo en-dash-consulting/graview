@@ -22,6 +22,10 @@ items:
     resolutionDetail: "Built in #1180."
     lastModified: "2026-12-28T03:00:00Z"
   "89acb41e-9e2f-4cf6-9a51-59884ebe7d36":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-12-29T21:30:00Z"
-    lastModified: "2026-12-29T21:30:00Z"
+    completedAt: "2026-12-29T22:01:26Z"
+    endedAt: "2026-12-29T22:01:26Z"
+    resolutionType: "code-change"
+    resolutionDetail: "Built in #1208."
+    lastModified: "2026-12-29T22:01:26Z"
