@@ -30,7 +30,7 @@ import { holdBytes } from "../scripts/lib/budget-mode.mjs";
  */
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const budget = IMPORT_BUDGET as Record<string, number>;
-type Bundle = { file: string; bytes: number; zod: number; modules: string[] };
+type Bundle = { file: string; bytes: number; zod: number; classicZod: number; modules: string[] };
 type Measured = { scaled: number; cpu: number; factor: number };
 
 let dir: string;
@@ -55,6 +55,13 @@ describe("importing the framework", () => {
     // The bytes are a ceiling the batch raises (a warning on a pull request that is not a batch); zod's share is held everywhere.
     expect(holdBytes({ name: "Cloud's worker", minified: worker.bytes, budget: { minified: WORKER_BUDGET.bytes } })).toEqual([]);
     expect(worker.zod, `${Math.round(worker.zod / 1024)} KB of zod`).toBeLessThanOrEqual(WORKER_BUDGET.zod);
+  });
+
+  it("the names Cloud's worker imports carry none of classic zod: the framework's own shapes, a template's among them, are built with zod/mini", () => {
+    // One classic schema the worker reaches keeps classic zod's methods and the JSON Schema writer each classic schema carries: some 66 KB minified, 19 KB gzipped.
+    expect(worker.classicZod, `${worker.classicZod} bytes of classic zod`).toBe(0);
+    // And the measure sees zod at all.
+    expect(worker.zod).toBeGreaterThan(0);
   });
 
   it("the names Cloud's worker imports carry none of the storage port, its migration jobs and windows, SQLite's adapter, the door to a host's own kinds, or a kind read a page at a time", () => {
