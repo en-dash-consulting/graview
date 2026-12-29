@@ -874,7 +874,7 @@ function build() {
      */
     tidying: z.optional(z.strictObject({ autoAcceptAt: z.optional(z.number().check(z.int(), z.minimum(1), z.maximum(10_000))) })),
   });
-  return { FieldSpec, RecordArgSpec, EdgeSpec, ComputedSpec, MembershipSpec, HeldInSpec, KindSpec, ValueSpec, EffectSpec, ActSpec, RepairSpec, CoverSpec, RuleSpec, GrantSpec, SightSpec, PolicySpec, BrandSpec, PagesSpec, DocumentSpec };
+  return { FieldSpec, RecordArgSpec, EdgeSpec, ComputedSpec, MembershipSpec, HeldInSpec, KindSpec, ValueSpec, EffectSpec, ActSpec, RepairSpec, CoverSpec, RuleSpec, GrantSpec, SightSpec, PolicySpec, BrandSpec, PagesSpec, FormSpec, DocumentSpec };
 }
 
 let built: ReturnType<typeof build> | undefined;
@@ -899,6 +899,8 @@ export const SightSpec = z.lazy(() => shapes().SightSpec);
 export const PolicySpec = z.lazy(() => shapes().PolicySpec);
 export const BrandSpec = z.lazy(() => shapes().BrandSpec);
 export const PagesSpec = z.lazy(() => shapes().PagesSpec);
+/** A visitors' form, as `forms.<name>` says it: what `set-form` holds a form it is handed to. */
+export const FormSpec = z.lazy(() => shapes().FormSpec);
 export const DocumentSpec = z.lazy(() => shapes().DocumentSpec);
 
 export type FieldSpec = z.infer<typeof FieldSpec>;

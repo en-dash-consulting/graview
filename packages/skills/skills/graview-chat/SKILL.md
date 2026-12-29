@@ -27,6 +27,13 @@ a thread) reads it, whoever reads it posts, and only each message's author
 removes it. `mentions: false` reads `@Name` as plain words. Every key is in
 `@graview/core/dist/document.schema.json` under `rooms`.
 
+To a declaration already there, `editDocument` adds, changes and removes a
+room by its address word: `{ "op": "add-room", "room": "household",
+"title": "Household" }`, `set-room` with only the parts to change (`null`
+takes one away; what was said in it is kept) and `remove-room`, which takes
+what was said with it, so its preview is breaking. A room is the owner's to
+change.
+
 ## What you get without writing it
 
 - **The `message` kind and three acts**, folded in by `defineApp` and a
@@ -75,7 +82,9 @@ removes it. `mentions: false` reads `@Name` as plain words. Every key is in
   name whose mention tells nobody says that beside it.
 - **More than people.** `@` offers the people, an agent's personas
   (`personaKind()`: a name, an `owner`, `rules`) and any kind marked
-  `mentionable: true` (it needs a label), grouped and badged. A persona
+  `mentionable: true` (it needs a label; the edit `set-mentionable` switches
+  it), grouped and badged. `{ "op": "add-persona-kind" }` declares the persona kind
+  as `personaKind()` does, and a people kind with it where there is none. A persona
   reaches whoever holds it (`graview:act-as`, one holder, it expires),
   else its owner; another record the people linked to it (a role, its
   holders). Say otherwise with `registerMentionResolver` from
