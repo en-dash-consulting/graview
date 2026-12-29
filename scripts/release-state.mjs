@@ -17,6 +17,12 @@
  *                                           latest. It does not ask which packages npm
  *                                           has, so a re-run after every package landed
  *                                           still finishes the tags and releases.
+ *   node scripts/release-state.mjs --ci     the publish job's question before its tests:
+ *                                           a green CI run on this tree, every test job
+ *                                           green? Writes `tested=true` when so, and says
+ *                                           the run; otherwise `tested=false`, and the job
+ *                                           runs `pnpm typecheck` and `pnpm test` itself.
+ *                                           Never fails: a question it cannot ask is a no.
  *
  * Reads GITHUB_REPOSITORY and asks the GitHub API through `gh` (GH_TOKEN).
  * It only reads: nothing here writes to npm, git or GitHub.
@@ -24,10 +30,11 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { decide, nightlyOnTree } from "./lib/release.mjs";
+import { ciOnTree, decide, nightlyOnTree } from "./lib/release.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const gate = process.argv.includes("--gate");
+const ci = process.argv.includes("--ci");
 const run = (cmd, args) => execFileSync(cmd, args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 256 * 1024 * 1024 }).trim();
 const repository = process.env.GITHUB_REPOSITORY || "en-dash-consulting/graview";
 
@@ -72,6 +79,57 @@ function nightlies() {
     .map((line) => JSON.parse(line));
 }
 const tree = run("git", ["rev-parse", "HEAD^{tree}"]);
+
+/*
+ * The CI runs on this tree, newest first, each with its jobs. CI runs on
+ * every pull request, so its runs are asked for by commit, not listed whole:
+ * the commits in this history that carry this tree (main's merge of a batch,
+ * and the batch head it merged), and the runs on each.
+ */
+function ciRuns() {
+  const commits = run("git", ["log", "--format=%H %T", "-n", "500", "HEAD"])
+    .split("\n")
+    .map((line) => line.split(" "))
+    .filter(([, of]) => of === tree)
+    .map(([sha]) => sha);
+  const runs = commits.flatMap((sha) =>
+    run("gh", [
+      "api",
+      `repos/${repository}/actions/workflows/ci.yml/runs?head_sha=${sha}&status=completed&per_page=100`,
+      "--jq",
+      ".workflow_runs[] | {id, url: .html_url, event, conclusion, repository: .head_repository.full_name, headSha: .head_sha, tree: .head_commit.tree_id, created: .created_at}",
+    ])
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line)),
+  );
+  runs.sort((a, b) => b.created.localeCompare(a.created));
+  return runs.map((one) =>
+    one.conclusion !== "success"
+      ? { ...one, jobs: [] }
+      : {
+          ...one,
+          jobs: run("gh", ["api", "--paginate", `repos/${repository}/actions/runs/${one.id}/jobs?filter=latest&per_page=100`, "--jq", ".jobs[] | {name, conclusion}"])
+            .split("\n")
+            .filter(Boolean)
+            .map((line) => JSON.parse(line)),
+        },
+  );
+}
+
+if (ci) {
+  let found = null;
+  try {
+    found = ciOnTree(tree, ciRuns(), repository);
+  } catch (error) {
+    console.log(`::warning::The CI runs could not be asked for (${String(error.message ?? error).split("\n")[0]}); the tests run here.`);
+  }
+  if (found) console.log(`The CI run ${found.url} ran green on this tree (${found.headSha.slice(0, 8)}), every test job green: typecheck and the tests are not run again.`);
+  else console.log(`No green CI run with every test job green is on this tree (${tree.slice(0, 12)}): typecheck and the tests run here.`);
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `tested=${found ? "true" : "false"}\nrun=${found?.url ?? ""}\n`);
+  process.exit(0);
+}
+
 console.log(`Tree ${tree.slice(0, 12)}; changesets pending: ${pending.length}; versions: ${[...new Set(versions)].join(", ")}.`);
 
 if (gate) {

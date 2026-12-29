@@ -328,7 +328,10 @@ dispatch Nightly on main (`gh workflow run nightly.yml --ref main`) and
 re-run it. The `publish` job **waits in the `npm` environment for its
 required reviewer to approve it once in GitHub** — that one approval releases
 all sixteen packages; Nick approves it, and nothing else needs him. It then
-asks the gate again (`release-state.mjs --gate`), builds, tests, publishes
+asks the gate again (`release-state.mjs --gate`), builds, runs `pnpm
+typecheck` and `pnpm test` only when no green CI run, every `test` job of it
+green, is on the same tree (`release-state.mjs --ci`, which names the run it
+relied on), publishes
 each package by npm trusted publishing (`scripts/release-publish.mjs`), tags
 `<name>@<version>` and writes a GitHub release each. Re-running the job
 finishes a release that stopped part way; neither path publishes a version
@@ -337,10 +340,11 @@ opened for a batch, and one still open once nothing is pending is closed.
 
 **A changeset merged outside a batch is never stranded.** While a changeset
 is pending on main, release.yml opens or updates the "Version packages" pull
-request (and dispatches CI on it, since a pull request the workflow's own
-token opens starts none). Write its release record there, run
-`pnpm site:build:all`, dispatch Nightly on `changeset-release/main` (or on
-main after the merge), and merge it; it is then published like a batch.
+request. Write its release record there, run `pnpm site:build:all`,
+dispatch CI on `changeset-release/main` once (`gh workflow run ci.yml --ref
+changeset-release/main`, since a pull request the workflow's own token opens
+starts none, and nothing dispatches it on each bot push) and Nightly there
+(or on main after the merge), and merge it; it is then published like a batch.
 
 Each package's trusted publisher on npmjs.com names repository
 `en-dash-consulting/graview`, workflow `release.yml`, environment `npm`, and
