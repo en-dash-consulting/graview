@@ -73,6 +73,14 @@ describe("a link visitor's vote toward autoAcceptAt", () => {
     expect(made(store)).toBe(false);
   });
 
+  it("does not count through an agent acting for an agent acting for a link visitor", () => {
+    const store = storeOf({ autoAcceptAt: 2 });
+    const op = suggested(store);
+    voteSuggestion(store, op.id, "for", { author: ria });
+    voteSuggestion(store, op.id, "for", { author: { kind: "agent", id: "agent:outer", roles: ["reader"], onBehalfOf: leesAgent } });
+    expect(made(store)).toBe(false);
+  });
+
   it("leaves members' votes counting as before", () => {
     const store = storeOf({ autoAcceptAt: 2 });
     const op = suggested(store);

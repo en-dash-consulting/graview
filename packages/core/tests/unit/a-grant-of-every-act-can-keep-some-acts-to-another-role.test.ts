@@ -176,6 +176,13 @@ describe("except in the declaration", () => {
     if (removed.ok) expect(removed.document.policy?.grants).toEqual([{ roles: ["owner"], mutations: "*" }, { roles: ["editor"], mutations: "*" }]);
   });
 
+  it("is never the grant a remove-grant that says no except takes away", () => {
+    const kept = editDocument(studio([{ roles: ["owner"], mutations: "*" }]), [{ op: "add-grant", roles: ["editor"], mutations: "*", except: ["add-persona"] }]);
+    if (!kept.ok) throw new Error("not added");
+    // Reworded as a studio rewrites it: removed and added again, saying no except.
+    expect(editDocument(kept.document, [{ op: "remove-grant", roles: ["editor"], mutations: "*" }, { op: "add-grant", roles: ["editor"], mutations: "*", describe: "Editors" }]).ok).toBe(false);
+  });
+
   it("follows a kind renamed, so it keeps the same acts out", () => {
     const renamed = editDocument(KEPT, [{ op: "rename-kind", kind: "persona", to: "profile" }]);
     expect(renamed.ok).toBe(true);

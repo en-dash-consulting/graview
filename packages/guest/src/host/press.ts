@@ -610,7 +610,7 @@ export function judgePress<S extends AnySchema>(store: Store<S>, manifest: Worke
     else if (!field.empty) {
       /* A default the view wrote (value="0"): sent where it can carry nothing the view read (`viewDefault`). */
       const value = asNumber(arg, field.value);
-      if (viewDefault(store, arg, value, press.record !== undefined && writesBack(store, entry, press.record, field.name) ? press.record : undefined, field.name)) args[field.name] = value;
+      if (viewDefault(store, manifest, arg, value, press.record !== undefined && writesBack(store, entry, press.record, field.name) ? press.record : undefined, field.name)) args[field.name] = value;
       else if (field.chosen) return refuse("untyped", `“${field.name}” was filled in by the view, not typed by you, so it was not sent: a select the host fills from the record says data-prefill with the field or relation it shows, and draws no options.`);
       else return refuse("untyped", `“${field.name}” was filled in by the view, not typed by you, so it was not sent.`);
     }
@@ -665,13 +665,16 @@ function declaredDefault(schema: unknown): { readonly value: unknown } | undefin
  * The argument's schema must take it, as ever. Any other words the view
  * wrote stay the view's, and a press carrying them is refused.
  */
-function viewDefault<S extends AnySchema>(store: Store<S>, arg: unknown, value: string | number | boolean, record: string | undefined, name: string): boolean {
+function viewDefault<S extends AnySchema>(store: Store<S>, manifest: WorkerViewManifest, arg: unknown, value: string | number | boolean, record: string | undefined, name: string): boolean {
   if (!accepts(arg, value)) return false;
   if (value === 0 || value === false || value === "0") return true;
   const declared = declaredDefault(arg);
   if (declared && Object.is(declared.value, value)) return true;
   if (record === undefined) return false;
-  const held = (store.graph.getNode(record) as Record<string, unknown> | undefined)?.[name];
+  const node = store.graph.getNode(record) as Record<string, unknown> | undefined;
+  // Held to what the view reads: a field it does not read is none whose value its words may match (`reads.fields`).
+  if (!node || !readsField(manifest.reads, String(node["kind"]), name)) return false;
+  const held = node[name];
   return held !== undefined && held !== null && String(held) === String(value);
 }
 

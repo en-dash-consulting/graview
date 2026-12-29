@@ -664,6 +664,7 @@ export function declarationFiles(snapshot: GraphSnapshot | Reading, options: Sou
           ...(bool(g, "ownEnd") ? ["ownEnd: true"] : []),
           ...(typeof g["visitors"] === "boolean" ? [`visitors: ${g["visitors"]}`] : []),
           ...(list(g, "propose")?.length ? [`propose: ${list(g, "propose")!.includes("*") ? '"*"' : `[${list(g, "propose")!.map(q).join(", ")}]`}`] : []),
+          ...(list(g, "except")?.length ? [`except: [${list(g, "except")!.map(q).join(", ")}]`] : []),
           ...(str(g, "heldIn") !== undefined ? [`heldIn: ${printedTests(heldInOf(str(g, "heldIn")))}`] : []),
         ];
         return `    { ${parts.join(", ")} },`;

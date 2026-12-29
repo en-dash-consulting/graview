@@ -493,6 +493,7 @@ export function graphToDeclaration(snapshot: GraphSnapshot | Reading, options: D
       ...(bool(g, "ownEnd") ? { ownEnd: true } : {}),
       ...(typeof g["visitors"] === "boolean" ? { visitors: g["visitors"] } : {}),
       ...(list(g, "propose")?.length ? { propose: list(g, "propose")!.includes("*") ? ("*" as const) : list(g, "propose")! } : {}),
+      ...(list(g, "except")?.length ? { except: list(g, "except")! } : {}),
       // Held in a record as written; JSON the studio cannot read is held by nobody, never by everybody (Graview HQ feature:f-sights-say-a-control-plane).
       ...(str(g, "heldIn") !== undefined ? { heldIn: heldInOf(str(g, "heldIn")) } : {}),
     };

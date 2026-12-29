@@ -37,8 +37,8 @@ const ALWAYS = new Set(["id", "kind", "label"]);
 export function fieldsListed(reads: ReadsFields | undefined, kind: string): ReadonlySet<string> | undefined {
   const fields = (reads as { readonly fields?: unknown } | undefined)?.fields;
   if (fields === undefined) return undefined;
-  // A `fields` that is no object of lists hands no kind any field.
-  if (typeof fields !== "object" || fields === null || Array.isArray(fields)) return new Set();
+  // A `fields` that is no plain object of lists hands no kind any field.
+  if (!isPlainObject(fields)) return new Set();
   if (!Object.hasOwn(fields, kind)) return undefined;
   const listed = (fields as Record<string, unknown>)[kind];
   return new Set(Array.isArray(listed) ? listed.filter((one): one is string => typeof one === "string") : []);
@@ -71,3 +71,28 @@ export function cutToFieldsRead<N extends GuestNode>(reads: ReadsFields | undefi
 
 /** Each of these records cut to what the view reads (`cutToFieldsRead`). */
 export const cutAllToFieldsRead = <N extends GuestNode>(reads: ReadsFields | undefined, nodes: readonly N[]): N[] => (listsFields(reads) ? nodes.map((node) => cutToFieldsRead(reads, node)) : [...nodes]);
+
+const isPlainObject = (said: unknown): said is Record<string, unknown> => {
+  if (typeof said !== "object" || said === null || Array.isArray(said)) return false;
+  const proto = Object.getPrototypeOf(said);
+  return proto === Object.prototype || proto === null;
+};
+
+/** What a `fields` is read as when it names a kind the view is not handed, or is no plain object: every kind cut to what it is. */
+const EVERY_KIND_CUT = Object.freeze([]) as unknown as Readonly<Record<string, readonly string[]>>;
+
+/**
+ * THE READS A HOST JUDGES BY, FAILING CLOSED. A `fields` that names a kind
+ * not among those the view may be handed (a kind misspelled, or one renamed
+ * and not carried), or that is no plain object of lists of names, would
+ * otherwise leave the kind it meant handed whole; it is read instead as
+ * cutting every kind to its id, kind and name. A host that mounts a view
+ * its check never judged (a frame) reads by this.
+ */
+export function sealedReads<R extends ReadsFields | undefined>(kinds: Iterable<string>, reads: R): R {
+  const fields = (reads as { readonly fields?: unknown } | undefined)?.fields;
+  if (fields === undefined) return reads;
+  const known = new Set(kinds);
+  const sound = isPlainObject(fields) && Object.entries(fields).every(([kind, list]) => known.has(kind) && Array.isArray(list) && list.every((one) => typeof one === "string"));
+  return sound ? reads : ({ ...reads, fields: EVERY_KIND_CUT } as R);
+}

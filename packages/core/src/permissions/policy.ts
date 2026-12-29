@@ -269,7 +269,15 @@ export function makerIdOf(author: Author | Principal): string | undefined {
  * they made) and a grant to everybody reaches it only where the grant says
  * `visitors: true` (`grantReaches`).
  */
-export const isSharedSeat = (principal: Author | undefined): boolean => (principal as Principal | undefined)?.shared === true || (principal?.onBehalfOf as Principal | undefined)?.shared === true;
+export const isSharedSeat = (principal: Author | undefined): boolean => anyInChain(principal as Principal | undefined, (one) => one.shared === true);
+
+/** Whether this seat, or anybody it acts for however many agents deep, says so. */
+function anyInChain(principal: Principal | undefined, says: (one: Principal) => boolean): boolean {
+  let at = principal;
+  for (let depth = 0; at !== undefined && at !== null && depth < 16; depth += 1, at = at.onBehalfOf as Principal | undefined) if (says(at)) return true;
+  // A chain deeper than any host builds is read as one that came by the link; `onBehalfOf: null` acts for nobody.
+  return at !== undefined && at !== null;
+}
 
 /**
  * WHETHER AN AUTHOR IS THE READER, on the seat every signed-out visitor
@@ -287,7 +295,7 @@ export function sameVisitor(author: Author, reader: Principal): boolean | undefi
 export const isVisitorSeat = (principal: Principal | undefined): boolean => visitorSeatOf(principal) !== undefined;
 
 /** Whether a principal is on a shared link and not a member (`Principal.linkVisitor`), or an agent acting for one. */
-export const isLinkVisitor = (principal: Principal | undefined): boolean => principal?.linkVisitor === true || principal?.onBehalfOf?.linkVisitor === true;
+export const isLinkVisitor = (principal: Principal | undefined): boolean => anyInChain(principal, (one) => one.linkVisitor === true);
 
 /**
  * WHETHER A PRINCIPAL REACHED THE APP ONLY BY ITS LINK: the seat every

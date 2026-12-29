@@ -5,7 +5,8 @@ import { erin, lin, offersApp, offersSeed } from "../../../../scripts/fixtures/o
 import { createKindReads, type KindAnswer } from "../../src/host/kind-reads.js";
 import { checkFrameView, checkManifest, handedAs, workerViewProps, type WorkerViewManifest } from "../../src/host/manifest.js";
 import { viewerOf } from "../../src/host/mine.js";
-import { prefillOf } from "../../src/host/press.js";
+import { judgePress, prefillOf } from "../../src/host/press.js";
+import { ECONOMICS_MANIFEST, placementApp, placementSeed } from "../../../../scripts/fixtures/placement-app.js";
 import { createGuestHost } from "../../src/host/session.js";
 import type { GuestKindPage, GuestNode, GuestProps, HostMessage } from "../../src/protocol.js";
 
@@ -100,6 +101,14 @@ describe("a frame that lists an offer's fields", () => {
     for (const offer of offers) expect(keysOf(offer)).toEqual(["id", "kind", "label"]);
     for (const offer of offersIn(pushed(erin, { kinds: ["offer"] }))) expect(offer).toHaveProperty("list");
   });
+
+  it("is pushed every record cut to what it is where its list names no kind of the app, or is no plain object", () => {
+    for (const fields of [{ Offer: ["label", "list"] }, new Map([["offer", ["list"]]]) as never, { offer: "list" } as never]) {
+      const offers = offersIn(pushed(erin, { kinds: ["offer"], fields }));
+      expect(offers.length).toBeGreaterThan(0);
+      for (const offer of offers) expect(keysOf(offer)).toEqual(["id", "kind", "label"]);
+    }
+  });
 });
 
 describe("a field the host fills in a view", () => {
@@ -126,5 +135,17 @@ describe("a field the host fills in a view", () => {
     expect(prefillOf(notes as never, seat, manifest, shown, { record: "note:a", field: "secret", acts: ["save-note"] })).toBeUndefined();
     const whole = { ...manifest, reads: {} };
     expect(prefillOf(notes as never, seat, whole, shown, { record: "note:a", field: "secret", acts: ["save-note"] })).toBe("hush");
+  });
+});
+
+describe("a value a view writes into a field it does not read", () => {
+  const placements = () => new Store({ schema: placementApp.schema, mutations: placementApp.mutations ?? [], policy: placementApp.policy!, snapshot: structuredClone(placementSeed) as never }) as unknown as Store<AnySchema>;
+  const shown = new Set(["placement:rhea", "placement:omar"]);
+  const reading = (fields: readonly string[]) => ({ ...(ECONOMICS_MANIFEST as unknown as WorkerViewManifest), reads: { ...(ECONOMICS_MANIFEST as unknown as WorkerViewManifest).reads, fields: { placement: fields } } }) as WorkerViewManifest;
+  const press = (manifest: WorkerViewManifest) => judgePress(placements(), manifest, shown, { as: "set-economics", record: "placement:omar", fields: [{ name: "fixedFee", value: 4000, typed: false, empty: false }] });
+
+  it("is sent as what the record holds only where the view reads that field, so a press tells it nothing it does not read", () => {
+    expect(press(reading(["fixedFee"]))).toMatchObject({ ok: true });
+    expect(press(reading(["rate"]))).toMatchObject({ ok: false, reason: "untyped" });
   });
 });

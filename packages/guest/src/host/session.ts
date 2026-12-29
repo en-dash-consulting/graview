@@ -8,7 +8,7 @@ import { anyText, composed, isPlain, MOST_ACT, plainCopy } from "./plain.js";
 import { beingAsked } from "./asked.js";
 import { sightIsTotal } from "./total.js";
 import { unseenOf } from "./unseen.js";
-import { cutAllToFieldsRead, cutToFieldsRead } from "./reads-fields.js";
+import { cutAllToFieldsRead, cutToFieldsRead, sealedReads } from "./reads-fields.js";
 /* The links' judging — a filter held to the kind's fields — fetched with the first navigate, so a frame's host carries none of it before. */
 /** What a view asks that moves where the page stands: nothing of it while the person is asked about a change. */
 const MOVES_THE_PAGE = new Set(["navigate", "full-screen", "deck", "leave"]);
@@ -704,7 +704,9 @@ export const GROWTH_QUIET_MS = 600;
  * make of what comes back. `mountGuestView` wires it to an iframe; a test
  * can drive it with plain objects.
  */
-export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S>): GuestHost {
+export function createGuestHost<S extends AnySchema>(given: GuestHostOptions<S>): GuestHost {
+  // What the frame reads, judged once: a `fields` naming no kind of the app, or no plain object, cuts every kind (`sealedReads`).
+  const options: GuestHostOptions<S> = given.reads?.fields === undefined ? given : { ...given, reads: sealedReads(given.store.schema.kinds as readonly string[], given.reads) };
   const limiter = options.limiter ?? createGuestLimiter(options.limits, options.now);
   const recordsAllowed = limiter.records ?? windowed(RECORDS_A_SECOND, 1_000, options.now ?? Date.now);
   /* What a frame says of its records reaches the host as the latest it said: a line is never left where it was. */
@@ -766,7 +768,8 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
      * alone: never the graph's registered one, which may be another seat's.
      */
     const reader = options.linked?.();
-    const far = options.handLinked?.(options.store.schema, [...(node ? [node] : []), ...(listed ?? [])], new Set(options.reads?.edges ?? []), reader) ?? { edges: [], linked: {} };
+    // A relation to another app's kind is a field: one the frame does not read hands nothing (`reads.fields`).
+    const far = options.handLinked?.(options.store.schema, cutAllToFieldsRead(options.reads, [...(node ? [node] : []), ...(listed ?? [])] as GuestNode[]), new Set(options.reads?.edges ?? []), reader) ?? { edges: [], linked: {} };
     edges.push(...far.edges);
     const computed = options.computed?.();
     /* Which records the viewer made, and who made each where the seat is told its maker as Activity tells it (HQ feature:f-views-know-who-made-a-record). */

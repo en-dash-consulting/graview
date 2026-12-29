@@ -1096,7 +1096,8 @@ export function workerViewPage<S extends AnySchema>(store: Store<S>, principal: 
    */
   const plain = handedAs(store, principal, given, graph, manifest.reads);
   /* The records of other apps they link, by a relation to another app it reads, as the viewer's reader says them (HQ feature:f-linked-records-in-views). */
-  const far = linkedHanded(store.schema, [...own, ...listed.values()], new Set(manifest.reads?.edges ?? []), given.linked);
+  // A relation to another app's kind is a field: one the view does not read hands nothing (`reads.fields`).
+  const far = linkedHanded(store.schema, cutAllToFieldsRead(manifest.reads, [...own, ...listed.values()] as GuestNode[]), new Set(manifest.reads?.edges ?? []), given.linked);
   edges.push(...far.edges);
   /* Who is looking, as `$me` reads them (`whoIsLooking`, a frame's too). */
   const me = whoIsLooking(store, principal, graph);
