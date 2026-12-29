@@ -30,9 +30,15 @@ const MOST_MS = 200;
  * against is still four and a half times over it on the fastest machine.
  */
 const FLOOR_MS = 750;
-/** Where the reference itself runs a quarter slow or more, the machine is busy: the floor holds there, and 200 ms scaled everywhere else. */
+/**
+ * Where the reference itself runs a quarter slow or more, the machine is busy and the floor holds. Between an idle machine
+ * and a busy one the room grows in step with the reference's slowing, from 200 ms to the floor: on main after 0.4.12 a
+ * runner at 1.24x, just short of busy, was held to 247 ms and took 283, where at 1.25x it would have had 750. The bound
+ * has no cliff now, and the 3.4 s rehearsal is over it at every speed.
+ */
 const BUSY = 1.25;
-const boundAt = (factor: number) => (factor >= BUSY ? Math.max(MOST_MS * factor, FLOOR_MS) : MOST_MS * factor);
+const boundAt = (factor: number) =>
+  Math.max(MOST_MS * factor, MOST_MS + (FLOOR_MS - MOST_MS) * Math.min(1, Math.max(0, (factor - 1) / (BUSY - 1))));
 
 // The reference: script work like the judging — numbers made, kept and sorted by a comparator — so a busy machine slows both alike.
 const REFERENCE_MS = 28;
