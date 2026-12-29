@@ -37,8 +37,8 @@ export type { FoldedView, UpgradeNotes } from "./upgrade-to-2.js";
  * And a grant to `["*"]` is read as one to everybody, `"*"` (Graview HQ
  * feature:f-visitor-form-has-its-own-edit): the checker says everybody as
  * "*", and a list of it alone named a role nobody holds. A grant to "*"
- * reaches the app's members, and people on its link only where it says
- * visitors, so reading it so reaches nobody new. A sight to "*" is served
+ * reaches the app's members and a visitors' form's visitor, and people on
+ * its link only where it says visitors, as "*" written so does. A sight to "*" is served
  * to people on the link too, so a sight's list is left as written, and
  * refused.
  */

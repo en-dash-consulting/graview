@@ -73,7 +73,7 @@ describe("the preview says a form however it was changed", () => {
 });
 
 describe("a grant to everybody written as a list", () => {
-  it("reads a grant's roles: [\"*\"] as \"*\", the everybody the checker says, which reaches the members alone", () => {
+  it("reads a grant's roles: [\"*\"] as \"*\", the everybody the checker says", () => {
     const listed = structuredClone(rsvp) as unknown as { policy: { grants: { roles: unknown }[]; sees: { roles: unknown }[] } };
     listed.policy.grants.push({ roles: ["*"], mutations: ["add-guest"] } as never);
     const read = readDocument(listed);
