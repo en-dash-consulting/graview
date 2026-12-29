@@ -7,7 +7,7 @@ import type { Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
 import { compareKeys, encodeKey, type Key } from "./key.js";
 import { layout } from "./layouts.js";
-import type { PortStore, PortWindow, SeatPage, SeatPageAsk, WindowUpdate } from "./port-store.js";
+import type { PortRecordWindow, PortStore, PortWindow, RecordLinks, RecordWindowAsk, RecordWindowUpdate, SeatPage, SeatPageAsk, WindowUpdate } from "./port-store.js";
 import { decodeKey } from "./key.js";
 import { cursorAfter, cursorKey, type Count, type Cursor } from "./windows.js";
 import { cursorSeal, freshCursorKey, type CursorPosition } from "./window-cursor.js";
@@ -78,6 +78,16 @@ import { cursorSeal, freshCursorKey, type CursorPosition } from "./window-cursor
  * A host that must say less keeps its pages within the budget, for a seat
  * bounded by another's sight above all.
  *
+ * - A record window (`openRecord`, piece 2) is a record and the first
+ *   `recordNeighbors` of each relation's links each way whose far end the
+ *   seat sees, each relation counted as the seat sees it, over
+ *   `PortStore.openRecordWindow`. A record the seat may not see is answered
+ *   exactly as one that does not exist; a record or neighbor that leaves the
+ *   seat's sight leaves the window. Record windows count against the same
+ *   limits as list windows, and record windows one seat asks alike are one.
+ *   A count that is "at least" says a relation's links were read no further
+ *   under the budget, which turns on how many links it judged.
+ *
  * One door a store: a second door on the same store holds its own limits.
  * On no page: a page holds windows, never a port.
  */
@@ -132,6 +142,43 @@ export interface WindowTold {
   readonly count: Count;
 }
 
+/** A record window as a socket is handed it: the record and its neighbors as the seat is served them, each relation's links, and what the socket was told as of. */
+export interface RecordWindowPage {
+  readonly id: string;
+  readonly record?: AnyGraphNode;
+  readonly neighbors: readonly AnyGraphNode[];
+  readonly links: readonly RecordLinks[];
+  /** One where the seat is served the record, none where it is not; its `asOf` is the socket's. */
+  readonly count: Count;
+  readonly asOf: number;
+  readonly partly?: true;
+}
+
+/** A record window opened: its id on this socket and its page. */
+export interface RecordWindowOpened extends RecordWindowPage {
+  readonly ok: true;
+  readonly window: string;
+}
+
+/** A record window opened again after a reconnect, and what it holds against what the page held. */
+export interface RecordWindowCaughtUp extends RecordWindowOpened {
+  readonly entered: readonly AnyGraphNode[];
+  readonly changed: readonly AnyGraphNode[];
+  readonly left: readonly string[];
+}
+
+/** What an open record window is told when a change reaches it. */
+export interface RecordWindowTold {
+  readonly window: string;
+  readonly asOf: number;
+  readonly entered: readonly AnyGraphNode[];
+  readonly changed: readonly AnyGraphNode[];
+  readonly left: readonly string[];
+  readonly links: readonly RecordLinks[];
+  readonly count: Count;
+  readonly partly?: true;
+}
+
 /** What a host says of a socket beyond its seat, from its own sign-in. */
 export interface WindowConnectOptions {
   /**
@@ -153,12 +200,18 @@ export interface WindowSocket {
   catchUp(asked: unknown, since: unknown): WindowCaughtUp | WindowRefused;
   /** How many records of a kind the seat sees (`countSeen`). */
   count(kind: unknown): { readonly ok: true; readonly count: Count } | WindowRefused;
+  /** Opens a record window on `{ id, neighbors }`: the record and at most `neighbors` of each relation's links each way, and what changes reach it from now on (`onRecordUpdate`). */
+  openRecord(asked: unknown): RecordWindowOpened | WindowRefused;
+  /** Opens a record window again after a reconnect: what the page held (`held`, the ids it drew, as of `from`) against the window now. */
+  catchUpRecord(asked: unknown, since: unknown): RecordWindowCaughtUp | WindowRefused;
   /** Closes one of this socket's windows; an id it does not hold is passed over. */
   close(window: unknown): void;
   /** Closes every window of the socket: the socket is gone, or its seat changed. */
   end(): void;
   /** Told each change that reaches one of this socket's windows. */
   onUpdate(listener: (told: WindowTold) => void): () => void;
+  /** Told each change that reaches one of this socket's record windows. */
+  onRecordUpdate(listener: (told: RecordWindowTold) => void): () => void;
   /** How many windows the socket holds open. */
   readonly windows: number;
 }
@@ -190,7 +243,7 @@ export interface WindowAskOptions {
 }
 
 /** The window limits a door holds to. */
-export type WindowLimits = Pick<AppLimits, "windowsPerSocket" | "windowsPerSeat" | "windowsPerApp" | "windowsForVisitors" | "windowOpensPerSecond" | "windowPage">;
+export type WindowLimits = Pick<AppLimits, "windowsPerSocket" | "windowsPerSeat" | "windowsPerApp" | "windowsForVisitors" | "windowOpensPerSecond" | "windowPage" | "recordNeighbors">;
 
 /** The door over a store: a socket for each seat a host signs in, and how many windows are open across them. */
 export interface WindowAsk {
@@ -211,6 +264,7 @@ const count = (n: number): string => n.toLocaleString("en-US");
 const INVALID = "This is not a list a window can open: it names a kind, how many records a page holds, and where the last page ended.";
 const INVALID_CATCH_UP = "This is not what a window held: it names the seq it was held as of and the ids it drew, no more of them than its page holds.";
 const INVALID_KIND = "This is not a kind a count can be asked of.";
+const INVALID_RECORD = "This is not a record window: it names a record by its id, and how many of each relation's links it holds.";
 
 /** The most characters of a kind's name, or a held id, an ask may carry. */
 const MOST_NAME = 256;
@@ -254,6 +308,16 @@ function askOf(raw: unknown, page: number, opened: (kind: string, cursor: unknow
   return { ask, cut };
 }
 
+/** A record window's ask read from what a page sent: the id, and its neighbors held to `recordNeighbors`; nothing else of it is read. */
+function recordAskOf(raw: unknown, most: number): RecordWindowAsk | undefined {
+  if (!isRecord(raw)) return undefined;
+  const id = raw["id"];
+  const neighbors = raw["neighbors"];
+  if (!isName(id)) return undefined;
+  if (typeof neighbors !== "number" || !Number.isFinite(neighbors) || neighbors < 0) return undefined;
+  return { id, neighbors: Math.min(Math.floor(neighbors), most) };
+}
+
 /** What a window held, read from what a page sent: as of a seq, the ids it drew, no more than its page holds. */
 function sinceOf(raw: unknown, limit: number): { readonly from: number; readonly held: readonly string[] } | undefined {
   if (!isRecord(raw)) return undefined;
@@ -278,6 +342,9 @@ function cursorId(cursor: Cursor, kind: string): string | undefined {
 const endsOn = (cursor: Cursor, kind: string, id: string | undefined): boolean => id !== undefined && cursorId(cursor, kind) === id;
 
 const countSaid = (count: Count): Count => ({ count: count.count, exact: count.exact, asOf: count.asOf });
+
+/** A record window's links as a socket is told them: each count as of what the socket was told, never the app's seq. */
+const linksSaid = (links: readonly RecordLinks[], asOf: number): RecordLinks[] => links.map((one) => ({ relation: one.relation, direction: one.direction, ids: one.ids, count: { count: one.count.count, exact: one.count.exact, asOf } }));
 
 /** A page as the door holds it, before a socket is handed it: the store's cursor and seq, which only the socket's sealed cursor and own count leave. */
 interface PageRead {
@@ -344,8 +411,9 @@ interface Socket {
   /** The kinds its host shows it whole (`heldKinds`). */
   readonly heldKinds: ReadonlySet<string>;
   /** This socket's windows by id, each the shared window it is told from. */
-  readonly windows: Map<string, Shared>;
+  readonly windows: Map<string, Shared | RecordShared>;
   readonly listeners: Set<(told: WindowTold) => void>;
+  readonly recordListeners: Set<(told: RecordWindowTold) => void>;
   /** Which socket of the door it is, for what its windows are told under. */
   readonly serial: number;
   /** Its windows' ids, counted on this socket alone: no id says how many windows other sockets opened. */
@@ -377,6 +445,14 @@ interface Shared {
   said: string;
   /** Where a host shows the seat the kind whole: what it was last shown, and each record as JSON by id. */
   shown?: { page: PageRead; readonly json: Map<string, string>; stale?: boolean; instant: number | undefined };
+}
+
+/** ONE RECORD WINDOW ON THE STORE, shared by every socket's record window a seat asked alike. */
+interface RecordShared {
+  readonly key: string;
+  readonly record: PortRecordWindow;
+  readonly visitor: boolean;
+  readonly told: Map<string, { readonly socket: Socket; readonly window: string }>;
 }
 
 const toldKey = (socket: Socket, window: string): string => `${socket.serial}:${window}`;
@@ -427,6 +503,7 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
     windowsForVisitors: Math.min(tier.windowsForVisitors, tier.windowsPerApp),
     windowOpensPerSecond: tier.windowOpensPerSecond,
     windowPage: Math.min(tier.windowPage, HOST_WINDOW_MOST),
+    recordNeighbors: Math.min(tier.recordNeighbors, HOST_WINDOW_MOST),
   };
   const now = options.now ?? monotonic;
   if (options.cursorKey !== undefined && (typeof options.cursorScope !== "string" || options.cursorScope.length === 0)) throw new TypeError("A cursor key is handed with the store it seals for (`cursorScope`): a cursor names a place in one app's records.");
@@ -461,6 +538,9 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
   /** The windows on the store, by seat and ask, and by the store's window id. */
   const shared = new Map<string, Shared>();
   const byStore = new Map<string, Shared>();
+  /** The record windows on the store, by seat and ask, and by the store's window id. */
+  const recordShared = new Map<string, RecordShared>();
+  const recordByStore = new Map<string, RecordShared>();
   let visitorWindows = 0;
   let windowsOpen = 0;
   let closed = false;
@@ -579,6 +659,28 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
       }
     }
   };
+
+  /** Each socket's record window on a shared one told, as `tell` tells a list window. */
+  const tellRecord = (one: RecordShared, update: RecordWindowUpdate): void => {
+    for (const [key, { socket, window }] of [...one.told]) {
+      if (socket.ended) continue;
+      const asOf = ++socket.seq;
+      const told: RecordWindowTold = { window, asOf, entered: update.entered, changed: update.changed, left: update.left, links: linksSaid(update.links, asOf), count: { ...countSaid(update.count), asOf }, ...(update.partly ? { partly: true as const } : {}) };
+      for (const listener of [...socket.recordListeners]) {
+        if (!one.told.has(key)) break;
+        try {
+          listener(told);
+        } catch (error) {
+          reported(error);
+        }
+      }
+    }
+  };
+
+  const stopRecords = store.onRecordWindow((update: RecordWindowUpdate) => {
+    const one = recordByStore.get(update.window);
+    if (one) tellRecord(one, update);
+  });
 
   const stopWindows = store.onWindow((update: WindowUpdate) => {
     const one = byStore.get(update.window);
@@ -701,9 +803,9 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
     if (socket.windows.size >= limits.windowsPerSocket) return refused("limit", `A page may hold ${count(limits.windowsPerSocket)} windows open at once, and this one holds that many. Close one to open another.`);
     const seat = states.get(socket.seatKey);
     if (!seat?.has(key) && (seat?.size ?? 0) >= limits.windowsPerSeat) return refused("limit", `One person may hold ${count(limits.windowsPerSeat)} different windows open at once, across every page they have open, and you hold that many. Close one to open another.`);
-    if (shared.has(key)) return undefined;
+    if (shared.has(key) || recordShared.has(key)) return undefined;
     if (socket.visitor && visitorWindows >= limits.windowsForVisitors) return refused("limit", `People who are not signed in may hold ${count(limits.windowsForVisitors)} different windows open at once between them, and they hold that many now. Try again in a moment.`);
-    if (shared.size >= limits.windowsPerApp) return refused("limit", `This app may hold ${count(limits.windowsPerApp)} different windows open at once, and it holds that many now. Try again in a moment.`);
+    if (shared.size + recordShared.size >= limits.windowsPerApp) return refused("limit", `This app may hold ${count(limits.windowsPerApp)} different windows open at once, and it holds that many now. Try again in a moment.`);
     return undefined;
   };
 
@@ -725,13 +827,59 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
       if (seat.size === 0) states.delete(socket.seatKey);
     }
     if (one.told.size === 0) {
-      shared.delete(one.key);
-      if (one.opened) {
-        byStore.delete(one.opened.id);
-        store.closeWindow(one.opened.id);
+      if ("record" in one) {
+        recordShared.delete(one.key);
+        recordByStore.delete(one.record.id);
+        store.closeWindow(one.record.id);
+      } else {
+        shared.delete(one.key);
+        if (one.opened) {
+          byStore.delete(one.opened.id);
+          store.closeWindow(one.opened.id);
+        }
       }
       if (one.visitor) visitorWindows--;
     }
+  };
+
+  /** The kinds a socket's host shows it whole that a record window reads so: none for a seat bounded by another's sight, and only kinds no sight names. */
+  const heldOf = (socket: Socket): readonly string[] => (isBounded(socket.seat) ? [] : [...socket.heldKinds].filter((kind) => store.isUnsighted(kind)).sort());
+
+  /** Opens a record window the socket asked for, held to every limit: its id on the socket and its page as the seat is served it now. */
+  const openRecordFor = (socket: Socket, ask: RecordWindowAsk): { readonly window: string; readonly one: RecordShared } | WindowRefused => {
+    const heldKinds = heldOf(socket);
+    const key = JSON.stringify([seatKeyOf(socket.seat), "record", heldKinds, ask.id, ask.neighbors]);
+    const open = recordShared.get(key);
+    // A record window open already is brought to the present before its page is handed on.
+    if (open) {
+      let followed: boolean;
+      try {
+        followed = store.followWindow(open.record.id);
+      } catch (error) {
+        reported(error);
+        followed = false;
+      }
+      if (socket.ended) return refused("invalid", "This page's connection was closed; nothing was read.");
+      if (!followed) return refused("limit", "This window cannot be read just now. Try again in a moment.");
+    }
+    const over = room(socket, key);
+    if (over) return over;
+    let one = recordShared.get(key);
+    if (!one) {
+      const record = store.openRecordWindow(socket.seat, ask, { heldKinds });
+      one = { key, record, visitor: socket.visitor, told: new Map() };
+      recordShared.set(key, one);
+      recordByStore.set(record.id, one);
+      if (one.visitor) visitorWindows++;
+    }
+    let seat = states.get(socket.seatKey);
+    if (!seat) states.set(socket.seatKey, (seat = new Map()));
+    seat.set(key, (seat.get(key) ?? 0) + 1);
+    const window = `w${++socket.next}`;
+    socket.windows.set(window, one);
+    one.told.set(toldKey(socket, window), { socket, window });
+    windowsOpen++;
+    return { window, one };
   };
 
   /** Opens a window the socket asked for, held to every limit: its id on the socket and its page as the seat is served it now. */
@@ -803,6 +951,7 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
     if (socket.ended) return;
     for (const window of [...socket.windows.keys()]) release(socket, window);
     socket.listeners.clear();
+    socket.recordListeners.clear();
     socket.ended = true;
     sockets.delete(socket);
     const seat = seatBuckets.get(socket.seatKey);
@@ -815,12 +964,13 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
       return windowsOpen;
     },
     get storeWindows() {
-      return shared.size;
+      return shared.size + recordShared.size;
     },
     close() {
       if (closed) return;
       closed = true;
       stopWindows();
+      stopRecords();
       stopMatched();
       for (const socket of [...sockets]) endSocket(socket);
     },
@@ -835,7 +985,7 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
       const serial = ++sockets.serial;
       const seatKey = visitor ? JSON.stringify(["visitor", serial]) : whoOf(seat);
       const at = now();
-      const socket: Socket = { seat, seatKey, visitor, serial, next: 0, heldKinds: new Set(heldKinds), windows: new Map(), listeners: new Set(), seq: 0, tokens: limits.windowOpensPerSecond, filled: at, ended: false };
+      const socket: Socket = { seat, seatKey, visitor, serial, next: 0, heldKinds: new Set(heldKinds), windows: new Map(), listeners: new Set(), recordListeners: new Set(), seq: 0, tokens: limits.windowOpensPerSecond, filled: at, ended: false };
       sockets.add(socket);
       if (!visitor) {
         sweepBuckets(at);
@@ -855,6 +1005,19 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
         asOf: socket.seq,
         ...(page.partly ? { partly: true as const } : {}),
       });
+      /** A record window's page as this socket is handed it: as of what it was told. */
+      const recordHanded = (record: PortRecordWindow): RecordWindowPage => {
+        const page = record.page;
+        return {
+          id: page.id,
+          ...(page.record ? { record: page.record } : {}),
+          neighbors: page.neighbors,
+          links: linksSaid(page.links, socket.seq),
+          count: { ...countSaid(page.count), asOf: socket.seq },
+          asOf: socket.seq,
+          ...(page.partly ? { partly: true as const } : {}),
+        };
+      };
       return {
         get windows() {
           return socket.windows.size;
@@ -902,6 +1065,38 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
             return { ok: true, window: done.window, ...page, entered: page.items.filter((node) => !holding.has(node.id)), changed: page.items.filter((node) => holding.has(node.id)), left: was.held.filter((id) => !onPage.has(id)) };
           });
         },
+        openRecord(asked) {
+          return atOneInstant(() => {
+            if (socket.ended) return ended();
+            const spent = spend(socket);
+            if (spent) return spent;
+            const ask = recordAskOf(asked, limits.recordNeighbors);
+            if (!ask) return refused("invalid", INVALID_RECORD);
+            const done = openRecordFor(socket, ask);
+            if ("ok" in done) return done;
+            return { ok: true, window: done.window, ...recordHanded(done.one.record) };
+          });
+        },
+        catchUpRecord(asked, since) {
+          return atOneInstant(() => {
+            if (socket.ended) return ended();
+            const spent = spend(socket);
+            if (spent) return spent;
+            const ask = recordAskOf(asked, limits.recordNeighbors);
+            if (!ask) return refused("invalid", INVALID_RECORD);
+            // What a record window holds: the record, and its neighbors of every relation each way.
+            const was = sinceOf(since, 1 + ask.neighbors * 2 * store.relations.length);
+            if (!was) return refused("invalid", INVALID_CATCH_UP);
+            const done = openRecordFor(socket, ask);
+            if ("ok" in done) return done;
+            const page = recordHanded(done.one.record);
+            const drawn = page.record ? [page.record, ...page.neighbors] : [];
+            // Every record it held that is on it now is sent again as it is served now, as a list window's catch-up sends it.
+            const holding = new Set(was.held);
+            const onPage = new Set(drawn.map((node) => node.id));
+            return { ok: true, window: done.window, ...page, entered: drawn.filter((node) => !holding.has(node.id)), changed: drawn.filter((node) => holding.has(node.id)), left: was.held.filter((id) => !onPage.has(id)) };
+          });
+        },
         count(kind) {
           return atOneInstant(() => {
             if (socket.ended) return ended();
@@ -921,6 +1116,10 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
         onUpdate(listener) {
           socket.listeners.add(listener);
           return () => void socket.listeners.delete(listener);
+        },
+        onRecordUpdate(listener) {
+          socket.recordListeners.add(listener);
+          return () => void socket.recordListeners.delete(listener);
         },
       };
     },

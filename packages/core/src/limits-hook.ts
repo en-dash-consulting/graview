@@ -47,6 +47,8 @@ export interface AppLimits {
   readonly windowOpensPerSecond: number;
   /** The most records one window's page may hold: an ask for more is served this many. Never more than `HOST_WINDOW_MOST`. */
   readonly windowPage: number;
+  /** The most records at the far ends of one relation's links, each way, one record window holds: an ask for more is served this many, and the rest counted. */
+  readonly recordNeighbors: number;
 }
 
 /** A host's tier: any part of `AppLimits`, `perOp` by its parts too. What it names stands over the default; the rest keep theirs. */
