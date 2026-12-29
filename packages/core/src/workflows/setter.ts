@@ -26,7 +26,8 @@ export const workflowOwnersOf = (policy: Policy | undefined): readonly string[] 
 /** Whether a seat is one of the app's owners (`workflowOwnersOf`), an agent judged by the roles it shares with the person it acts for: who is told why a run did not go ahead. */
 export function isWorkflowOwner(seat: Principal, owners: readonly string[] | "*"): boolean {
   if (isSystem(seat) || cameByLink(seat) || isVisitorSeat(seat) || isBounded(seat)) return false;
-  const roles = actingAs(seat).roles ?? [];
+  const held = actingAs(seat).roles;
+  const roles = Array.isArray(held) ? held : [];
   return owners === "*" || roles.some((role) => owners.includes(role));
 }
 
@@ -47,7 +48,8 @@ export function workflowSetterRefusal(workflow: { readonly title: string; readon
   if (isWorkflowOwner(setter, owners)) return undefined;
   // A role's name means what it does here only: in another app the same name may give more.
   if (reachesAnotherApp(workflow.steps)) return `“${workflow.title}” reaches another app, which only the app's owner may have a workflow do, and ${who} is not the owner. Have the owner set it.`;
-  const roles = actingAs(setter).roles ?? [];
+  const held = actingAs(setter).roles;
+  const roles = Array.isArray(held) ? held : [];
   if (workflow.runsAs !== undefined) return roles.includes(workflow.runsAs) ? undefined : `“${workflow.title}” runs as “${workflow.runsAs}”, a role ${who} does not hold: a workflow acts with no more than whoever set it may. Somebody who holds “${workflow.runsAs}” can set it again, or it can run as a role ${who} holds.`;
   return `“${workflow.title}” says no role to run as, so it runs as the app's own actor, which only the app's owner may set, and ${who} is not the owner. Say the role it runs as (runsAs), or have the owner set it.`;
 }

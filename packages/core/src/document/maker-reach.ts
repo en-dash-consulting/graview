@@ -352,12 +352,13 @@ export function heldRoles(by: Principal): readonly string[] {
  * it is refused as it is made, so the app it leaves is one every later
  * change can still be judged against (each side its own share).
  */
-function judgedAlone(doc: Doc, by: Principal): boolean {
+function judgedAlone(doc: Doc, _by: Principal): boolean {
   try {
     return judging(() => {
       const now = upgraded(doc);
       judgedKinds = Object.keys(part(now, "kinds"));
-      reachedIn(now, heldRoles(by), actingAs(by).id);
+      // As the seat that reaches least sees it, for whom nothing is set aside: what any later change is judged by.
+      reachedIn(now, [], undefined);
       const outsiders = outsidersReach(now);
       reachedBy(now, outsiders, outsiders.some((one) => one.acting));
       forWhom(now["views"]);
@@ -577,7 +578,7 @@ function settersSaid(was: Doc, after: Doc, by: Principal): ChangeBeyondItsMaker[
     const prior = before[name];
     const same = isDoc(prior) && canonicalize(prior["setBy"] ?? null) === canonicalize(workflow["setBy"]) && canonicalize(withoutSetter(prior)) === canonicalize(withoutSetter(workflow));
     const setBy = isDoc(workflow["setBy"]) ? (workflow["setBy"] as Doc)["id"] : undefined;
-    if (!same && (me === undefined || setBy !== me)) out.push({ code: "workflow-beyond-its-setter", path: `workflows.${name}`, why: ownersOnly(`who set “${String(workflow["title"] ?? name)}”`, "the host says who set a workflow") });
+    if (!same && setBy !== me) out.push({ code: "workflow-beyond-its-setter", path: `workflows.${name}`, why: ownersOnly(`who set “${String(workflow["title"] ?? name)}”`, "the host says who set a workflow") });
   }
   return out;
 }

@@ -20,8 +20,9 @@ const matches = (allowed: readonly string[] | "*", value: string): boolean =>
 export function actingAs(principal: Principal): Principal {
   const person = principal.onBehalfOf;
   if (!person) return principal;
-  const theirs = person.roles ?? [];
-  const roles = principal.roles === undefined ? theirs : principal.roles.filter((role) => theirs.includes(role));
+  // Roles are a list of names on both sides, or none.
+  const theirs = Array.isArray(person.roles) ? person.roles : [];
+  const roles = principal.roles === undefined ? theirs : Array.isArray(principal.roles) ? principal.roles.filter((role) => theirs.includes(role)) : [];
   return { ...principal, ...(person.id !== undefined ? { id: person.id } : {}), roles };
 }
 
