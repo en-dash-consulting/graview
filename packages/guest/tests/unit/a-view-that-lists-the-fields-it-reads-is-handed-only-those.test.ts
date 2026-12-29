@@ -111,7 +111,7 @@ describe("a field the host fills in a view", () => {
     subject: { kinds: ["note"], arg: "id" },
     writes: ["secret", "text"],
     input: z.object({ id: nodeRef(["note"]), secret: z.string().optional(), text: z.string().optional() }),
-    apply(ctx, args) {
+    apply(ctx: { patchNode(id: string, patch: Record<string, unknown>): void }, args: { id: string; secret?: string; text?: string }) {
       ctx.patchNode(args.id, { ...(args.secret !== undefined ? { secret: args.secret } : {}), ...(args.text !== undefined ? { text: args.text } : {}) });
     },
   } as never);

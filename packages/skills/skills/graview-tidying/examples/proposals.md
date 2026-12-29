@@ -18,7 +18,10 @@ change they may not make themselves. Who may make what is
    Say `"tidying": { "autoAcceptAt": 4 }` at the top of the document (the
    edit `{"op": "set-app-tidying", "autoAcceptAt": 4}`, `null` to take it
    away) to have the actor make a suggestion at four votes for, the voters
-   in its `lineage.voters`; `graview check` warns when the app has no
+   in its `lineage.voters`. A vote by somebody who came only by the app's
+   link, signed in or not, is in `tally.for` and not among those four,
+   unless the owner says `"countVisitorVotes": true` beside it
+   (`set-app-tidying` takes it too). `graview check` warns when the app has no
    policy, since then nobody votes (`tidying-votes-unreachable`). A seat no one person holds — the host's one
    signed-out seat (`shared: true` on its principal) or a `visitor` — is
    refused a vote ("Sign in to vote on this suggestion"), and the tray

@@ -3,7 +3,7 @@ import { compileDocument } from "../../src/check.js";
 import { changeBeyondItsMaker, editDocument, type GraviewDocument } from "../../src/document/index.js";
 import { keepsTheDeclaration } from "../../src/declaration-seen.js";
 import { proposes } from "../../src/permissions/policy.js";
-import { PermissionDeniedError, Store, type AnySchema, type GraviewApp, type Policy, type Principal } from "../../src/index.js";
+import { PermissionDeniedError, Store, type AnySchema, type GraviewApp, type Principal } from "../../src/index.js";
 
 /**
  * A GRANT OF EVERY ACT CAN KEEP SOME ACTS TO ANOTHER ROLE (Graview HQ
@@ -91,7 +91,7 @@ describe("a grant that keeps acts out", () => {
     ]));
     const store = storeOf(app);
     store.apply({ name: "add-persona", args: { name: "Bea" } }, { author: eve });
-    const bea = store.graph.nodesOfKind("persona" as never).find((one) => (one as { name?: string }).name === "Bea")!;
+    const bea = store.graph.nodesOfKind("persona" as never).find((one) => (one as { name?: string }).name === "Bea") as unknown as { readonly id: string };
     expect(store.permits({ name: "edit-persona", args: { id: bea.id, name: "Bee" } }, eve).ok).toBe(false);
     expect(store.permits({ name: "edit-persona", args: { id: "persona:ada", name: "Ade" } }, eve).ok).toBe(false);
     expect(store.permits({ name: "edit-persona", args: { id: bea.id, name: "Bee" } }, owen).ok).toBe(true);
