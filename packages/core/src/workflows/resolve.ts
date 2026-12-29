@@ -53,11 +53,14 @@ export const workflowAuthor = (workflow: { readonly name: string; readonly title
 /**
  * THE SEAT A WORKFLOW'S RUN IS (Graview HQ feature:f-host-backed-kinds):
  * with `runsAs`, an automated agent seat, `workflow:<name>` named by its
- * title, holding that role alone — judged by sight and grants as any seat,
+ * title and who set it (setBy), holding that role alone — judged by sight and grants as any seat,
  * and an agent to a host's act's `by`. Without it, the app's own actor
  * (`workflowAuthor`), which no policy judges.
  */
-export const workflowSeat = (workflow: { readonly name: string; readonly title: string; readonly runsAs?: string }): Principal => (workflow.runsAs === undefined ? workflowAuthor(workflow) : { kind: "agent", id: `workflow:${workflow.name}`, name: workflow.title, automated: true, roles: [workflow.runsAs] });
+export const workflowSeat = (workflow: { readonly name: string; readonly title: string; readonly runsAs?: string }, setBy?: { readonly id?: string }): Principal => (workflow.runsAs === undefined ? workflowAuthor(workflow) : { kind: "agent", id: seatId(workflow.name, setBy), name: workflow.title, automated: true, roles: [workflow.runsAs] });
+
+/** A seat's id: the workflow's name, and who set it. */
+const seatId = (name: string, setBy?: { readonly id?: string }): string => (setBy?.id ? `workflow:${name}~${setBy.id}`.slice(0, 200) : `workflow:${name}`);
 
 /** What a workflow's steps read and write, and whether one writes through a connection. */
 export function workflowReach(steps: readonly WorkflowStep[], world: WorkflowWorld): { reads: string[]; writes: string[]; sendsOut: boolean } {

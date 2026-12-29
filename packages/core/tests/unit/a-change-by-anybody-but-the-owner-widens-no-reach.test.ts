@@ -3,7 +3,7 @@ import { editDocument, changeBeyondItsMaker, changeSetBy } from "../../src/docum
 import { composeAppChange } from "../../src/compose.js";
 import { composeAppChange as composeOnAPage } from "../../src/composer.js";
 import { acceptAppSuggestion } from "../../src/learn.js";
-import { workflowsSetBy } from "../../src/workflows.js";
+import { workflowSeat, workflowsSetBy } from "../../src/workflows.js";
 import type { GraviewDocument } from "../../src/document/schema.js";
 
 /*
@@ -399,5 +399,31 @@ describe("an act on any record, an app where everybody does everything, and a pa
     const viewer = { kind: "human" as const, id: "u:v", roles: ["viewer"] };
     expect(codes(editDocument(paused.document, [{ op: "resume-workflow", name: "daily" }], { by: viewer }))).toContain("workflow-beyond-its-setter");
     expect(codes(editDocument(paused.document, [{ op: "resume-workflow", name: "daily" }], { by: OWNER }))).toEqual([]);
+  });
+});
+
+describe("what a change writes as it is made, who a workflow runs as, and who is not a member", () => {
+  it("refuses a fill into a kind somebody short of everything reaches, though the declaration ends as it began", () => {
+    const noted = handed((doc) => (((doc["kinds"] as Doc)["staff"] as { fields: Doc }).fields["notes"] = { type: "string" })) as unknown as GraviewDocument;
+    const out = editDocument(noted, [{ op: "remove-field", kind: "staff", field: "notes" }, { op: "add-field", kind: "staff", field: "notes", type: "string", fill: { from: "salary" } }], { by: EDITOR });
+    expect(codes(out)).toEqual(["change-beyond-its-maker"]);
+    expect(editDocument(noted, [{ op: "remove-field", kind: "staff", field: "notes" }, { op: "add-field", kind: "staff", field: "notes", type: "string", fill: { from: "salary" } }], { by: OWNER }).ok).toBe(true);
+  });
+
+  it("runs a workflow as a seat of its setter's, so another setter's run is not the one before it", () => {
+    const daily = { name: "daily", title: "Daily", runsAs: "editor" };
+    expect(workflowSeat(daily, { id: "u:owner" }).id).not.toEqual(workflowSeat(daily, { id: "u:editor" }).id);
+    expect(workflowSeat(daily).id).toEqual("workflow:daily");
+  });
+
+  it("leaves to the owner a sight for everybody, for visitors, or for the role a visitors' form runs as", () => {
+    const shared = handed((doc) => {
+      doc["roles"] = ["admin", "editor", "viewer"];
+      doc["policy"] = { grants: [{ roles: ["admin", "editor"], mutations: "*" }, { roles: ["viewer"], mutations: ["finish"] }], sees: [{ roles: ["admin", "editor"], kinds: ["staff", "task", "note"] }, { roles: ["viewer"], kinds: ["task"] }, { roles: "*", kinds: ["task"] }] };
+    }) as unknown as GraviewDocument;
+    const more = (sight: Doc) => handed((doc) => (doc["policy"] as { sees: Doc[] }).sees.push(sight), shared);
+    expect(paths(shared, more({ roles: "*", kinds: ["staff"] }))).toEqual(["policy"]);
+    expect(paths(shared, more({ roles: ["visitor"], kinds: ["staff"] }))).toEqual(["policy"]);
+    expect(paths(shared, more({ roles: ["editor"], kinds: ["staff"] }))).toEqual([]);
   });
 });
