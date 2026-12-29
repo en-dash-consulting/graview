@@ -3,7 +3,8 @@ items:
   "fc3b7278-dd7d-4402-8adf-5faeb10762d5":
     status: "in_progress"
     startedAt: "2026-12-27T23:34:00Z"
-    lastModified: "2026-12-28T00:30:00Z"
+    resolutionDetail: "Piece 1 (windowAskOf, the one door, and its sealed cursor) built in #1168 and #1180, shipped in 0.4.11; pieces 2 to 11 open."
+    lastModified: "2026-12-29T02:25:39Z"
   "b30626fc-03c1-464b-959d-89fe77338392":
     status: "completed"
     startedAt: "2026-12-27T23:34:00Z"
