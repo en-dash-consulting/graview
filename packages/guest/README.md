@@ -223,7 +223,7 @@ the frame is told it. At most four wait at once; once the view is gone
 `by.signal` is aborted and its answer is told nobody.
 
 For somebody who has not joined, a frame runs only the acts its manifest
-lists in `visitorActs`, each granted `visitor` by name (a grant whose
+lists in `FrameViewManifest.visitorActs`, each granted `visitor` by name (a grant whose
 roles list `"visitor"`; one to `"*"` with `visitors: true` is not enough,
 and `checkFrameView` says so), and each only from their press. Any other
 is refused `undeclared`, and they are told of those alone (`props.acts`).
