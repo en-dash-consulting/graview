@@ -1,5 +1,4 @@
 import { ARCHIVED, hostNodeOf, isAutomated, type AnyGraphNode, type AnySchema, type Lineage, type MutationCall, type Primitive, type Principal, type Store } from "@graview/core";
-import { actOnHost, readHostWindow } from "@graview/core/host";
 import { refuseHostLinksJudgedElsewhere } from "@graview/core/linked";
 import { suggest } from "@graview/core/tidying";
 import { hostSentence } from "./refusal.js";
@@ -184,7 +183,7 @@ export async function runWorkflow<S extends AnySchema>(options: RunWorkflowOptio
   if (trigger.kind === "hostChanged" && world.hosted.has(trigger.of) && workflow.runsAs !== undefined && workflow.when.some((one) => "hostChanged" in one && one.hostChanged === trigger.of)) {
     if (!options.host) notes.push(`The host was not handed to this run, so the ${world.noun(trigger.of)} records it said changed were not read.`);
     else {
-      const parts = await readHostWindow(options.host, store, principal, { kind: trigger.of, ...(trigger.records.length > 0 ? { ids: trigger.records } : {}) });
+      const parts = await options.host.door.readWindow(options.host, store, principal, { kind: trigger.of, ...(trigger.records.length > 0 ? { ids: trigger.records } : {}) });
       for (const part of parts) {
         if (part.unreached) notes.push(part.unreached);
         fromHost.set(part.kind, part.records.map((record) => hostNodeOf(part.kind, record) as AnyGraphNode));
@@ -370,7 +369,7 @@ export async function runWorkflow<S extends AnySchema>(options: RunWorkflowOptio
             asking += 1;
             // Kept under the run's lineage, so Activity says it with the run.
             const lineage = { basis: basis.slice(0, 500), run: id, actor: `workflow:${workflow.name}`.slice(0, 120) } as Lineage;
-            const done = await actOnHost(options.host, store, principal, call, { requestId: `${id}:${index}:${asking}`, via, land: (op, batch) => store.append([{ ...op, lineage }], batch ? { batch } : {}) });
+            const done = await options.host.door.act(options.host, store, principal, call, { requestId: `${id}:${index}:${asking}`, via, land: (op, batch) => store.append([{ ...op, lineage }], batch ? { batch } : {}) });
             for (const one of done.changed) for (const changedId of one.ids ?? []) {
               changed.add(changedId);
               noteHostAsk(options.log, workflow.name, changedId, now);

@@ -189,6 +189,11 @@ describe("a budget's raises", () => {
     expect(() => workerRaises(raisesOf({ "quiet.json": { budget: "Cloud's worker", bytes: 10 } }))).toThrow(/quiet\.json carries no note/);
   });
 
+  it("lowers the worker's budget by a file that gives bytes back, and refuses one that says none", () => {
+    expect(workerRaises(raisesOf({ "back.json": { budget: "Cloud's worker", bytes: -900, note } })).map((raise: { bytes: number }) => raise.bytes)).toEqual([-900]);
+    expect(() => workerRaises(raisesOf({ "nothing.json": { budget: "Cloud's worker", bytes: 0, note } }))).toThrow(/nothing\.json must say how many bytes it adds to Cloud's worker/);
+  });
+
   it("reads every raise in the tree, and every one of them holds", () => {
     expect(() => withRaises(BASES, readRaises())).not.toThrow();
     expect((BUDGETS as Base[]).map((one) => one.name)).toEqual((BASES as Base[]).map((one) => one.name));
