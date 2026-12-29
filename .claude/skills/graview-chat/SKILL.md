@@ -83,7 +83,7 @@ change.
 - **More than people.** `@` offers the people, an agent's personas
   (`personaKind()`: a name, an `owner`, `rules`) and any kind marked
   `mentionable: true` (it needs a label; the edit `set-mentionable` switches
-  it), grouped and badged. `add-persona-kind` declares the persona kind
+  it), grouped and badged. `{ "op": "add-persona-kind" }` declares the persona kind
   as `personaKind()` does, and a people kind with it where there is none. A persona
   reaches whoever holds it (`graview:act-as`, one holder, it expires),
   else its owner; another record the people linked to it (a role, its
