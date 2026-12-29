@@ -30,7 +30,7 @@ import type { Principal } from "./permissions/types.js";
 import { compileForAChange } from "./composer-check.js";
 import type { GraviewDocument } from "./document/schema.js";
 import type { HostView } from "./views/types.js";
-import { compiledForChange, editedForChange, grantedWhatItAdds, type ComposedAppChange } from "./compose-change.js";
+import { compiledForChange, editedForChange, grantedAsItsMakerMay, type ComposedAppChange } from "./compose-change.js";
 
 export type { ComposedAppChange } from "./compose-change.js";
 export type { ChangeNotice } from "./document/sight-notices.js";
@@ -49,5 +49,7 @@ export function composeAppChange(change: { readonly document: GraviewDocument; r
   const edited = editedForChange(change.document, change.edits, change.views, change.by);
   if (!edited.ok) return edited;
   const said = edited.said;
-  return compiledForChange(grantedWhatItAdds(change.document, edited.document, said), said, compileForAChange, "It would not pass the checks a page asks", edited.notices);
+  const granted = grantedAsItsMakerMay(change.document, edited.document, said, change.by);
+  if (!granted.ok) return granted;
+  return compiledForChange(granted.document, said, compileForAChange, "It would not pass the checks a page asks", edited.notices);
 }

@@ -264,6 +264,8 @@ export interface WorkflowDeclaration {
 export interface WorkflowSetter {
   readonly id?: string;
   readonly name?: string;
+  /** What the workflow's seat is named by for this setter (`workflowSeat`): minted at random when it is set, and said to nobody but whoever sees who set it. */
+  readonly mark?: string;
   readonly roles: readonly string[];
 }
 

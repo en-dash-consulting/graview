@@ -34,7 +34,8 @@ import { viewsPolicyBreaks, type ViewPolicyLoss } from "../revisions/policy-view
 import { sightNotices, viewActNotices, type ChangeNotice } from "./sight-notices.js";
 import { declaredRolesOf, rolesListFindings, VISITOR_SEAT } from "../views/seen-by-role.js";
 import { WORKFLOW_JUDGING } from "../workflows/judging.js";
-import { documentOwnersOf, workflowSetterOf, workflowSetterRefusal, workflowsSetBy } from "../workflows/setter.js";
+import { documentOwnersOf, workflowSetterOf, workflowSetterRefusal } from "../workflows/setter.js";
+import { changeBeyondItsMaker, fillsBeyondItsMaker } from "./maker-reach.js";
 import type { Principal } from "../permissions/types.js";
 import { aliasWord, documentAliasFindings } from "../alias-findings.js";
 import { humanizeField, withArticle } from "../schema/define-node.js";
@@ -864,11 +865,14 @@ class Editor {
   /** Each name this change moved, in order: what a kept view's manifest reads follows it (HQ feature:f-rename-carries-kept-views). */
   readonly moves: Move[] = [];
 
+  private readonly ownersBefore: readonly string[] | "*";
   constructor(
     readonly doc: Doc,
     base: GraviewDocument,
     private readonly options: EditOptions = {},
   ) {
+    // Who may set a workflow is judged by the app as it stood before the change, never by what the change makes of it.
+    this.ownersBefore = documentOwnersOf(base as unknown as Doc);
     for (const [kind, spec] of Object.entries(base.kinds)) {
       this.kindOrigin.set(kind, kind);
       for (const f of Object.keys(spec.fields)) this.fieldOrigin.set(`${kind}.${f}`, f);
@@ -1688,7 +1692,7 @@ class Editor {
     const { setBy: _said, ...own } = workflow;
     const by = this.options.by;
     if (by) {
-      const beyond = workflowSetterRefusal({ title: String(own.title), ...(typeof own.runsAs === "string" ? { runsAs: own.runsAs } : {}), steps: own.steps as unknown[] }, by, documentOwnersOf(this.doc));
+      const beyond = workflowSetterRefusal({ title: String(own.title), ...(typeof own.runsAs === "string" ? { runsAs: own.runsAs } : {}), steps: own.steps as unknown[] }, by, this.ownersBefore);
       if (beyond) return this.failAs("workflow-beyond-its-setter", i, typeof own.runsAs === "string" ? "workflow.runsAs" : "workflow", beyond, typeof own.runsAs === "string" ? "Run it as a role you hold, or have somebody who holds it set it." : "Say the role it runs as (runsAs), or have the app's owner set it.");
     }
     const setter = by ? workflowSetterOf(by) : undefined;
@@ -4721,10 +4725,10 @@ export function editDocument(document: GraviewDocument, edits: readonly unknown[
     keepNamesByName(editor.doc);
   });
   if (editor.findings.length > 0) return { ok: false, findings: editor.findings };
-  // Each workflow the change leaves as the seat it is made by could not set it, a rewritten act it calls included.
+  // Each part of the change beyond the seat it is made by: who may see, do or run what, and each workflow it could not set.
   if (options.by) {
-    const beyond = workflowsSetBy(current as Doc, editor.doc, options.by).beyond;
-    if (beyond.length > 0) return { ok: false, findings: beyond.map((one) => error("workflow-beyond-its-setter", `workflows.${one.name}`, one.why, "Leave what it runs as it is, or have somebody who may set the workflow make the change.")) };
+    const beyond = [...changeBeyondItsMaker(current as Doc, editor.doc, options.by), ...fillsBeyondItsMaker(current as Doc, editor.doc, options.by, editor.fills)];
+    if (beyond.length > 0) return { ok: false, findings: beyond.map((one) => error(one.code, one.path, one.why, one.code === "workflow-beyond-its-setter" ? "Leave what it runs as it is, or have somebody who may set the workflow make the change." : "Leave it as it is, or have the app's owner make the change.")) };
   }
   // A device's screens follow a place renamed, and leave with one taken away (Roadmap f-device-nav-bar).
   editor.followScreens(current);

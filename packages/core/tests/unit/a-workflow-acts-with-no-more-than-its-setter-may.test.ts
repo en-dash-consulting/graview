@@ -49,7 +49,7 @@ describe("who sets a workflow", () => {
   it("lets the owner set one that runs as the owner, and keeps who set it", () => {
     const out = editDocument(HOME, [{ op: "add-workflow", name: "fill", workflow: fill("owner") }], { by: OWNER });
     expect(codes(out)).toEqual([]);
-    expect(workflowOf(out)?.["setBy"]).toEqual({ id: "u:owner", name: "Olive", roles: ["owner"] });
+    expect(workflowOf(out)?.["setBy"]).toMatchObject({ id: "u:owner", name: "Olive", roles: ["owner"] });
   });
 
   it("refuses an editor's workflow that runs as the owner, and one that runs as the app's own actor", () => {
@@ -61,7 +61,7 @@ describe("who sets a workflow", () => {
   it("lets an editor set one that runs as a role they hold", () => {
     const out = editDocument(HOME, [{ op: "add-workflow", name: "fill", workflow: fill("editor") }], { by: EDITOR });
     expect(codes(out)).toEqual([]);
-    expect(workflowOf(out)?.["setBy"]).toEqual({ id: "u:editor", name: "Ed", roles: ["editor"] });
+    expect(workflowOf(out)?.["setBy"]).toMatchObject({ id: "u:editor", name: "Ed", roles: ["editor"] });
   });
 
   it("refuses an editor's change to the owner's workflow, and lets them pause it, leaving who set it", () => {
@@ -69,7 +69,7 @@ describe("who sets a workflow", () => {
     if (!owned.ok) throw new Error("the owner's workflow was refused");
     expect(codes(editDocument(owned.document, [{ op: "set-workflow", name: "fill", workflow: { ...fill("owner"), title: "Fill it" } }], { by: EDITOR }))).toEqual(["workflow-beyond-its-setter"]);
     const paused = editDocument(owned.document, [{ op: "pause-workflow", name: "fill" }], { by: EDITOR });
-    expect(workflowOf(paused)?.["setBy"]).toEqual({ id: "u:owner", name: "Olive", roles: ["owner"] });
+    expect(workflowOf(paused)?.["setBy"]).toMatchObject({ id: "u:owner", name: "Olive", roles: ["owner"] });
   });
 
   it("writes who set it from the seat alone, never from the workflow's own words", () => {
@@ -97,22 +97,23 @@ describe("who sets a workflow", () => {
     const owned = editDocument(HOME, [{ op: "add-workflow", name: "fill", workflow: fill("owner") }], { by: OWNER });
     if (!owned.ok) throw new Error("the owner's workflow was refused");
     const rewrite = { op: "add-act", act: "add-event", replace: true, title: "Add an event", args: { name: { type: "string", required: true } }, effects: [{ create: "event", set: { name: "Rewritten" } }] };
-    expect(codes(editDocument(owned.document, [rewrite], { by: EDITOR }))).toEqual(["workflow-beyond-its-setter"]);
+    expect(codes(editDocument(owned.document, [rewrite], { by: EDITOR }))).toContain("workflow-beyond-its-setter");
     expect(codes(editDocument(owned.document, [rewrite], { by: OWNER }))).toEqual([]);
+    // Where no such workflow runs it, the act is still one a narrower role may run: the owner's to change (a-change-by-anybody-but-the-owner-widens-no-reach).
     const theirs = editDocument(HOME, [{ op: "add-workflow", name: "fill", workflow: fill("editor") }], { by: EDITOR });
     if (!theirs.ok) throw new Error("the editor's workflow was refused");
-    expect(codes(editDocument(theirs.document, [rewrite], { by: EDITOR }))).toEqual([]);
+    expect(codes(editDocument(theirs.document, [rewrite], { by: EDITOR }))).toEqual(["change-beyond-its-maker"]);
   });
 
   it("refuses an editor's change to what the owner's workflow picks its records by, and to an act it calls without naming", () => {
     const tidy = { title: "Set aside old events", when: [{ every: "day 03:00" }], runsAs: "owner", steps: [{ archive: "event", where: "stale" }] };
     const owned = editDocument(HOME, [{ op: "set-computed", kind: "event", name: "stale", expr: "name == 'old'" }, { op: "add-workflow", name: "tidy", workflow: tidy }], { by: OWNER });
     if (!owned.ok) throw new Error(JSON.stringify(owned.findings));
-    expect(codes(editDocument(owned.document, [{ op: "set-computed", kind: "event", name: "stale", expr: "true" }], { by: EDITOR }))).toEqual(["workflow-beyond-its-setter"]);
+    expect(codes(editDocument(owned.document, [{ op: "set-computed", kind: "event", name: "stale", expr: "true" }], { by: EDITOR }))).toContain("workflow-beyond-its-setter");
     // An act that makes a kind the workflow reaches counts, though no step names it: a generate step calls it.
     expect(actsNamedBy({ steps: [{ generate: "event", from: [{ kind: "routine", dates: "date" }] }] }, HOME as unknown as Record<string, unknown>).acts).toEqual(["add-event"]);
-    // A kind no owner's workflow reaches is the editor's to change.
-    expect(codes(editDocument(owned.document, [{ op: "set-computed", kind: "routine", name: "soon", expr: "active" }], { by: EDITOR }))).toEqual([]);
+    // A kind no owner's workflow reaches is still one everybody sees: the owner's to change.
+    expect(codes(editDocument(owned.document, [{ op: "set-computed", kind: "routine", name: "soon", expr: "active" }], { by: EDITOR }))).toEqual(["change-beyond-its-maker"]);
   });
 
   it("lets only the owner set one that reaches another app", () => {
@@ -137,7 +138,7 @@ describe("who sets a workflow", () => {
 
   it("judges an agent by the roles it shares with the person it acts for, and keeps the person", () => {
     const agent = { kind: "agent" as const, id: "agent:ai", onBehalfOf: OWNER };
-    expect(workflowSetterOf(agent)).toEqual({ id: "u:owner", name: "Olive", roles: ["owner"] });
+    expect(workflowSetterOf(agent)).toMatchObject({ id: "u:owner", name: "Olive", roles: ["owner"] });
     const narrowed = { kind: "agent" as const, id: "agent:ai", roles: ["editor"], onBehalfOf: { ...OWNER, roles: ["owner", "editor"] } };
     expect(workflowSetterRefusal({ title: "Fill", runsAs: "owner" }, narrowed, ["owner"])).toBeDefined();
     expect(workflowSetterRefusal({ title: "Fill", runsAs: "editor" }, narrowed, ["owner"])).toBeUndefined();
@@ -178,7 +179,7 @@ describe("a declaration handed whole", () => {
     const forged = { ...HOME, workflows: { fill: { ...fill("owner"), setBy: { id: "u:owner", roles: ["owner"] } } } } as unknown as Record<string, unknown>;
     const handed = workflowsSetBy(HOME as unknown as Record<string, unknown>, forged, EDITOR);
     expect(handed.beyond.map((one) => one.name)).toEqual(["fill"]);
-    expect((handed.document["workflows"] as Record<string, Record<string, unknown>>)["fill"]!["setBy"]).toEqual({ id: "u:editor", name: "Ed", roles: ["editor"] });
+    expect((handed.document["workflows"] as Record<string, Record<string, unknown>>)["fill"]!["setBy"]).toMatchObject({ id: "u:editor", name: "Ed", roles: ["editor"] });
     const unsaid = workflowsSetBy(HOME as unknown as Record<string, unknown>, forged, undefined);
     expect((unsaid.document["workflows"] as Record<string, Record<string, unknown>>)["fill"]).not.toHaveProperty("setBy");
   });

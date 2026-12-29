@@ -36,7 +36,7 @@ function build() {
     steps: z.array(StepSpec).check(z.minLength(1), z.maxLength(MOST_STEPS)),
     follows: z.optional(kind),
     runsAs: z.optional(str(1, 80)),
-    setBy: z.optional(z.strictObject({ id: z.optional(str(1, 200)), name: z.optional(str(1, 200)), roles: z.array(str(1, 80)).check(z.maxLength(64)) })),
+    setBy: z.optional(z.strictObject({ id: z.optional(str(1, 200)), name: z.optional(str(1, 200)), mark: z.optional(str(1, 64)), roles: z.array(str(1, 80)).check(z.maxLength(64)) })),
   });
   const WorkflowsSpec = z.record(z.string().check(z.regex(NAME, 'workflow names are kebab-case, like "next-weeks-events"')), WorkflowSpec).check(z.refine((all: Record<string, unknown>) => Object.keys(all).length <= MOST_WORKFLOWS, `an app declares at most ${MOST_WORKFLOWS} workflows`));
   return { TriggerSpec, StepSpec, WorkflowSpec, WorkflowsSpec };
