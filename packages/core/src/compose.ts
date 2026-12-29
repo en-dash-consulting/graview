@@ -44,7 +44,7 @@ import { compileDocument } from "./document/compile-checked.js";
 import { composeReshape } from "./starting-document.js";
 import { endingChoice, fromDeclaration } from "./compose-home.js";
 import { INSTALLATION_MODULE } from "./installation.js";
-import { compiledForChange, editedForChange, grantedWhatItAdds } from "./compose-change.js";
+import { compiledForChange, editedForChange, grantedAsItsMakerMay } from "./compose-change.js";
 import type { ChangeNotice } from "./document/sight-notices.js";
 
 export type { DocumentEdit } from "./document/edit.js";
@@ -362,5 +362,7 @@ export function composeAppChange(change: { readonly document: GraviewDocument; r
     changed = composed.document;
     said = composed.said.filter((line) => !line.startsWith("Not done"));
   }
-  return compiledForChange(grantedWhatItAdds(change.document, changed, said), said, (document) => compileDocument(document), "It would not pass the checker", notices);
+  const granted = grantedAsItsMakerMay(change.document, changed, said, change.by);
+  if (!granted.ok) return granted;
+  return compiledForChange(granted.document, said, (document) => compileDocument(document), "It would not pass the checker", notices);
 }

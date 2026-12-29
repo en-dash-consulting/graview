@@ -6,6 +6,7 @@ import type { AnySchema } from "./schema/schema.js";
 import type { HostView } from "./views/types.js";
 import type { ChangeNotice } from "./document/sight-notices.js";
 import type { Principal } from "./permissions/types.js";
+import { changeBeyondItsMaker, isOwnersChange } from "./document/maker-reach.js";
 
 /*
  * A CHANGE TO THE APP, COMPOSED, WITH THE COMPILE IT IS JUDGED BY HANDED IN
@@ -60,6 +61,21 @@ export function grantedWhatItAdds(before: GraviewDocument, changed: GraviewDocum
     document = { ...document, policy: { ...document.policy!, sees: [...sees, { roles, kinds: addedKinds }] } as never };
   }
   return document;
+}
+
+/**
+ * WHAT IT ADDS, GRANTED AS THE SEAT THAT MAKES THE CHANGE MAY: the app's
+ * owner's change grants what it adds (`grantedWhatItAdds`); anybody else's
+ * leaves who may run and see it to the owner, and is refused where any part
+ * of it reaches beyond that seat (`changeBeyondItsMaker`), a reshape's too.
+ */
+export function grantedAsItsMakerMay(before: GraviewDocument, changed: GraviewDocument, said: string[], by: Principal | undefined): { readonly ok: true; readonly document: GraviewDocument } | { readonly ok: false; readonly refused: string } {
+  if (isOwnersChange(before as never, by)) return { ok: true, document: grantedWhatItAdds(before, changed, said) };
+  const beyond = changeBeyondItsMaker(before as never, changed as never, by);
+  if (beyond.length > 0) return { ok: false, refused: `It could not be written: ${beyond[0]!.why.replace(/\.$/, "")}.` };
+  const adds = Object.keys(changed.acts ?? {}).some((name) => !(name in (before.acts ?? {}))) || Object.keys(changed.kinds).some((name) => !(name in before.kinds));
+  if (adds && changed.policy) said.push("Who may run and see what it adds is the app's owner's to say.");
+  return { ok: true, document: changed };
 }
 
 /** The changed document compiled by `compile`: the app, or the refusal said as `refusal` says it. */

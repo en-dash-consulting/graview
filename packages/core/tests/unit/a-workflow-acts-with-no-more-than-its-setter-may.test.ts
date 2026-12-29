@@ -97,22 +97,23 @@ describe("who sets a workflow", () => {
     const owned = editDocument(HOME, [{ op: "add-workflow", name: "fill", workflow: fill("owner") }], { by: OWNER });
     if (!owned.ok) throw new Error("the owner's workflow was refused");
     const rewrite = { op: "add-act", act: "add-event", replace: true, title: "Add an event", args: { name: { type: "string", required: true } }, effects: [{ create: "event", set: { name: "Rewritten" } }] };
-    expect(codes(editDocument(owned.document, [rewrite], { by: EDITOR }))).toEqual(["workflow-beyond-its-setter"]);
+    expect(codes(editDocument(owned.document, [rewrite], { by: EDITOR }))).toContain("workflow-beyond-its-setter");
     expect(codes(editDocument(owned.document, [rewrite], { by: OWNER }))).toEqual([]);
+    // Where no such workflow runs it, the act is still one a narrower role may run: the owner's to change (a-change-by-anybody-but-the-owner-widens-no-reach).
     const theirs = editDocument(HOME, [{ op: "add-workflow", name: "fill", workflow: fill("editor") }], { by: EDITOR });
     if (!theirs.ok) throw new Error("the editor's workflow was refused");
-    expect(codes(editDocument(theirs.document, [rewrite], { by: EDITOR }))).toEqual([]);
+    expect(codes(editDocument(theirs.document, [rewrite], { by: EDITOR }))).toEqual(["change-beyond-its-maker"]);
   });
 
   it("refuses an editor's change to what the owner's workflow picks its records by, and to an act it calls without naming", () => {
     const tidy = { title: "Set aside old events", when: [{ every: "day 03:00" }], runsAs: "owner", steps: [{ archive: "event", where: "stale" }] };
     const owned = editDocument(HOME, [{ op: "set-computed", kind: "event", name: "stale", expr: "name == 'old'" }, { op: "add-workflow", name: "tidy", workflow: tidy }], { by: OWNER });
     if (!owned.ok) throw new Error(JSON.stringify(owned.findings));
-    expect(codes(editDocument(owned.document, [{ op: "set-computed", kind: "event", name: "stale", expr: "true" }], { by: EDITOR }))).toEqual(["workflow-beyond-its-setter"]);
+    expect(codes(editDocument(owned.document, [{ op: "set-computed", kind: "event", name: "stale", expr: "true" }], { by: EDITOR }))).toContain("workflow-beyond-its-setter");
     // An act that makes a kind the workflow reaches counts, though no step names it: a generate step calls it.
     expect(actsNamedBy({ steps: [{ generate: "event", from: [{ kind: "routine", dates: "date" }] }] }, HOME as unknown as Record<string, unknown>).acts).toEqual(["add-event"]);
-    // A kind no owner's workflow reaches is the editor's to change.
-    expect(codes(editDocument(owned.document, [{ op: "set-computed", kind: "routine", name: "soon", expr: "active" }], { by: EDITOR }))).toEqual([]);
+    // A kind no owner's workflow reaches is still one everybody sees: the owner's to change.
+    expect(codes(editDocument(owned.document, [{ op: "set-computed", kind: "routine", name: "soon", expr: "active" }], { by: EDITOR }))).toEqual(["change-beyond-its-maker"]);
   });
 
   it("lets only the owner set one that reaches another app", () => {

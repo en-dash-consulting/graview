@@ -34,7 +34,8 @@ import { viewsPolicyBreaks, type ViewPolicyLoss } from "../revisions/policy-view
 import { sightNotices, viewActNotices, type ChangeNotice } from "./sight-notices.js";
 import { declaredRolesOf, rolesListFindings, VISITOR_SEAT } from "../views/seen-by-role.js";
 import { WORKFLOW_JUDGING } from "../workflows/judging.js";
-import { documentOwnersOf, workflowSetterOf, workflowSetterRefusal, workflowsSetBy } from "../workflows/setter.js";
+import { documentOwnersOf, workflowSetterOf, workflowSetterRefusal } from "../workflows/setter.js";
+import { changeBeyondItsMaker } from "./maker-reach.js";
 import type { Principal } from "../permissions/types.js";
 import { aliasWord, documentAliasFindings } from "../alias-findings.js";
 import { humanizeField, withArticle } from "../schema/define-node.js";
@@ -4719,10 +4720,10 @@ export function editDocument(document: GraviewDocument, edits: readonly unknown[
     keepNamesByName(editor.doc);
   });
   if (editor.findings.length > 0) return { ok: false, findings: editor.findings };
-  // Each workflow the change leaves as the seat it is made by could not set it, a rewritten act it calls included.
+  // Each part of the change beyond the seat it is made by: who may see, do or run what, and each workflow it could not set.
   if (options.by) {
-    const beyond = workflowsSetBy(current as Doc, editor.doc, options.by).beyond;
-    if (beyond.length > 0) return { ok: false, findings: beyond.map((one) => error("workflow-beyond-its-setter", `workflows.${one.name}`, one.why, "Leave what it runs as it is, or have somebody who may set the workflow make the change.")) };
+    const beyond = changeBeyondItsMaker(current as Doc, editor.doc, options.by);
+    if (beyond.length > 0) return { ok: false, findings: beyond.map((one) => error(one.code, one.path, one.why, one.code === "workflow-beyond-its-setter" ? "Leave what it runs as it is, or have somebody who may set the workflow make the change." : "Leave it as it is, or have the app's owner make the change.")) };
   }
   // A device's screens follow a place renamed, and leave with one taken away (Roadmap f-device-nav-bar).
   editor.followScreens(current);
