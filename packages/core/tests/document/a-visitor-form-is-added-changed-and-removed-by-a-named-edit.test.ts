@@ -72,15 +72,40 @@ describe("the preview says a form however it was changed", () => {
   });
 });
 
-describe("a grant or a sight to everybody written as a list", () => {
-  it("reads roles: [\"*\"] as \"*\", the everybody the checker says", () => {
+describe("a grant to everybody written as a list", () => {
+  it("reads a grant's roles: [\"*\"] as \"*\", the everybody the checker says, which reaches the members alone", () => {
     const listed = structuredClone(rsvp) as unknown as { policy: { grants: { roles: unknown }[]; sees: { roles: unknown }[] } };
     listed.policy.grants.push({ roles: ["*"], mutations: ["add-guest"] } as never);
-    listed.policy.sees.push({ roles: ["*"], kinds: ["table"] } as never);
     const read = readDocument(listed);
     expect(read.findings.filter((finding) => finding.severity === "error")).toEqual([]);
-    expect(read.document!.policy!.grants.at(-1)!.roles).toBe("*");
-    expect(read.document!.policy!.sees!.at(-1)!.roles).toBe("*");
+    expect(read.document!.policy!.grants.at(-1)).toEqual({ roles: "*", mutations: ["add-guest"] });
     expect(compileDocument(listed as never).ok).toBe(true);
+  });
+
+  it("leaves a sight's list as written, and refused: a sight to everybody is served to people on the link too", () => {
+    const listed = structuredClone(rsvp) as unknown as { policy: { sees: { roles: unknown }[] } };
+    listed.policy.sees.push({ roles: ["*"], kinds: ["table"] } as never);
+    expect(readDocument(listed).document).toBeUndefined();
+  });
+});
+
+describe("what the checker would refuse a form for at once", () => {
+  it("is refused by set-form: an act the app lacks, one on a record, and an app that says nothing of who sees what", () => {
+    const code = (document: GraviewDocument, form: Record<string, unknown>) => {
+      const out = editDocument(document, [{ op: "set-form", name: "ask", form }]);
+      return out.ok ? [] : out.findings.map((finding) => `${finding.code} ${finding.path}`);
+    };
+    expect(code(without, { act: "nope" })).toEqual(["form-unknown-act edits.0.form.act"]);
+    const onRecord = said(editDocument(without, [{ op: "add-act", act: "seat-guest", title: "Seat a guest", on: "guest", sets: { note: "seated" } }])).document;
+    expect(code(onRecord, { act: "seat-guest" })).toEqual(["form-act-on-a-record edits.0.form.act"]);
+    const unseen = structuredClone(without) as unknown as { policy: { sees?: unknown } };
+    delete unseen.policy.sees;
+    expect(code(unseen as unknown as GraviewDocument, { act: "add-guest" })).toEqual(["form-without-sight edits.0.form"]);
+  });
+
+  it("finds a form called constructor by its name alone", () => {
+    expect(editDocument(rsvp, [{ op: "remove-form", name: "constructor" }]).ok).toBe(false);
+    const out = said(editDocument(rsvp, [{ op: "set-form", name: "constructor", form: FORM }]));
+    expect(out.said[0]).toMatch(/^A new form for visitors/);
   });
 });

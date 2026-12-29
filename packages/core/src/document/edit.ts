@@ -1475,7 +1475,13 @@ class Editor {
       this.refuse(i, parsed.error.issues.map((issue) => ({ ...issue, path: ["form", ...issue.path] })), "a form");
       return;
     }
-    const was = this.doc.forms?.[name];
+    const forms: Doc = this.doc.forms ?? {};
+    const was = Object.hasOwn(forms, name) ? forms[name] : undefined;
+    // What the checker would refuse the form for at once: an act the app lacks, one that acts on a record a visitor is never shown, and an app that says nothing of who sees what.
+    const act = Object.hasOwn(this.doc.acts ?? {}, parsed.data.act) ? (this.doc.acts as Doc)[parsed.data.act] : undefined;
+    if (!act) return this.failAs("form-unknown-act", i, "form.act", `"${parsed.data.act}" is not an act of this app`, `name one of its acts: ${Object.keys(this.doc.acts ?? {}).join(", ") || "none yet"}`);
+    if (act.on !== undefined) return this.failAs("form-act-on-a-record", i, "form.act", `"${parsed.data.act}" acts on a record somebody picks, and a visitor is shown no record to pick`, "open an act that makes a record (creates) or acts on none");
+    if (!Array.isArray(this.doc.policy?.sees) || this.doc.policy.sees.length === 0) return this.failAs("form-without-sight", i, "form", this.doc.policy ? `the policy says nothing of who sees what, so a visitor at the form "${name}" would be served every record of the app` : `the app has no policy, so a visitor at the form "${name}" may do anything and is served every record`, "say who sees each kind (add-sight), and grant the form's role its act (add-grant), in the same change first");
     (this.doc.forms ??= {})[name] = parsed.data;
     const acts = this.doc.acts as Record<string, { title?: string }> | undefined;
     if (!was) this.said.push(formAddedSentence(name, parsed.data, acts));
@@ -1484,7 +1490,7 @@ class Editor {
   }
 
   private removeForm(i: number, name: string) {
-    const was = this.doc.forms?.[name];
+    const was = Object.hasOwn(this.doc.forms ?? {}, name) ? this.doc.forms[name] : undefined;
     const names = Object.keys(this.doc.forms ?? {});
     if (!was) return this.fail(i, "name", `there is no form called "${name}"${names.length > 0 ? `; the forms are ${names.map((one) => `"${one}"`).join(", ")}` : ""}`);
     delete this.doc.forms[name];
@@ -1503,7 +1509,7 @@ class Editor {
   private placeRoom(i: number, e: Doc) {
     const id: string = e.room;
     const rooms: Doc = { ...(this.doc.rooms ?? {}) };
-    const was: Doc | undefined = rooms[id];
+    const was: Doc | undefined = Object.hasOwn(rooms, id) ? rooms[id] : undefined;
     if (e.op === "add-room" && was) return this.fail(i, "room", `there is already a room "${id}"`, `Change it with {"op": "set-room", "room": "${id}", …}, or give this one another address word.`);
     if (e.op === "set-room" && !was) {
       const ids = Object.keys(rooms);
@@ -1528,7 +1534,7 @@ class Editor {
   }
 
   private removeRoom(i: number, id: string) {
-    const was = this.doc.rooms?.[id];
+    const was = Object.hasOwn(this.doc.rooms ?? {}, id) ? this.doc.rooms[id] : undefined;
     const ids = Object.keys(this.doc.rooms ?? {});
     if (!was) return this.fail(i, "room", `there is no room "${id}"${ids.length > 0 ? `; the rooms are ${ids.map((one) => `"${one}"`).join(", ")}` : ""}`);
     const { [id]: _gone, ...rest } = this.doc.rooms as Doc;
@@ -1543,6 +1549,7 @@ class Editor {
   private setMentionable(i: number, e: Doc) {
     const spec = this.kind(i, e.kind);
     if (!spec) return;
+    if (!e.mentionable && spec.persona === true) return this.fail(i, "mentionable", `${capitalize(pluralOf(this.doc.kinds, e.kind))} are personas, which chat always offers to "@"`, "leave mentionable as it is");
     const already = (spec.mentionable === true) === e.mentionable;
     if (e.mentionable && !already) {
       const fields = Object.keys(spec.fields ?? {});
@@ -1567,8 +1574,9 @@ class Editor {
     const owner: string = people ?? e.people ?? "person";
     if (people === undefined && this.doc.kinds[owner]) return this.fail(i, "people", `"${owner}" is a kind already, and not the people who sign in`, `{"op": "set-people", "kind": "${owner}", "people": true} first, in the same change, or name another kind for the people`);
     if (owner === kind) return this.fail(i, "people", "a persona's owner is a person, of another kind than the persona's");
+    // Who sees the new kinds is the policy's: judged, and said, once the change is whole.
+    this.lastPolicyEdit = i;
     if (people === undefined) {
-      this.lastPolicyEdit = i;
       this.addKind(i, { op: "add-kind", kind: owner, label: "{name}", ...(owner === "person" ? { plural: "People" } : {}), people: true, fields: { name: { type: "string", required: true } } });
       if (this.findings.length > 0) return;
       this.said.push(peopleSentence(this.doc.kinds, owner, true));

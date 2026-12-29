@@ -54,6 +54,11 @@ describe("add-persona-kind", () => {
     expect(out.said.at(-1)).toBe("Personas may be named in chat with “@”, and an agent acts as one for a person who owns it.");
   });
 
+  it("keeps a persona offered to @: set-mentionable false on one is refused", () => {
+    const personas = ok(editDocument(vendors, [{ op: "add-persona-kind" }])).document;
+    expect(editDocument(personas, [{ op: "set-mentionable", kind: "persona", mentionable: false }]).ok).toBe(false);
+  });
+
   it("owns a persona by the people an app already has, under the name asked for", () => {
     const peopled = ok(editDocument(vendors, [{ op: "add-kind", kind: "member", fields: { name: { type: "string", required: true } } }, { op: "set-people", kind: "member", people: true }])).document;
     const out = ok(editDocument(peopled, [{ op: "add-persona-kind", kind: "agent", plural: "Agents" }]));

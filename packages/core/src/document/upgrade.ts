@@ -34,9 +34,13 @@ export type { FoldedView, UpgradeNotes } from "./upgrade-to-2.js";
  * whoever never joined, and `add-grant` to visitors declared it before
  * 0.4.13. A grant or a sight still names it, and is judged as it was.
  *
- * And a grant or a sight to `["*"]` is read as one to everybody, `"*"`
- * (Graview HQ feature:f-visitor-form-has-its-own-edit): the checker says
- * everybody as "*", and a list of it alone named a role nobody holds.
+ * And a grant to `["*"]` is read as one to everybody, `"*"` (Graview HQ
+ * feature:f-visitor-form-has-its-own-edit): the checker says everybody as
+ * "*", and a list of it alone named a role nobody holds. A grant to "*"
+ * reaches the app's members, and people on its link only where it says
+ * visitors, so reading it so reaches nobody new. A sight to "*" is served
+ * to people on the link too, so a sight's list is left as written, and
+ * refused.
  */
 
 /** One step, n to n+1: the document it makes, and what it did that a person would want said in `notes` (a titled place folded into a kind's list). */
@@ -70,7 +74,7 @@ function visitorUndeclared(doc: Record<string, unknown>): { readonly document: R
   return { document: { ...doc, roles: roles.filter((role) => role !== VISITOR_SEAT) }, undeclared };
 }
 
-/** A grant's or a sight's roles, `["*"]` read as `"*"`: the document handed, untouched, where none says it. */
+/** A grant's roles, `["*"]` read as `"*"`: the document handed, untouched, where none says it. */
 function everybodyAsOne(doc: Record<string, unknown>): Record<string, unknown> {
   const policy = doc["policy"];
   if (!policy || typeof policy !== "object" || Array.isArray(policy)) return doc;
@@ -79,9 +83,9 @@ function everybodyAsOne(doc: Record<string, unknown>): Record<string, unknown> {
     return Array.isArray(roles) && roles.length === 1 && roles[0] === "*";
   };
   const read = (list: unknown): unknown => (Array.isArray(list) && list.some(listed) ? list.map((one) => (listed(one) ? { ...(one as Record<string, unknown>), roles: "*" } : one)) : list);
-  const { grants, sees } = policy as Record<string, unknown>;
-  const [g, s] = [read(grants), read(sees)];
-  return g === grants && s === sees ? doc : { ...doc, policy: { ...(policy as Record<string, unknown>), ...(grants !== undefined ? { grants: g } : {}), ...(sees !== undefined ? { sees: s } : {}) } };
+  const grants = (policy as Record<string, unknown>)["grants"];
+  const read2 = read(grants);
+  return read2 === grants ? doc : { ...doc, policy: { ...(policy as Record<string, unknown>), grants: read2 } };
 }
 
 export function upgradeDocument(handed: unknown, upgrades: Readonly<Record<number, Upgrade>> = UPGRADES, target = FORMAT_VERSION): Upgraded {

@@ -3,8 +3,8 @@ import type { GraviewDocument } from "./schema.js";
 
 /**
  * THE DOCUMENT'S TABLES OF NAMES, holding only what it declares: its kinds,
- * each kind's fields, relations and computed fields, its acts, views, rooms
- * and lists. A rule or a template that names `constructor` or `toString`
+ * each kind's fields, relations and computed fields, its acts, views, rooms,
+ * forms and lists. A rule or a template that names `constructor` or `toString`
  * finds what the document declares by that name, or nothing — never what
  * every object answers to.
  */
@@ -19,6 +19,7 @@ export function namedByName(document: GraviewDocument): GraviewDocument {
     ...(document.acts ? { acts: bare(document.acts) } : {}),
     ...(views ? { views } : {}),
     ...(document.rooms ? { rooms: bare(document.rooms) } : {}),
+    ...(document.forms ? { forms: bare(document.forms) } : {}),
     ...(pages ? { pages } : {}),
   } as GraviewDocument;
 }
@@ -44,5 +45,6 @@ export function keepNamesByName(document: Record<string, unknown>): void {
   bare(views);
   for (const slots of Object.values(views ?? {})) bare(slots);
   bare(document["rooms"]);
+  bare(document["forms"]);
   bare((document["pages"] as { lists?: unknown } | undefined)?.lists);
 }

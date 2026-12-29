@@ -87,6 +87,15 @@ describe("whether a kind may be named in chat", () => {
   });
 });
 
+describe("a grant to everybody written as a list", () => {
+  it("is the owner's to write, read as the everybody it says", () => {
+    const listed = { ...SHOP, policy: { ...SHOP.policy!, grants: [SHOP.policy!.grants[0]!, { roles: ["*"], mutations: ["finish"] }] } } as unknown as GraviewDocument;
+    expect(refused(SHOP, [{ op: "add-grant", roles: ["*"], mutations: ["finish"] }], EDITOR)).not.toEqual([]);
+    const read = editDocument(listed, []);
+    expect(read.ok && read.document.policy!.grants[1]!.roles).toBe("*");
+  });
+});
+
 describe("a persona kind and the people it brings", () => {
   it("is the owner's to add where an editor is short of everything", () => {
     expect(refused(SHOP, [{ op: "add-persona-kind" }], OWNER)).toEqual([]);

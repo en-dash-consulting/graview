@@ -37,6 +37,19 @@ describe("add-room, set-room and remove-room", () => {
     expect(cleared.said).toEqual(["The room “The plan” changes who posts in it; what was said in it is kept."]);
   });
 
+  it("says what was said is shown only where a room now threads, and a change to nothing as nothing", () => {
+    const thread = ok(editDocument(roomed, [{ op: "set-room", room: "planning", about: "vendor" }]));
+    expect(thread.said).toEqual(["The room “Planning” changes what it is a thread on; what was said in it is kept, and shown only where the room now is."]);
+    expect(diffDocuments(roomed, thread.document).sentences).toEqual(thread.said);
+    expect(ok(editDocument(roomed, [{ op: "set-room", room: "planning", title: "Planning", mentions: true }])).said).toEqual(["The room “Planning” stays as it was."]);
+  });
+
+  it("finds a room called constructor by its address word alone", () => {
+    expect(editDocument(roomed, [{ op: "set-room", room: "constructor", title: "C" }]).ok).toBe(false);
+    expect(editDocument(roomed, [{ op: "remove-room", room: "constructor" }]).ok).toBe(false);
+    expect(ok(editDocument(roomed, [{ op: "add-room", room: "constructor", title: "C" }])).document.rooms?.["constructor"]).toEqual({ title: "C" });
+  });
+
   it("removes a room, and says what was said in it goes too", () => {
     const out = ok(editDocument(roomed, [{ op: "remove-room", room: "planning" }]));
     expect(out.said).toEqual(["The room “Planning” is removed, and what was said in it with it."]);

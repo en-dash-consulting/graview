@@ -30,13 +30,18 @@ const PARTS: readonly (readonly [keyof RoomDeclaration, string])[] = [
   ["moderate", "who removes anybody's message"],
   ["mentions", "whether a mention tells the person named"],
 ];
+/** A part as it is read: a mention tells unless a room says false. */
+const asRead = (room: RoomDeclaration, key: keyof RoomDeclaration): unknown => (key === "mentions" ? room.mentions !== false : (room[key] ?? null));
 
 /** A room changed: each part that moved, and that what was said in it is kept. */
 export function roomChangedSentence(id: string, was: RoomDeclaration, now: RoomDeclaration): string {
-  const moved = PARTS.filter(([key]) => canonicalize(was[key] ?? null) !== canonicalize(now[key] ?? null)).map(([, words]) => words);
+  const moved = PARTS.filter(([key]) => canonicalize(asRead(was, key)) !== canonicalize(asRead(now, key))).map(([, words]) => words);
+  if (moved.length === 0) return `The room ${titled(was, id)} stays as it was.`;
   const retitled = was.title !== now.title ? `, now ${titled(now, id)},` : "";
   const list = moved.length > 1 ? `${moved.slice(0, -1).join(", ")} and ${moved.at(-1)}` : moved[0];
-  return `The room ${titled(was, id)}${retitled} changes${list ? ` ${list}` : ""}; what was said in it is kept.`;
+  // What it threads on, or whom it is to, moved: what was said is kept, and shown where the room now threads.
+  const kept = was.about !== now.about || was.to !== now.to ? "what was said in it is kept, and shown only where the room now is" : "what was said in it is kept";
+  return `The room ${titled(was, id)}${retitled} changes ${list}; ${kept}.`;
 }
 
 /** A room taken away, and what was said in it with it. */
