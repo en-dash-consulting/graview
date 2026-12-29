@@ -47,7 +47,7 @@ export interface AppLimits {
   readonly windowOpensPerSecond: number;
   /** The most records one window's page may hold: an ask for more is served this many. Never more than `HOST_WINDOW_MOST`. */
   readonly windowPage: number;
-  /** How many asks of what a seat may do or what a gesture would do (`mayRun`, `preview`) one socket may make in a second, a few more at once where it asked none for a while; spent apart from `windowOpensPerSecond`. */
+  /** How many asks of what a seat may do or what a gesture would do (`mayRun`, `preview`) one socket may make in a second (a bucket that fills at this rate and holds this many), eight acts asked of or previewed a token; spent apart from `windowOpensPerSecond`. */
   readonly asksPerSecond: number;
 }
 

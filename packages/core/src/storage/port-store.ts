@@ -52,8 +52,6 @@ import { beginFill, CHECKPOINT_KEY, FILLING_KEY, fillingOf, fillStep, gapsOf as 
 import type { KeptDecline } from "../ops/tidying.js";
 import { cursorAfter, cursorKey, type Count, type Cursor, type EdgeRef, type Page, type PagedAsk, type SeamAsk, type StorageSeams } from "./windows.js";
 import { mayRun, type MayRunAnswer, type MayRunAsk } from "../may-run.js";
-import { ActRefusal } from "../refused.js";
-import { MissingRecordError } from "../graph/graph.js";
 import { mayRefusedBy, previewSaid, previewTouched, type PortMayRun, type PortPreview, type PreviewedLink, type PreviewedRecord } from "./port-preview.js";
 
 /*
@@ -115,6 +113,13 @@ interface GestureAsked extends PortActAsked {
 
 /** Every act a gesture asks, in order. */
 const actsOf = (asked: GestureAsked): readonly PortAct[] => [asked.act, ...(asked.also ?? [])];
+
+/** @internal The port as a gesture leaves it, which a record is served over in a preview: its graph, whether the seat sees an id, and who made a record. */
+interface ServedOver {
+  readonly graph: unknown;
+  readonly seesId: (id: string) => boolean;
+  readonly makerOf: (id: string) => string | undefined;
+}
 
 /** What one act of a group came to: the ops it committed, or why it was refused. */
 export type PortActResult = { readonly ok: true; readonly ops: readonly Operation[]; readonly seq: number } | { readonly ok: false; readonly error: Error };
@@ -1184,18 +1189,20 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * (`wrote`, the record's writers as the port keeps them) is served as
    * written, as the memory store serves a seat its own words (FR-55).
    */
-  served(seat: Principal, given: AnyGraphNode, wrote?: KeptRecord["wrote"]): AnyGraphNode | undefined {
+  served(seat: Principal, given: AnyGraphNode, wrote?: KeptRecord["wrote"], over?: ServedOver): AnyGraphNode | undefined {
     this.servable(seat);
+    const judging = over ? over.graph : this.judging;
+    const seesNamed = over ? over.seesId : (id: string) => this.seesId(seat, id);
     // A message's asker as it is served and matched (`servedAsker`), whatever form it was kept in, as the memory store's seat lens serves it.
     const node = given.kind === MESSAGE_KIND ? askersServed(given) : given;
-    const seated = seatedIn(this.judging as never, seat);
+    const seated = seatedIn(judging as never, seat);
     const optional = this.optionalField;
     // Whose words are said back as written: never a seat bounded by another's sight, the seat every signed-out visitor shares, or the system (`seatLens`).
     const actor = wrote === undefined || isSystem(seat) || isBounded(seat) || isSharedSeat(seat) ? undefined : actingAs(seat).id;
     let without: string[] | undefined;
     for (const field in node) {
       if (!Object.hasOwn(node, field) || field === "id" || field === "kind" || isTouchedField(field)) continue;
-      if (!namesUnseen((node as Record<string, unknown>)[field], (id) => this.seesId(seat, id))) continue;
+      if (!namesUnseen((node as Record<string, unknown>)[field], seesNamed)) continue;
       if (actor !== undefined && wrote?.[field]?.e.at(-1)?.[1] === actor) continue;
       if (!optional(node.kind, field)) return undefined;
       (without ??= []).push(field);
@@ -1203,7 +1210,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const keepsSeat = seatsKept(seated);
     if (Object.hasOwn(node, PERSON_SEAT) && unseated(node, keepsSeat) !== node) (without ??= []).push(PERSON_SEAT);
     let out: AnyGraphNode = node;
-    if (!toldTouches(this.judged, seated)) out = untouched(out);
+    if (!toldTouches(over ? ({ ...(this.judged as object), graph: judging } as never) : this.judged, seated)) out = untouched(out);
     else {
       const record = out as Record<string, unknown>;
       const rebound = [CREATED_BY, UPDATED_BY].flatMap((field) => {
@@ -1213,8 +1220,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       if (rebound.length > 0) out = { ...out, ...Object.fromEntries(rebound) } as AnyGraphNode;
     }
     // What a sight keeps of a record's fields; bounded by another seat's sight, what either keeps (`keptFrom`).
-    const maker = { creatorOf: (id: string) => this.makerOf(id) };
-    const each = (isBounded(seated) ? seatsOf(seated) : [seated]).flatMap((one) => fieldsKept(this.policy, one, out, this.judging as never, maker, false, false, this.seesOptions()) ?? []);
+    const maker = { creatorOf: over ? over.makerOf : (id: string) => this.makerOf(id) };
+    const each = (isBounded(seated) ? seatsOf(seated) : [seated]).flatMap((one) => fieldsKept(this.policy, one, out, judging as never, maker, false, false, this.seesOptions()) ?? []);
     if (without || each.length > 0) out = Object.fromEntries(Object.entries(out).filter(([field]) => field === "id" || field === "kind" || (!without?.includes(field) && !each.some((keeps) => keeps(field))))) as AnyGraphNode;
     return out;
   }
@@ -1985,9 +1992,11 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     if (head === 0) formatWrites(pending, this.shape.said);
     this.targetsFor(pending, head);
     let answer: MayRunAnswer | undefined;
+    // A vote reads the suggestion it is on, by key, as `apply` reads it.
+    const suggestion = actSpelledAs(ask.act, [VOTE_SUGGESTION]) === VOTE_SUGGESTION && typeof args.suggestion === "string" ? [args.suggestion] : [];
     try {
       this.run(pending, { act: { name: ask.act, args }, author: seat }, undefined, {
-        suggestions: [],
+        suggestions: suggestion,
         answer: (store) => {
           answer = mayRun(store, seat, ask);
           return { ops: [] };
@@ -1996,7 +2005,19 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     } catch (error) {
       return mayRefusedBy(error);
     }
-    return answer ?? mayRefusedBy(new ReadsPastItsWorkingSet(ask.act, []));
+    if (!answer) return mayRefusedBy(new ReadsPastItsWorkingSet(ask.act, []));
+    // Held to the app's limits, which `mayRun` does not judge: an act it allows is tried as `apply` writes it, and one over them is refused as `apply` refuses it.
+    if (answer.answer === "allowed" && this.limits) {
+      const trial = new Pending(this.port, this.shape);
+      if (head === 0) formatWrites(trial, this.shape.said);
+      this.targetsFor(trial, head);
+      try {
+        this.written(trial, this.run(trial, { act: { name: ask.act, args: { ...(ask.record !== undefined && subject !== undefined ? { [subject]: ask.record } : {}), ...(ask.args ?? {}) } }, author: seat }));
+      } catch (error) {
+        return mayRefusedBy(error);
+      }
+    }
+    return answer;
   }
 
   /**
@@ -2039,9 +2060,19 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const touched = previewTouched(ops);
     // After, judged on the port as the gesture leaves it; before, as it stands.
     const seesAfter = this.seesFor(pending, seat, new Map(), new Map());
+    // Served as the port stands after the gesture: the fields a sight keeps, a field naming a record, and who made it, judged on what the gesture leaves.
+    const over: ServedOver = {
+      graph: this.judgingOver(pending),
+      // A record the gesture leaves is judged as it leaves it; any other name as the port judges one (taken out, or naming no record).
+      seesId: (id) => (pending.record(id) !== undefined ? seesAfter(id) : this.seesId(seat, id)),
+      makerOf: (id) => {
+        const value = pending.get(makerKey(id));
+        return value === undefined ? undefined : text(value);
+      },
+    };
     const after = (id: string): AnyGraphNode | undefined => {
       const record = pending.record(id);
-      return record && !isArchived(record.node) && seesAfter(id) ? this.served(seat, record.node, record.wrote) : undefined;
+      return record && !isArchived(record.node) && seesAfter(id) ? this.served(seat, record.node, record.wrote, over) : undefined;
     };
     const before = (id: string): AnyGraphNode | undefined => this.shown(seat, this.recordOf(id));
     const records: PreviewedRecord[] = [];
@@ -2966,14 +2997,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         extra = new Set([...extra, ...missed]);
         continue;
       }
-      if ("error" in tried) {
-        // Refused for what a record holds now, where one it names that the seat sees changed since it was asked with: the change since is what the seat is told, so a page that offered the act on what it was shown hears that somebody changed it, not a rule it was not shown failing.
-        if ((tried.error instanceof ActRefusal && tried.error.reason !== "forbidden") || tried.error instanceof MissingRecordError) {
-          const since = this.changedSince(pending, acts, asked.author);
-          if (since) throw since;
-        }
-        throw tried.error;
-      }
+      if ("error" in tried) throw tried.error;
       if (missed.length > 0 || listed.length > 0 || reads.whole) throw new ReadsPastItsWorkingSet(act.name, listed, read.over && missed.length > 0 ? this.actBytes : undefined);
       // Once the act is allowed: a record it names that the seat sees before it runs, changed since the seq it was asked with, refuses it. Judged on the port as the group has written it, apart from the act's working set.
       const since = this.changedSince(pending, acts, asked.author);

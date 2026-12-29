@@ -89,8 +89,8 @@ export function previewSaid(shown: readonly PreviewedRecord[], added: number, re
   const changed = shown.filter((one) => one.before && one.after).length;
   const taken = shown.filter((one) => one.before && !one.after).length;
   const parts: string[] = [];
-  const adds = [...(brought > 0 ? [records(brought)] : []), ...(added > 0 ? [links(added)] : [])];
-  if (adds.length > 0) parts.push(`add ${joined(adds)}`);
+  if (brought > 0) parts.push(`add ${records(brought)}`);
+  if (added > 0) parts.push(`make ${links(added)}`);
   if (changed > 0) parts.push(`change ${records(changed)}`);
   if (removed > 0) parts.push(`take out ${links(removed)}`);
   if (taken > 0) parts.push(`take ${records(taken)} out of what you see`);
