@@ -29,6 +29,8 @@ export interface WorkflowTools {
    * (a document host's write, as `drafts.keep` writes a lens). Absent,
    * `pause_workflow` and `resume_workflow` are not listed.
    */
+  /** Whether a seat is one of the app's owners (`isWorkflowOwner`), who is told why a run did not go ahead (`WorkflowRun.ownerNote`). Unsaid, nobody is. */
+  readonly owns?: (seat: Principal) => boolean;
   readonly edit?: (edit: { readonly op: "pause-workflow" | "resume-workflow"; readonly name: string }) => Promise<{ readonly ok: true; readonly said?: string } | { readonly ok: false; readonly error: string }>;
 }
 
@@ -73,7 +75,7 @@ export function workflowToolsOf(names: readonly string[], listed: "run" | "manag
 
 
 /** What a run answers a model: the run, less the ids nobody reads, with its counts and its sentences. */
-function runAnswer(run: WorkflowRun) {
+function runAnswer(run: WorkflowRun, owner: boolean) {
   return {
     run: run.id,
     workflow: run.workflow,
@@ -85,6 +87,7 @@ function runAnswer(run: WorkflowRun) {
     suggested: run.suggested,
     heldBack: run.heldBack,
     notes: run.notes,
+    ...(owner && run.ownerNote !== undefined ? { ownerNote: run.ownerNote } : {}),
     ...(run.published ? { published: run.published } : {}),
     ...(run.told ? { told: run.told } : {}),
   };
@@ -102,7 +105,7 @@ export async function runWorkflowToolCall(
   if (!names.includes(asked)) return { ok: false, error: `No workflow is called "${asked}". The app's workflows are: ${names.join(", ") || "none"}. Nothing was changed.`, reason: "invalid" };
   if (name === "run_workflow") {
     const run = await context.workflows.run(asked, { dryRun: args["dryRun"] === true, ...(context.principal.id !== undefined ? { who: context.principal.id } : {}) });
-    return { ok: true, data: runAnswer(run) };
+    return { ok: true, data: runAnswer(run, context.workflows.owns?.(context.principal) ?? false) };
   }
   const edit = context.workflows.edit;
   if (!edit) return { ok: false, error: "This seat's host does not write the app's declaration, so it cannot pause or resume a workflow. Nothing was changed.", reason: "forbidden" };

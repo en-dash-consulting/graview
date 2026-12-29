@@ -1,6 +1,6 @@
 import type { AnyGraphNode, AnySchema, Author, GraviewApp, Lineage, LinkedRecord, MutationCall, Operation, Principal, Store, Via } from "@graview/core";
 import type { HostBinding } from "@graview/core/host";
-import type { FarAppShape, WorkflowApproval, WorkflowOrigin, WorkflowPolicy, WorkflowStep } from "@graview/core/workflows";
+import type { FarAppShape, WorkflowApproval, WorkflowOrigin, WorkflowPolicy, WorkflowSetter, WorkflowStep } from "@graview/core/workflows";
 import type { HostAi } from "../ai.js";
 import type { Severity } from "../tidy/policy.js";
 
@@ -85,6 +85,8 @@ export interface WorkflowRun {
   readonly specHash: string;
   /** What it says, in sentences, in order. */
   readonly notes: readonly string[];
+  /** Why it did not run, in the words only the app's owner is shown: kept in the host's log with the run, which a host lists to everybody else without it. */
+  readonly ownerNote?: string;
   /** What its model steps spent — calls and tokens, by step and in all — so a host meters a run from the run alone. */
   readonly spent: WorkflowSpend;
   /**
@@ -370,6 +372,18 @@ export interface RunWorkflowOptions<S extends AnySchema = AnySchema> {
    * says this.
    */
   readonly member?: (person: NudgePerson) => Principal | undefined | Promise<Principal | undefined>;
+  /**
+   * WHO SET THE WORKFLOW IS NOW: the member the host knows for the seat
+   * the workflow says set it last (`setBy`), with their roles as they are
+   * now, or undefined for one who is no longer a member; asked with
+   * undefined for a workflow that says no setter, the declaration's own,
+   * which a host answers with its owner (answered undefined, every such
+   * workflow is held as set by nobody). The run goes ahead only where that
+   * seat may set the workflow as it is (`workflowSetterRefusal`). Unsaid, a
+   * workflow that says its setter is judged by the roles kept with it, and
+   * one that says none runs as before.
+   */
+  readonly setter?: (setBy: WorkflowSetter | undefined) => Principal | undefined | Promise<Principal | undefined>;
 }
 
 /** One change a step would make, before what `approve` makes of it. */

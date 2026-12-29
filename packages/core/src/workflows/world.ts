@@ -7,6 +7,7 @@ import { derivedActOf, givenWhenNeverArchived } from "../mutations/derived-names
 import { onPublish, type Publishing } from "../publish.js";
 import { nounOf } from "../schema/define-node.js";
 import type { AnySchema } from "../schema/schema.js";
+import { documentOwnersOf, workflowOwnersOf } from "./setter.js";
 
 /*
  * WHAT A WORKFLOW MAY NAME, read off whichever declaration it is in: the
@@ -38,6 +39,8 @@ export interface WorkflowWorld extends JobWorld {
   readonly people: string | undefined;
   /** The kinds a relation of a kind goes to (`"*"`: any), or undefined where the kind has no relation of that name. */
   relationTo(kind: string, relation: string): readonly string[] | "*" | undefined;
+  /** The roles that are the app's owners (`workflowOwnersOf`): who may set a workflow that runs as the app's own actor. */
+  readonly owners: readonly string[] | "*";
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -79,6 +82,7 @@ export function workflowWorldOfDocument(document: GraviewDocument): WorkflowWorl
     hosted: new Set(Object.entries(document.kinds ?? {}).flatMap(([kind, spec]) => ((spec as { host?: string }).host !== undefined ? [kind] : []))),
     people: Object.entries(document.kinds ?? {}).find(([, spec]) => (spec as { people?: boolean }).people === true)?.[0],
     relationTo: (kind, relation) => targetsOf((document.kinds[kind]?.edges as Record<string, unknown> | undefined)?.[relation]),
+    owners: documentOwnersOf(document as unknown as Record<string, unknown>),
   };
 }
 
@@ -100,5 +104,6 @@ export function workflowWorldOfApp<S extends AnySchema>(app: GraviewApp<S>): Wor
     hosted: new Set(app.schema.definitions.flatMap((definition) => ((definition as { host?: string }).host !== undefined ? [definition.kind as string] : []))),
     people: app.schema.definitions.find((definition) => (definition as { people?: boolean }).people === true)?.kind as string | undefined,
     relationTo: (kind, relation) => targetsOf((app.schema.tryDefinition(kind) as { edges?: Record<string, unknown> } | undefined)?.edges?.[relation]),
+    owners: workflowOwnersOf(app.policy),
   };
 }

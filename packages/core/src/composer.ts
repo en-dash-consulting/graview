@@ -1,3 +1,4 @@
+import type { Principal } from "./permissions/types.js";
 /**
  * `@graview/core/composer` — A CHANGE TO THE APP, COMPOSED ON THE PAGE THAT
  * ASKS FOR IT (Roadmap f-light-composer).
@@ -43,9 +44,9 @@ export { compileForAChange } from "./composer-check.js";
  * refusal in words. A reshape's `add` and `drop` (traits composed whole) are
  * `@graview/core/compose`'s, and are refused here in words.
  */
-export function composeAppChange(change: { readonly document: GraviewDocument; readonly edits?: readonly unknown[]; readonly add?: readonly string[]; readonly drop?: readonly string[]; /** The host's views: a change to who may do and see what says each one it takes an act or a kind from. */ readonly views?: readonly HostView[] }): ComposedAppChange {
+export function composeAppChange(change: { readonly document: GraviewDocument; readonly edits?: readonly unknown[]; readonly add?: readonly string[]; readonly drop?: readonly string[]; /** The host's views: a change to who may do and see what says each one it takes an act or a kind from. */ readonly views?: readonly HostView[]; /** The seat the change is made by, where the host knows it (`EditOptions.by`). */ readonly by?: Principal }): ComposedAppChange {
   if (!change.edits) return { ok: false, refused: "Only a change written as edits can be composed here; a reshape is composed by the host." };
-  const edited = editedForChange(change.document, change.edits, change.views);
+  const edited = editedForChange(change.document, change.edits, change.views, change.by);
   if (!edited.ok) return edited;
   const said = edited.said;
   return compiledForChange(grantedWhatItAdds(change.document, edited.document, said), said, compileForAChange, "It would not pass the checks a page asks", edited.notices);

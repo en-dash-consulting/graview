@@ -250,6 +250,21 @@ export interface WorkflowDeclaration {
    * must say it, and `graview check` refuses one whose role cannot see it.
    */
   readonly runsAs?: string;
+  /**
+   * WHO LAST SET IT: the seat a host's edit was made by (`EditOptions.by`),
+   * written by the edit, never by the workflow's own words. A workflow
+   * acts with no more than its setter may: it runs while they hold the
+   * role it runs as (`runsAs`), or the owner's where it says none. Unsaid,
+   * the workflow is the declaration's own, as its author wrote it.
+   */
+  readonly setBy?: WorkflowSetter;
+}
+
+/** Who last set a workflow, and the roles they held then: the person's account, as the host knows it. */
+export interface WorkflowSetter {
+  readonly id?: string;
+  readonly name?: string;
+  readonly roles: readonly string[];
 }
 
 /** An app's workflows, by slug name. */

@@ -2,7 +2,7 @@ import { ARCHIVED, hostNodeOf, isAutomated, type AnyGraphNode, type AnySchema, t
 import { refuseHostLinksJudgedElsewhere } from "@graview/core/linked";
 import { suggest } from "@graview/core/tidying";
 import { hostSentence } from "./refusal.js";
-import { declaredWorkflows, policiesOf, resolveWorkflow, workflowAuthor, workflowSeat, workflowSpecHash, workflowWorldOfApp } from "@graview/core/workflows";
+import { declaredWorkflows, policiesOf, resolveWorkflow, setterAsKept, workflowAuthor, workflowSeat, WORKFLOW_SETTER_REFUSED, workflowSetterRefusal, workflowSpecHash, workflowWorldOfApp } from "@graview/core/workflows";
 import { routeOf } from "../tidy/policy.js";
 import { askedOf } from "./ask.js";
 import { noteHostAsk } from "./host-echo.js";
@@ -137,8 +137,9 @@ export async function runWorkflow<S extends AnySchema>(options: RunWorkflowOptio
     return { calls: total("calls"), inputTokens: total("inputTokens"), outputTokens: total("outputTokens"), ...(costs.length > 0 ? { costUsd: costs.reduce((sum, one) => sum + one.costUsd!, 0) } : {}), steps };
   };
 
+  let ownerNote: string | undefined;
   const finish = (outcome: WorkflowOutcome, dry: boolean, through: number): WorkflowRun => {
-    const run: WorkflowRun = { id, workflow: workflow.name, trigger, started, finished: new Date(options.now === undefined ? Math.max(now, Date.now()) : now).toISOString(), outcome, dry, made: [...made], changed: [...changed], archived: [...archived], suggested, heldBack, through, specHash, notes, spent: spentOf(), chain, ...(far.length > 0 ? { far } : {}), ...(published.length > 0 ? { published } : {}), ...(told ? { told: { ...told } as WorkflowTold } : {}) };
+    const run: WorkflowRun = { id, workflow: workflow.name, trigger, started, finished: new Date(options.now === undefined ? Math.max(now, Date.now()) : now).toISOString(), outcome, dry, made: [...made], changed: [...changed], archived: [...archived], suggested, heldBack, through, specHash, notes, ...(ownerNote !== undefined ? { ownerNote } : {}), spent: spentOf(), chain, ...(far.length > 0 ? { far } : {}), ...(published.length > 0 ? { published } : {}), ...(told ? { told: { ...told } as WorkflowTold } : {}) };
     options.log.add(run);
     return run;
   };
@@ -148,6 +149,18 @@ export async function runWorkflow<S extends AnySchema>(options: RunWorkflowOptio
     const titles = [...chain, workflow.name].map((name) => `“${workflows[name]?.title ?? name}”`).join(" → ");
     notes.push(`“${workflow.title}” was started by a chain of ${chain.length} workflow runs, each started by the one before (${titles}), past the limit of ${chainLimit}: it did not run.`);
     return finish("held", true, cursor);
+  }
+
+  // Set by somebody who may not set it as it is: it does not run, and only the owner is told why.
+  const setBy = declared.setBy;
+  if (options.setter || setBy !== undefined) {
+    const setter = options.setter ? await options.setter(setBy) : setterAsKept(setBy!);
+    const beyond = workflowSetterRefusal(workflow, setter, world.owners);
+    if (beyond !== undefined) {
+      notes.push(`“${workflow.title}” ${WORKFLOW_SETTER_REFUSED}`);
+      ownerNote = beyond;
+      return finish("held", true, cursor);
+    }
   }
 
   // It reaches what the host keeps with no seat to act as: the host would answer the app's own actor as the system.

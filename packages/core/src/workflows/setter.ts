@@ -1,0 +1,161 @@
+import { actingAs, cameByLink, isBounded, isSystem, isVisitorSeat } from "../permissions/policy.js";
+import type { Policy, Principal } from "../permissions/types.js";
+import { canonicalize } from "../document/canonical.js";
+import { ownerRolesOfFolded } from "../rooms/kind.js";
+import type { WorkflowSetter } from "../workflow-shape.js";
+
+/*
+ * WHO SET A WORKFLOW, AND WHAT THEY MAY SET: a workflow acts with no more
+ * than whoever last set it may. An edit a host makes by a seat
+ * (`EditOptions.by`) writes that seat on the workflow (`setBy`); the
+ * checker, the edit and a run each ask `workflowSetterRefusal`. Apart from
+ * the rest of the workflows, so an edit reaches it without them.
+ */
+
+/** The seat an edit was made by, as a workflow keeps it (`setBy`): the person an agent acts for, with the roles both hold; none for the host's own system. */
+export function workflowSetterOf(by: Principal): WorkflowSetter | undefined {
+  if (isSystem(by)) return undefined;
+  const acting = actingAs(by);
+  const name = by.onBehalfOf?.name ?? by.name;
+  return { ...(acting.id !== undefined ? { id: acting.id } : {}), ...(name !== undefined ? { name } : {}), roles: [...(acting.roles ?? [])] };
+}
+
+/** The roles that are the app's owners (`ownerRolesOfFolded`): `owner`, or where the policy names none, the roles that may change everything; everybody without a policy. Read alike off a document's policy and a compiled app's, the framework's rooms folded in. */
+export const workflowOwnersOf = (policy: Policy | undefined): readonly string[] | "*" => ownerRolesOfFolded(policy);
+
+/** Whether a seat is one of the app's owners (`workflowOwnersOf`), an agent judged by the roles it shares with the person it acts for: who is told why a run did not go ahead. */
+export function isWorkflowOwner(seat: Principal, owners: readonly string[] | "*"): boolean {
+  if (isSystem(seat) || cameByLink(seat) || isVisitorSeat(seat) || isBounded(seat)) return false;
+  const roles = actingAs(seat).roles ?? [];
+  return owners === "*" || roles.some((role) => owners.includes(role));
+}
+
+/**
+ * WHETHER A SEAT MAY SET A WORKFLOW AS IT IS: the host's system may; the
+ * app's owners (`workflowOwnersOf`) may; any other member may set one that
+ * runs as a role they hold (`runsAs`), and none that runs as the app's own
+ * actor or reaches another app. A seat that only looks, a visitor and a person on the link may
+ * set none. Undefined where it may; else why not, in the words the app's
+ * owner reads (a run says everybody else less, `WORKFLOW_SETTER_REFUSED`).
+ * No seat at all is somebody who is no longer a member.
+ */
+export function workflowSetterRefusal(workflow: { readonly title: string; readonly runsAs?: string; readonly steps?: readonly unknown[] }, setter: Principal | undefined, owners: readonly string[] | "*"): string | undefined {
+  if (setter === undefined) return `“${workflow.title}” was last set by somebody who is no longer a member of the app. Set it again to run it.`;
+  if (isSystem(setter)) return undefined;
+  const who = setter.onBehalfOf?.name ?? setter.name ?? "whoever last set it";
+  if (cameByLink(setter) || isVisitorSeat(setter) || isBounded(setter)) return `“${workflow.title}” was set by ${who}, who is not a member who may change the app.`;
+  if (isWorkflowOwner(setter, owners)) return undefined;
+  // A role's name means what it does here only: in another app the same name may give more.
+  if (reachesAnotherApp(workflow.steps)) return `“${workflow.title}” reaches another app, which only the app's owner may have a workflow do, and ${who} is not the owner. Have the owner set it.`;
+  const roles = actingAs(setter).roles ?? [];
+  if (workflow.runsAs !== undefined) return roles.includes(workflow.runsAs) ? undefined : `“${workflow.title}” runs as “${workflow.runsAs}”, a role ${who} does not hold: a workflow acts with no more than whoever set it may. Somebody who holds “${workflow.runsAs}” can set it again, or it can run as a role ${who} holds.`;
+  return `“${workflow.title}” says no role to run as, so it runs as the app's own actor, which only the app's owner may set, and ${who} is not the owner. Say the role it runs as (runsAs), or have the owner set it.`;
+}
+
+/** Who set a workflow, as its own record says (`setBy`), judged as a seat holding the roles it held then. */
+export const setterAsKept = (setBy: WorkflowSetter): Principal => ({ kind: "human", ...(setBy.id !== undefined ? { id: setBy.id } : {}), ...(setBy.name !== undefined ? { name: setBy.name } : {}), roles: [...(setBy.roles ?? [])] });
+
+/** What a run that its setter may not make says to everybody but the app's owner. */
+export const WORKFLOW_SETTER_REFUSED = "did not run: it cannot run as it is set. The app's owner can see why.";
+
+
+type Doc = Record<string, unknown>;
+const isDoc = (value: unknown): value is Doc => typeof value === "object" && value !== null && !Array.isArray(value);
+const withoutSetter = (workflow: unknown): string => {
+  if (!isDoc(workflow)) return canonicalize(workflow);
+  // Pausing and resuming change when it runs, not what it does.
+  const { setBy: _setBy, status: _status, ...rest } = workflow;
+  return canonicalize(rest);
+};
+
+/** Every word a workflow says, in any of its strings: what it may name of the app. */
+function wordsOf(value: unknown, out: Set<string> = new Set()): Set<string> {
+  if (typeof value === "string") {
+    out.add(value);
+    for (const word of value.split(/[^A-Za-z0-9_-]+/)) if (word) out.add(word);
+  } else if (Array.isArray(value)) for (const one of value) wordsOf(one, out);
+  else if (isDoc(value)) for (const [key, one] of Object.entries(value)) if (key !== "setBy") wordsOf(one, out);
+  return out;
+}
+
+/**
+ * WHAT A WORKFLOW RUNS ON, read loosely off a declaration and generously:
+ * each kind it says by name anywhere, each act it says, and each act that
+ * names one of those kinds or is named for one (`edit-<kind>`,
+ * `archive-<kind>`), since a step calls those without saying them.
+ */
+export function actsNamedBy(workflow: unknown, document: Doc = {}): { readonly kinds: readonly string[]; readonly acts: readonly string[] } {
+  const words = wordsOf(workflow);
+  const kinds = Object.keys(isDoc(document["kinds"]) ? (document["kinds"] as Doc) : {}).filter((kind) => words.has(kind));
+  const acts = isDoc(document["acts"]) ? (document["acts"] as Doc) : {};
+  const named = new Set([...words].filter((word) => Object.hasOwn(acts, word)));
+  for (const [act, spec] of Object.entries(acts)) {
+    if (kinds.some((kind) => act.endsWith(`-${kind}`))) named.add(act);
+    else {
+      const said = wordsOf(spec);
+      if (kinds.some((kind) => said.has(kind))) named.add(act);
+    }
+  }
+  return { kinds, acts: [...named] };
+}
+
+/** Whether a change rewrote anything a workflow runs on: a kind or an act it reaches (`actsNamedBy`), the app's own facts, connections or publishing. */
+function rewroteWhatItRunsOn(before: Doc, after: Doc, workflow: unknown): boolean {
+  const part = (doc: Doc, key: string) => (isDoc(doc[key]) ? (doc[key] as Doc) : {});
+  const differs = (key: string, name?: string) => canonicalize((name === undefined ? before[key] : part(before, key)[name]) ?? null) !== canonicalize((name === undefined ? after[key] : part(after, key)[name]) ?? null);
+  if (differs("computed") || differs("connections") || differs("publishing")) return true;
+  const reach = [actsNamedBy(workflow, before), actsNamedBy(workflow, after)];
+  return reach.some((one) => one.kinds.some((kind) => differs("kinds", kind)) || one.acts.some((act) => differs("acts", act)));
+}
+
+/** The roles that are a document's owners, read off its policy and roles. */
+export function documentOwnersOf(document: Doc): readonly string[] | "*" {
+  const policy = isDoc(document["policy"]) ? (document["policy"] as Doc) : undefined;
+  if (!policy) return workflowOwnersOf(undefined);
+  return workflowOwnersOf({ ...policy, grants: Array.isArray(policy["grants"]) ? policy["grants"] : [], ...(Array.isArray(policy["sees"]) ? {} : { sees: [] }), ...(Array.isArray(document["roles"]) ? { roles: document["roles"] } : {}) } as unknown as Policy);
+}
+
+/** One workflow a change by a seat leaves acting with more than that seat may: its name, and why, as `workflowSetterRefusal` says it. */
+export interface WorkflowBeyondItsSetter {
+  readonly name: string;
+  readonly why: string;
+}
+
+/**
+ * A DECLARATION A SEAT HANDS WHOLE, WITH WHO SET EACH WORKFLOW (`setBy`)
+ * the host's word and never the declaration's: a workflow as it stood
+ * before (`before`), but for who set it, keeps the setter it had; any other
+ * is the seat's (`by`), or, unsaid or for the host's system, says none.
+ * Beside it, each workflow the seat could not set as it now stands — one it
+ * changed, or one whose kinds or acts the change rewrote — which a host
+ * refuses the change for. `editDocument` holds its edits to the same.
+ */
+export function workflowsSetBy(before: Doc | undefined, after: Doc, by: Principal | undefined): { readonly document: Doc; readonly beyond: readonly WorkflowBeyondItsSetter[] } {
+  const was = isDoc(before?.["workflows"]) ? (before!["workflows"] as Doc) : {};
+  const now = isDoc(after["workflows"]) ? (after["workflows"] as Doc) : undefined;
+  if (!now) return { document: after, beyond: [] };
+  const setter = by ? workflowSetterOf(by) : undefined;
+  const owners = documentOwnersOf(after);
+  const workflows: Doc = {};
+  const beyond: WorkflowBeyondItsSetter[] = [];
+  for (const [name, workflow] of Object.entries(now)) {
+    if (!isDoc(workflow)) {
+      workflows[name] = workflow;
+      continue;
+    }
+    const prior = was[name];
+    const same = prior !== undefined && withoutSetter(prior) === withoutSetter(workflow);
+    const { setBy: _said, ...own } = workflow;
+    const kept = same && isDoc(prior) && prior["setBy"] !== undefined ? { ...own, setBy: prior["setBy"] } : same ? own : setter ? { ...own, setBy: setter } : own;
+    workflows[name] = kept;
+    if (!by || (same && !rewroteWhatItRunsOn(before ?? {}, after, own))) continue;
+    const why = workflowSetterRefusal({ title: String(own["title"] ?? name), ...(typeof own["runsAs"] === "string" ? { runsAs: own["runsAs"] } : {}), ...(Array.isArray(own["steps"]) ? { steps: own["steps"] as unknown[] } : {}) }, by, owners);
+    if (why) beyond.push({ name, why });
+  }
+  return { document: { ...after, workflows }, beyond };
+}
+
+/** Whether a workflow's steps name another app's kind or act (`@<address>/<name>`), in any of their words. */
+export function reachesAnotherApp(steps: readonly unknown[] | undefined): boolean {
+  return [...wordsOf(steps ?? [])].some((word) => word.startsWith("@"));
+}
