@@ -119,7 +119,7 @@ export type { RuleLine, RulePart, RulePartAs } from "./invariants/line.js";
 export { FRAMEWORK_VERSION } from "./version.js";
 export { capabilities, WIRE_PROTOCOL } from "./capabilities.js";
 export type { Capabilities } from "./capabilities.js";
-export { REFUSAL_REASONS, refusalOf } from "./refusal.js";
+export { OVER_THE_APPS_LIMITS, REFUSAL_REASONS, refusalOf, sentenceToSeat } from "./refusal.js";
 export { ActRefusal } from "./refused.js";
 export { NotUniqueError, sharedValues, uniqueDeclarationOf, uniqueFieldsOf, type SharedValue, type UniqueDeclaration, type UniqueField, type UniqueWithin } from "./unique.js";
 export type { RefusalReason, WireRefusal } from "./refusal.js";

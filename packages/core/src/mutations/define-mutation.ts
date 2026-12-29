@@ -429,6 +429,16 @@ export function compileMutation<S extends AnySchema>(
    */
   const mark = options.mark === undefined ? undefined : `.${options.mark}`;
   const mayAsk = (id: string) => !options.seesInFull || options.seesInFull() || (mark !== undefined && new RegExp(`\\${mark}(-[0-9a-z]+)?$`).test(id));
+  /*
+   * A RECORD MADE UNDER AN ID THE ACT DID NOT MINT (`ctx.addNode({ id:
+   * args.id })`), by a seat that does not see everything, is held to what
+   * `freshId` holds an id asked for to: one of the seat's own, or refused
+   * in the same sentence whatever holds it.
+   */
+  const refuseIdNotItsOwn = (id: string): void => {
+    if (minted.has(id) || mayAsk(id)) return;
+    throw new GraphError(`"${definition.name}" makes its own id here`, `Leave id out${mark ? `, or end it "${mark}"` : ""}.`);
+  };
   // An id any record holds, seen or not: a minted id never lands on one.
   const held = (id: string) => reader.has(id) || graph.has(id) || minted.has(id) || options.everHeld?.(id) === true;
   // Whether the seat sees a link: both its ends, the link between them, as the act reads it (`ctx.graph.out`).
@@ -498,7 +508,7 @@ export function compileMutation<S extends AnySchema>(
     heldDay: options.heldDay,
     mayAttach: options.mayAttach,
     emit(primitive) {
-      if (primitive.op === "add-node") refuseProfileId(primitive.node.id, options.hostsOwn);
+      if (primitive.op === "add-node") refuseProfileId(primitive.node.id, options.hostsOwn), refuseIdNotItsOwn(primitive.node.id);
       // A link emitted by a seat that does not see everything is judged as one made or taken out by `addEdge` and `removeEdge`.
       if (options.seen && primitive.op === "add-edge") return context.addEdge(primitive.edge);
       if (options.seen && primitive.op === "remove-edge") return void context.removeEdge(primitive.edge);
@@ -506,6 +516,7 @@ export function compileMutation<S extends AnySchema>(
     },
     addNode(node) {
       refuseProfileId(node.id, options.hostsOwn);
+      refuseIdNotItsOwn(node.id);
       primitives.push({ op: "add-node", node });
     },
     removeNode(id) {

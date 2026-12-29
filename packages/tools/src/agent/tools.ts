@@ -31,6 +31,7 @@ import {
   onPublish,
   PUBLISH,
   refusalOf,
+  sentenceToSeat,
   resolveModules,
   archivedFrom,
   isAnyRecordRelation,
@@ -1463,7 +1464,7 @@ export function createToolRuntime<S extends AnySchema>(
       const { reason, wouldNeed } = refusalOf(error);
       return {
         ok: false,
-        error: error instanceof Error ? error.message : String(error),
+        error: sentenceToSeat(error),
         reason,
         ...(wouldNeed ? { wouldNeed } : {}),
       };

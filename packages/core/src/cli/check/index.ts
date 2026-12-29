@@ -35,3 +35,4 @@ export * from "./aliases.js";
 export * from "./cites.js";
 export * from "./touched.js";
 export * from "./address.js";
+export * from "./own-ids.js";

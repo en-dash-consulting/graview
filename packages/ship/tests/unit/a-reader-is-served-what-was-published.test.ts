@@ -98,8 +98,10 @@ describe("a reader's socket in an app that publishes", () => {
     const editor = await open(eve);
     const visitor = await open(reader);
     await act(editor, "e1", "add", { id: "draft", label: "Draft" });
-    await act(visitor, "v1", "add", { id: "answer", label: "An answer" });
-    expect(store.graph.getNode("answer")).toBeDefined();
+    // An id of the visitor's own, which reads the app as it was published: one ending in its mark.
+    const answer = `answer.${store.seatMarkOf(reader)}`;
+    await act(visitor, "v1", "add", { id: answer, label: "An answer" });
+    expect(store.graph.getNode(answer)).toBeDefined();
     expect(visitor.heard.find((message) => message.t === "ack")).toMatchObject({ cid: "v1" });
     expect(added(visitor.heard)).toEqual([]);
     expect(JSON.stringify(visitor.heard)).not.toContain("draft");

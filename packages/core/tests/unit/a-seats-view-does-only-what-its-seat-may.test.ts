@@ -43,6 +43,8 @@ const storeOf = (kept: boolean) =>
       ...(kept ? { sees: [{ roles: "*", kinds: ["note"] }, { roles: ["owner"], kinds: ["secret"] }] } : {}),
     },
     now: () => "2026-12-27T12:00:00.000Z",
+    // Every seat marks the ids it may ask for ".m": a member, who sees no secret, makes a note only under an id of its own.
+    seatMarks: () => "m",
     snapshot: { nodes: [{ id: "note:one", kind: "note", label: "One" }, { id: "secret:one", kind: "secret", label: "Kept" }] as never, edges: [] },
   });
 
@@ -136,8 +138,8 @@ describe.each([
   it("acts as its own seat, said with its session, and as an agent for it", () => {
     const store = storeOf(kept);
     const view = store.seenBy(member);
-    view.apply({ name: "jot", args: { id: "note:two", label: "Two" } } as never, { author: { ...member, session: "tab-1" } } as never);
-    view.apply({ name: "jot", args: { id: "note:three", label: "Three" } } as never, { author: { kind: "agent", id: "ai", onBehalfOf: member } } as never);
+    view.apply({ name: "jot", args: { id: "note:two.m", label: "Two" } } as never, { author: { ...member, session: "tab-1" } } as never);
+    view.apply({ name: "jot", args: { id: "note:three.m", label: "Three" } } as never, { author: { kind: "agent", id: "ai", onBehalfOf: member } } as never);
     expect(store.log.all().slice(-2).map((one) => [one.author.kind, one.author.id])).toEqual([
       ["human", "ria"],
       ["agent", "ai"],
@@ -147,11 +149,11 @@ describe.each([
   it("lets an agent that names nobody act for the seat, and hold no more than the seat does", () => {
     const store = storeOf(kept);
     const view = store.seenBy(member);
-    view.apply({ name: "jot", args: { id: "note:two", label: "Two" } } as never, { author: { kind: "agent", id: "chat", roles: ["member"] } } as never);
+    view.apply({ name: "jot", args: { id: "note:two.m", label: "Two" } } as never, { author: { kind: "agent", id: "chat", roles: ["member"] } } as never);
     const own = store.log.all().at(-1)!.author as Principal;
     expect(own).toMatchObject({ kind: "agent", id: "chat", onBehalfOf: { id: "ria" } });
     const length = store.log.length;
-    expect(() => view.apply({ name: "jot", args: { id: "note:three", label: "Three" } } as never, { author: { kind: "agent", id: "chat", roles: ["owner"] } } as never)).toThrow(/Not permitted/);
+    expect(() => view.apply({ name: "jot", args: { id: "note:three.m", label: "Three" } } as never, { author: { kind: "agent", id: "chat", roles: ["owner"] } } as never)).toThrow(/Not permitted/);
     expect(store.log.length).toBe(length);
   });
 
@@ -161,19 +163,20 @@ describe.each([
       mutations: [jot] as never,
       policy: { grants: [{ roles: ["member", "owner"], mutations: ["jot"] }], sees: [{ roles: "*", kinds: ["note"], own: true }] },
       now: () => "2026-12-27T12:00:00.000Z",
+      seatMarks: () => "m",
     });
     const chat = (session: string) => ({ author: { kind: "agent", id: "chat", session, roles: ["member"] } }) as never;
-    store.seenBy(member).apply({ name: "jot", args: { id: "note:ria", label: "Ria's" } } as never, chat("s1"));
-    expect(store.seenBy(member).graph.has("note:ria")).toBe(true);
+    store.seenBy(member).apply({ name: "jot", args: { id: "note:ria.m", label: "Ria's" } } as never, chat("s1"));
+    expect(store.seenBy(member).graph.has("note:ria.m")).toBe(true);
     const other: Principal = { kind: "human", id: "sol", roles: ["member"] };
-    expect(store.seenBy(other).graph.has("note:ria")).toBe(false);
-    expect(store.seenBy(other).sees({ kind: "agent", id: "chat", session: "s2", roles: ["member"] }, "note:ria" as never)).toBe(false);
+    expect(store.seenBy(other).graph.has("note:ria.m")).toBe(false);
+    expect(store.seenBy(other).sees({ kind: "agent", id: "chat", session: "s2", roles: ["member"] }, "note:ria.m" as never)).toBe(false);
   });
 
   it("answers for its own seat when asked as nobody named", () => {
     const store = storeOf(kept);
     const view = store.seenBy(member);
-    const call = { name: "jot", args: { id: "note:two", label: "Two" } } as never;
+    const call = { name: "jot", args: { id: "note:two.m", label: "Two" } } as never;
     expect(view.permits(call, { kind: "human" })).toEqual(view.permits(call));
     view.apply(call, { author: { kind: "human" } } as never);
     expect(store.log.all().at(-1)!.author).toMatchObject({ kind: "human", id: "ria" });
@@ -182,7 +185,7 @@ describe.each([
   it("never acts or asks as another seat, and the store is as it was", () => {
     const store = storeOf(kept);
     const view = store.seenBy(member);
-    const call = { name: "jot", args: { id: "note:two", label: "Two" } } as never;
+    const call = { name: "jot", args: { id: "note:two.m", label: "Two" } } as never;
     const length = store.log.length;
     for (const other of [owner, visitor, { kind: "system" } as Principal, { kind: "agent", id: "ai", onBehalfOf: owner } as Principal, { kind: "system", id: "sync", onBehalfOf: member } as Principal]) {
       expect(() => view.apply(call, { author: other } as never)).toThrow(/own seat/);
@@ -202,7 +205,7 @@ describe.each([
     const store = storeOf(kept);
     const view = store.seenBy(member);
     expect(view.judgedAs(member)).not.toBe(store);
-    expect(mayRun(view, member, { act: "jot", args: { id: "note:two", label: "Two" } }).answer).toBe("allowed");
+    expect(mayRun(view, member, { act: "jot", args: { id: "note:two.m", label: "Two" } }).answer).toBe("allowed");
     expect(() => mayRun(view, owner, { act: "jot" })).toThrow(/own seat/);
   });
 });
@@ -226,8 +229,8 @@ describe("another seat's view taken from a seat's view", () => {
     const bounded = store.seenBy(member).seenBy(owner);
     const length = store.log.length;
     // Judged as the bounded seat, which the store lets change nothing.
-    expect(() => bounded.apply({ name: "jot", args: { id: "note:two", label: "Two" } } as never, { author: { ...owner, session: "tab-1" } } as never)).toThrow(/as somebody else/);
-    expect(() => bounded.apply({ name: "jot", args: { id: "note:three", label: "Three" } } as never, { author: member } as never)).toThrow(/own seat/);
+    expect(() => bounded.apply({ name: "jot", args: { id: "note:two.m", label: "Two" } } as never, { author: { ...owner, session: "tab-1" } } as never)).toThrow(/as somebody else/);
+    expect(() => bounded.apply({ name: "jot", args: { id: "note:three.m", label: "Three" } } as never, { author: member } as never)).toThrow(/own seat/);
     expect(store.log.length).toBe(length);
   });
 });
@@ -237,8 +240,8 @@ describe("a judged view's graph", () => {
     const store = storeOf(true);
     const heard: string[] = [];
     (store.seenBy(member).graph as unknown as { subscribe(listener: (diff: { addedNodes: { id: string }[] }) => void): () => void }).subscribe((diff) => heard.push(...diff.addedNodes.map((node) => node.id)));
-    store.applyPrimitives([{ op: "add-node", node: { id: "secret:two", kind: "secret", label: "Kept too" } }, { op: "add-node", node: { id: "note:two", kind: "note", label: "Two" } }] as never);
-    expect(heard).toEqual(["note:two"]);
+    store.applyPrimitives([{ op: "add-node", node: { id: "secret:two", kind: "secret", label: "Kept too" } }, { op: "add-node", node: { id: "note:two.m", kind: "note", label: "Two" } }] as never);
+    expect(heard).toEqual(["note:two.m"]);
   });
 });
 

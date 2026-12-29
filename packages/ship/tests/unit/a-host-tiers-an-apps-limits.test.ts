@@ -1,4 +1,4 @@
-import { bindSchema, createSchema, defineApp, defineNode, Store, type AnySchema, type Principal } from "@graview/core";
+import { bindSchema, createSchema, defineApp, defineNode, OVER_THE_APPS_LIMITS, Store, type AnySchema, type Principal } from "@graview/core";
 import { DEFAULT_LIMITS, limitsHeldBy } from "@graview/core/limits";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -9,8 +9,8 @@ import { COPY_REACH, createStoreHandler, FIELDS_MOST, liveProtocol, type LivePee
  *
  * A host hands ship its plan's numbers — any part of `AppLimits` — and the
  * store it serves is held to them over the framework's defaults: a change
- * over them is refused whole as `limit`, in the sentence that names the
- * limit (413 over HTTP), and nothing of it is kept, flushed or sent. The
+ * over them is refused whole as `limit`, in the one sentence every seat is
+ * told of it, with none of the app's totals (413 over HTTP), and nothing of it is kept, flushed or sent. The
  * reads ship pages are paged by the same tier.
  */
 const task = defineNode("task", { fields: z.object({ label: z.string() }), plural: "Tasks" });
@@ -30,7 +30,7 @@ const ada: Principal = { kind: "human", id: "ada", name: "Ada" };
 const aStore = () => new Store<AnySchema>({ schema: schema as unknown as AnySchema, mutations: [add] as never, snapshot: { nodes: [{ id: "task:t0", kind: "task", label: "T0" }], edges: [] } as never });
 
 describe("a host tiers an app's limits", () => {
-  it("refuses on the socket a call past the tier's records as limit, naming it, and sends nothing of it", async () => {
+  it("refuses on the socket a call past the tier's records as limit, in the one sentence every seat is told, and sends nothing of it", async () => {
     const store = aStore();
     const flushed: number[] = [];
     const live = liveProtocol({ store, limits: { records: 2 }, flush: async (ops) => void flushed.push(ops.length) });
@@ -38,7 +38,7 @@ describe("a host tiers an app's limits", () => {
     const peer: LivePeer = { ...live.open(ada, "web"), send: (text) => void heard.push(JSON.parse(text) as LiveServerMessage) };
     await live.receive(peer, JSON.stringify({ t: "hello", seq: -1 }));
     await live.receive(peer, JSON.stringify({ t: "call", cid: "c1", calls: [{ name: "add", args: { labels: ["a", "b"] } }] }));
-    expect(heard.at(-1)).toEqual({ t: "refused", cid: "c1", reason: "limit", sentence: "This app may hold 2 records, and this change would make it 3. Nothing was changed." });
+    expect(heard.at(-1)).toEqual({ t: "refused", cid: "c1", reason: "limit", sentence: OVER_THE_APPS_LIMITS });
     expect(store.log.length).toBe(0);
     expect(store.graph.size.nodes).toBe(1);
     expect(flushed).toEqual([]);
@@ -52,7 +52,7 @@ describe("a host tiers an app's limits", () => {
     const handler = await createStoreHandler({ app, store: aStore() as never, seatOf: () => ada, limits: { perOp: { primitives: 2 } } });
     const response = await handler.handle(new Request("https://store.example/graview/ops", { method: "POST", body: JSON.stringify({ calls: [{ name: "add", args: { labels: ["a", "b", "c"] } }] }) }));
     expect(response.status).toBe(413);
-    expect(await response.json()).toMatchObject({ refused: true, reason: "limit", error: "One change may make 2 changes to records and links, and this one makes 3. Nothing was changed; make it in smaller parts." });
+    expect(await response.json()).toMatchObject({ refused: true, reason: "limit", error: OVER_THE_APPS_LIMITS });
     expect(handler.store.log.length).toBe(0);
     expect(handler.store.graph.size.nodes).toBe(1);
     await handler.close();

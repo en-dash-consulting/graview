@@ -13,7 +13,7 @@ import { cursorAfter, cursorKey, type Count, type Cursor } from "./windows.js";
 import { prefixRange } from "./key.js";
 import { cursorSeal, freshCursorKey, type CursorPosition } from "./window-cursor.js";
 import type { MayRunAnswer, MayRunAsk } from "../may-run.js";
-import { refusalOf } from "../refusal.js";
+import { OVER_THE_APPS_LIMITS, refusalOf } from "../refusal.js";
 import type { PortAct } from "./port-store.js";
 import type { PreviewedLink, PreviewedRecord } from "./port-preview.js";
 
@@ -378,17 +378,11 @@ function sinceOf(raw: unknown, limit: number): { readonly from: number; readonly
   return { from, held: ids as string[] };
 }
 
-/** What a page is told of a gesture over the app's limits: never the app's totals, which count what the seat may not see. */
-const OVER_LIMITS = "This change would take the app past what it may hold, so nothing changed.";
-
-/** A refusal's sentence as a page is told it: one over the app's limits in words that say no total. */
-const saidToPage = (error: unknown): string => {
-  const said = refusalOf(error);
-  return said.reason === "limit" ? OVER_LIMITS : said.sentence;
-};
+/** A refusal's sentence as a page is told it: one over the app's limits in words that say no total (`OVER_THE_APPS_LIMITS`). */
+const saidToPage = (error: unknown): string => refusalOf(error).sentence;
 
 /** An answer of what may be done as a page is told it: one refused over the app's limits in words that say no total. */
-const answerToPage = (answer: MayRunAnswer): MayRunAnswer => (answer.answer === "refused" && answer.reason === "limit" ? { ...answer, message: OVER_LIMITS } : answer);
+const answerToPage = (answer: MayRunAnswer): MayRunAnswer => (answer.answer === "refused" && answer.reason === "limit" ? { ...answer, message: OVER_THE_APPS_LIMITS } : answer);
 
 /** An act's arguments as plain data, read once: a JSON object within `MOST_ARGS`, or undefined where they are not one. */
 function argsOf(raw: unknown): Record<string, unknown> | undefined {

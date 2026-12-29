@@ -52,6 +52,8 @@ const policy = {
 };
 const app = defineApp({ name: "routes", schema, mutations: [add, rename, hide], policy, version: 3 });
 const kim: Principal = { kind: "human", id: "kim", name: "Kim", roles: ["keeper"] };
+/** The end of an id of Kim's own: Kim does not see every kind, so asks only for ids ending in its mark. */
+const KIM = `.${testMarks("kim")}`;
 const viewer: Principal = { kind: "human", id: "vi", name: "Vi", roles: [] };
 
 const aStore = () =>
@@ -59,16 +61,16 @@ const aStore = () =>
 
 /** Bodies in an order that meets every answer the route has. */
 const SCRIPT: { seat: Principal; body: string; limit?: LimitAnswer }[] = [
-  { seat: kim, body: JSON.stringify({ calls: [{ name: "add", args: { id: "t1", label: "One" } }], batch: "batch:kimtab:1" }) },
-  { seat: kim, body: JSON.stringify({ calls: [{ name: "add", args: { id: "t1", label: "One" } }], batch: "batch:kimtab:1" }), limit: { retryAfter: 900 } },
-  { seat: kim, body: JSON.stringify({ calls: [{ name: "add", args: { id: "t2", label: "Two" } }], batch: "batch:kimtab:2" }), limit: { retryAfter: 900, sentence: "Busy now." } },
-  { seat: kim, body: JSON.stringify({ calls: [{ name: "add", args: { id: "t2", label: "Two" } }], batch: "batch:kimtab:2" }), limit: { refuse: "Too big." } },
-  { seat: kim, body: JSON.stringify({ calls: [{ name: "add", args: { id: "t2", label: "Two" } }], batch: "batch:kimtab:2" }), limit: { unavailable: "Read-only for now." } },
+  { seat: kim, body: JSON.stringify({ calls: [{ name: "add", args: { id: `t1${KIM}`, label: "One" } }], batch: "batch:kimtab:1" }) },
+  { seat: kim, body: JSON.stringify({ calls: [{ name: "add", args: { id: `t1${KIM}`, label: "One" } }], batch: "batch:kimtab:1" }), limit: { retryAfter: 900 } },
+  { seat: kim, body: JSON.stringify({ calls: [{ name: "add", args: { id: `t2${KIM}`, label: "Two" } }], batch: "batch:kimtab:2" }), limit: { retryAfter: 900, sentence: "Busy now." } },
+  { seat: kim, body: JSON.stringify({ calls: [{ name: "add", args: { id: `t2${KIM}`, label: "Two" } }], batch: "batch:kimtab:2" }), limit: { refuse: "Too big." } },
+  { seat: kim, body: JSON.stringify({ calls: [{ name: "add", args: { id: `t2${KIM}`, label: "Two" } }], batch: "batch:kimtab:2" }), limit: { unavailable: "Read-only for now." } },
   { seat: kim, body: JSON.stringify({ calls: [{ name: "rename", args: { id: "t0", label: "Book the church" } }], batch: "batch:kimtab:3", base: [{ node: "t0", field: "label", rev: -1 }] }) },
   { seat: kim, body: JSON.stringify({ calls: [{ name: "rename", args: { id: "t0", label: "Book the barn" } }], batch: "batch:kimtab:4", base: [{ node: "t0", field: "label", rev: -1 }] }) },
   { seat: viewer, body: JSON.stringify({ calls: [{ name: "add", args: { id: "t9", label: "Nope" } }], batch: "batch:vitab:1" }) },
   { seat: viewer, body: JSON.stringify({ calls: [{ name: "add", args: { id: "t9", label: "Nope" } }], batch: "batch:kimtab:1" }) },
-  { seat: kim, body: JSON.stringify({ calls: [{ name: "hide", args: { id: "s1" } }], batch: "batch:kimtab:5" }) },
+  { seat: kim, body: JSON.stringify({ calls: [{ name: "hide", args: { id: `s1${KIM}` } }], batch: "batch:kimtab:5" }) },
   { seat: kim, body: JSON.stringify({ undo: ["batch:kimtab:1"], batch: "undo:kimtab:6" }) },
   { seat: kim, body: "{ not json" },
 ];
@@ -98,11 +100,11 @@ describe("a host that routes its own requests", () => {
     expect(stolen).toMatchObject({ status: 409, body: { refused: true, reason: "invalid" } });
     // An act that makes what its own seat may not see: the op goes back withheld.
     expect(hidden!.status).toBe(200);
-    expect(JSON.stringify(hidden!.body)).not.toContain("s1");
+    expect(JSON.stringify(hidden!.body)).not.toContain(`s1${KIM}`);
     expect(undone).toMatchObject({ status: 200, body: { batch: "undo:kimtab:6" } });
     expect(garbled).toMatchObject({ status: 400, body: { reason: "invalid" } });
-    expect(store.graph.getNode("t1")).toBeUndefined();
-    expect(store.graph.getNode("t2")).toBeUndefined();
+    expect(store.graph.getNode(`t1${KIM}`)).toBeUndefined();
+    expect(store.graph.getNode(`t2${KIM}`)).toBeUndefined();
   });
 
   it("is the handler's route: every body is answered the same, status, body and headers", async () => {

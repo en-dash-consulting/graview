@@ -98,6 +98,8 @@ const declaration = {
   invariants: [named],
   policy,
   intelligence: [{ name: "starter", kind: "graph" as const, description: "Seeds.", may: ["jot"] }],
+  // Every seat marks the ids it may ask for ".m": a writer, who sees only its own notes, makes one only under an id of its own.
+  seatMarks: () => "m",
 };
 const AT = "2026-10-04T09:00:00.000Z";
 
@@ -111,9 +113,9 @@ const system: Principal = { kind: "system", id: "host" };
 /** A store with history: Ada's note and Bo's, each made by its writer, and Bo's finished. */
 const aStore = () => {
   const store = new Store({ ...declaration, now: () => AT });
-  store.apply({ name: "jot", args: { id: "note:ada", label: "Call the florist" } }, { author: ada });
-  store.apply({ name: "jot", args: { id: "note:bo", label: "Book the van" } }, { author: bo });
-  store.apply({ name: "finish-note", args: { id: "note:bo" } }, { author: bo });
+  store.apply({ name: "jot", args: { id: "note:ada.m", label: "Call the florist" } }, { author: ada });
+  store.apply({ name: "jot", args: { id: "note:bo.m", label: "Book the van" } }, { author: bo });
+  store.apply({ name: "finish-note", args: { id: "note:bo.m" } }, { author: bo });
   return store;
 };
 /** The same store again, from its graph and its log: what the apply runs on. */
@@ -121,17 +123,17 @@ const copyOf = (store: Store<typeof schema>) => new Store({ ...declaration, now:
 
 const principals: readonly (Principal | undefined)[] = [undefined, ada, bo, cy, di, starter, system];
 const batches: readonly (readonly MutationCall[])[] = [
-  [{ name: "jot", args: { id: "note:new", label: "Order the cake" } }],
+  [{ name: "jot", args: { id: "note:new.m", label: "Order the cake" } }],
   // A record the batch made is its maker's own for the next call: sight read off the log as it goes.
-  [{ name: "jot", args: { id: "note:new", label: "Order the cake" } }, { name: "rename-note", args: { id: "note:new", label: "Order two cakes" } }],
-  [{ name: "rename-note", args: { id: "note:ada", label: "Call the florist again" } }],
-  [{ name: "rename-note", args: { id: "note:bo", label: "Book a bigger van" } }],
-  [{ name: "rename-note", args: { id: "note:ada", label: "forbidden" } }],
-  [{ name: "rename-note", args: { id: "note:ada", label: " " } }],
-  [{ name: "finish-note", args: { id: "note:bo" } }],
-  [{ name: "finish-note", args: { id: "note:ada" } }, { name: "tear-note", args: { id: "note:bo" } }],
-  [{ name: "tear-note", args: { id: "note:ada" } }],
-  [{ name: "jot", args: { id: "note:new", label: "Twice" } }, { name: "rename-note", args: { id: "note:nowhere", label: "Lost" } }],
+  [{ name: "jot", args: { id: "note:new.m", label: "Order the cake" } }, { name: "rename-note", args: { id: "note:new.m", label: "Order two cakes" } }],
+  [{ name: "rename-note", args: { id: "note:ada.m", label: "Call the florist again" } }],
+  [{ name: "rename-note", args: { id: "note:bo.m", label: "Book a bigger van" } }],
+  [{ name: "rename-note", args: { id: "note:ada.m", label: "forbidden" } }],
+  [{ name: "rename-note", args: { id: "note:ada.m", label: " " } }],
+  [{ name: "finish-note", args: { id: "note:bo.m" } }],
+  [{ name: "finish-note", args: { id: "note:ada.m" } }, { name: "tear-note", args: { id: "note:bo.m" } }],
+  [{ name: "tear-note", args: { id: "note:ada.m" } }],
+  [{ name: "jot", args: { id: "note:new.m", label: "Twice" } }, { name: "rename-note", args: { id: "note:nowhere", label: "Lost" } }],
   [{ name: "dance", args: {} }],
   [{ name: "jot", args: { id: 7 } }],
 ];
@@ -186,8 +188,8 @@ describe("a preview is judged as its batch would be (FR-56)", () => {
     const length = store.log.length;
     const preview = store.previewAll(
       [
-        { name: "jot", args: { id: "note:new", label: "Order the cake" } },
-        { name: "rename-note", args: { id: "note:new", label: " " } },
+        { name: "jot", args: { id: "note:new.m", label: "Order the cake" } },
+        { name: "rename-note", args: { id: "note:new.m", label: " " } },
       ],
       { author: ada, via: "mcp:test", intent: "Plan the party" },
     );
@@ -202,13 +204,13 @@ describe("a preview is judged as its batch would be (FR-56)", () => {
       [ada, "mcp:test", "Plan the party", "Plan the party"],
       [ada, "mcp:test", "Plan the party", "Plan the party"],
     ]);
-    expect(preview.violationsAfter.map((v) => v.subjectId)).toEqual(["note:new"]);
-    expect(preview.introduces.map((v) => v.subjectId)).toEqual(["note:new"]);
+    expect(preview.violationsAfter.map((v) => v.subjectId)).toEqual(["note:new.m"]);
+    expect(preview.introduces.map((v) => v.subjectId)).toEqual(["note:new.m"]);
     // The apply mints its own ids and batch; everything else is what the preview said.
     const applied = copyOf(store).applyAll(
       [
-        { name: "jot", args: { id: "note:new", label: "Order the cake" } },
-        { name: "rename-note", args: { id: "note:new", label: " " } },
+        { name: "jot", args: { id: "note:new.m", label: "Order the cake" } },
+        { name: "rename-note", args: { id: "note:new.m", label: " " } },
       ],
       { author: ada, via: "mcp:test", intent: "Plan the party" },
     );
@@ -217,7 +219,7 @@ describe("a preview is judged as its batch would be (FR-56)", () => {
 
   it("joins the batch it is given, as the apply would, and still keeps nothing", () => {
     const store = aStore();
-    const preview = store.previewAll([{ name: "jot", args: { id: "note:new", label: "Cake" } }], { author: ada, batch: "batch:client:4" });
+    const preview = store.previewAll([{ name: "jot", args: { id: "note:new.m", label: "Cake" } }], { author: ada, batch: "batch:client:4" });
     expect(preview.batch).toBe("batch:client:4");
     expect(preview.ops[0]!.batch).toBe("batch:client:4");
     expect(preview.ops[0]!.id).toBe("preview:1");
@@ -227,11 +229,11 @@ describe("a preview is judged as its batch would be (FR-56)", () => {
   it("asks admit with the change as planned, and its refusal goes on up", () => {
     const store = aStore();
     const asked: PlannedChange[] = [];
-    store.previewAll([{ name: "jot", args: { id: "note:new", label: "Cake" } }], { author: cy, admit: (planned) => void asked.push(planned) });
+    store.previewAll([{ name: "jot", args: { id: "note:new.m", label: "Cake" } }], { author: cy, admit: (planned) => void asked.push(planned) });
     expect(asked).toHaveLength(1);
     expect(asked[0]).toMatchObject({ added: { nodes: 1, edges: 0 }, nodesAfter: 3 });
     expect(asked[0]!.ops.map((op) => op.id)).toEqual(["preview:1"]);
-    expect(() => store.previewAll([{ name: "tear-note", args: { id: "note:bo" } }], { author: cy, admit: admits[2] })).toThrow(OVER);
+    expect(() => store.previewAll([{ name: "tear-note", args: { id: "note:bo.m" } }], { author: cy, admit: admits[2] })).toThrow(OVER);
   });
 });
 
@@ -253,9 +255,9 @@ describe("a preview writes, logs and tells nothing (FR-56)", () => {
   const kept = (store: Store<typeof schema>) => JSON.stringify({ graph: store.snapshot(), log: store.log.all(), epochs: store.log.epochs(), batches: store.batches() });
 
   for (const [said, author, calls] of [
-    ["one that would be kept", cy, [{ name: "jot", args: { id: "note:new", label: "Cake" } }, { name: "tear-note", args: { id: "note:bo" } }]],
-    ["one the policy refuses", di, [{ name: "jot", args: { id: "note:new", label: "Cake" } }]],
-    ["one refused part way", ada, [{ name: "jot", args: { id: "note:new", label: "Cake" } }, { name: "rename-note", args: { id: "note:bo", label: "Mine now" } }]],
+    ["one that would be kept", cy, [{ name: "jot", args: { id: "note:new.m", label: "Cake" } }, { name: "tear-note", args: { id: "note:bo.m" } }]],
+    ["one the policy refuses", di, [{ name: "jot", args: { id: "note:new.m", label: "Cake" } }]],
+    ["one refused part way", ada, [{ name: "jot", args: { id: "note:new.m", label: "Cake" } }, { name: "rename-note", args: { id: "note:bo.m", label: "Mine now" } }]],
   ] as const) {
     it(`leaves the graph, the log, the subscribers and the watch as they were, for ${said}`, () => {
       const store = aStore();
@@ -278,9 +280,9 @@ describe("a preview writes, logs and tells nothing (FR-56)", () => {
   it("mints nothing the next apply would have minted", () => {
     const store = aStore();
     const twin = aStore();
-    store.previewAll([{ name: "jot", args: { id: "note:new", label: "Cake" } }], { author: cy });
-    const next = store.apply({ name: "jot", args: { id: "note:new", label: "Cake" } }, { author: cy });
-    const expected = twin.apply({ name: "jot", args: { id: "note:new", label: "Cake" } }, { author: cy });
+    store.previewAll([{ name: "jot", args: { id: "note:new.m", label: "Cake" } }], { author: cy });
+    const next = store.apply({ name: "jot", args: { id: "note:new.m", label: "Cake" } }, { author: cy });
+    const expected = twin.apply({ name: "jot", args: { id: "note:new.m", label: "Cake" } }, { author: cy });
     expect(next.ops[0]!.id).toBe(expected.ops[0]!.id);
     expect(next.batch.split(":").at(-1)).toBe(expected.batch.split(":").at(-1));
   });

@@ -3122,6 +3122,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   }
 
   /** The first record an act names that the seat sees now and that changed after the seq the act was asked with (`ifUnchangedSince`), judged on the port as the group has written it. */
+  // Said in one sentence (`ChangedSince`), the same whatever changed: the record's seq is the record's own.
   private changedSince(pending: Pending, acts: readonly PortAct[], author: Principal): ChangedSince | undefined {
     for (const one of acts) {
       if (one.ifUnchangedSince === undefined) continue;
