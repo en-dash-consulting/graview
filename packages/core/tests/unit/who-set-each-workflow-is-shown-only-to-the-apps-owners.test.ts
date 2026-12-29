@@ -3,7 +3,7 @@ import { compileDocument, instantiateTemplate } from "../../src/check.js";
 import { declarationSeenBy, keepsTheDeclaration } from "../../src/declaration-seen.js";
 import { serializeCompiled, type GraviewDocument } from "../../src/document/index.js";
 import { Store, type AnySchema, type GraviewApp, type Principal } from "../../src/index.js";
-import { documentOwnersOf, seesWorkflowSetters, withoutWorkflowSetters, workflowSettersSeenBy, workflowsSetBy } from "../../src/workflows.js";
+import { seesWorkflowSetters, withoutWorkflowSetters, workflowSettersSeenBy, workflowsSetBy } from "../../src/workflows.js";
 
 /**
  * WHO SET EACH WORKFLOW IS SHOWN ONLY TO THE APP'S OWNERS: each read of the
@@ -146,9 +146,9 @@ describe("the helpers every read goes through", () => {
   });
 
   it("judge each seat as the store's reading does", () => {
-    const owners = documentOwnersOf(chores as unknown as Record<string, unknown>);
-    expect([owner, ownersAgent, system].map((seat) => seesWorkflowSetters(seat, owners))).toEqual([true, true, true]);
-    expect([member, editor, signedOut, onTheLink].map((seat) => seesWorkflowSetters(seat, owners))).toEqual([false, false, false, false]);
+    const document = chores as unknown as Record<string, unknown>;
+    expect([owner, ownersAgent, system].map((seat) => seesWorkflowSetters(seat, document))).toEqual([true, true, true]);
+    expect([member, editor, signedOut, onTheLink].map((seat) => seesWorkflowSetters(seat, document))).toEqual([false, false, false, false]);
     expect(says(workflowSettersSeenBy(chores, owner))).toBe(true);
     expect(says(workflowSettersSeenBy(chores, member))).toBe(false);
   });

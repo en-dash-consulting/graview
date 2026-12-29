@@ -28,7 +28,8 @@ export { followsFindings, keeps, policiesOf, policyApplies, policyInstruction, t
 export { workflowWorldOfApp, workflowWorldOfDocument, type WorkflowConnection, type WorkflowWorld } from "./workflows/world.js";
 export { WorkflowSpec, WorkflowStepSpec, WorkflowTriggerSpec, WorkflowsSpec } from "./document/workflow-spec.js";
 export { declaredWorkflows, DREAMING, dreamingWorkflow, resolveWorkflow, workflowAuthor, workflowReach, workflowSeat, workflowsOf, type ResolvedWorkflow } from "./workflows/resolve.js";
-export { actsNamedBy, documentOwnersOf, isWorkflowOwner, reachesAnotherApp, seesWorkflowSetters, setterAsKept, withoutWorkflowSetters, workflowOwnersOf, workflowSettersSeenBy, workflowsSetBy, type WorkflowBeyondItsSetter, WORKFLOW_SETTER_REFUSED, workflowSetterOf, workflowSetterRefusal } from "./workflows/setter.js";
+export { seesWorkflowSetters, workflowSettersSeenBy } from "./document/maker-reach.js";
+export { actsNamedBy, documentOwnersOf, isWorkflowOwner, reachesAnotherApp, setterAsKept, withoutWorkflowSetters, workflowOwnersOf, workflowsSetBy, type WorkflowBeyondItsSetter, WORKFLOW_SETTER_REFUSED, workflowSetterOf, workflowSetterRefusal } from "./workflows/setter.js";
 export { scheduleOf, scheduleOfCron, scheduleOfWords, scheduleWords, SCHEDULE_WORDS, type Schedule } from "./workflows/schedule.js";
 export { nextOf, nextRunAt } from "./workflows/next.js";
 export { triggerWords, workflowWords } from "./workflows/words.js";

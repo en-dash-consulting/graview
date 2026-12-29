@@ -1,7 +1,7 @@
 import { canonicalize } from "./canonical.js";
-import { actingAs, cameByLink, isBounded, isSystem, isVisitorSeat } from "../permissions/policy.js";
+import { actingAs, cameByLink, heldRoles, isBounded, isSystem, isVisitorSeat } from "../permissions/policy.js";
 import type { Principal } from "../permissions/types.js";
-import { actsByKind, actsNamedBy, reachesAnotherApp, workflowsSetBy } from "../workflows/setter.js";
+import { actsByKind, actsNamedBy, reachesAnotherApp, withoutWorkflowSetters, workflowsSetBy } from "../workflows/setter.js";
 import { upgradeDocument } from "./upgrade.js";
 import { actsSpelledAsGiven } from "./act-spellings.js";
 
@@ -245,6 +245,11 @@ function outsidersReach(doc: Doc): Reacher[] {
   return out;
 }
 
+/** A declaration a seat hands back as the host keeps it: who set each workflow the host's word (`workflowsSetBy`), whatever the seat was shown of it or said. */
+function asKept(was: Doc, after: Doc, by: Principal): Doc {
+  return workflowsSetBy(was, after, by, []).document;
+}
+
 /** Each named part (`kinds.task`) somebody short of everything reaches, by name and through what it names in turn, and who reaches it first. */
 function reachedIn(doc: Doc, maker: readonly string[], me?: string): Map<string, string> {
   const reachers = reachersOf(doc, maker, me);
@@ -336,15 +341,7 @@ export function isOwnersChange(before: Doc | undefined, by: Principal | undefine
   }
 }
 
-/** The roles a seat acts with, as names: none where it says them as anything but a list. */
-export function heldRoles(by: Principal): readonly string[] {
-  try {
-    const roles = actingAs(by).roles;
-    return Array.isArray(roles) ? roles.filter((role): role is string => typeof role === "string") : [];
-  } catch {
-    return [];
-  }
-}
+export { heldRoles };
 
 /**
  * WHETHER A DECLARATION CAN BE JUDGED AT ALL, on its own: read in full
@@ -521,6 +518,7 @@ function beyondMembers(was: Doc, now: Doc, by: Principal): ChangeBeyondItsMaker[
     const prior = isDoc(then[name]) ? (({ setBy: _c, status: _d, ...rest }) => rest)(then[name] as Doc) : undefined;
     if (reachesAnotherApp(Array.isArray(own["steps"]) ? (own["steps"] as unknown[]) : []) && canonicalize(prior ?? null) !== canonicalize(own)) out.push({ code: "workflow-beyond-its-setter", path: `workflows.${name}`, why: ownersOnly(`“${String(own["title"] ?? name)}”`, "it reaches another app") });
   }
+  // Kept the named owner's whoever else may change everything, by design: what these say reaches past the members (a module's kinds and acts, a setting a host reads, a screen whoever stands before it reads) and is not read part by part.
   for (const key of ["forms", "findable", "connections", "publishing", "rooms", "version", "migrations", "modules", "settings", "devices"]) if (canonicalize(was[key] ?? null) !== canonicalize(now[key] ?? null)) out.push({ code: "change-beyond-its-maker", path: key, why: ownersOnly(key === "forms" ? "a visitors' form" : `the app's ${key}`, "it says what people beyond the app's members reach") });
   // And each kind, act, value worked out and rule those grants, sights, forms and shares read, before or after.
   const [before, after] = [outsidersReach(was), outsidersReach(now)];
@@ -569,7 +567,7 @@ const withoutSetter = (workflow: unknown): unknown => {
   return rest;
 };
 
-/** Each workflow a change makes or changes that says it was set by somebody other than the seat making it: who set a workflow is the host's word (`workflowsSetBy`), never the declaration's. */
+/** Each workflow a change says was set by somebody other than the seat making it, or with roles it does not hold, where it says so anew: who set a workflow is the host's word (`workflowsSetBy`), never the declaration's. */
 function settersSaid(was: Doc, after: Doc, by: Principal): ChangeBeyondItsMaker[] {
   const me = actingAs(by).id;
   const before = part(was, "workflows");
@@ -577,11 +575,32 @@ function settersSaid(was: Doc, after: Doc, by: Principal): ChangeBeyondItsMaker[
   for (const [name, workflow] of Object.entries(part(after, "workflows"))) {
     if (!isDoc(workflow) || workflow["setBy"] === undefined) continue;
     const prior = before[name];
-    const same = isDoc(prior) && canonicalize(prior["setBy"] ?? null) === canonicalize(workflow["setBy"]) && canonicalize(withoutSetter(prior)) === canonicalize(withoutSetter(workflow));
-    const setBy = isDoc(workflow["setBy"]) ? (workflow["setBy"] as Doc)["id"] : undefined;
-    if (!same && setBy !== me) out.push({ code: "workflow-beyond-its-setter", path: `workflows.${name}`, why: ownersOnly(`who set “${String(workflow["title"] ?? name)}”`, "the host says who set a workflow") });
+    // Handed back as it was told, whatever else of the workflow changed: the host writes who set it from then on.
+    const told = isDoc(prior) && canonicalize(prior["setBy"] ?? null) === canonicalize(workflow["setBy"]);
+    const said = isDoc(workflow["setBy"]) ? (workflow["setBy"] as Doc) : undefined;
+    // Said anew, only as the host writes it for this seat (`workflowSetterOf`): its id, or none where it has none, and no role it does not hold.
+    const asThisSeat = said !== undefined && said["id"] === me && (said["roles"] === undefined || (Array.isArray(said["roles"]) && (said["roles"] as unknown[]).every((role) => heldRoles(by).includes(String(role)))));
+    if (!told && !asThisSeat) out.push({ code: "workflow-beyond-its-setter", path: `workflows.${name}`, why: ownersOnly(`who set “${String(workflow["title"] ?? name)}”`, "the host says who set a workflow") });
   }
   return out;
+}
+
+/**
+ * WHO IS SHOWN WHO SET EACH WORKFLOW (`setBy`): the host's own system,
+ * which runs the workflows by it, and the app's owners as a change to the
+ * app judges them (`isOwnersChange`, the app as `document` says it) —
+ * the role called the owner, every member where there is no policy, and
+ * where none is named, a role that may run every act and sees every kind
+ * whole. Nobody else: not a member who may run every act but is kept from
+ * some of what there is, not a visitor, not a seat that only looks.
+ */
+export function seesWorkflowSetters(seat: Principal, document: Doc | undefined): boolean {
+  return isSystem(seat) || isOwnersChange(document ?? {}, seat);
+}
+
+/** The declaration as `seat` is shown its workflows: whole for whoever `seesWorkflowSetters` names (or the host says, `sees`), else without who set each (`withoutWorkflowSetters`). */
+export function workflowSettersSeenBy<D>(document: D, seat: Principal, sees?: boolean): D {
+  return (sees ?? seesWorkflowSetters(seat, isDoc(document) ? document : {})) ? document : withoutWorkflowSetters(document);
 }
 
 /** Each relation and field a kind takes from another kind's by its old name (`renamedFrom`). */
@@ -616,7 +635,7 @@ function beyondItsMaker(was: Doc, after: Doc, by: Principal): ChangeBeyondItsMak
     if (canonicalize(was[key] ?? null) !== canonicalize(after[key] ?? null)) out.push({ code: "change-beyond-its-maker", path: key, why: ownersOnly(key === "policy" || key === "roles" ? "who may see and do what" : key === "forms" ? "a visitors' form" : `the app's ${key}`, "it says what somebody reaches") });
   }
   const roles = heldRoles(by);
-  const reached = new Map([...reachedIn(was, roles, actingAs(by).id), ...reachedIn(after, roles, actingAs(by).id)]);
+  const reached = new Map([...reachedIn(was, roles, actingAs(by).id), ...reachedIn(asKept(was, after, by), roles, actingAs(by).id)]);
   // What the maker is not shown whole is not theirs to change, though nobody else is shown it either; nor the kind the app's conversations are kept as.
   const sights = listOf(part(was, "policy")["sees"]);
   const forMaker = (sight: Doc) => sight["roles"] === "*" || (Array.isArray(sight["roles"]) && (sight["roles"] as unknown[]).some((role) => roles.includes(String(role))));
@@ -680,7 +699,7 @@ export function fillsBeyondItsMaker(before: Doc | undefined, after: Doc, by: Pri
       judgedKinds = Object.keys(part(was, "kinds"));
       if (isOwnersChange(was, by)) return [];
       const roles = heldRoles(by);
-      const reached = new Map([...reachedIn(was, roles, actingAs(by).id), ...reachedIn(now, roles, actingAs(by).id)]);
+      const reached = new Map([...reachedIn(was, roles, actingAs(by).id), ...reachedIn(asKept(was, now, by), roles, actingAs(by).id)]);
       return fills.flatMap((fill) => (cameByLink(by) || isVisitorSeat(by) || isBounded(by) || reached.has(`kinds.${fill.kind}`) ? [{ code: "change-beyond-its-maker" as const, path: `kinds.${fill.kind}.fields.${fill.field}`, why: ownersOnly(`the values of “${fill.field}”`, `${reached.get(`kinds.${fill.kind}`) ?? "somebody"} reaches it`) }] : []));
     }, MOST_FOR_A_CHANGE);
   } catch {

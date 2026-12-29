@@ -56,14 +56,14 @@ export interface FiredTrigger {
 
 /**
  * Which workflow's run made an op: its `lineage.run` (`workflow:<name>:<started>`),
- * else its author (`workflow:<name>`, or `workflow:<name>~<setter>` for one run as a role). Undefined for an op a person, a seat
+ * else its author (`workflow:<name>`, or `workflow:<name>~<mark>` for one run as a role, and `workflow:<name>~<setter's id>` as one was written before marks, whatever that id holds). Undefined for an op a person, a seat
  * or anything else made.
  */
 export function workflowOrigin(op: Operation): WorkflowOrigin | undefined {
   const run = op.lineage?.run;
   const fromRun = typeof run === "string" ? /^workflow:([^:]+):/.exec(run) : null;
   if (fromRun) return { workflow: fromRun[1]!, run: run! };
-  const fromAuthor = typeof op.author?.id === "string" ? /^workflow:([^:~]+)(?:~[^:]*)?$/.exec(op.author.id) : null;
+  const fromAuthor = typeof op.author?.id === "string" ? /^workflow:([^:~]+)(?:~[\s\S]*)?$/.exec(op.author.id) : null;
   return fromAuthor ? { workflow: fromAuthor[1]! } : undefined;
 }
 
@@ -87,7 +87,7 @@ const holds = (where: string | undefined, node: AnyGraphNode | undefined, store:
 };
 
 /** The triggers of a workflow a commit fires, in the order declared. */
-export function triggeredBy<S extends AnySchema>(workflow: { readonly name: string; readonly title: string; readonly when: readonly WorkflowTrigger[]; readonly runsAs?: string; readonly status?: string }, commit: WorkflowCommit, given: Store<S>): FiredTrigger[] {
+export function triggeredBy<S extends AnySchema>(workflow: { readonly name: string; readonly title: string; readonly when: readonly WorkflowTrigger[]; readonly runsAs?: string; readonly status?: string; readonly mark?: string }, commit: WorkflowCommit, given: Store<S>): FiredTrigger[] {
   const store = given as unknown as Store<AnySchema>;
   if ("synced" in commit) return workflow.when.filter((trigger) => "synced" in trigger && trigger.synced === commit.synced).map((trigger) => ({ trigger, records: [] }));
   if ("hostChanged" in commit) {
@@ -103,7 +103,8 @@ export function triggeredBy<S extends AnySchema>(workflow: { readonly name: stri
     const by = asked ? { workflow: asked[1]!, run: runOfRequest(commit.hostChanged.by!) } : undefined;
     return workflow.when.filter((trigger) => "hostChanged" in trigger && trigger.hostChanged === commit.hostChanged.kind).map((trigger) => ({ trigger, records: ids, ...(by ? { by } : {}) }));
   }
-  const who = workflowSeat(workflow);
+  // The seat its run acts as, mark and all (`workflowSeat`): so a change its own run made is its own.
+  const who = workflowSeat(workflow, workflow.mark !== undefined ? { mark: workflow.mark } : undefined);
   const fired: FiredTrigger[] = [];
   workflow.when.forEach((trigger, at) => {
     if (!("made" in trigger) && !("changed" in trigger)) return;

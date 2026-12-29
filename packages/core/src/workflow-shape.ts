@@ -264,7 +264,14 @@ export interface WorkflowDeclaration {
 export interface WorkflowSetter {
   readonly id?: string;
   readonly name?: string;
-  /** What the workflow's seat is named by for this setter (`workflowSeat`): minted at random when it is set, and said to nobody but whoever sees who set it. */
+  /**
+   * What the workflow's seat is named by for this setter (`workflowSeat`,
+   * `workflow:<name>~<mark>`): minted at random when it is set, so a seat
+   * set again is a seat of its own. It is no secret — every change a run
+   * makes says it as its author, in the history every member reads — and
+   * it says nothing of who the setter is, and proves nothing: who set a
+   * workflow is the host's word (`setBy`), never the mark's.
+   */
   readonly mark?: string;
   readonly roles: readonly string[];
 }

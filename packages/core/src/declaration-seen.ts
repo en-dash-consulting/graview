@@ -24,7 +24,8 @@ import { upgradeDocument } from "./document/upgrade.js";
 import { jobWorldOfDocument } from "./job-findings.js";
 import { actingAs, actingSeat, grantReaches, grantsTo, isBounded, isLinkVisitor, isVisitorSeat, seatsOf } from "./permissions/policy.js";
 import { roomsOpenTo } from "./rooms/shape.js";
-import { seesWorkflowSetters, withoutWorkflowSetters, workflowOwnersOf } from "./workflows/setter.js";
+import { withoutWorkflowSetters } from "./workflows/setter.js";
+import { seesWorkflowSetters } from "./document/maker-reach.js";
 import type { AppRooms } from "./rooms/shape.js";
 import { keptOnEveryRecord } from "./permissions/sight.js";
 import type { Principal } from "./permissions/types.js";
@@ -122,7 +123,7 @@ export const NOTHING_KIND = "record";
  * names. Written in the current format.
  */
 export function declarationSeenBy(document: GraviewDocument, store: SeenDeclarationStore, seat: Principal, options: DeclarationSeenOptions = {}): GraviewDocument {
-  const setters = options.seesSetters ?? seesWorkflowSetters(seat, workflowOwnersOf(store.policy));
+  const setters = options.seesSetters ?? seesWorkflowSetters(seat, document as unknown as Record<string, unknown>);
   const handed = setters ? document : withoutWorkflowSetters(document);
   const keeps = options.keeps ?? keepsTheDeclaration(store, seat);
   if (keeps) return handed;
