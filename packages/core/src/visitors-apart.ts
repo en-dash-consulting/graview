@@ -131,7 +131,7 @@ export function visitorsApart(principal: Principal, ops: readonly Operation[]): 
   const keyed = keyedIn(ops);
   const me = visitorAskerOf(principal);
   const mine = advisoryVoterOf(principal);
-  const key = `${me ?? ""}\u0000${mine ?? ""}`;
+  const key = visitorsApartKeyOf(principal);
   let seats = SERVED.get(ops);
   if (!seats) SERVED.set(ops, (seats = new Map()));
   let held = seats.get(key);
@@ -160,6 +160,20 @@ export function visitorsApart(principal: Principal, ops: readonly Operation[]): 
     held.ops = served;
   } else seats.set(key, { length: ops.length, last: ops.at(-1), ops: served, keyed });
   return served;
+}
+
+/**
+ * WHICH SEATS `visitorsApart` SERVES ALIKE (HQ feature:f-core-exports-visitor-key-helpers):
+ * two seats with the same key are served the same ops, and two with
+ * different keys may not be. Made of the visitor (`visitorAskerOf`) and the
+ * advisory voter's name (`voterApart` of `advisoryVoterOf`), so a host keys
+ * what it keeps of a seat's answer by it without holding the key it named
+ * the visitor by: nothing in it is the host's key, and it is safe to log.
+ */
+export function visitorsApartKeyOf(principal: Principal): string {
+  if (isSystem(principal)) return "system";
+  const voter = advisoryVoterOf(principal);
+  return `${visitorAskerOf(principal) ?? ""}\u0000${voter === undefined ? "" : voterApart(voter)}`;
 }
 
 /** One op as a seat that is visitor `me` and voter `mine` is served it. */
@@ -191,15 +205,15 @@ function keyedIn(ops: readonly Operation[]): Keyed {
 /** How far each log was read for a visitor's key (the next seq to read, and the op before it), and whether one was found. */
 const READ = new WeakMap<object, { next: number; last: Operation | undefined; held: boolean }>();
 
-/** The log as `holdsVisitorKeys` reads it: only what is new since it last did. */
-interface ReadLog {
+/** The log as `holdsVisitorKeys` reads it, a store's own `log` among them: only what is new since it last did. */
+export interface VisitorKeyLog {
   readonly length: number;
   readonly horizon: number;
   opsFrom(seq: number): readonly Operation[];
 }
 
 /** Whether a log holds an op that names a visitor by the host's key (an author's `visitorKey`, a vote's `voter`), or keeps a message's asker in a form served otherwise (`servedAsker`): read once, and only what is new after. */
-export function holdsVisitorKeys(log: ReadLog): boolean {
+export function holdsVisitorKeys(log: VisitorKeyLog): boolean {
   let kept = READ.get(log);
   // A log cut back, or cut back and grown again, is read again from where it begins.
   if (kept && (kept.next > log.length || (kept.next > log.horizon && log.opsFrom(kept.next - 1)[0] !== kept.last))) kept = undefined;
@@ -228,7 +242,7 @@ const GRAPHS = new WeakMap<object, { readonly at: string; readonly held: boolean
 const ASKED = new WeakMap<object, { next: number; last: Operation | undefined; held: boolean }>();
 
 /** Whether a log holds an op that adds or takes away a message served otherwise: read once, and only what is new after. */
-function logKeepsAskersOtherwise(log: ReadLog): boolean {
+function logKeepsAskersOtherwise(log: VisitorKeyLog): boolean {
   let kept = ASKED.get(log);
   if (kept && (kept.next > log.length || (kept.next > log.horizon && log.opsFrom(kept.next - 1)[0] !== kept.last))) kept = undefined;
   if (!kept) ASKED.set(log, (kept = { next: log.horizon, last: undefined, held: false }));
@@ -249,7 +263,7 @@ function logKeepsAskersOtherwise(log: ReadLog): boolean {
  * once the store moves.
  */
 export function keepsAskersOtherwise(store: { readonly graph: unknown; readonly log: unknown; readonly version?: unknown }): boolean {
-  const log = store.log as ReadLog & { epochs?(): readonly { readonly base?: { readonly nodes: readonly { readonly kind?: unknown; readonly asker?: unknown }[] } }[] };
+  const log = store.log as VisitorKeyLog & { epochs?(): readonly { readonly base?: { readonly nodes: readonly { readonly kind?: unknown; readonly asker?: unknown }[] } }[] };
   const graph = store.graph as Graph<AnySchema>;
   const at = `${String(store.version)}:${String(graph.revision)}:${log.length}:${log.horizon}`;
   const read = GRAPHS.get(store as object);

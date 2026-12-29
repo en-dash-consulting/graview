@@ -142,8 +142,8 @@ export type {
   SuggestionTally,
   WaitingOptions,
 } from "./ops/suggestions.js";
+// The key an advisory vote is kept under is the main entry's (`advisoryVoterOf`): a host keys a seat's answer by it.
 export {
-  advisoryVoterOf,
   SIGN_IN_TO_VOTE,
   signedOutSeat,
 } from "./mutations/vote-suggestion.js";

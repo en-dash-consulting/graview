@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BIND_PERSON, createSchema, defineMutation, defineNode, nodeRef, Store, z, type AnySchema, type Policy, type Principal } from "../../src/index.js";
+import { BIND_PERSON, createSchema, defineMutation, defineNode, nodeRef, Store, UndoBlockedError, z, type AnySchema, type Policy, type Principal } from "../../src/index.js";
 import { hostSeat } from "../../src/binding.js";
 import { memoryPort } from "../../src/storage/memory.js";
 import { openPortStore, type PortStore } from "../../src/storage/port-store.js";
@@ -115,6 +115,13 @@ function both(judgedBy: Policy = policy): Both {
     },
   };
 }
+
+/** The code a port's refused undo says why with. */
+const codeOf = (result: { readonly ok: boolean; readonly error?: unknown }): string | undefined => {
+  expect(result.ok).toBe(false);
+  expect(result.error).toBeInstanceOf(UndoBlockedError);
+  return (result.error as UndoBlockedError).code;
+};
 
 const idOf = (stores: Both, batch: string): string => stores.memory.log.all().find((op) => op.batch === batch)!.writes[0]!;
 
@@ -233,6 +240,8 @@ describe("an undo through the port", () => {
     const behind = stores.undo(batches[40]!, sam);
     expect(behind.port).toEqual(behind.memory);
     expect(JSON.stringify(behind.port)).toContain("undo horizon at op 100");
+    expect(codeOf(stores.port.undo(batches[40]!, { author: sam }))).toBe("not-after-horizon");
+    expect(codeOf(stores.port.undo([], { author: sam }))).toBe("nothing-to-undo");
     const within = stores.undo(batches[600]!, sam);
     expect(within.port).toEqual(within.memory);
     expect(within.port).toHaveProperty("ops");
@@ -261,6 +270,7 @@ describe("an undo through the port, across the horizon", () => {
     expect(answered.memory).toHaveProperty("refused");
     expect(answered.port).toHaveProperty("refused");
     expect((answered.port as { refused: string }).refused).toMatch(/before the undo horizon/);
+    expect(codeOf(stores.port.undo(unpinned, { author: member("user:kim") }))).toBe("puts-back-before-horizon");
   });
 
   it("keeps only the last 1,000 ops where the clock says no date, as a checkpoint does", () => {
