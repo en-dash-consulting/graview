@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createSchema, defineApp, defineMutation, defineNode, Store, z, type AnySchema, type Operation, type Principal } from "../../src/index.js";
 import { DEFAULT_LIMITS } from "../../src/limits.js";
 import { memoryPort } from "../../src/storage/memory.js";
-import { openPortStore, type PortStore, type RecordWindowUpdate } from "../../src/storage/port-store.js";
+import { openPortStore, type RecordWindowUpdate } from "../../src/storage/port-store.js";
 import { sqlitePort } from "../../src/storage/sqlite-port.js";
 import { windowAskOf, type RecordWindowOpened, type RecordWindowTold, type WindowSocket } from "../../src/storage/window-ask.js";
 import type { StoragePort } from "../../src/storage/port.js";
@@ -108,9 +108,9 @@ const readerNo = (n: number): Principal => ({ kind: "human", id: `user:reader-${
 const NOW = "2026-12-29T10:00:00.000Z";
 
 /** Open tasks `t-00`… with even numbers, closed ones odd; `t-hub` (open) links after each of `t-00`…`t-29`, and about two secrets. */
-function ledger(port: StoragePort) {
+function ledger(port: StoragePort, { budget }: { readonly budget?: number } = {}) {
   const memory = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations as never, policy: app.policy, now: () => NOW });
-  const store = openPortStore<AnySchema>({ port, app: app as never, now: () => NOW });
+  const store = openPortStore<AnySchema>({ port, app: app as never, now: () => NOW, ...(budget !== undefined ? { budget } : {}) });
   const act = (name: string, args: Record<string, unknown>, author: Principal = keeper) => {
     store.commitOps(memory.apply({ name, args }, { author }).ops as Operation[]);
   };
@@ -283,6 +283,45 @@ describe.each(PORTS)("a record window answers only what its seat sees, through %
     expect(told.map((one) => ids(one.entered))).toEqual([["t-later"]]);
   });
 
+  it("never says a relation whose far ends the seat sees none of, however many links it judged, and tells nothing when they grow", () => {
+    const { store, act } = ledger(makePort(), { budget: 5 });
+    const told: RecordWindowUpdate[] = [];
+    store.onRecordWindow((one) => told.push(one));
+    const readers = store.openRecordWindow(reader, { id: "t-hub", neighbors: 2 });
+    for (let at = 3; at <= 12; at++) act("add-secret", { id: `s-${at}` });
+    for (let at = 3; at <= 12; at++) act("link", { relation: "about", from: "t-hub", to: `s-${at}` });
+    expect(told.filter((one) => one.window === readers.id)).toEqual([]);
+    expect(readers.page.links.map((one) => one.relation)).toEqual(["after"]);
+    // Past the budget a count the seat sees says "at least".
+    expect(readers.page.links[0]!.count).toMatchObject({ count: 3, exact: false });
+    expect(store.openRecordWindow(keeper, { id: "t-hub", neighbors: 2 }).page.links.find((one) => one.relation === "about")!.count).toMatchObject({ count: 5, exact: false });
+  });
+
+  it("still tells a record window when a list window's listener throws", () => {
+    const { store, act } = ledger(makePort());
+    const told: RecordWindowUpdate[] = [];
+    store.onWindow(() => {
+      throw new Error("a list listener's own fault");
+    });
+    store.onRecordWindow((one) => told.push(one));
+    store.openWindow(keeper, { kind: "task", limit: 50 });
+    store.openRecordWindow(keeper, { id: "t-hub", neighbors: 2 });
+    expect(() => act("relabel", { id: "t-hub", label: "Moved" })).toThrow("a list listener's own fault");
+    expect(told).toHaveLength(1);
+    expect(told[0]!.changed[0]).toMatchObject({ id: "t-hub", label: "Moved" });
+  });
+
+  it("lists a record linked to itself under each way of its relation, and never as its own neighbor", () => {
+    const { store, act } = ledger(makePort());
+    act("link", { relation: "after", from: "t-02", to: "t-02" });
+    const window = store.openRecordWindow(reader, { id: "t-02", neighbors: 3 });
+    expect(linksSaid(window.page.links)).toEqual([
+      ["after", "out", ["t-02"], 1, true],
+      ["after", "in", ["t-hub", "t-02"], 2, true],
+    ]);
+    expect(ids(window.page.neighbors)).toEqual(["t-hub"]);
+  });
+
   it("stops telling a window once it is closed", () => {
     const { store, act } = ledger(makePort());
     const told: RecordWindowUpdate[] = [];
@@ -381,9 +420,11 @@ describe.each(PORTS)("a record window through the door, through %s", (_, makePor
     expect(ids(one.entered)).toEqual(["t-02", "t-04"]);
     expect(ids(one.changed)).toEqual(["t-hub"]);
     expect(one.left).toEqual(["t-00", "t-01", "s-1"]);
-    // More held ids than the window can hold is no catch-up.
-    const many = Array.from({ length: 1 + 24 * 2 * schema.edgeKinds.length + 1 }, (_, at) => `x-${at}`);
-    expect(windowAskOf(store).connect(reader).catchUpRecord({ id: "t-hub", neighbors: 2 }, { from, held: many })).toMatchObject({ ok: false, reason: "invalid" });
+    // As many held ids as the window can hold, the record and its neighbors each way of every relation, and no more.
+    const most = 1 + 2 * 2 * schema.edgeKinds.length;
+    const heldOf = (n: number) => Array.from({ length: n }, (_, at) => `x-${at}`);
+    expect(windowAskOf(store).connect(reader).catchUpRecord({ id: "t-hub", neighbors: 2 }, { from, held: heldOf(most) })).toMatchObject({ ok: true });
+    expect(windowAskOf(store).connect(reader).catchUpRecord({ id: "t-hub", neighbors: 2 }, { from, held: heldOf(most + 1) })).toMatchObject({ ok: false, reason: "invalid" });
   });
 
   it("serves a record of a kind its host shows the seat whole, and its links to it, as the seat is served them", () => {

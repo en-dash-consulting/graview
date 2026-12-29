@@ -202,7 +202,7 @@ export interface RecordPage {
   readonly record?: AnyGraphNode;
   /** The records at the far ends of `links`' ids, each once, as the seat is served them; never the record itself. */
   readonly neighbors: readonly AnyGraphNode[];
-  /** Each relation one way that reaches a record the seat sees, by relation, out before in. */
+  /** Each relation one way that reaches a record the seat sees: every relation out, then every relation in, each in the relations' order. */
   readonly links: readonly RecordLinks[];
   /** One where the seat is served the record, none where it is not. */
   readonly count: Count;
@@ -253,6 +253,8 @@ interface RecordHeld {
 
 /** The most links of one relation one way a record window's read judges: past it, its count is "at least". */
 const MOST_LINKS_JUDGED = 2_000;
+/** The most links of every relation together one record window's read judges. */
+const MOST_LINKS_READ = 8_000;
 /** The most neighbors of a relation the store itself serves a record window: a door holds it lower (`AppLimits.recordNeighbors`). */
 const MOST_NEIGHBORS = 500;
 
@@ -2595,8 +2597,9 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
 
   /** The relations the declaration names, each once: what a record window reads a record's links by. */
   get relations(): readonly string[] {
-    return [...new Set(this.options.app.schema.edgeKinds as readonly string[])].sort();
+    return (this.relationsSaid ??= [...new Set(this.options.app.schema.edgeKinds as readonly string[])].sort());
   }
+  private relationsSaid?: readonly string[];
 
   /** The limits the store was opened with (`StoreOptions.limits`), or the defaults where it was given none: what its windows are held to (`windowAskOf`). */
   get limitsHeld(): AppLimits {
@@ -3208,17 +3211,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     return window;
   }
 
-  /** A record window's page, read once and held open by nothing: what a catch-up answers against. */
-  recordPage(seat: Principal, ask: RecordWindowAsk, options: RecordWindowOptions = {}): RecordPage {
-    this.holdReads(seat);
-    return this.readRecord(seat, recordAskOf(ask), heldKindsOf(options.heldKinds)).page;
-  }
-
   private readRecordHeld(seat: Principal, ask: RecordWindowAsk, heldKinds: ReadonlySet<string>, clock: number | undefined): RecordHeld {
-    const { page, watched } = this.readRecord(seat, ask, heldKinds);
-    // The kinds of the records it watched that are kept: whether the seat sees one may turn on other records only as a sight of its kind says.
-    const kinds = new Set<string>();
-    for (const record of this.load([...watched])) if (record) kinds.add(record.node.kind);
+    const { page, watched, kinds } = this.readRecord(seat, ask, heldKinds);
     return { seat, ask, heldKinds, page, watched, wide: this.seesThroughOthers(seat, kinds), timed: clock !== undefined && this.timedFor(seat), clock };
   }
 
@@ -3234,24 +3228,36 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   /**
    * A record window read for a seat: the record, then each declared
    * relation each way, a part of its links at a time in link rank, each far
-   * end judged for the seat, under `MOST_LINKS_JUDGED`. What it watched is
-   * every id a change to which may move it.
+   * end judged for the seat, at most `MOST_LINKS_JUDGED` of a relation and
+   * `MOST_LINKS_READ` in all. What it watched is every id a change to which
+   * may move it, and `kinds` the kinds of those that are kept: whether the
+   * seat sees one may turn on other records only as a sight of its kind says.
    */
-  private readRecord(seat: Principal, ask: RecordWindowAsk, heldKinds: ReadonlySet<string>): { readonly page: RecordPage; readonly watched: ReadonlySet<string> } {
+  private readRecord(seat: Principal, ask: RecordWindowAsk, heldKinds: ReadonlySet<string>): { readonly page: RecordPage; readonly watched: ReadonlySet<string>; readonly kinds: ReadonlySet<string> } {
     this.servable(seat);
     const asOf = this.head;
     const watched = new Set<string>([ask.id]);
+    const kinds = new Set<string>();
+    /** Every id the records named name, watched, and the kinds of those kept. */
+    const watchNames = (named: readonly string[]): void => {
+      const names = [...new Set([...this.namesOf(named, new Map()).values()].flat())].filter((name) => !watched.has(name));
+      for (const name of names) watched.add(name);
+      for (const record of this.load(names)) if (record) kinds.add(record.node.kind);
+    };
     const kept = this.recordOf(ask.id);
+    if (kept) kinds.add(kept.node.kind);
     const node = this.shownHeld(seat, kept, heldKinds);
     if (!node) {
       // Withheld for a field naming a record the seat may not see, it is served once that record is seen: watched, never said.
-      if (kept) for (const names of this.namesOf([ask.id], new Map()).values()) for (const name of names) watched.add(name);
+      if (kept) watchNames([ask.id]);
       // A record the seat may not see and none at all: the same answer, and nothing of its links read.
-      return { page: { id: ask.id, neighbors: [], links: [], count: { count: 0, exact: true, asOf }, asOf }, watched };
+      return { page: { id: ask.id, neighbors: [], links: [], count: { count: 0, exact: true, asOf }, asOf }, watched, kinds };
     }
     const neighbors = new Map<string, AnyGraphNode>();
     const links: RecordLinks[] = [];
     const budget = Math.min(this.budget, MOST_LINKS_JUDGED);
+    // Each relation is judged under its own budget, so links of one the seat may not see never cut another's count short; every relation together, no more than the read's.
+    let left = Math.max(budget, MOST_LINKS_READ);
     let partly = false;
     const relations = this.relations;
     for (const direction of ["out", "in"] as const)
@@ -3268,13 +3274,15 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
           const others = rows.map(([key]) => String(decodeKey(key).at(-1)));
           const ends = this.load(others);
           for (let at = 0; at < others.length; at++) {
-            if (judged >= budget) {
+            if (judged >= budget || left <= 0) {
               cut = true;
               break reading;
             }
             judged++;
+            left--;
             const other = others[at]!;
             watched.add(other);
+            if (ends[at]) kinds.add(ends[at]!.node.kind);
             const end = other === ask.id ? node : this.shownHeld(seat, ends[at], heldKinds);
             if (!end) continue;
             count++;
@@ -3286,13 +3294,14 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
           if (rows.length < 64) break;
           from = past(rows.at(-1)![0]);
         }
+        // A relation none of whose far ends the seat sees is not said at all, as one with no links is not, cut or not: a cut is said only where a link the seat sees is.
+        if (count === 0) continue;
         if (cut) partly = true;
-        // A relation none of whose far ends the seat sees is not said at all, as one with no links is not.
-        if (count > 0 || cut) links.push({ relation, direction, ids, count: { count, exact: !cut, asOf } });
+        links.push({ relation, direction, ids, count: { count, exact: !cut, asOf } });
       }
     // Whatever the records it serves name: a field naming one the seat stops seeing is cleared.
-    for (const names of this.namesOf([ask.id, ...neighbors.keys()], new Map()).values()) for (const name of names) watched.add(name);
-    return { page: { id: ask.id, record: node, neighbors: [...neighbors.values()], links, count: { count: 1, exact: true, asOf }, asOf, ...(partly ? { partly: true as const } : {}) }, watched };
+    watchNames([ask.id, ...neighbors.keys()]);
+    return { page: { id: ask.id, record: node, neighbors: [...neighbors.values()], links, count: { count: 1, exact: true, asOf }, asOf, ...(partly ? { partly: true as const } : {}) }, watched, kinds };
   }
 
   /** What a commit, or the clock, makes of each record window it reaches: read again once for windows asked alike, and told what moved. */
@@ -3307,7 +3316,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         rebound ||
         (held.timed && clock !== held.clock) ||
         (held.wide && anyKindChanged) ||
-        [...records].some((record) => held.watched.has(record)) ||
+        someIn(records, held.watched) ||
         rest.some((key) => within(key, links));
       if (!moves) continue;
       const asked = JSON.stringify([held.seat, held.ask, [...held.heldKinds].sort()]);
@@ -3471,13 +3480,24 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     // Record windows, when the match is not one list window's alone: read after the list windows, told after them.
     const recordsTold = only === undefined || recordOnly !== undefined ? this.matchRecordWindows(records, rest, anyKindChanged, rebound, clock, recordOnly) : [];
     this.matching = true;
+    let failed: { readonly error: unknown } | undefined;
     try {
       // A window a listener closed meanwhile is told nothing more.
-      for (const update of told) for (const listener of this.listeners) if (this.windows.has(update.window)) listener(update);
-      for (const update of recordsTold) for (const listener of this.recordListeners) if (this.recordWindows.has(update.window)) listener(update);
+      try {
+        for (const update of told) for (const listener of this.listeners) if (this.windows.has(update.window)) listener(update);
+      } catch (error) {
+        failed = { error };
+      }
+      // A list window's listener that throws keeps no record window from being told: their pages have moved already.
+      try {
+        for (const update of recordsTold) for (const listener of this.recordListeners) if (this.recordWindows.has(update.window)) listener(update);
+      } catch (error) {
+        failed ??= { error };
+      }
     } finally {
       this.matching = false;
     }
+    if (failed) throw failed.error;
   }
 
   /** What a commit makes of one state a window holds: what it holds now, and what its windows are told. */
@@ -4357,6 +4377,12 @@ const limitOf = (ask: SeatPageAsk): number => Math.max(0, Math.floor(ask.limit))
 const derivable = (held: Held): boolean => held.entries !== undefined && held.page.partly !== true && held.page.count.exact;
 
 /** Each object as JSON, worked out once while it is held. */
+/** Whether any of a set's members is in another. */
+function someIn(some: ReadonlySet<string>, other: ReadonlySet<string>): boolean {
+  for (const one of some) if (other.has(one)) return true;
+  return false;
+}
+
 /** A record window's ask as the store takes it: the id as given, its neighbors a whole number, at most `MOST_NEIGHBORS`. */
 function recordAskOf(ask: RecordWindowAsk): RecordWindowAsk {
   if (typeof ask?.id !== "string") throw new TypeError("A record window names a record by its id.");
@@ -4376,8 +4402,9 @@ function recordDelta(before: RecordPage, after: RecordPage): Omit<RecordWindowUp
   const entered = [...now.values()].filter((node) => !was.has(node.id));
   const changed = [...now.values()].filter((node) => was.has(node.id) && JSON.stringify(was.get(node.id)) !== JSON.stringify(node));
   const left = [...was.keys()].filter((id) => !now.has(id));
-  const linksOf = (page: RecordPage) => JSON.stringify(page.links.map((one) => [one.relation, one.direction, one.ids, one.count.count, one.count.exact]));
-  const moved = entered.length > 0 || changed.length > 0 || left.length > 0 || linksOf(before) !== linksOf(after) || before.count.count !== after.count.count || !!before.partly !== !!after.partly;
+  // Whether a count is exact turns on how many links a read judged, the seat's or not: told with a change the seat sees, never alone.
+  const linksOf = (page: RecordPage) => JSON.stringify(page.links.map((one) => [one.relation, one.direction, one.ids, one.count.count]));
+  const moved = entered.length > 0 || changed.length > 0 || left.length > 0 || linksOf(before) !== linksOf(after) || before.count.count !== after.count.count;
   if (!moved) return undefined;
   return { asOf: after.asOf, entered, changed, left, links: after.links, count: after.count, ...(after.partly ? { partly: true as const } : {}) };
 }
