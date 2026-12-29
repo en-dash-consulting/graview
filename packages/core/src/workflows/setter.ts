@@ -17,7 +17,14 @@ export function workflowSetterOf(by: Principal): WorkflowSetter | undefined {
   if (isSystem(by)) return undefined;
   const acting = actingAs(by);
   const name = by.onBehalfOf?.name ?? by.name;
-  return { ...(acting.id !== undefined ? { id: acting.id } : {}), ...(name !== undefined ? { name } : {}), roles: [...(acting.roles ?? [])] };
+  return { ...(acting.id !== undefined ? { id: acting.id } : {}), ...(name !== undefined ? { name } : {}), mark: freshMark(), roles: Array.isArray(acting.roles) ? [...acting.roles] : [] };
+}
+
+/** A mark nobody can work out from who set a workflow: sixteen random hex digits. */
+function freshMark(): string {
+  const bytes = new Uint8Array(8);
+  globalThis.crypto.getRandomValues(bytes);
+  return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 /** The roles that are the app's owners (`ownerRolesOfFolded`): `owner`, or where the policy names none, the roles that may change everything; everybody without a policy. Read alike off a document's policy and a compiled app's, the framework's rooms folded in. */

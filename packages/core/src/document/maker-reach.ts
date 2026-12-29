@@ -480,7 +480,8 @@ export function changeBeyondItsMaker(before: Doc | undefined, after: Doc, by: Pr
     if (before === undefined && !cameByLink(by) && !isVisitorSeat(by) && !isBounded(by)) return [];
     // The role called the owner may change anything, before anything is read.
     if (seatHoldsOwner(by)) return [];
-    if (!judgedAlone(after, by)) return [TOO_COSTLY];
+    // An owner found by reach changes their own app as they please; anybody else leaves it one every member can still be judged against.
+    if (!isOwnersChange(before, by) && !judgedAlone(after, by)) return [TOO_COSTLY];
     return judging(() => {
       const [was, now] = [upgraded(before ?? {}), upgraded(after)];
       judgedKinds = Object.keys(part(was, "kinds"));
@@ -673,7 +674,7 @@ export function fillsBeyondItsMaker(before: Doc | undefined, after: Doc, by: Pri
   try {
     if (before === undefined && !cameByLink(by) && !isVisitorSeat(by) && !isBounded(by)) return [];
     if (seatHoldsOwner(by)) return [];
-    if (!judgedAlone(after, by)) return [{ ...TOO_COSTLY, path: `kinds.${fills[0]!.kind}.fields.${fills[0]!.field}` }];
+    if (!isOwnersChange(before, by) && !judgedAlone(after, by)) return [{ ...TOO_COSTLY, path: `kinds.${fills[0]!.kind}.fields.${fills[0]!.field}` }];
     return judging(() => {
       const [was, now] = [upgraded(before ?? {}), upgraded(after)];
       judgedKinds = Object.keys(part(was, "kinds"));

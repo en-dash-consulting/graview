@@ -3,7 +3,7 @@ import { editDocument, changeBeyondItsMaker, changeSetBy, isOwnersChange } from 
 import { composeAppChange } from "../../src/compose.js";
 import { composeAppChange as composeOnAPage } from "../../src/composer.js";
 import { acceptAppSuggestion } from "../../src/learn.js";
-import { workflowOrigin, workflowSeat, workflowsSetBy } from "../../src/workflows.js";
+import { workflowOrigin, workflowSeat, workflowSetterOf, workflowsSetBy } from "../../src/workflows.js";
 import type { GraviewDocument } from "../../src/document/schema.js";
 
 /*
@@ -412,7 +412,7 @@ describe("what a change writes as it is made, who a workflow runs as, and who is
 
   it("runs a workflow as a seat of its setter's, so another setter's run is not the one before it", () => {
     const daily = { name: "daily", title: "Daily", runsAs: "editor" };
-    expect(workflowSeat(daily, { id: "u:owner" }).id).not.toEqual(workflowSeat(daily, { id: "u:editor" }).id);
+    expect(workflowSeat(daily, workflowSetterOf(OWNER)).id).not.toEqual(workflowSeat(daily, workflowSetterOf(EDITOR)).id);
     expect(workflowSeat(daily).id).toEqual("workflow:daily");
   });
 
@@ -730,10 +730,28 @@ describe("what one member leaves, judged as every member reads it, and whom a wo
 
   it("names its setter by a mark that says nothing of who they are, and is still read as the workflow's", () => {
     const daily = { name: "daily", title: "Daily", runsAs: "editor" };
-    const seat = workflowSeat(daily, { id: "u:owner" }).id!;
+    const setBy = workflowSetterOf(OWNER)!;
+    const seat = workflowSeat(daily, setBy).id!;
     expect(seat).not.toContain("u:owner");
-    expect(seat).toEqual(workflowSeat(daily, { id: "u:owner" }).id);
+    expect(seat).toEqual(workflowSeat(daily, setBy).id);
+    expect(seat).not.toEqual(workflowSeat(daily, workflowSetterOf(OWNER)).id);
     expect(seat.startsWith("workflow:daily~")).toBe(true);
+    expect(workflowSeat(daily, { id: "u:owner", roles: ["owner"] } as never).id).toEqual("workflow:daily");
     expect(workflowOrigin({ author: { kind: "agent", id: seat }, primitives: [] } as never)).toEqual({ workflow: "daily" });
+  });
+});
+
+describe("an owner by reach, and a large change of their own", () => {
+  it("takes it from the role that reaches everything where no owner is named", () => {
+    const ADMIN = { kind: "human" as const, id: "u:a", roles: ["admin"] };
+    const unowned = handed((doc) => {
+      doc["roles"] = ["admin", "member"];
+      (doc["kinds"] as Doc)["yard"] = { label: "{n}", fields: { n: { type: "string" } } };
+      for (let parts = 2; parts <= 60; parts++) (doc["acts"] as Doc)[Array.from({ length: parts }, () => "x").join("-")] = { title: "X", on: "yard", sets: { n: "x" } };
+      doc["policy"] = { grants: [{ roles: ["admin"], mutations: "*" }, { roles: ["member"], mutations: ["finish"] }] };
+    }) as unknown as GraviewDocument;
+    const step = { act: "x-x", over: { kind: "yard" }, args: { n: Array.from({ length: 20_000 }, () => "x").join("-") } };
+    const out = editDocument(unowned, [{ op: "add-workflow", name: "w", workflow: { title: "Tidy", runsAs: "admin", when: [{ every: "day 03:00" }], steps: [step] } }], { by: ADMIN });
+    expect(out.ok ? [] : out.findings.map((one) => one.message)).toEqual([]);
   });
 });
