@@ -21,6 +21,11 @@ import { given, keptAuthor, putsBack } from "./common.js";
 /** What an undo is refused with where a later change the seat cannot see stands in its way. */
 const UNSEEN_LATER = "Cannot undo on its own — a later change you cannot see depends on it, which only somebody who can see it can take back.";
 
+/** An undo checked over the log as one seat sees it (FR-16): what `undo`, `mayUndo` and a told check judge a sighted seat by first. */
+function seatUndoCheck<S extends AnySchema>(store: Store<S>, ids: readonly string[], principal: Principal): UndoCheck {
+  return checkUndo(readingOf(redact(store.log.all(), seatLens(store, principal)), () => store.log.epochs()), ids, store.undoChecking());
+}
+
 /*
  * UNDO AND REDO: what taking a batch back would do, whether a seat may, and
  * the undo itself (`previewUndo`, `mayUndo`, `undo`). Each is a
@@ -70,7 +75,7 @@ export const UNDO_METHODS = {
      */
     const sighted = (this.policy?.sees?.length ?? 0) > 0 && !isSystem(author as Principal);
     if (sighted) {
-      const seen = checkUndo(readingOf(redact(this.log.all(), seatLens(this, author as Principal)), () => this.log.epochs()), ids, this.undoChecking());
+      const seen = seatUndoCheck(this, ids, author as Principal);
       if (!seen.ok) throw new UndoBlockedError(seen);
     }
     const check = this.canUndo(ids);
@@ -199,7 +204,7 @@ export const UNDO_METHODS = {
     const ids = typeof batchIds === "string" ? [batchIds] : batchIds;
     // Judged first as this seat sees the log, as `undo` judges it: a change it cannot see is refused as one, before anything is asked of the whole log.
     if ((this.policy?.sees?.length ?? 0) > 0 && !isSystem(principal)) {
-      const seen = checkUndo(readingOf(redact(this.log.all(), seatLens(this, principal)), () => this.log.epochs()), ids, this.undoChecking());
+      const seen = seatUndoCheck(this, ids, principal);
       if (!seen.ok) return { ok: false, check: { ok: false, ops: [], blockedBy: [], includeBatches: [], code: seen.code, message: seen.message, ...(seen.reason ? { reason: seen.reason } : {}) } };
     }
     const check = this.canUndo(batchIds);
@@ -214,7 +219,7 @@ export const UNDO_METHODS = {
   /** An undo check as a seat other than the host is told it: its sentence, over the log as that seat sees it, and no op. */
   toldCheck<S extends AnySchema>(this: Store<S>, check: UndoCheck & { readonly ok: false }, ids: readonly string[], principal: Principal): UndoCheck {
     const sighted = (this.policy?.sees?.length ?? 0) > 0;
-    const seen = sighted ? checkUndo(readingOf(redact(this.log.all(), seatLens(this, principal)), () => this.log.epochs()), ids, this.undoChecking()) : check;
+    const seen = sighted ? seatUndoCheck(this, ids, principal) : check;
     // Refused only over what the seat cannot see: told so, and nothing of why the whole log refuses it, as `undo` throws it.
     if (seen.ok) return { ok: false, ops: [], blockedBy: [], includeBatches: [], code: "depends-on-unseen", message: UNSEEN_LATER };
     return { ok: false, ops: [], blockedBy: [], includeBatches: [], code: seen.code, message: seen.message, ...(seen.reason ? { reason: seen.reason } : {}) };
