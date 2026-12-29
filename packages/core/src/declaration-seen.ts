@@ -22,13 +22,13 @@
 import { editDocument, type DocumentEdit, type GraviewDocument } from "./document/index.js";
 import { upgradeDocument } from "./document/upgrade.js";
 import { jobWorldOfDocument } from "./job-findings.js";
-import { actingAs, actingSeat, grantReaches, grantsTo, isBounded, isLinkVisitor, isVisitorSeat, seatsOf } from "./permissions/policy.js";
+import { actingAs, actingSeat, grantNames, grantReaches, grantsEverything, grantsTo, isBounded, isLinkVisitor, isVisitorSeat, seatsOf } from "./permissions/policy.js";
 import { roomsOpenTo } from "./rooms/shape.js";
 import { withoutWorkflowSetters } from "./workflows/setter.js";
 import { seesWorkflowSetters } from "./document/maker-reach.js";
 import type { AppRooms } from "./rooms/shape.js";
 import { keptOnEveryRecord } from "./permissions/sight.js";
-import type { Principal } from "./permissions/types.js";
+import type { Grant, Principal } from "./permissions/types.js";
 import type { AnySchema } from "./schema/schema.js";
 import type { Store } from "./store.js";
 
@@ -68,7 +68,7 @@ export function keepsTheDeclaration(store: SeenDeclarationStore, seat: Principal
   const policy = store.policy;
   if (!policy) return true;
   const acting = actingAs(seat);
-  return policy.grants.some((grant) => grant.mutations === "*" && !grant.self && !grant.ownEnd && !grant.heldIn && (grant.kinds === undefined || grant.kinds === "*") && grantReaches(grant, acting));
+  return policy.grants.some((grant) => grantsEverything(grant) && grantReaches(grant, acting));
 }
 
 /** An edit `editDocument` names in a refusal's way out, in its own words: `{"op": "remove-view", "title": "…"}`. */
@@ -212,9 +212,9 @@ function actsForOthers(document: GraviewDocument): string[] {
   const doc = document as unknown as { acts?: Record<string, unknown>; policy?: { grants?: { mutations?: unknown }[] } };
   const grants = doc.policy?.grants;
   if (!grants) return [];
-  if (grants.some((grant) => grant.mutations === "*")) return [];
-  const named = new Set(grants.flatMap((grant) => (Array.isArray(grant.mutations) ? (grant.mutations as string[]) : [])));
-  return Object.keys(doc.acts ?? {}).filter((act) => !named.has(act));
+  // An act a grant names, or says `"*"` of and does not except (`grantNames`).
+  const listed = (grant: { mutations?: unknown }) => grant.mutations === "*" || Array.isArray(grant.mutations);
+  return Object.keys(doc.acts ?? {}).filter((act) => !grants.some((grant) => listed(grant) && grantNames(grant as Grant, act)));
 }
 
 /** The titles of the views and lists said to be for roles the seat holds none of. */

@@ -1,4 +1,4 @@
-import { actingAs, grantReaches, isBounded, isLinkVisitor, isVisitorSeat, removedLensName, type AnySchema, type KeptViews, type KeptViewsMay, type DeclaredViewEdit, type Principal, type Store } from "@graview/core";
+import { actingAs, grantReaches, grantsEverything, isBounded, isLinkVisitor, isVisitorSeat, removedLensName, type AnySchema, type KeptViews, type KeptViewsMay, type DeclaredViewEdit, type Principal, type Store } from "@graview/core";
 import { VIEWS_PATH } from "./remote-views.js";
 
 /**
@@ -49,7 +49,7 @@ export function keepsTheApp(store: Store<AnySchema>, seat: Principal): boolean {
   const policy = store.policy;
   if (!policy) return true;
   const acting = actingAs(seat);
-  return policy.grants.some((grant) => grant.mutations === "*" && !grant.self && !grant.ownEnd && !grant.heldIn && (grant.kinds === undefined || grant.kinds === "*") && grantReaches(grant, acting));
+  return policy.grants.some((grant) => grantsEverything(grant) && grantReaches(grant, acting));
 }
 
 const isDeclaredEdit = (edit: unknown): edit is DeclaredViewEdit => {

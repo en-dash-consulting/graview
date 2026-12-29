@@ -105,6 +105,18 @@ export interface Grant {
    */
   readonly visitors?: boolean;
   readonly mutations: readonly string[] | "*";
+  /**
+   * ACTS THIS GRANT DOES NOT GIVE (Graview HQ feature:f-grants-can-deny),
+   * by name, though `mutations` names them or says `"*"`: how a policy
+   * keeps an act to one role while another may run every other act —
+   * `{ roles: ["editor"], mutations: "*", except: ["add-persona"] }`. It
+   * narrows this grant alone: a role another grant gives the act still
+   * runs it. A derived act is named as it is spelled (`edit-persona`), and
+   * one excepted act is not a kind's every act: name each. A grant that
+   * excepts any act gives no role everything, so it never makes anybody
+   * the app's owner by reach.
+   */
+  readonly except?: readonly string[];
   /** Restricts the grant to subjects of these kinds. Defaults to all of them. */
   readonly kinds?: readonly string[] | "*";
   /** Shown when an action is withheld, so a refusal can say something useful. */

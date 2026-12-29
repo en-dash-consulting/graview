@@ -97,9 +97,18 @@ import { capitalize, listed as listOf } from "../capital.js";
 import { quoted } from "./quote.js";
 import { grantHeldInProblems, membershipProblems, sightConditionProblems } from "./sight-conditions.js";
 import { testsOf } from "../permissions/conditions/types.js";
-import { FIRST_GRANT, FIRST_SIGHT, VISITOR_UNDECLARED, grantBody, grantGone, grantSentence, NO_GRANT_LEFT, NO_SIGHT_LEFT, membershipSentence, credentialSentence, peopleKinds, peopleSentence, appTidyingSentence, archivesSentence, tidyingSentence, nounWords, pluralWords as pluralOf, sightGone, sightSentence, sightWords, whoWords, type GrantWords, type SightWords } from "./policy-words.js";
+import { FIRST_GRANT, FIRST_SIGHT, VISITOR_UNDECLARED, grantBody, grantGone, grantSentence, NO_GRANT_LEFT, NO_SIGHT_LEFT, membershipSentence, credentialSentence, peopleKinds, peopleSentence, appTidyingSentence, visitorVotesSentence, archivesSentence, tidyingSentence, nounWords, pluralWords as pluralOf, sightGone, sightSentence, sightWords, whoWords, type GrantWords, type SightWords } from "./policy-words.js";
 import { own, plainData } from "../own.js";
 import { navFindings, navSentences } from "../nav-findings.js";
+
+/** A grant with these acts, gone from the app, gone from what it keeps out too (`except`): none left, it keeps nothing out. */
+function withoutExcepted(grant: Doc, gone: readonly string[]): Doc {
+  if (!Array.isArray(grant.except) || !grant.except.some((act: string) => gone.includes(act))) return grant;
+  const except = grant.except.filter((act: string) => !gone.includes(act));
+  if (except.length > 0) return { ...grant, except };
+  const { except: _except, ...rest } = grant;
+  return rest;
+}
 
 /*
  * STRUCTURAL EDITS — a closed vocabulary for changing what an app declares.
@@ -503,7 +512,9 @@ function buildShapes(): Record<EditOp, z.ZodMiniType> {
     // What the app's own actor may do on its own to a kind, or to one relation of it (`@graview/core/tidying`).
     "set-tidying": z.strictObject({ op: z.literal("set-tidying"), kind: kindName, relation: z.optional(z.string()), tidying: z.enum(["never", "no-links", "allowed"]) }),
     // What the app says of suggestions as a whole (`tidying` at the top of the document): the votes at which the app's own actor makes one; null takes it away.
-    "set-app-tidying": z.strictObject({ op: z.literal("set-app-tidying"), autoAcceptAt: z.union([z.int().check(z.gte(1), z.lte(10_000)), z.null()]) }),
+    "set-app-tidying": z
+      .strictObject({ op: z.literal("set-app-tidying"), autoAcceptAt: z.optional(z.union([z.int().check(z.gte(1), z.lte(10_000)), z.null()])), countVisitorVotes: z.optional(z.union([z.boolean(), z.null()])) })
+      .check(z.refine((e) => e.autoAcceptAt !== undefined || e.countVisitorVotes !== undefined, { message: "say autoAcceptAt, countVisitorVotes or both" })),
     // What a kind follows (Roadmap f-keep-linked): the kind, the relation joining them and the fields worked out from it; null, it follows nothing.
     "set-derives": z.strictObject({ op: z.literal("set-derives"), kind: kindName, derives: z.union([z.strictObject({ from: kindName, via: z.string(), set: z.record(z.string(), z.unknown()) }), z.null()]) }),
     "add-grant": z.looseObject({ op: z.literal("add-grant") }),
@@ -2877,14 +2888,24 @@ class Editor {
    * somebody who may decide. A `tidying` left saying nothing goes.
    */
   private setAppTidying(e: Doc) {
-    const autoAcceptAt = e.autoAcceptAt as number | null;
-    const was = (this.doc.tidying as { autoAcceptAt?: number } | undefined)?.autoAcceptAt;
     const tidying: Doc = { ...(this.doc.tidying ?? {}) };
-    if (autoAcceptAt === null) delete tidying.autoAcceptAt;
-    else tidying.autoAcceptAt = autoAcceptAt;
+    if (e.autoAcceptAt !== undefined) {
+      const autoAcceptAt = e.autoAcceptAt as number | null;
+      const was = tidying.autoAcceptAt as number | undefined;
+      if (autoAcceptAt === null) delete tidying.autoAcceptAt;
+      else tidying.autoAcceptAt = autoAcceptAt;
+      this.said.push(appTidyingSentence(autoAcceptAt ?? undefined, was === (autoAcceptAt ?? undefined)));
+    }
+    // Whether the votes of people who came only by the link count toward it (Graview HQ feature:f-link-visitor-votes-and-auto-accept); unsaid or null, they do not.
+    if (e.countVisitorVotes !== undefined) {
+      const counts = e.countVisitorVotes === true;
+      const was = tidying.countVisitorVotes === true;
+      if (counts) tidying.countVisitorVotes = true;
+      else delete tidying.countVisitorVotes;
+      this.said.push(visitorVotesSentence(counts, was === counts));
+    }
     if (Object.keys(tidying).length === 0) delete this.doc.tidying;
     else this.doc.tidying = tidying;
-    this.said.push(appTidyingSentence(autoAcceptAt ?? undefined, was === (autoAcceptAt ?? undefined)));
   }
 
   /**
@@ -2967,11 +2988,13 @@ class Editor {
     for (const problem of sight && e.op === "add-sight" ? sightConditionProblems(this.doc.kinds, part as SightWords, [...(this.doc.policy?.sees ?? []), part]) : []) if (problem.severity === undefined) return this.failAs(problem.code, i, problem.key, problem.message, problem.fix);
     // A grant held in a record reads a membership kind of the records it is on, as a sight's does (Graview HQ feature:f-sights-say-a-control-plane).
     for (const problem of !sight && e.op === "add-grant" ? grantHeldInProblems(this.doc.kinds, part as GrantWords) : []) return this.failAs(problem.code, i, problem.key, problem.message, problem.fix);
-    for (const key of sight ? [] : (["mutations", "propose"] as const)) {
+    for (const key of sight ? [] : (["mutations", "propose", "except"] as const)) {
       if (part[key] === undefined || part[key] === "*") continue;
       for (const [n, act] of (part[key] as string[]).entries()) {
+        // What a grant keeps out is one of the acts it gives otherwise (Graview HQ feature:f-grants-can-deny).
+        if (key === "except" && part.mutations !== "*" && part.propose !== "*" && ![...(part.mutations ?? []), ...(part.propose ?? [])].includes(act)) return this.failAs("grant-except", i, `${key}.${n}`, `the grant does not give "${act}", so it has nothing to keep out`, `leave "${act}" out of except, or give the grant mutations "*"`);
         // Binding an account to a person is the host's, as an invitation is accepted: no grant an edit adds gives it.
-        if (isBindingAct(act)) return this.failAs("grant-gives-binding", i, `${key}.${n}`, bindingUngranted(act), `leave "${act}" out of the grant`);
+        if (key !== "except" && isBindingAct(act)) return this.failAs("grant-gives-binding", i, `${key}.${n}`, bindingUngranted(act), `leave "${act}" out of the grant`);
         const derived = derivedActOf(act);
         if (this.doc.acts?.[act] || (derived && this.doc.kinds[derived.kind] && (this.doc.kinds[derived.kind].archives !== false || givenWhenNeverArchived(derived.act)) && (this.doc.kinds[derived.kind].tidying !== "never" || givenWhenNeverTidied(derived.act))) || givesRelationAct(act, this.doc.kinds)) continue;
         const relationActs = relationActsOf(documentRelations(this.doc.kinds)).filter((name) => givesRelationAct(name, this.doc.kinds));
@@ -3014,7 +3037,7 @@ class Editor {
   private removePolicyPart(i: number, part: Doc, sight: boolean) {
     const list: Doc[] = (sight ? this.doc.policy?.sees : this.doc.policy?.grants) ?? [];
     const sameSet = (a: unknown, b: unknown) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x) => b.includes(x)));
-    const keys = sight ? ["own", "via", "owner", "where", "unless", "follows", "reachedFrom", "mine", "heldIn", "credential", "whileCredential"] : ["kinds", "self", "ownEnd", "visitors", "propose", "describe", "heldIn"];
+    const keys = sight ? ["own", "via", "owner", "where", "unless", "follows", "reachedFrom", "mine", "heldIn", "credential", "whileCredential"] : ["kinds", "self", "ownEnd", "visitors", "propose", "except", "describe", "heldIn"];
     // A role held in a record said alike, its roles in any order.
     const heldKey = (value: unknown) => JSON.stringify(Object.entries(value as Record<string, unknown>).map(([key, inner]) => [key, Array.isArray(inner) ? [...inner].map(String).sort() : inner]).sort(([a], [b]) => (String(a) < String(b) ? -1 : 1)));
     // Tests said alike, in any order and with their values in any order.
@@ -3026,7 +3049,7 @@ class Editor {
         : (!sight || part.name === undefined || one.name === part.name) &&
         sameSet(one.roles, part.roles) &&
         (sight ? sameSet(one.kinds, part.kinds) : sameSet(one.mutations, part.mutations)) &&
-        keys.every((key) => part[key] === undefined || (typeof part[key] === "boolean" ? (one[key] ?? false) === part[key] : key === "kinds" ? sameSet(one[key] ?? "*", part[key]) : key === "propose" ? sameSet(one[key], part[key]) : key === "where" || key === "unless" ? one[key] !== undefined && tests(one[key]) === tests(part[key]) : key === "heldIn" ? one[key] !== undefined && heldKey(one[key]) === heldKey(part[key]) : typeof part[key] === "object" ? one[key] !== undefined && canonicalize(one[key]) === canonicalize(part[key]) : one[key] === part[key])),
+        keys.every((key) => part[key] === undefined || (typeof part[key] === "boolean" ? (one[key] ?? false) === part[key] : key === "kinds" ? sameSet(one[key] ?? "*", part[key]) : key === "propose" || key === "except" ? sameSet(one[key], part[key]) : key === "where" || key === "unless" ? one[key] !== undefined && tests(one[key]) === tests(part[key]) : key === "heldIn" ? one[key] !== undefined && heldKey(one[key]) === heldKey(part[key]) : typeof part[key] === "object" ? one[key] !== undefined && canonicalize(one[key]) === canonicalize(part[key]) : one[key] === part[key])),
     );
     // Twins that differ only in binding the owner: one that does not say owner means the one that does not bind them.
     const unbound = sight && matching.length > 1 && part.owner === undefined ? matching.filter((one) => one.owner === undefined) : matching;
@@ -3039,7 +3062,7 @@ class Editor {
       const there = list.map(say);
       return this.fail(i, "", `no ${what} ${sight ? "shows" : "says"} ${say(part)}${there.length ? `; the ${what}s ${sight ? "show" : "say"} ${there.length > 1 ? `${there.slice(0, -1).join("; ")}; and ${there.at(-1)}` : there[0]}` : `; the app has no ${what}s`}`);
     }
-    if (matches.length > 1) return this.fail(i, "", `${matches.length} ${what}s ${sight ? "show" : "say"} ${say(part)}`, `say ${sight ? "own, via, owner, where, unless, follows, reachedFrom, mine, heldIn, credential or whileCredential" : "ownEnd, self, visitors, kinds, describe or heldIn"} as the one to remove says them`);
+    if (matches.length > 1) return this.fail(i, "", `${matches.length} ${what}s ${sight ? "show" : "say"} ${say(part)}`, `say ${sight ? "own, via, owner, where, unless, follows, reachedFrom, mine, heldIn, credential or whileCredential" : "ownEnd, self, visitors, kinds, except, describe or heldIn"} as the one to remove says them`);
     const gone = matches[0]!;
     list.splice(list.indexOf(gone), 1);
     this.said.push(sight ? sightGone(this.doc, gone as SightWords) : grantGone(this.doc, gone as GrantWords));
@@ -3228,7 +3251,7 @@ class Editor {
         const kinds = Array.isArray(g.kinds) ? g.kinds.filter((k: string) => k !== kind) : g.kinds;
         const mutations = Array.isArray(g.mutations) ? g.mutations.filter((m: string) => !derived.includes(m) || this.doc.acts?.[m]) : g.mutations;
         if ((Array.isArray(g.kinds) && g.kinds.length > 0 && kinds.length === 0) || (Array.isArray(mutations) && mutations.length === 0)) return [];
-        return [{ ...g, ...(kinds !== undefined ? { kinds } : {}), mutations }];
+        return [withoutExcepted({ ...g, ...(kinds !== undefined ? { kinds } : {}), mutations }, derived.filter((m) => !this.doc.acts?.[m]))];
       });
     }
     if (this.doc.policy?.sees) {
@@ -3692,9 +3715,9 @@ class Editor {
     const acts = RELATION_ACTS.map((act) => relationActName(act, kind, relation)).filter((name) => !this.doc.acts?.[name]);
     if (this.doc.policy) {
       this.doc.policy.grants = this.doc.policy.grants.flatMap((g: Doc) => {
-        if (!Array.isArray(g.mutations) || !g.mutations.some((m: string) => acts.includes(m))) return [g];
+        if (!Array.isArray(g.mutations) || !g.mutations.some((m: string) => acts.includes(m))) return [withoutExcepted(g, acts)];
         const mutations = g.mutations.filter((m: string) => !acts.includes(m));
-        return mutations.length === 0 ? [] : [{ ...g, mutations }];
+        return mutations.length === 0 ? [] : [withoutExcepted({ ...g, mutations }, acts)];
       });
     }
     delete this.doc.kinds[kind].edges[relation];
@@ -3734,7 +3757,7 @@ class Editor {
     if (Object.keys(this.doc.acts).length === 0) delete this.doc.acts;
     if (this.doc.policy) {
       this.doc.policy.grants = this.doc.policy.grants
-        .map((g: Doc) => (Array.isArray(g.mutations) ? { ...g, mutations: g.mutations.filter((m: string) => m !== act) } : g))
+        .map((g: Doc) => withoutExcepted(Array.isArray(g.mutations) ? { ...g, mutations: g.mutations.filter((m: string) => m !== act) } : g, [act]))
         .filter((g: Doc) => g.mutations === "*" || g.mutations.length > 0);
     }
     for (const [name, rule] of Object.entries(this.doc.rules ?? {}) as [string, Doc][]) {
@@ -3795,7 +3818,7 @@ class Editor {
     const acts: Doc = {};
     for (const [k, v] of Object.entries(this.doc.acts)) acts[k === from ? to : k] = v;
     this.doc.acts = acts;
-    for (const g of this.doc.policy?.grants ?? []) if (Array.isArray(g.mutations)) g.mutations = g.mutations.map((m: string) => (m === from ? to : m));
+    for (const g of this.doc.policy?.grants ?? []) for (const key of ["mutations", "except"]) if (Array.isArray(g[key])) g[key] = g[key].map((m: string) => (m === from ? to : m));
     for (const rule of Object.values(this.doc.rules ?? {}) as Doc[]) for (const r of rule.repairs ?? []) if (r.act === from) r.act = to;
     for (const job of (this.doc.purpose?.jobs ?? []) as Doc[]) if (job.act === from) job.act = to;
   }
@@ -3968,7 +3991,7 @@ class Editor {
       const swap = (k: string) => (k === r.from ? r.to : k);
       for (const g of doc.policy.grants) {
         if (Array.isArray(g.kinds)) g.kinds = g.kinds.map(swap);
-        if (Array.isArray(g.mutations)) g.mutations = g.mutations.map((m: string) => renamedAct(m, r.from, r.to));
+        for (const key of ["mutations", "except"]) if (Array.isArray(g[key])) g[key] = g[key].map((m: string) => renamedAct(m, r.from, r.to));
       }
       for (const s of doc.policy.sees ?? []) {
         s.kinds = s.kinds.map(swap);
@@ -3980,7 +4003,7 @@ class Editor {
     // A relation's connect and disconnect are named for the kind and the relation: a grant naming one follows either rename.
     if ((r.t === "kind" || r.t === "edge") && doc.policy) {
       const before = JSON.stringify(doc.policy);
-      for (const g of doc.policy.grants) if (Array.isArray(g.mutations)) g.mutations = g.mutations.map((m: string) => renamedRelationAct(m, doc.kinds, r));
+      for (const g of doc.policy.grants) for (const key of ["mutations", "except"]) if (Array.isArray(g[key])) g[key] = g[key].map((m: string) => renamedRelationAct(m, doc.kinds, r));
       if (JSON.stringify(doc.policy) !== before && !touched.includes("the policy")) touched.push("the policy");
     }
 

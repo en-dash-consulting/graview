@@ -12,6 +12,35 @@ const matches = (allowed: readonly string[] | "*", value: string): boolean =>
   allowed === "*" || allowed.includes(value);
 
 /**
+ * WHETHER A GRANT GIVES AN ACT BY NAME: its `mutations` name it or say
+ * `"*"` (or its `propose`, asked as `mutations`), and its `except` does
+ * not name it (Graview HQ feature:f-grants-can-deny). An `except` said as
+ * anything but a list of names takes every act out of the grant: what
+ * cannot be read gives nothing.
+ */
+export function grantNames(grant: Pick<Grant, "mutations" | "except">, mutation: string): boolean {
+  return matches(grant.mutations, mutation) && !excepts(grant, mutation);
+}
+
+/** Whether a grant takes this act out of what it gives (`Grant.except`): named there, or an `except` said as anything but a list of names, which takes out every act. */
+const excepts = (grant: Pick<Grant, "except">, mutation: string): boolean => {
+  const except = (grant as { readonly except?: unknown }).except;
+  return except !== undefined && (!Array.isArray(except) || except.includes(mutation));
+};
+
+/** Whether a grant excepts any act (`Grant.except`): said at all, even as an empty list or as anything but one, it is no grant of every act. */
+export const exceptsAny = (grant: Pick<Grant, "except">): boolean => (grant as { readonly except?: unknown }).except !== undefined;
+
+/**
+ * WHETHER A GRANT GIVES EVERY ACT ON EVERY RECORD: `mutations: "*"`, every
+ * kind, no act excepted, and held to nothing — no `self`, `ownEnd` or
+ * `heldIn`. What a store asks before it treats a role as one that may do
+ * anything (taking back a change no act made, keeping the declaration).
+ */
+export const grantsEverything = (grant: Grant): boolean =>
+  grant.mutations === "*" && !exceptsAny(grant) && (grant.kinds === undefined || grant.kinds === "*") && !grant.self && !grant.ownEnd && grant.heldIn === undefined;
+
+/**
  * THE SEAT A POLICY JUDGES, delegation read through (FR-06). An agent acting
  * for a person may do what BOTH may: its roles are the intersection of its
  * own and theirs (an agent that declared none takes the person's), and a
@@ -564,7 +593,9 @@ export function permits(
   if (via !== undefined) {
     if (permits(policy, principal, mutation, kind, undefined, subjectId, undefined, undefined, undefined, undefined, held).ok) return { ok: true };
     let ridden = false;
-    if (via.some((name) => permits(policy, principal, name, kind, undefined, subjectId, undefined, undefined, undefined, undefined, held).ok)) {
+    // A grant that excepts this act gives it no way in, by the acts it rides either (`Grant.except`).
+    const riders: Policy = policy.grants.some((grant) => excepts(grant, mutation)) ? { ...policy, grants: policy.grants.filter((grant) => !excepts(grant, mutation)) } : policy;
+    if (via.some((name) => permits(riders, principal, name, kind, undefined, subjectId, undefined, undefined, undefined, undefined, held).ok)) {
       /*
        * A DOOR FOR EVERYBODY IS NOT A KEY TO EVERY RECORD (the ninth walk,
        * W-201). "Anybody may join" let a novice remove her mentor from the
@@ -583,7 +614,7 @@ export function permits(
        * what this principal made; over the rest the policy names the act,
        * or says `*` (decided by Nick, 2026-10-14).
        */
-      const byRole = () => !unmakes && policy.grants.some((grant) => grant.roles !== "*" && grantReaches(grant, principal) && (grant.heldIn === undefined || held?.(grant.heldIn) === true) && via.some((name) => matches(grant.mutations, name)));
+      const byRole = () => !unmakes && riders.grants.some((grant) => grant.roles !== "*" && grantReaches(grant, principal) && (grant.heldIn === undefined || held?.(grant.heldIn) === true) && via.some((name) => grantNames(grant, name)));
       // The seat every signed-out visitor shares made what each visitor its host names made (`makerIdOf`): riding only a grant to everybody, a visitor reaches what they made, and one it names no visitor reaches no record, and is offered none.
       // A caller judging a call on a record hands who made it (`madeBy`) and the record (`subjectId`); without either the act is only asked whether it is offered.
       const maker = isSharedSeat(principal) ? visitorMeOf(principal) : makerIdOf(principal);
@@ -621,7 +652,7 @@ export function permits(
 
   for (const grant of policy.grants) {
     if (!grantReaches(grant, principal)) continue;
-    if (!matches(grant.mutations, mutation)) continue;
+    if (!grantNames(grant, mutation)) continue;
     if (grant.kinds !== undefined && grant.kinds !== "*") {
       if (kind === undefined || !grant.kinds.includes(kind)) continue;
     }
@@ -668,9 +699,9 @@ function missed(
 ): readonly { readonly text: string; readonly signedIn: boolean }[] {
   const asks = new Map<string, boolean>();
   for (const grant of policy.grants) {
-    if (!grantReaches(grant, principal) || !names.some((name) => matches(grant.mutations, name))) continue;
+    if (!grantReaches(grant, principal) || !names.some((name) => grantNames(grant, name))) continue;
     // A grant on an act a derived one rides is judged with no far end, so its own end is said only of the act itself, where the call hands one.
-    const direct = matches(grant.mutations, names[0]!);
+    const direct = grantNames(grant, names[0]!);
     const parts: string[] = [];
     let signedIn = false;
     if (grant.kinds !== undefined && grant.kinds !== "*" && (kind === undefined || !grant.kinds.includes(kind))) {
@@ -808,7 +839,7 @@ export function whyNot(policy: Policy, mutation: string, kind?: string): readonl
 
 /** The grants that name this mutation, and this kind where they name kinds at all. */
 const grantsOf = (policy: Policy, mutation: string, kind?: string): readonly Grant[] =>
-  policy.grants.filter((grant) => matches(grant.mutations, mutation) && (kind === undefined || matches(grant.kinds ?? "*", kind)));
+  policy.grants.filter((grant) => grantNames(grant, mutation) && (kind === undefined || matches(grant.kinds ?? "*", kind)));
 
 /**
  * Every role that could run this mutation, so a refusal can name what would
@@ -887,5 +918,5 @@ export function proposes(policy: Policy | undefined, principal: Principal, mutat
   if (!policy || isSystem(principal) || isBounded(principal)) return false;
   const acting = actingAs(principal);
   // A grant held in a record lets them propose only where they hold the role, judged as running it is (Graview HQ feature:f-sights-say-a-control-plane).
-  return policy.grants.some((grant) => grant.propose !== undefined && grantReaches(grant, acting) && matches(grant.propose, mutation) && (grant.kinds === undefined || grant.kinds === "*" || (kind !== undefined && grant.kinds.includes(kind))) && (grant.heldIn === undefined || held?.(grant.heldIn) === true));
+  return policy.grants.some((grant) => grant.propose !== undefined && grantReaches(grant, acting) && grantNames({ mutations: grant.propose, ...(grant.except !== undefined ? { except: grant.except } : {}) }, mutation) && (grant.kinds === undefined || grant.kinds === "*" || (kind !== undefined && grant.kinds.includes(kind))) && (grant.heldIn === undefined || held?.(grant.heldIn) === true));
 }
