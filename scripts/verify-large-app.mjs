@@ -192,6 +192,8 @@ async function metrics(cdp) {
   return { task: of("TaskDuration"), script: of("ScriptDuration"), layout: of("LayoutDuration"), style: of("RecalcStyleDuration") };
 }
 const spent = (before, after) => Object.fromEntries(Object.keys(after).map((key) => [key, Math.round(after[key] - before[key])]));
+/** What the open spent: since `before` where the page kept its counts across the navigation, from nothing where it began them again. */
+const sinceOpen = (before, after) => Object.fromEntries(Object.keys(after).map((key) => [key, Math.round(after[key] - (after[key] >= before[key] ? before[key] : 0))]));
 
 /*
  * THE MACHINE, MEASURED IN THE SAME THROTTLED PAGE. GitHub's runners differ:
@@ -228,9 +230,16 @@ const referenceWork = (page) =>
     return Math.round(best * 10) / 10;
   });
 
-/** A step, its machine timed just before it in the same page: the step's result, with the work's time (`reference`) on it. */
-async function besideTheMachine(page, step) {
+/** The machine timed, and what its work left collected, so no collection of it lands inside the step that follows. */
+async function timeTheMachine(page, cdp) {
   const reference = await referenceWork(page);
+  await cdp.send("HeapProfiler.collectGarbage");
+  return reference;
+}
+
+/** A step, its machine timed just before it in the same page: the step's result, with the work's time (`reference`) on it. */
+async function besideTheMachine(page, cdp, step) {
+  const reference = await timeTheMachine(page, cdp);
   return { ...(await step()), reference };
 }
 
@@ -372,7 +381,9 @@ async function measure(browser, base, served, profile) {
     page.on("pageerror", (error) => errors.push(error.message));
     const result = { errors };
     // The machine, on the blank page as it is throttled, before the home is opened on it.
-    const openReference = await referenceWork(page);
+    const openReference = await timeTheMachine(page, cdp);
+    // What the main thread had spent before the home was asked for, so the open counts none of the machine's work.
+    const beforeOpen = await metrics(cdp);
     // Cold: the home, from nothing.
     await traced(cdp, `${profile.name}-${run}-open`, async () => {
       // The routed face, whose first draw and renewals its budgets were measured on: the preview draws the one face unless told (`?graview-one-face=0`, HQ feature:f-preview-draws-the-one-face).
@@ -382,16 +393,16 @@ async function measure(browser, base, served, profile) {
       const { useful, drawn } = await page.evaluate(() => ({ useful: window.__useful, drawn: window.__drawn[0] }));
       const settled = await settledAfter(page, useful);
       const long = await longSince(page, 0);
-      result.open = { useful: Math.round(useful), drawn: Math.round(drawn), settled: Math.round(Math.max(settled, drawn)), longTasks: long.total, longest: long.longest, main: spent({ task: 0, script: 0, layout: 0, style: 0 }, await metrics(cdp)), reference: openReference };
+      result.open = { useful: Math.round(useful), drawn: Math.round(drawn), settled: Math.round(Math.max(settled, drawn)), longTasks: long.total, longest: long.longest, main: sinceOpen(beforeOpen, await metrics(cdp)), reference: openReference };
     });
     const roadmap = await page.evaluate(() => [...document.querySelectorAll("a[href]")].map((one) => new URL(one.href).pathname).find((path) => /roadmap$/.test(path)));
     if (!roadmap) throw new Error("the home links to no Roadmap");
-    result.homeScroll = await besideTheMachine(page, () => traced(cdp, `${profile.name}-${run}-home-scroll`, () => scrolled(page, cdp)));
-    result.homeRenewed = await besideTheMachine(page, () => traced(cdp, `${profile.name}-${run}-home-renewed`, () => renewed(page, cdp, served)));
-    result.toRoadmap = await besideTheMachine(page, () => traced(cdp, `${profile.name}-${run}-to-roadmap`, () => go(page, cdp, roadmap)));
-    result.roadmapScroll = await besideTheMachine(page, () => traced(cdp, `${profile.name}-${run}-roadmap-scroll`, () => scrolled(page, cdp)));
-    result.roadmapRenewed = await besideTheMachine(page, () => traced(cdp, `${profile.name}-${run}-roadmap-renewed`, () => renewed(page, cdp, served)));
-    result.toHome = await besideTheMachine(page, () => traced(cdp, `${profile.name}-${run}-to-home`, () => go(page, cdp, "/")));
+    result.homeScroll = await besideTheMachine(page, cdp, () => traced(cdp, `${profile.name}-${run}-home-scroll`, () => scrolled(page, cdp)));
+    result.homeRenewed = await besideTheMachine(page, cdp, () => traced(cdp, `${profile.name}-${run}-home-renewed`, () => renewed(page, cdp, served)));
+    result.toRoadmap = await besideTheMachine(page, cdp, () => traced(cdp, `${profile.name}-${run}-to-roadmap`, () => go(page, cdp, roadmap)));
+    result.roadmapScroll = await besideTheMachine(page, cdp, () => traced(cdp, `${profile.name}-${run}-roadmap-scroll`, () => scrolled(page, cdp)));
+    result.roadmapRenewed = await besideTheMachine(page, cdp, () => traced(cdp, `${profile.name}-${run}-roadmap-renewed`, () => renewed(page, cdp, served)));
+    result.toHome = await besideTheMachine(page, cdp, () => traced(cdp, `${profile.name}-${run}-to-home`, () => go(page, cdp, "/")));
     runs.push(result);
     await context.close();
   }
@@ -429,27 +440,38 @@ const BUDGETS = {
   phone: { drawn: 5_000, moved: 1_400, frame: 120, roadmapRenewed: 180, homeRenewed: 480 },
 };
 
-/** A step's factor in one run: how much slower than the reference this machine did the fixed work just before it, never under 1. */
-const factorOf = (profile, reference) => Math.max(1, reference / REFERENCE_MS[profile]);
+/*
+ * At most twice the reference: the slowest runner seen took the steps about
+ * 1.8 times the fastest's time, and a reference slowed past that by a
+ * moment's noise (or by the page it runs in) would hand a step more room
+ * than any machine needs.
+ */
+const FACTOR_MOST = 2;
+
+/** A step's factor in one run: how much slower than the reference this machine did the fixed work just before it, never under 1 nor over FACTOR_MOST. */
+const factorOf = (profile, reference) => Math.min(FACTOR_MOST, Math.max(1, reference / REFERENCE_MS[profile]));
 
 /**
- * A time held to its budget beside the machine: of the runs, the pair
- * (the step's time, the factor measured just before it) whose time over
- * factor is least, as the reference and the step took turns in each run,
- * so a moment the runner was busy slows both alike and one slow run cannot
- * stand for the rest (`scripts/lib/best-of.mjs`: noise only ever adds time).
+ * A time held to its budget beside the machine: in each run the reference
+ * and the step take turns, so a moment the runner was busy slows both
+ * alike, and each run's pair (the step's time, the factor measured just
+ * before it) gives a scaled time. The claim holds the median of them, as
+ * the harness held the median of the times before: the least would favor
+ * the run whose reference noise slowed most, and let one run in three
+ * carry a regression the other two show. The pair it names is that run's.
  */
 function scaledOf(profile, runs, step, key) {
-  let best;
+  const pairs = [];
   for (const run of runs) {
     const measured = run[step]?.[key];
     const reference = run[step]?.reference;
     if (typeof measured !== "number" || typeof reference !== "number") continue;
     const factor = factorOf(profile, reference);
-    if (!best || measured / factor < best.measured / best.factor) best = { measured, factor, reference };
+    pairs.push({ measured, reference, factor, scaled: measured / factor });
   }
-  if (!best) return { measured: null, factor: null, scaled: null };
-  return { measured: best.measured, reference: best.reference, factor: Math.round(best.factor * 100) / 100, scaled: Math.round(best.measured / best.factor) };
+  if (pairs.length === 0) return { measured: null, factor: null, scaled: null };
+  const held = pairs.sort((a, b) => a.scaled - b.scaled)[Math.floor(pairs.length / 2)];
+  return { measured: held.measured, reference: held.reference, factor: Math.round(held.factor * 100) / 100, scaled: Math.round(held.scaled) };
 }
 
 /** The named claims one profile's numbers hold, or fail by name. */
