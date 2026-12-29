@@ -1,29 +1,5 @@
 # @graview/studio
 
-## 0.4.13
-
-### Patch Changes
-
-- a933c31: Security and reliability fixes to changes made to an app by its members.
-  
-  Compatibility: a change made by a seat (`EditOptions.by`, `acceptAppSuggestion`'s `by`, `composeAppChange`'s `by` on `@graview/core/compose` and `@graview/core/composer`) by anybody but the app's owner is refused in more cases than before, with the check code `change-beyond-its-maker`, and such a seat's composed change no longer grants what it adds. New on `@graview/core/document`: `changeBeyondItsMaker`, `changeSetBy` (for a host that takes a declaration whole, in place of `workflowsSetBy`), `fillsBeyondItsMaker` (what an edit's `fills` write, for a host that applies them), `isOwnersChange`, `heldRoles` and `ChangeBeyondItsMaker`; `workflowsSetBy` judges who may set a workflow by the declaration as it stood before the change, and takes the owners to judge by as a fourth argument. A workflow that runs as a role (`runsAs`) runs as a seat named for its setter too (`workflowSeat(workflow, setBy)`, `workflow:<name>~<mark>`, its setter's `mark` minted at random when it is set (`WorkflowSetter.mark`, new) and saying nothing of who they are), so the records its earlier runs made under another setter are not its own; and the values its act steps work out, and the records they run over, are read as that seat is shown them. `keepLens` and `takeBackLens` on `@graview/tools/keep` take `{ by }` (a new last argument), `documentAfter` on `@graview/studio` takes `{ by }` as a third argument and `createStudio`'s options a `by`, each held as `EditOptions.by` is (the studio's `check`, `would` and `apply` with it, refusing for a seat any change its document cannot say, and a lens kept by a seat on an app declared in code is the owner's alone); `actsNamedBy` takes an optional third argument. A change by anybody but the app's owner that takes a kind away, renames it or changes whether it archives, or that changes or takes away a workflow somebody else set, is the owner's; `changeSetBy` and `changeBeyondItsMaker` with no declaration before take a new app from whoever makes it.
-- df3e510: A grant to visitors adds no role. A visitor is whoever never joined the app, not a role a member holds, but `add-grant` (and `add-sight`) to `["visitor"]` put "visitor" among the app's declared roles and said "A visitor is a new role.", so a host that lists the declared roles to offer a member offered "visitor" too. Now the roles are left as they were, and the grant is said as a grant to visitors: `Visitors (people who never joined) may "RSVP".`, in the edit and in the change's preview alike, and so is its removal. A document that declares its roles may name "visitor" in a grant or a sight without declaring it, and what judges each role judges the visitor a grant or a sight names beside the declared ones (`rolesOf`): the checker (an act granted to visitors alone is no longer unreachable by any role, and one asking for records a visitor cannot see is still said), a view's check as each seat, and the "Who may do what" lens. A room may let visitors read, post or moderate without declaring them (`room-role-unknown`). The studio writes no "visitor" back among the roles. A stored document an earlier `add-grant` gave "visitor" is read without it, in any format (`upgradeDocument` says where in `undeclared`), its grants and sights to visitors judged as before, and the next edit writes it so and says so first. `graview check` warns where a declaration in code declares "visitor" among its roles (`role-visitor-declared`). The site starter no longer declares it. Visitors are said the same way everywhere: a sight to them reads `Visitors (people who never joined) see participants.`, and a grant to them beside a role `An elf or visitors (people who never joined) may "Draw a match".`
-  
-  Compatibility: a host listing an app's declared roles no longer sees "visitor" added by a visitor grant. A stored document that declares "visitor" is compiled, diffed and edited without it, and an edit's `said` opens with a sentence saying so. A grant or a sight naming "visitor" in a document that declares its roles now compiles where it was refused (`grant-role`, `sight-role`), and the check code `role-visitor-declared` is new: a warning, never a failure. `rolesOf` adds "visitor" to the declared roles where a grant or a sight names it. `VISITOR_SEAT` is exported as before.
-- Updated dependencies [a933c31]
-- Updated dependencies [df3e510]
-- Updated dependencies [de61f94]
-- Updated dependencies [67e4240]
-- Updated dependencies [b301f88]
-- Updated dependencies [27ba623]
-  - @graview/core@0.4.13
-  - @graview/tools@0.4.13
-  - @graview/primitives@0.4.13
-  - @graview/ship@0.4.13
-  - @graview/layout@0.4.13
-  - @graview/pages@0.4.13
-  - @graview/react@0.4.13
-
 ## 0.4.12
 
 ### Patch Changes

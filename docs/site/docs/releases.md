@@ -4,7 +4,6 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
-- [`0.4.13`](https://graview.dev/docs/releases.html#v0-4-13)
 - [`0.4.12`](https://graview.dev/docs/releases.html#v0-4-12)
 - [`0.4.11`](https://graview.dev/docs/releases.html#v0-4-11)
 - [`0.4.10`](https://graview.dev/docs/releases.html#v0-4-10)
@@ -153,26 +152,9 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.4.13
-
-Published December 29, 2026 · the current version
-
-Cloud's worker carries 19 KB less, a view in a background tab is no longer stopped as slow, and a host can key and explain what each seat is served.
-
-- **Cloud's worker carries 18.8 KB less, gzipped.** A template's shape is built with the framework's zod/mini, as the document format's is, so a worker no longer carries classic zod and its JSON Schema writer.
-- **A view in a background tab is not stopped as slow.** The push clock waits while the page is hidden or frozen, a view that never answers is still stopped, and a stop says its numbers (`WorkerViewFailureFacts`).
-- **A host keys each seat's answer as core serves it.** `visitorsApartKeyOf`, `holdsVisitorKeys` and `keepsVisitorMakers` on `@graview/core`, and every refused undo carries a `code`.
-- **A grant to visitors adds no role.** Visitors are whoever never joined, so `add-grant` and `add-sight` leave the declared roles alone, and a stored document is read without a declared "visitor".
-- A hosted page carries 1.2 KB more up front.
-- Security and reliability fixes to changes made to an app by its members, and to what a seat is shown of an app's design.
-
-**Before you upgrade:** Breaks: a host that lets anybody but the app's owner change the app now passes who makes each change wherever the app changes (`EditOptions.by`, `acceptAppSuggestion`'s and `composeAppChange`'s `by`, `{ by }` on `keepLens` and `takeBackLens` from `@graview/tools/keep`, `documentAfter`'s third argument and `createStudio`'s `by` on `@graview/studio`), and judges a declaration handed whole with `changeSetBy(before, after, seat)` in place of `workflowsSetBy`. Such a change is refused in more cases than before, with the check code `change-beyond-its-maker`: taking a kind away, renaming it, changing whether it archives, and changing or taking away a workflow somebody else set are the owner's. A workflow that runs as a role runs as `workflow:<name>~<mark>`, its `mark` minted at random when it is set. Only the app's owners and the host's own system are shown who set each workflow; a host says otherwise with `declarationSeenBy`'s `seesSetters`. `advisoryVoterOf` moved from `@graview/core/tidying` to `@graview/core`. A host that builds an `UndoRefused` of its own gives it a `code`. `TemplateSpec` is a zod/mini schema: `parse` and `safeParse` read as before, and classic methods chained on it become zod's functions (`z.optional(TemplateSpec)`). A host listing an app's declared roles no longer sees "visitor". A hosted page carries 1.2 KB more up front. The wire is unchanged. Gains: `changeBeyondItsMaker`, `changeSetBy`, `fillsBeyondItsMaker`, `isOwnersChange` and `heldRoles` on `@graview/core/document`; `seesWorkflowSetters`, `withoutWorkflowSetters` and `workflowSettersSeenBy` on `@graview/core/workflows`; `visitorsApartKeyOf`, `holdsVisitorKeys`, `keepsVisitorMakers`, `UndoRefusalCode` and `UNDO_REFUSAL_CODES` on `@graview/core`; `WorkerViewFailureFacts` as `onFailure`'s third argument; and the check codes `change-beyond-its-maker` and `role-visitor-declared`.
-
-[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.4.13) · [The full changelog for 0.4.13](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0413)
-
 ## 0.4.12
 
-Published December 29, 2026
+Published December 29, 2026 · the current version
 
 A record keeps the time it was last changed when a host folds its log again, and Cloud's worker carries less.
 
