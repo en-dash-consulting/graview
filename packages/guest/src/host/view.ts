@@ -1779,7 +1779,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
     principal: () => options.principal,
     seat: () => viewerOf(options.principal),
     manifest,
-    plain: () => handedAs(options.store, options.principal, { ...(computed ? { computed } : {}), ...(options.linked?.() ? { linked: options.linked()! } : {}) }),
+    plain: () => handedAs(options.store, options.principal, { ...(computed ? { computed } : {}), ...(options.linked?.() ? { linked: options.linked()! } : {}) }, undefined, manifest.reads),
   });
   const inBatch = <T,>(read: () => T): T => {
     let made: T | undefined;

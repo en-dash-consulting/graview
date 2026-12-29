@@ -1,6 +1,7 @@
 import { choiceWords, isFrameworkKind, isoToday, type AnySchema, type Principal, type Store } from "@graview/core";
 import type { ManifestAct, WorkerViewManifest } from "./manifest.js";
 import { refKindsOf } from "./marks.js";
+import { readsField } from "./reads-fields.js";
 import { clicksItself, focusable, isKeyControl, isPress, takesRole } from "./pressable.js";
 import { plainNode } from "./session.js";
 import { declaredValues, entryFor, kindsRead, refuse, sightIsTotal, type FieldBounds, type Judged, type Prefilled, type Press, type PressedField } from "./writes.js";
@@ -743,6 +744,8 @@ export function prefillOf<S extends AnySchema>(
   if (store.isDeferred?.(asked.record, asked.field)) return undefined;
   const node = store.seenBy(principal).graph.getNode(asked.record) as Record<string, unknown> | undefined;
   if (!node) return undefined;
+  // A field the view does not read is none the host fills for it (`reads.fields`, Graview HQ feature:f-view-declares-what-it-reads).
+  if (!readsField(manifest.reads, String(node["kind"]), asked.field)) return undefined;
   const writable = asked.acts.some((as) => {
     const entry = entryFor(manifest, as);
     if (!entry || !writesBack(store, entry, asked.record, asked.field)) return false;
@@ -835,6 +838,8 @@ export function selectPrefillOf<S extends AnySchema>(
   const seen = store.seenBy(principal).graph;
   const node = seen.getNode(asked.record) as (Record<string, unknown> & { readonly kind: string }) | undefined;
   if (!node) return undefined;
+  // A field the view does not read is none the host fills for it (`reads.fields`).
+  if (!readsField(manifest.reads, node.kind, asked.field) && Object.hasOwn((store.schema.tryDefinition(node.kind)?.fields as { shape?: Record<string, unknown> } | undefined)?.shape ?? {}, asked.field)) return undefined;
   const runs = (entry: ManifestAct) => {
     const subject = store.allMutations().find((one) => one.name === entry.act)!.subject!;
     return store.permits({ name: entry.act, args: { [subject.arg]: asked.record } }, principal).ok;

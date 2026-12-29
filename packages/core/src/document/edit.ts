@@ -4908,6 +4908,11 @@ function carryView(view: HostView, moves: readonly Move[], declaring: (relation:
         m.reads.kinds = swap(m.reads.kinds, move.from, move.to);
         hit = true;
       }
+      // The fields it reads of a kind are that kind's under its new name (Graview HQ feature:f-view-declares-what-it-reads).
+      if (isObject(m.reads?.fields) && Object.hasOwn(m.reads.fields, move.from)) {
+        m.reads.fields = Object.fromEntries(Object.entries(m.reads.fields).map(([key, value]) => [key === move.from ? move.to : key, value]));
+        hit = true;
+      }
       for (const accept of m.accepts ?? [])
         if (accept.kind === move.from) {
           accept.kind = move.to;
@@ -4923,6 +4928,11 @@ function carryView(view: HostView, moves: readonly Move[], declaring: (relation:
     } else if (move.t === "field") {
       const pictured = isObject(m.pictures) && move.kind in m.pictures && !pictureOption(move.kind, m.pictures[move.kind]);
       if (handed().has(move.kind) || pictured) reached.move(ns, move.from, move.to);
+      const listed = isObject(m.reads?.fields) && Object.hasOwn(m.reads.fields, move.kind) ? m.reads.fields[move.kind] : undefined;
+      if (Array.isArray(listed) && listed.includes(move.from)) {
+        m.reads.fields = { ...m.reads.fields, [move.kind]: swap(listed, move.from, move.to) };
+        hit = true;
+      }
       for (const accept of m.accepts ?? [])
         if (accept.kind === move.kind && accept.field === move.from) {
           accept.field = move.to;

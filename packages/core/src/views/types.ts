@@ -186,8 +186,8 @@ export interface HostView {
   readonly cardinality?: "one" | "many";
   /** Kept off the lists by the host. */
   readonly hidden?: boolean;
-  /** What it reads beyond its own kind: its place says `reads.kinds` (`Place.reads`); a rename carries both (`editDocument`). */
-  readonly reads?: { readonly kinds?: readonly string[]; readonly edges?: readonly string[] };
+  /** What it reads beyond its own kind: its place says `reads.kinds` (`Place.reads`); and, of a kind, only the fields `reads.fields` lists for it. A rename carries each (`editDocument`). */
+  readonly reads?: { readonly kinds?: readonly string[]; readonly edges?: readonly string[]; readonly fields?: Readonly<Record<string, readonly string[]>> };
   /** The acts it may ask for, by name or as `{ act }`: its place says their names (`Place.acts`). */
   readonly acts?: readonly (string | { readonly act: string })[];
   /** The fields files dropped on it go in, each a kind and its field: a rename of either carries them. */
