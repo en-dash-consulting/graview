@@ -200,6 +200,8 @@ export const PREVIEW_METHODS = {
   },
 
   preview<S extends AnySchema>(this: Store<S>, call: MutationCall, context?: InvariantContext, options: { readonly author?: Principal; readonly judged?: false } = {}): Preview<S> {
+    // As the apply would: one instant for the act and what follows it.
+    if (this.heldRulesDay === undefined) return this.heldOver(undefined, () => this.preview(call, context, options));
     call = this.spelledCall(call);
     const definition = this.mutation(call.name);
     const compiled = compileMutation(this.graph, definition, call.args, this.sighted(options.author));

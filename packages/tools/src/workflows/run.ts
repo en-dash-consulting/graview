@@ -257,7 +257,7 @@ export async function runWorkflow<S extends AnySchema>(options: RunWorkflowOptio
           const calls: MutationCall[] = [...change.calls];
           try {
             if (dry) {
-              const preview = store.previewAll(calls, { author: principal, lineage, via });
+              const preview = store.previewAll(calls, { author: principal, lineage, via, at: now });
               count(preview.primitives);
               return { as: "previewed", ops: preview.ops };
             }
@@ -273,7 +273,8 @@ export async function runWorkflow<S extends AnySchema>(options: RunWorkflowOptio
               if (op) suggested.push(op.id);
               return { as: "suggested", ...(op ? { op: op.id } : {}) };
             }
-            const result = store.applyAll(calls, { author: principal, lineage, via });
+            // At the run's own instant, which its `$today` and `$now` read: an act a step makes stamps the day the run is on, however long the run takes (Graview HQ feature:f-held-day-everywhere).
+            const result = store.applyAll(calls, { author: principal, lineage, via, at: now });
             count(result.primitives);
             return { as: "applied", ops: result.ops };
           } catch (error) {
