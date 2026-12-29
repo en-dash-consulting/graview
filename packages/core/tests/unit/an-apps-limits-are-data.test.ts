@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { bindSchema, createSchema, defineNode, HOST_WINDOW_MOST, Store, z, type AnySchema } from "../../src/index.js";
 import { DEFAULT_LIMITS, holdToLimits, isHeldToLimits, jsonBytes, LimitError, limitsHeldBy, limitsOf, limitsUsage, usageWords } from "../../src/limits.js";
-import { OVER_THE_APPS_LIMITS, refusalOf } from "../../src/refusal.js";
+import { LARGER_THAN_ONE_CHANGE, refusalOf } from "../../src/refusal.js";
 import { untouched } from "../../src/graph/touched.js";
 import { describeApp } from "../../src/check.js";
 import { defineApp } from "../../src/app.js";
@@ -75,7 +75,7 @@ describe("an app's limits are data", () => {
     expect(refused).toMatchObject({ code: "perOp.primitives", limit: 3, at: 4 });
     expect((refused as Error).message).toBe("One change may make 3 changes to records and links, and this one makes 4. Nothing was changed; make it in smaller parts.");
     // A seat is told it in one sentence, with none of the app's totals; the message is the host's to log.
-    expect(refusalOf(refused)).toEqual({ reason: "limit", sentence: OVER_THE_APPS_LIMITS });
+    expect(refusalOf(refused)).toEqual({ reason: "limit", sentence: LARGER_THAN_ONE_CHANGE });
     expect(standing(store)).toEqual(was);
     expect(heard).toBe(0);
     // Within the limit, the same act is kept.

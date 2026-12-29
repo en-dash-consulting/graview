@@ -1,6 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
-import { createSchema, declareInstallation, defineApp, defineMutation, defineNode, nodeRef, OVER_THE_APPS_LIMITS, refusalOf, seatMark, sentenceToSeat, Store, z, type AnySchema, type Operation, type Principal } from "../../src/index.js";
+import { createSchema, declareInstallation, defineApp, defineMutation, defineNode, LARGER_THAN_ONE_CHANGE, nodeRef, OVER_THE_APPS_LIMITS, refusalOf, seatMark, sentenceToSeat, Store, z, type AnySchema, type Operation, type Principal } from "../../src/index.js";
 import { checkApp } from "../../src/check.js";
 import { LimitError } from "../../src/limits.js";
 import { mayRun } from "../../src/seat.js";
@@ -73,6 +73,23 @@ const setCost = defineMutation("set-cost", {
     ctx.patchNode(args.id, { cost: args.cost } as never);
   },
 });
+const moveTeam = defineMutation("move-team", {
+  title: "Move to another team",
+  subject: { kinds: ["task"], arg: "id" },
+  writes: ["team"],
+  input: z.object({ id: nodeRef(["task"]), team: z.enum(["a", "b"]) }),
+  apply(ctx, args) {
+    ctx.patchNode(args.id, { team: args.team } as never);
+  },
+});
+const removeTask = defineMutation("remove-task", {
+  title: "Remove",
+  subject: { kinds: ["task"], arg: "id" },
+  input: z.object({ id: nodeRef(["task"]) }),
+  apply(ctx, args) {
+    ctx.removeNode(args.id);
+  },
+});
 const fileSecret = defineMutation("file-secret", {
   title: "File a secret",
   creates: ["secret"],
@@ -81,7 +98,7 @@ const fileSecret = defineMutation("file-secret", {
     ctx.addNode({ id: args.id, kind: "secret", label: args.label } as never);
   },
 });
-const MUTATIONS = [addTask, emitTask, fileTask, closeTask, setCost, fileSecret];
+const MUTATIONS = [addTask, emitTask, fileTask, closeTask, setCost, moveTeam, removeTask, fileSecret];
 const policy = installation.withPolicy({
   grants: [
     { roles: ["keeper"], mutations: "*" },
@@ -204,6 +221,19 @@ describe.each(KEPT)("an act that names the id it makes, in %s, answers as its se
     expect(kept.apply("file-task", { label: "Payroll run" }, reader)).toBe("ran");
   });
 
+  it("answers the reader the same for an id of its own whether its task is in sight, out of it or gone", () => {
+    const told = (then: (kept: Kept) => void) => {
+      const kept = open();
+      kept.keep("add-task", { id: own("task-mine"), label: "Mine", team: "a" });
+      then(kept);
+      return answers(kept, "add-task", { id: own("task-mine"), label: "Mine again", team: "a" }, reader);
+    };
+    const inSight = told(() => {});
+    expect(inSight).not.toMatch(/^ran/);
+    expect(told((kept) => kept.keep("move-team", { id: own("task-mine"), team: "b" }))).toBe(inSight);
+    expect(told((kept) => kept.keep("remove-task", { id: own("task-mine") }))).toBe(inSight);
+  });
+
   it("answers the keeper and the system as before: a held id is taken, a free one is made", () => {
     const kept = open();
     for (const author of [keeper, system]) {
@@ -235,11 +265,13 @@ describe.each(KEPT.slice(1))("what the reader is told of a refusal through %s", 
 
 describe("what a seat is told of a refusal", () => {
   it("says a change over the app's limits in one sentence, with none of the app's totals", () => {
-    for (const error of [new LimitError("records", 3, 4), new LimitError("graphBytes", 1024, 4096), new LimitError("perOp.primitives", 2, 9), new LimitError("perOp.bytes", 10, 20)]) {
+    for (const error of [new LimitError("records", 3, 4), new LimitError("graphBytes", 1024, 4096)]) {
       expect(refusalOf(error)).toEqual({ reason: "limit", sentence: OVER_THE_APPS_LIMITS });
       expect(sentenceToSeat(error)).toBe(OVER_THE_APPS_LIMITS);
-      expect(OVER_THE_APPS_LIMITS).not.toMatch(/\d/);
     }
+    // One change larger than one change may be is told to make it in smaller parts, with no count.
+    for (const error of [new LimitError("perOp.primitives", 2, 9), new LimitError("perOp.bytes", 10, 20)]) expect(refusalOf(error)).toEqual({ reason: "limit", sentence: LARGER_THAN_ONE_CHANGE });
+    expect(`${OVER_THE_APPS_LIMITS} ${LARGER_THAN_ONE_CHANGE}`).not.toMatch(/\d/);
   });
 
   it("says an act that read past its working set by the act alone, never the kinds it read", () => {
@@ -262,5 +294,8 @@ describe("graview check", () => {
     // A role that sees everything, or an act that mints its own ids, is asked nothing.
     const everything = defineApp({ name: "teams", schema, mutations: [...MUTATIONS, ...installation.mutations] as never, policy: installation.withPolicy({ grants: [{ roles: ["keeper", "reader"], mutations: "*" }], sees: [{ roles: "*", kinds: ["task", "secret", ...installation.kinds.map((kind) => kind.kind)] }] }) });
     expect(checkApp(everything as never).findings.filter((one) => one.code === "act-takes-its-records-id")).toEqual([]);
+    // A field kept from a role keeps no record from it.
+    const fieldsKept = defineApp({ name: "teams", schema, mutations: [...MUTATIONS, ...installation.mutations] as never, policy: installation.withPolicy({ grants: [{ roles: ["keeper", "reader"], mutations: "*" }], sees: [{ roles: "*", kinds: ["task", "secret", ...installation.kinds.map((kind) => kind.kind)] }, { roles: ["reader"], kinds: ["task"], fields: ["label", "status", "team"] }] }) });
+    expect(checkApp(fieldsKept as never).findings.filter((one) => one.code === "act-takes-its-records-id")).toEqual([]);
   });
 });

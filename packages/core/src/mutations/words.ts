@@ -1,5 +1,6 @@
 import { lowerFirst } from "../capital.js";
 import { InvalidArguments } from "./invalid-arguments.js";
+import { sentenceToSeat } from "../refusal.js";
 import type { AnySchema } from "../schema/schema.js";
 import { fieldWords, humanizeValue } from "../schema/define-node.js";
 
@@ -63,5 +64,5 @@ export function failureWords(
     });
     return `Not yet: ${said.join("; ")}.`;
   }
-  return error instanceof Error ? error.message : String(error);
+  return sentenceToSeat(error);
 }

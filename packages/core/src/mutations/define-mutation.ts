@@ -431,13 +431,16 @@ export function compileMutation<S extends AnySchema>(
   const mayAsk = (id: string) => !options.seesInFull || options.seesInFull() || (mark !== undefined && new RegExp(`\\${mark}(-[0-9a-z]+)?$`).test(id));
   /*
    * A RECORD MADE UNDER AN ID THE ACT DID NOT MINT (`ctx.addNode({ id:
-   * args.id })`), by a seat that does not see everything, is held to what
-   * `freshId` holds an id asked for to: one of the seat's own, or refused
-   * in the same sentence whatever holds it.
+   * args.id })`, or an id it works out), by a seat that does not see
+   * everything, is held to what `freshId` holds an id asked for to: one of
+   * the seat's own, never one any record holds or held, or refused in the
+   * same sentence whatever holds it.
    */
   const refuseIdNotItsOwn = (id: string): void => {
-    if (minted.has(id) || mayAsk(id)) return;
-    throw new GraphError(`"${definition.name}" makes its own id here`, `Leave id out${mark ? `, or end it "${mark}"` : ""}.`);
+    if (minted.has(id) || !options.seesInFull || options.seesInFull()) return;
+    if (!mayAsk(id)) throw new GraphError(`"${definition.name}" makes its own id here`, `Leave id out${mark ? `, or end it "${mark}"` : ""}.`);
+    // Where the graph holds part of the app (a port's working set), what the rest holds or held under it is asked too.
+    if (held(id) || options.taken?.(id, true).held.has(id)) throw new GraphError(`Id "${id}" is already taken`, `"${definition.name}" was asked to make a node with that id, and the graph has or had one. Pick another, or leave id out and let the act mint one.`);
   };
   // An id any record holds, seen or not: a minted id never lands on one.
   const held = (id: string) => reader.has(id) || graph.has(id) || minted.has(id) || options.everHeld?.(id) === true;

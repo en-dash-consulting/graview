@@ -1,4 +1,4 @@
-import { bindSchema, createSchema, defineApp, defineNode, OVER_THE_APPS_LIMITS, Store, type AnySchema, type Principal } from "@graview/core";
+import { bindSchema, createSchema, defineApp, defineNode, LARGER_THAN_ONE_CHANGE, OVER_THE_APPS_LIMITS, Store, type AnySchema, type Principal } from "@graview/core";
 import { DEFAULT_LIMITS, limitsHeldBy } from "@graview/core/limits";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -52,7 +52,7 @@ describe("a host tiers an app's limits", () => {
     const handler = await createStoreHandler({ app, store: aStore() as never, seatOf: () => ada, limits: { perOp: { primitives: 2 } } });
     const response = await handler.handle(new Request("https://store.example/graview/ops", { method: "POST", body: JSON.stringify({ calls: [{ name: "add", args: { labels: ["a", "b", "c"] } }] }) }));
     expect(response.status).toBe(413);
-    expect(await response.json()).toMatchObject({ refused: true, reason: "limit", error: OVER_THE_APPS_LIMITS });
+    expect(await response.json()).toMatchObject({ refused: true, reason: "limit", error: LARGER_THAN_ONE_CHANGE });
     expect(handler.store.log.length).toBe(0);
     expect(handler.store.graph.size.nodes).toBe(1);
     await handler.close();

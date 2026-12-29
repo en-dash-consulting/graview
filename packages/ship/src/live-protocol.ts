@@ -1,5 +1,5 @@
 import { askLinks, checksLinks, linksTheHost, refuseHostLinksJudgedElsewhere } from "@graview/core/linked";
-import { OVER_THE_APPS_LIMITS, participantKey, readsPublished, seenBy, mayLeadDeck, WIRE_PROTOCOL, type AnySchema, type FieldRevision, type MutationCall, type Operation, type PlannedChange, type Presence, type Principal, type Store, type Lineage, type LinkAnswers, toldTouches, rowsTouchedBy, isBounded, movedElsewhere, readsSightClock, deferLongText, defersField, DEFERRED_PREVIEW_CHARS, type DeferredFields } from "@graview/core";
+import { sentenceToSeat, participantKey, readsPublished, seenBy, mayLeadDeck, WIRE_PROTOCOL, type AnySchema, type FieldRevision, type MutationCall, type Operation, type PlannedChange, type Presence, type Principal, type Store, type Lineage, type LinkAnswers, toldTouches, rowsTouchedBy, isBounded, movedElsewhere, readsSightClock, deferLongText, defersField, DEFERRED_PREVIEW_CHARS, type DeferredFields } from "@graview/core";
 import type { GraphSnapshot } from "./snapshot.js";
 import { holdToLimits, LimitError, limitsHeldBy } from "@graview/core/limits";
 // What a host binding reads and acts through comes with the binding (`HostBinding.door`): a server handed none carries none of it.
@@ -352,7 +352,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
       // Whether the host did it is not known: kept and sent again under the same batch, never refused for a second press.
       if (error instanceof HostUnreached) return { limited: { unavailable: error.sentence } };
       // Over the host's limits: refused `limit`, in the one sentence every seat is told of it.
-      if (error instanceof LimitError) return { limited: { refuse: OVER_THE_APPS_LIMITS } };
+      if (error instanceof LimitError) return { limited: { refuse: sentenceToSeat(error) } };
       const worded = options.refusal?.(error, change.calls, { seat, via });
       return { refusal: worded ?? wireRefusalOf(served, error) };
     }
@@ -420,7 +420,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
       taking = undefined;
       if (error instanceof NotAdmitted) return { limited: error.answer };
       // Over the app's own limits: refused `limit` as a host's cap is, in the one sentence every seat is told of it, never the app's totals.
-      if (error instanceof LimitError) return { limited: { refuse: OVER_THE_APPS_LIMITS } };
+      if (error instanceof LimitError) return { limited: { refuse: sentenceToSeat(error) } };
       const worded = options.refusal?.(error, change.calls, { seat, via });
       return { refusal: worded ?? wireRefusalOf(store as unknown as Store<AnySchema>, error) };
     }
