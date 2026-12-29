@@ -107,6 +107,8 @@ export interface PortActAsked {
 /** Acts asked by one seat as one gesture (`PortStore.applyAll`): the first, and the rest after it. */
 interface GestureAsked extends PortActAsked {
   readonly also?: readonly PortAct[];
+  /** The instant the gesture is made at (`ApplyOptions.at`): what its acts' `$today`, `$now` and a following kind's values read. Unsaid, the clock as its first run begins. */
+  readonly at?: number;
 }
 
 /** Every act a gesture asks, in order. */
@@ -1928,7 +1930,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * batch, one undo unit, committed as a group of one; one of them refused
    * refuses them all, and nothing changes.
    */
-  applyAll(acts: readonly PortAct[], by: { readonly author: Principal }): PortActResult {
+  applyAll(acts: readonly PortAct[], by: { readonly author: Principal; readonly at?: number }): PortActResult {
     this.holdWrites(by.author);
     if (acts.length === 0) {
       // Nothing asked is still asked by its seat: judged as any gesture is before it runs.
@@ -1940,7 +1942,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       }
       return { ok: true, ops: [], seq: this.head };
     }
-    return this.committed([{ act: acts[0]!, also: acts.slice(1), author: by.author }])[0]!;
+    return this.committed([{ act: acts[0]!, also: acts.slice(1), author: by.author, ...(by.at !== undefined && Number.isFinite(by.at) ? { at: by.at } : {}) }])[0]!;
   }
 
   private committed(asked: readonly GestureAsked[]): PortActResult[] {
@@ -2719,7 +2721,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         };
       }
       // The working set judged once whole, as any store opens: not the act's own reads. On the day the act began, so a day turning while it runs does not judge the rules whole again over what the working set does not hold (Graview HQ feature:f-rule-cache-clock-boundary).
-      rulesDay = store.holdRulesDay(rulesDay);
+      rulesDay = store.holdRulesDay(rulesDay, asked.at);
       store.violations();
       const graph = store.graph as unknown as { personBoundTo(seat: string): string | undefined; hasPersonSeats(): boolean; readsOf<T>(judge: () => T): { result: T; reads: { ids: ReadonlySet<string>; kinds: ReadonlySet<string>; whole: boolean } } };
       // Who a seat is bound to is the port's to say, as the group has written it so far: the working set may not hold every person.

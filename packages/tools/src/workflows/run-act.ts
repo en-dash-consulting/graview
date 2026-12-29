@@ -52,8 +52,9 @@ function differing(store: Store<AnySchema>, made: Readonly<Record<string, unknow
 }
 
 /** The first record a call would make, as a preview says it, and the id the act minted. */
-function wouldMake(store: Store<AnySchema>, call: MutationCall, author: Principal): { node?: AnyGraphNode; minted?: string } {
-  const preview = store.previewAll([call], { author });
+function wouldMake(store: Store<AnySchema>, call: MutationCall, author: Principal, at: number): { node?: AnyGraphNode; minted?: string } {
+  // At the run's instant, as the change it asks for is made: what it would stamp is what it will.
+  const preview = store.previewAll([call], { author, at });
   const added = preview.primitives.find((primitive) => primitive.op === "add-node");
   return { ...(added && added.op === "add-node" ? { node: added.node as AnyGraphNode } : {}), ...(preview.minted?.[0] ? { minted: preview.minted[0] } : {}) };
 }
@@ -64,7 +65,7 @@ function keyed(call: MutationCall, key: string, context: StepContext, basis: str
   const author = context.principal as Principal;
   let made: ReturnType<typeof wouldMake>;
   try {
-    made = wouldMake(store, call, author);
+    made = wouldMake(store, call, author, context.now);
   } catch {
     // Refused as it stands: the door says why, in the store's words.
     context.change({ calls: [call], basis, key });
@@ -101,7 +102,7 @@ function keyed(call: MutationCall, key: string, context: StepContext, basis: str
   let takesId = id !== undefined;
   if (takesId) {
     try {
-      store.previewAll([asked], { author });
+      store.previewAll([asked], { author, at: context.now });
     } catch {
       takesId = false;
     }

@@ -37,6 +37,8 @@ export const WRITES_METHODS = {
    * (`openRemote` sends each one down the wire).
    */
   applying<S extends AnySchema>(this: Store<S>, asked: readonly MutationCall[], options: ApplyOptions, context?: InvariantContext): ApplyResult<S> {
+    // One gesture reads one instant: every act of it, what follows them, and the rules judged after (Graview HQ feature:f-held-day-everywhere).
+    if (this.heldRulesDay === undefined) return this.heldOver(options.at, () => this.applying(asked, options, context));
     if (options.links === undefined) return this.applyingCalls(asked, options, context);
     // The host's answers for the links it writes, read where each is judged (`linkRefusal`).
     const was = this[LINK_STATE];
@@ -354,6 +356,8 @@ export const WRITES_METHODS = {
   },
 
   applyPrimitives<S extends AnySchema>(this: Store<S>, primitives: readonly Primitive[], options: ApplyOptions = {}): ApplyResult<S> {
+    // What follows a host's change reads one instant too, and its rules are judged on that day.
+    if (this.heldRulesDay === undefined) return this.heldOver(options.at, () => this.applyPrimitives(primitives, options));
     this.writable("apply-primitives");
     const batch = this.ownBatch(options.batch) ?? this.mintBatch("batch");
     const author = withValidProfile(options.author ?? this.by);

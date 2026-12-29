@@ -433,6 +433,20 @@ export interface ApplyOptions {
   readonly base?: readonly FieldRevision[];
   /** The host's answers for the links the change writes, from `askLinks` (`@graview/core/linked`): what a host whose `refusesLinkTo` answers later applies with. */
   readonly links?: LinkAnswers;
+  /**
+   * THE INSTANT THE CHANGE IS MADE AT, in milliseconds since the epoch: what
+   * its acts' `$today`, `$now` and `now()` and the values of a kind that
+   * follows what it changed read, so a workflow's run stamps the moment it
+   * runs at, and an act's own condition reads that day as its `$today`
+   * does. Unsaid, the clock as the change begins, read once. The app's
+   * rules (its invariants) are still judged on the store's own day, and
+   * each op is stamped by the store's clock (`StoreOptions.now`), as when
+   * it was kept. Ignored inside a change that holds an instant
+   * already (one a listener makes as it hears another). Honored in the
+   * process that holds the store; a page's change sent to a server is made
+   * at the server's clock.
+   */
+  readonly at?: number;
 }
 
 /** The host's answers for the links one change writes (`askLinks`, `@graview/core/linked`), handed to `applyAll` as `ApplyOptions.links`. */
@@ -1739,7 +1753,9 @@ export interface Store<S extends AnySchema> {
 
   /** @internal */ rulesDay(invariants: readonly InvariantDefinition<S>[]): string;
 
-  /** @internal */ holdRulesDay(day?: HeldDay): HeldDay;
+  /** @internal */ holdRulesDay(day?: HeldDay, at?: number): HeldDay;
+
+  /** @internal */ heldOver<T>(at: number | undefined, run: () => T): T;
 
   /** @internal */ keptFor(context?: InvariantContext): KeptRules<S> | undefined;
 
