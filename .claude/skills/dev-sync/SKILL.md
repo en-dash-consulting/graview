@@ -123,6 +123,14 @@ Every post starts "Framework:".
   or superseded).
 - A secret's record says where to set it; the answer is done or not done.
   The secret itself never goes in a record.
+- Every `waitingFor` ends with a line `Checked:` that says what was
+  confirmed before asking, each with evidence Nick can open: a PR, a run,
+  a verdict, a commit. "Checked: nothing yet" is honest; leaving the line
+  out is not.
+- An ask still waiting after 7 days is rewritten smaller at the next pass:
+  split off what can go on without him, narrow the decision to the one part
+  still open, and say what changed since it was first asked. Re-run what
+  the `Checked:` line names, and update it.
 
 ## The pass
 

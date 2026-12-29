@@ -1,4 +1,4 @@
-import { grantReaches, isLinkVisitor, isVisitorSeat, type AnySchema, type Principal, type Store } from "@graview/core";
+import { grantReaches, grantsEverything, isLinkVisitor, isVisitorSeat, type AnySchema, type Principal, type Store } from "@graview/core";
 
 /**
  * WHOSE SEAT MAY CHANGE THE DECLARATION — the judgment the studio's door
@@ -24,5 +24,5 @@ export function mayChangeDeclaration<S extends AnySchema>(store: Store<S>, princ
   const policy = store.policy;
   if (!policy) return true;
   const seat: Principal = principal ?? { kind: "human", roles: [] };
-  return policy.grants.some((grant) => grant.mutations === "*" && !grant.self && !grant.ownEnd && !grant.heldIn && (grant.kinds === undefined || grant.kinds === "*") && grantReaches(grant, seat));
+  return policy.grants.some((grant) => grantsEverything(grant) && grantReaches(grant, seat));
 }

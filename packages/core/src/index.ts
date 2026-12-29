@@ -271,6 +271,8 @@ export {
   visitorMeOf,
   makerIdOf,
   grantReaches,
+  grantNames,
+  grantsEverything,
   seatsOf,
   NO_SEAT,
   MOST_BOUNDS,

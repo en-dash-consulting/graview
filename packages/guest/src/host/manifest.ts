@@ -1,4 +1,4 @@
-import { declaredRolesOf, hostWindowStateOf, madeByFor, touchesSaid, valuesSaid, farKindsRefused, isRoomAct, linkedRelations, rolesListFindings, isoToday, localeFor, roomsOpenToPrincipal, timeZoneFor, unhandedEdgeProblems, unhandedEdges, type AnySchema, type FileKind, type LinkedReader, type Principal, type Store } from "@graview/core";
+import { TOUCHED_FIELDS, declaredRolesOf, hostWindowStateOf, madeByFor, touchesSaid, valuesSaid, farKindsRefused, isRoomAct, linkedRelations, rolesListFindings, isoToday, localeFor, roomsOpenToPrincipal, timeZoneFor, unhandedEdgeProblems, unhandedEdges, type AnySchema, type FileKind, type LinkedReader, type Principal, type Store } from "@graview/core";
 // What names one standing fault of a view, core's, which a template's views are judged by too.
 export { farKindKey } from "@graview/core";
 import { fileFieldKind } from "./marks.js";
@@ -9,6 +9,7 @@ import { choicesOf, citesFor, occurrencesFor, plainNode, readAcross, whoIsLookin
 import { linkedHanded, NOT_READ } from "./linked-handed.js";
 import { APP_IMAGE } from "./poster.js";
 import { unseenOf, viewKinds } from "./unseen.js";
+import { cutAllToFieldsRead, cutToFieldsRead, listsFields, readsField, type ReadsFields } from "./reads-fields.js";
 
 /*
  * A WORKER VIEW IS A PLACE, WITH A MANIFEST THE HOST ENFORCES (FR-91).
@@ -94,7 +95,8 @@ export interface WorkerViewManifest {
   readonly title?: string;
   readonly attach: string;
   readonly cardinality: "one" | "many";
-  readonly reads?: { readonly kinds?: readonly string[]; readonly edges?: readonly string[] };
+  /** The other kinds and the edges it is shown, beyond its own kind, and of a kind the fields it reads (`fields`, reads-fields.ts): a kind it lists is handed only those. */
+  readonly reads?: ReadsFields;
   readonly acts?: readonly (string | ManifestAct)[];
   /**
    * What a view of one record replaces (FR-149). Left out, the view is drawn
@@ -405,7 +407,7 @@ export interface FrameViewManifest {
   readonly attach: string;
   readonly cardinality: "one" | "many";
   /** The other kinds and the edges it is shown, beyond its own kind; a relation to another app's kind among the edges hands the records it links, as the viewer reads them (`props.linked`). */
-  readonly reads?: { readonly kinds?: readonly string[]; readonly edges?: readonly string[] };
+  readonly reads?: ReadsFields;
   readonly bleed?: boolean | "full";
   /** "own": a place that says its title to a screen reader only, with no count and no list link over the frame. Only on a view that is a place. */
   readonly heading?: "own";
@@ -557,7 +559,56 @@ const placeWrong = (name: "bleed" | "heading" | "flows" | "create") => (view: Fr
   placeProblems({ attach: view.attach, cardinality: view.cardinality, ...(view.title !== undefined ? { title: view.title } : {}), [name]: view[name] });
 
 const listOfNames = (said: unknown) => said === undefined || (Array.isArray(said) && said.every((one) => typeof one === "string"));
-const readsWhole = (reads: unknown) => reads === undefined || (typeof reads === "object" && reads !== null && !Array.isArray(reads) && listOfNames((reads as { kinds?: unknown }).kinds) && listOfNames((reads as { edges?: unknown }).edges));
+const isPlainObject = (said: unknown): said is Record<string, unknown> => typeof said === "object" && said !== null && !Array.isArray(said);
+/** `reads.fields`: by kind, a list of names (Graview HQ feature:f-view-declares-what-it-reads). */
+const fieldsWhole = (said: unknown) => said === undefined || (isPlainObject(said) && Object.keys(said).length <= MOST_KINDS_LISTED && Object.values(said).every((list) => Array.isArray(list) && list.length <= MOST_FIELDS_LISTED && list.every((one) => typeof one === "string")));
+const readsWhole = (reads: unknown) => reads === undefined || (isPlainObject(reads) && listOfNames(reads["kinds"]) && listOfNames(reads["edges"]) && fieldsWhole(reads["fields"]));
+/** The most kinds `reads.fields` lists, and the most fields it lists of one. */
+const MOST_KINDS_LISTED = 100;
+const MOST_FIELDS_LISTED = 200;
+const READS_SHAPE = 'The view\'s reads is { "kinds": [<kinds>], "edges": [<relations>], "fields": { "<kind>": [<fields>] } }, each a list of names.';
+
+/**
+ * WHAT IS WRONG WITH THE FIELDS A VIEW SAYS IT READS (Graview HQ
+ * feature:f-view-declares-what-it-reads): each kind it lists is one it is
+ * handed — the kind it draws, or one in `reads.kinds` — and each name a
+ * field of that kind, a value it works out (`computed`), or who made or
+ * last changed a record (`createdAt`, `updatedBy`, …). The files it reads
+ * the bytes of, and the pictures it chooses, are among those fields.
+ */
+export function readsFieldsProblems(schema: AnySchema, manifest: Pick<WorkerViewManifest, "attach" | "reads" | "pictures"> & { readonly files?: unknown }): readonly string[] {
+  const fields = manifest.reads?.fields;
+  if (fields === undefined) return [];
+  if (!fieldsWhole(fields)) return [READS_SHAPE];
+  const handed = new Set<string>([...(manifest.attach === "home" ? [] : [manifest.attach]), ...(manifest.reads?.kinds ?? [])]);
+  const problems: string[] = [];
+  for (const [kind, listed] of Object.entries(fields)) {
+    const definition = schema.tryDefinition(kind as never) as { readonly fields?: { readonly shape?: object }; readonly computed?: object } | undefined;
+    if (!definition) {
+      problems.push(`The view reads the fields of "${kind}", which is no kind of this app.`);
+      continue;
+    }
+    if (!handed.has(kind)) {
+      problems.push(`The view reads the fields of "${kind}", whose records it is not handed: add "${kind}" to its reads.kinds.`);
+      continue;
+    }
+    const has = new Set([...Object.keys(definition.fields?.shape ?? {}), ...Object.keys(definition.computed ?? {}), ...TOUCHED_FIELDS]);
+    for (const field of listed) if (!has.has(field)) problems.push(`The view reads "${field}" of ${kind}, which is no field of it.`);
+  }
+  // A file it reads the bytes of, or a picture it chooses, is a field it reads.
+  for (const one of Array.isArray(manifest.files) ? manifest.files : []) {
+    if (typeof one !== "string" || !one.includes(".")) continue;
+    const [kind, field] = [one.slice(0, one.indexOf(".")), one.slice(one.indexOf(".") + 1)];
+    if (!readsField(manifest.reads, kind, field)) problems.push(`The view's files names "${one}", and its reads.fields does not list "${field}" of ${kind}: add it there.`);
+  }
+  const pictures = manifest.pictures;
+  if (isPlainObject(pictures))
+    for (const [kind, chosen] of Object.entries(pictures)) {
+      if (kind === "width" || kind === "thumb" || !Object.hasOwn(fields, kind)) continue;
+      for (const field of typeof chosen === "string" ? [chosen] : Array.isArray(chosen) ? chosen : []) if (typeof field === "string" && !readsField(manifest.reads, kind, field)) problems.push(`The view's pictures chooses "${field}" of ${kind}, and its reads.fields does not list it: add it there.`);
+    }
+  return problems;
+}
 
 /**
  * THE OPTIONS OF A FRAME VIEW'S MANIFEST, EACH ONCE (HQ
@@ -654,10 +705,11 @@ export const FRAME_VIEW_OPTIONS: readonly FrameViewOption[] = [
   {
     name: "reads",
     title: "Also reads",
-    says: "The other kinds and the relations it is shown, beyond its own kind.",
+    says: "The other kinds and the relations it is shown, beyond its own kind, and of a kind the only fields it is handed.",
     takes: { type: "reads" },
-    wrong: ({ reads }, app) => {
-      if (!readsWhole(reads)) return ['The view\'s reads is { "kinds": [<kinds>], "edges": [<relations>] }, each a list of names.'];
+    wrong: (manifest, app) => {
+      const { reads } = manifest;
+      if (!readsWhole(reads)) return [READS_SHAPE];
       if (!app) return [];
       const kinds = new Set<string>(app.schema.kinds as readonly string[]);
       const edges = new Set<string>(app.schema.edgeKinds);
@@ -666,6 +718,7 @@ export const FRAME_VIEW_OPTIONS: readonly FrameViewOption[] = [
       return [
         ...(reads?.kinds ?? []).filter((kind) => !kinds.has(kind)).map((kind) => `The view reads "${kind}", which is no kind of this app.`),
         ...(reads?.edges ?? []).filter((edge) => !edges.has(edge) && !linkedNames.has(edge)).map((edge) => `The view reads the edge "${edge}", which no kind of this app declares.`),
+        ...readsFieldsProblems(app.schema, manifest),
       ];
     },
   },
@@ -782,6 +835,7 @@ export function checkManifest<S extends AnySchema>(manifest: WorkerViewManifest,
   for (const kind of manifest.reads?.kinds ?? []) if (!kinds.has(kind)) findings.push(`The view reads "${kind}", which is no kind of this app.`);
   const linkedNames = linkedNamesOf(store.schema);
   for (const edge of manifest.reads?.edges ?? []) if (!edges.has(edge) && !linkedNames.has(edge)) findings.push(`The view reads the edge "${edge}", which no kind of this app declares.`);
+  findings.push(...readsFieldsProblems(store.schema, manifest));
   const named = new Set<string>();
   for (const one of manifestActs(manifest)) {
     if (!acts.has(one.act)) findings.push(`The view asks for the act "${one.act}", which this app does not declare.`);
@@ -1040,9 +1094,10 @@ export function workerViewPage<S extends AnySchema>(store: Store<S>, principal: 
    * out over the viewer's graph (`seenBy`), as every page works them out, so a
    * record or a field the viewer may not see adds nothing to one.
    */
-  const plain = handedAs(store, principal, given, graph);
+  const plain = handedAs(store, principal, given, graph, manifest.reads);
   /* The records of other apps they link, by a relation to another app it reads, as the viewer's reader says them (HQ feature:f-linked-records-in-views). */
-  const far = linkedHanded(store.schema, [...own, ...listed.values()], new Set(manifest.reads?.edges ?? []), given.linked);
+  // A relation to another app's kind is a field: one the view does not read hands nothing (`reads.fields`).
+  const far = linkedHanded(store.schema, cutAllToFieldsRead(manifest.reads, [...own, ...listed.values()] as GuestNode[]), new Set(manifest.reads?.edges ?? []), given.linked);
   edges.push(...far.edges);
   /* Who is looking, as `$me` reads them (`whoIsLooking`, a frame's too). */
   const me = whoIsLooking(store, principal, graph);
@@ -1067,11 +1122,11 @@ export function workerViewPage<S extends AnySchema>(store: Store<S>, principal: 
     // The app's today, as its rules read it: a view never pins one (Roadmap f-views-know-today).
     today: store.today() ?? isoToday(),
     // The days each handed record's repeating dates fall on, skips left out (HQ feature:f-views-share-derived-logic).
-    ...occurrencesFor([...own, ...listed.values()], store.today() ?? isoToday()),
+    ...occurrencesRead(manifest.reads, [...own, ...listed.values()], store.today() ?? isoToday()),
     // Each option of the handed records' choices, by its label (Roadmap f-option-labels).
     ...choicesOf(store.schema, [...own, ...listed.values()]),
     // What cites what, and which handed records hold a value with nothing cited (Roadmap f-field-cites-marker).
-    ...citesFor(seen, principal, [...own, ...listed.values()]),
+    ...citesFor(seen, principal, cutAllToFieldsRead(manifest.reads, [...own, ...listed.values()] as GuestNode[])),
     // A link names a place by its slug, so each slug once: a picture over several kinds is one place to a view.
     ...(given.places ? { places: given.places.filter((place, at, all) => all.findIndex((other) => other.as === place.as) === at).map(({ as, title, kind }) => ({ as, title, kind })) } : {}),
     // What its seat is kept from, of what it reads, and only what the seat may know of it (Roadmap f-view-knows-what-its-seat-cannot-see).
@@ -1087,7 +1142,7 @@ export function workerViewPage<S extends AnySchema>(store: Store<S>, principal: 
  * (`graph`, the seat's view), who made and touched it as a view is told
  * them, and its computed values worked out over the seat's graph.
  */
-export function handedAs<S extends AnySchema>(store: Store<S>, principal: Principal, given: Pick<WorkerViewPropsInput, "computed" | "linked">, graph: unknown = store.seenBy(principal).graph): (one: unknown) => GuestNode {
+export function handedAs<S extends AnySchema>(store: Store<S>, principal: Principal, given: Pick<WorkerViewPropsInput, "computed" | "linked">, graph: unknown = store.seenBy(principal).graph, reads?: ReadsFields): (one: unknown) => GuestNode {
   const computed = given.computed;
   // Never another seat's: with no reader for this one, every link reads as not read — not as the graph's registered reader, which may be the page's seat.
   const reader = given.linked ?? NOT_READ;
@@ -1098,8 +1153,22 @@ export function handedAs<S extends AnySchema>(store: Store<S>, principal: Princi
   const values = valuesSaid(store);
   return (one: unknown) => {
     const node = touches(plainNode(store, one));
-    return { ...node, ...(computed ? values(computed(graph, one, reader)) : {}), ...made(node) } as GuestNode;
+    // Of a kind whose fields the manifest lists, only those (`reads.fields`, Graview HQ feature:f-view-declares-what-it-reads).
+    return cutToFieldsRead(reads, { ...node, ...(computed ? values(computed(graph, one, reader)) : {}), ...made(node) } as GuestNode);
   };
+}
+
+/** The days each handed record's repeating dates fall on (`occurrencesFor`), of the fields the view reads alone (`reads.fields`). */
+function occurrencesRead(reads: ReadsFields | undefined, nodes: readonly unknown[], today: string): Pick<GuestProps, "occurrences"> {
+  const all = occurrencesFor(nodes, today);
+  if (!all.occurrences || !listsFields(reads)) return all;
+  const kindOf = new Map(nodes.map((node) => [(node as GuestNode).id, String((node as GuestNode).kind)]));
+  const out: Record<string, Record<string, readonly string[]>> = {};
+  for (const [id, fields] of Object.entries(all.occurrences)) {
+    const kept = Object.entries(fields).filter(([field]) => readsField(reads, kindOf.get(id) ?? "", field));
+    if (kept.length > 0) out[id] = Object.fromEntries(kept);
+  }
+  return Object.keys(out).length > 0 ? { occurrences: out } : {};
 }
 
 const withUnseen = (unseen: GuestProps["unseen"]): Pick<GuestProps, "unseen"> => (unseen ? { unseen } : {});

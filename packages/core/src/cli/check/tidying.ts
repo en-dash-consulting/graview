@@ -14,6 +14,15 @@ import type { CheckContext } from "./context.js";
 export function checkTidying<S extends AnySchema>(ctx: CheckContext<S>): void {
   const { app, add } = ctx;
   const at = app.tidying?.autoAcceptAt;
+  // Counting the votes of people who came by the link counts toward nothing without a number to reach (Graview HQ feature:f-link-visitor-votes-and-auto-accept).
+  if (at === undefined && app.tidying?.countVisitorVotes === true)
+    add({
+      severity: "warning",
+      code: "tidying-visitor-votes-count-toward-nothing",
+      where: "tidying.countVisitorVotes",
+      message: "The app counts the votes of people who came by its link, and makes no suggestion at any number of votes, so they count toward nothing.",
+      fix: 'Say "tidying.autoAcceptAt", or leave "tidying.countVisitorVotes" out.',
+    });
   if (at === undefined || app.policy) return;
   add({
     severity: "warning",

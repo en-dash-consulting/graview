@@ -21,7 +21,7 @@ export function actsOfDocument(document: Pick<GraviewDocument, "acts" | "kinds">
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 /**
- * A document as it came, with every act a grant or a repair names written
+ * A document as it came, with every act a grant names (or excepts) or a repair names written
  * as the act it spells; a name no act spells stays, to be refused by that
  * name. Anything not shaped as a document is left for the shape to refuse.
  */
@@ -49,7 +49,7 @@ export function actsSpelledAsGiven(raw: unknown): unknown {
     changed = true;
     return real;
   };
-  const policy = isRecord(raw["policy"]) && Array.isArray(raw["policy"]["grants"]) ? { ...raw["policy"], grants: raw["policy"]["grants"].map((grant: unknown) => (isRecord(grant) && Array.isArray(grant["mutations"]) ? { ...grant, mutations: grant["mutations"].map(said) } : grant)) } : undefined;
+  const policy = isRecord(raw["policy"]) && Array.isArray(raw["policy"]["grants"]) ? { ...raw["policy"], grants: raw["policy"]["grants"].map((grant: unknown) => (isRecord(grant) ? { ...grant, ...(Array.isArray(grant["mutations"]) ? { mutations: grant["mutations"].map(said) } : {}), ...(Array.isArray(grant["except"]) ? { except: grant["except"].map(said) } : {}) } : grant)) } : undefined;
   const rules = isRecord(raw["rules"])
     ? Object.fromEntries(Object.entries(raw["rules"]).map(([name, rule]) => [name, isRecord(rule) && Array.isArray(rule["repairs"]) ? { ...rule, repairs: rule["repairs"].map((repair: unknown) => (isRecord(repair) ? { ...repair, act: said(repair["act"]) } : repair)) } : rule]))
     : undefined;
