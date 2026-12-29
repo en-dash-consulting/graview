@@ -10,7 +10,7 @@ import type { WorkerViewManifest } from "./manifest.js";
 import type { GuestViewInput } from "./session.js";
 import type { GuestBrand } from "./theme.js";
 import { untilItArrives, viewPressing, workerChunk } from "./arrive.js";
-import type { WorkerView, WorkerViewFailure, WorkerViewLimits } from "./view.js";
+import type { WorkerView, WorkerViewFailure, WorkerViewFailureFacts, WorkerViewLimits } from "./view.js";
 import { codeOf, type SharedViewCode, type SharedViewLoad, type WorkerViewCode, type WorkerViewLoad } from "./code-of.js";
 import { DeckContext, Presenting, type DeckLink } from "./present.js";
 
@@ -43,9 +43,10 @@ export interface WorkerViewDefinition {
   /**
    * Each drawing of it that is not going to be shown, and why, once (FR-102):
    * the reason and a sentence saying it. A page whose policy refuses its
-   * worker hears `start`, the sentence naming the directive.
+   * worker hears `start`, the sentence naming the directive. Beside them,
+   * what the stop measured (`WorkerViewFailureFacts`).
    */
-  readonly onFailure?: (reason: WorkerViewFailure, detail?: string) => void;
+  readonly onFailure?: (reason: WorkerViewFailure, detail?: string, facts?: WorkerViewFailureFacts) => void;
   /**
    * Each thing it did that went nowhere, and why (FR-93): a link or
    * `graview.navigate` to no record and no place, naming the places there
@@ -126,7 +127,7 @@ interface MountProps {
   readonly scheme?: string;
   /** The app's brand (FR-127): its name and logo, pushed again when it changes. */
   readonly brand?: GuestBrand | undefined;
-  readonly onFailure: (reason: WorkerViewFailure, detail?: string) => void;
+  readonly onFailure: (reason: WorkerViewFailure, detail?: string, facts?: WorkerViewFailureFacts) => void;
   /** The host draws nothing in a failed view's place: the component draws the kind's own face instead. */
   readonly drawsItsOwn?: boolean;
   /** Where it is drawn, when that is a page of its own to be gone back to: its drawing is kept as the page is left, and stands at once when it is returned to. */
@@ -336,7 +337,7 @@ function WorkerViewMount({ definition: given, store, principal, input, goTo, pla
         reel: () => box.reads.current.reel,
         hostForms: () => box.reads.current.forms,
         /* Off its page, a view that fails is let go, and judged afresh where its page is gone back to. */
-        onFailure: (reason, detail) => (box.away ? box.gone() : box.reads.current.onFailure(reason, detail)),
+        onFailure: (reason, detail, facts) => (box.away ? box.gone() : box.reads.current.onFailure(reason, detail, facts)),
         ...(drawsItsOwn ? { fallback: false as const } : {}),
         ...(definition.limits ? { limits: definition.limits } : {}),
         ...(definition.author ? { author: definition.author } : {}),
@@ -501,9 +502,9 @@ export function workerView(definition: WorkerViewDefinition, options: { readonly
         brand={graview.brand}
         keptAs={page !== null && props.mode === "fullscreen" && props.fidelity === "full" ? `${page} ${definition.manifest.name} ${props.node?.id ?? ""}` : undefined}
         drawsItsOwn={Fallback !== undefined || fallsBack !== null}
-        onFailure={(reason, detail) => {
+        onFailure={(reason, detail, facts) => {
           setFailed(reason);
-          definition.onFailure?.(reason, detail);
+          definition.onFailure?.(reason, detail, facts);
         }}
       />
     );
@@ -673,9 +674,9 @@ export function workerHome(definition: WorkerViewDefinition, options: { readonly
         {...(graview ? { places: () => graview.views.places(), arrangement: () => graview.views.arrangement?.(), items: () => graview.views.items?.() ?? [], scheme: graview.scheme, brand: graview.brand } : {})}
         drawsItsOwn={Fallback !== undefined}
         keptAs={`home ${definition.manifest.name}`}
-        onFailure={(reason, detail) => {
+        onFailure={(reason, detail, facts) => {
           setFailed(reason);
-          definition.onFailure?.(reason, detail);
+          definition.onFailure?.(reason, detail, facts);
         }}
       />
     );

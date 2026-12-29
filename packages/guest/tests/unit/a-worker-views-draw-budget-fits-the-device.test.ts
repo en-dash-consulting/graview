@@ -3,7 +3,7 @@ import { Store } from "@graview/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { lin, offersApp, offersSeed } from "../../../../scripts/fixtures/offers-app.js";
 import { FAST_START_MS, PACE_CEILING, fitBudget, forgetStart, keepStart, keptStart, paceOf } from "../../src/host/device-pace.js";
-import { mountWorkerView, type WorkerViewLimits } from "../../src/host/view.js";
+import { mountWorkerView, type WorkerViewFailureFacts, type WorkerViewLimits } from "../../src/host/view.js";
 import { GUEST_PROTOCOL, type HostHello } from "../../src/protocol.js";
 
 /**
@@ -61,14 +61,14 @@ afterEach(() => {
 async function started(limits: WorkerViewLimits, runtime: { readonly startMs?: number; readonly acks?: boolean | { readonly ms: number } } = {}) {
   const element = document.createElement("div");
   document.body.appendChild(element);
-  const failures: { reason: string; detail?: string }[] = [];
+  const failures: { reason: string; detail?: string; facts?: WorkerViewFailureFacts }[] = [];
   const view = mountWorkerView(element, {
     manifest,
     worker: { script: "/* the view */" },
     store: store(),
     principal: lin,
     limits: { silentMs: 5_000, ...limits },
-    onFailure: (reason, detail) => failures.push({ reason, ...(detail ? { detail } : {}) }),
+    onFailure: (reason, detail, facts) => failures.push({ reason, ...(detail ? { detail } : {}), ...(facts ? { facts } : {}) }),
   });
   live.push(view);
   const worker = FakeWorker.made.at(-1)!;
@@ -141,6 +141,34 @@ describe("a worker view's draw budget", () => {
     const { failures } = await started({ pushMs: 200 }, { startMs: FAST_START_MS * PACE_CEILING + 40, acks: { ms: 450 } });
     await wait(300);
     expect(failures).toEqual([]);
+  });
+
+  it("is named, beside a stop, as the budget the push was held to, with the view's own time over it", async () => {
+    const { failures } = await started({ pushMs: 200 }, { startMs: FAST_START_MS * PACE_CEILING + 40, acks: { ms: 900 } });
+    await until(() => failures.length > 0, 2_000);
+    expect(failures[0]).toMatchObject({ reason: "slow", facts: { viewMs: 900, limitMs: 800, hidden: false, awayMs: 0 } });
+  });
+
+  it("is not spent while the page is hidden: a push waiting past the fitted budget there is timed afresh once it is shown", async () => {
+    let state: DocumentVisibilityState = "visible";
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
+    try {
+      const { view, failures } = await started({ pushMs: 200 }, { startMs: FAST_START_MS * PACE_CEILING + 40, acks: false });
+      expect(view.pace).toBe(PACE_CEILING);
+      state = "hidden";
+      document.dispatchEvent(new Event("visibilitychange"));
+      await wait(1_000);
+      expect(failures).toEqual([]);
+      state = "visible";
+      document.dispatchEvent(new Event("visibilitychange"));
+      await wait(500);
+      expect(failures).toEqual([]);
+      await until(() => failures.length > 0, 2_000);
+      expect(failures[0]).toMatchObject({ reason: "slow", detail: "It took longer than 800 ms to draw what it was shown.", facts: { hidden: true, limitMs: 800 } });
+      expect(failures[0]!.facts!.awayMs).toBeGreaterThanOrEqual(900);
+    } finally {
+      Reflect.deleteProperty(document, "visibilityState");
+    }
   });
 
   it("is measured once a page: the second view's worker is not measured, and is given the pace the first one said", async () => {

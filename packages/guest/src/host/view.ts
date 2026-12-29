@@ -101,6 +101,45 @@ export type WorkerViewFailure =
    */
   | "slow";
 
+/**
+ * WHAT A STOP MEASURED (HQ feature:f-view-push-clock-charges-view-time),
+ * handed to `onFailure` beside the reason and the sentence, so a host can
+ * tell a view that was slow from a page that was put away. Every stop says
+ * how long the page had been open and whether it was hidden; a stop by the
+ * push clock also says how long the push waited, the view's own time over
+ * it and the budget it was held to.
+ */
+export interface WorkerViewFailureFacts {
+  /** How long the page had been open when the view was stopped (`performance.now()`), in ms. */
+  readonly sinceLoadMs: number;
+  /**
+   * Whether the page was hidden or frozen (`document.visibilityState`, the
+   * `freeze` event) while the push it was stopped over waited, or, for a
+   * stop no push was waiting on, at any time since the view was mounted.
+   */
+  readonly hidden: boolean;
+  /** From when the host sent the push to when the view answered it, or to the stop when it never did, in ms. */
+  readonly waitedMs?: number;
+  /** The view's own time over that push, as its runtime measured it: absent when it never answered. */
+  readonly viewMs?: number;
+  /** How much of that wait the page was hidden or frozen, in ms: not counted against the view. */
+  readonly awayMs?: number;
+  /** The budget the push was held to, in ms: `pushMs` as fitted to the device, or the longer one a hidden page allows. */
+  readonly limitMs?: number;
+}
+
+/** A time as a stop says it: to the hundredth of a millisecond. */
+const exact = (ms: number) => Math.round(ms * 100) / 100;
+
+/**
+ * HOW LONG A PUSH MAY WAIT WHILE THE PAGE IS HIDDEN. A hidden page's timers
+ * are slowed and a frozen one runs nothing, so the push clock does not hold
+ * a view to `pushMs` there; it starts each waiting push afresh when the page
+ * is shown again. A view stuck in a loop never answers at all, so the host
+ * keeps a clock of its own while the page is hidden, this long.
+ */
+const AWAY_MS = 60_000;
+
 export interface WorkerViewLimits extends GuestLimits {
   /** The longest a view's code may be, in bytes as UTF-8, its own alone: the app's shared script is not counted. 256 000 by default. */
   readonly maxSourceBytes?: number;
@@ -117,7 +156,9 @@ export interface WorkerViewLimits extends GuestLimits {
    * listeners' own time, as its runtime measures it, and the time until the
    * runtime says it has drawn, as the host measures it — in milliseconds,
    * on a fast device. 1 000 by default. Time the host's own page was held
-   * up is not counted. FITTED TO THE DEVICE (Roadmap
+   * up is not counted, nor time it was hidden or frozen: a push waiting
+   * then is timed afresh once the page is shown again, held meanwhile only
+   * to the minute a hidden page allows. FITTED TO THE DEVICE (Roadmap
    * f-view-budget-fits-device): the page measures how long its first view's
    * worker took to start, once, and every view's `pushMs` and `drawMs` are
    * this base times that pace — 1 for a start of 60 ms or under, up to 4.
@@ -268,7 +309,7 @@ export interface MountWorkerViewOptions<S extends AnySchema> {
   readonly hostForms?: () => HostForms | undefined;
   readonly limits?: WorkerViewLimits;
   /** The view is not going to be shown, and why: the reason, and a sentence saying it. */
-  readonly onFailure?: (reason: WorkerViewFailure, detail?: string) => void;
+  readonly onFailure?: (reason: WorkerViewFailure, detail?: string, facts?: WorkerViewFailureFacts) => void;
   /**
    * Something the view did went nowhere, and why, as a sentence for the
    * host's problems: a link or `graview.navigate` to no record the viewer
@@ -635,6 +676,56 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
   };
   /* The interval that times each push (FR-94), once the view is ready. */
   let timing = 0;
+  /*
+   * THE PAGE PUT AWAY (HQ feature:f-view-push-clock-charges-view-time). A
+   * hidden page's timers are slowed and a frozen one runs nothing, worker
+   * and host alike, so time the page was hidden or frozen is not the view's:
+   * the push clock pauses while it is, and starts each waiting push afresh
+   * when it is shown again. Each push the view has not answered keeps when
+   * it was sent, the moment its clock counts from, how long of its wait the
+   * page was away and whether it was.
+   */
+  type Waiting = { readonly sentAt: number; since: number; away: number; hidden: boolean };
+  const pending = new Map<number, Waiting>();
+  let frozen = false;
+  const awayNow = () => frozen || document.visibilityState === "hidden";
+  let awaySince: number | undefined = awayNow() ? window.performance.now() : undefined;
+  let wentAway = awaySince !== undefined;
+  let ticked = window.performance.now();
+  const awayOf = (waiting: Waiting, at: number) => waiting.away + (awaySince === undefined ? 0 : Math.max(0, at - Math.max(awaySince, waiting.sentAt)));
+  const awayChanged = () => {
+    const at = window.performance.now();
+    if (awayNow()) {
+      if (awaySince !== undefined) return;
+      awaySince = at;
+      wentAway = true;
+      for (const waiting of pending.values()) waiting.hidden = true;
+      return;
+    }
+    if (awaySince === undefined) return;
+    for (const waiting of pending.values()) {
+      waiting.away = awayOf(waiting, at);
+      waiting.since = at;
+    }
+    awaySince = undefined;
+    ticked = at;
+  };
+  const froze = () => {
+    frozen = true;
+    awayChanged();
+  };
+  const resumed = () => {
+    frozen = false;
+    awayChanged();
+  };
+  document.addEventListener("visibilitychange", awayChanged);
+  document.addEventListener("freeze", froze);
+  document.addEventListener("resume", resumed);
+  const unwatchAway = () => {
+    document.removeEventListener("visibilitychange", awayChanged);
+    document.removeEventListener("freeze", froze);
+    document.removeEventListener("resume", resumed);
+  };
   /* What the person typed into a field saved as it is typed and not yet saved (FR-191, press.ts): saved as the view goes. */
   let flushSaves = () => {};
   /* The same, with the view staying: its page is being left, to be gone back to (`rest`). */
@@ -662,9 +753,11 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
     started?.stop();
     unwatch();
     window.clearInterval(timing);
+    unwatchAway();
   };
-  const fail = (reason: WorkerViewFailure, detail?: string) => {
+  const fail = (reason: WorkerViewFailure, detail?: string, measured?: Omit<WorkerViewFailureFacts, "sinceLoadMs" | "hidden"> & { readonly hidden?: boolean }) => {
     if (failed) return;
+    const facts: WorkerViewFailureFacts = { ...measured, sinceLoadMs: Math.round(window.performance.now()), hidden: measured?.hidden ?? (wentAway || awayNow()) };
     failed = true;
     stop();
     unwatchHeight();
@@ -675,7 +768,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
     region.setAttribute("data-worker-view-failed", reason);
     if (options.fallback !== false) (options.fallback ?? plainFace)(region, reason, said);
     recordsMoved();
-    options.onFailure?.(reason, said);
+    options.onFailure?.(reason, said, facts);
   };
   /**
    * THE PLAIN FACE, drawn by the host from what the view was shown and
@@ -1010,11 +1103,9 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
    * and the runtime says how long the view's own listeners took. Past
    * `pushMs` either way, the view is stopped as slow. A view that spins in
    * its listener never says it has drawn; the host's own page being held
-   * up is not the view's time.
+   * up, hidden or frozen is not the view's time (`awayChanged`, above).
    */
   const clock = window.performance;
-  const pending = new Map<number, number>();
-  let ticked = clock.now();
   const startTiming = () => {
     if (timing) return;
     /* A quarter of the budget as it was fitted, between 10 and 250 ms. */
@@ -1022,12 +1113,26 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
     ticked = clock.now();
     timing = window.setInterval(() => {
       const at = clock.now();
-      const held = at - ticked > every * 2 ? at - ticked - every : 0;
+      const away = awaySince !== undefined;
+      /*
+       * Shown, a tick later than two intervals is the page held up, not the
+       * view. Hidden, the page's timers are slowed and each late tick counts
+       * — only a gap as long as a page put to sleep is forgiven — against
+       * the longer clock a hidden page allows.
+       */
+      const gap = at - ticked;
+      const held = gap > (away ? Math.max(AWAY_MS / 6, every * 2) : every * 2) ? gap - every : 0;
       ticked = at;
-      for (const [push, sent] of pending) {
-        const since = sent + held;
-        pending.set(push, since);
-        if (at - since >= limits.pushMs) return fail("slow");
+      const allowed = away ? Math.max(AWAY_MS, limits.pushMs) : limits.pushMs;
+      for (const waiting of pending.values()) {
+        waiting.since += held;
+        if (at - waiting.since >= allowed)
+          return fail("slow", away ? `It took longer than the ${allowed.toLocaleString("en-US")} ms a view may take while its page is hidden to draw what it was shown.` : undefined, {
+            waitedMs: exact(at - waiting.sentAt),
+            awayMs: exact(awayOf(waiting, at)),
+            hidden: waiting.hidden,
+            limitMs: allowed,
+          });
       }
     }, every);
   };
@@ -1687,7 +1792,8 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
         nonce,
         send: (message) => {
           if (message.type === "props" && typeof message.push === "number") {
-            pending.set(message.push, clock.now());
+            const at = clock.now();
+            pending.set(message.push, { sentAt: at, since: at, away: 0, hidden: awayNow() });
             mark();
           }
           /* With the most one part of it may take (`graview.part`), a quarter of the push's time as fitted, and the mark a part it hands on failed carries. */
@@ -1749,8 +1855,13 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
           draw(["render", records, !answered, heard]);
         },
         onPushed: (push, ms) => {
+          const waiting = pending.get(push);
           pending.delete(push);
-          if (ms >= limits.pushMs) return fail("slow");
+          /* The view's own time, as its runtime measured it, less what of it the page was hidden or frozen: a freeze partway through is not the view's. */
+          const at = clock.now();
+          const away = waiting ? awayOf(waiting, at) : 0;
+          if (ms - away >= limits.pushMs)
+            return fail("slow", undefined, { ...(waiting ? { waitedMs: exact(at - waiting.sentAt), hidden: waiting.hidden } : {}), viewMs: exact(ms), awayMs: exact(away), limitMs: limits.pushMs });
           answered = true;
           mark();
           /* Brought up to date since its page was gone back to: a press made meanwhile is read now, on what stands now. */
