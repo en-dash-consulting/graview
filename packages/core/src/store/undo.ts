@@ -80,7 +80,7 @@ export const UNDO_METHODS = {
     if (!check.ok) {
       throw new UndoBlockedError(
         sighted
-          ? { ok: false, ops: [], blockedBy: [], includeBatches: [], message: UNSEEN_LATER }
+          ? { ok: false, ops: [], blockedBy: [], includeBatches: [], code: "depends-on-unseen", message: UNSEEN_LATER }
           : check,
       );
     }
@@ -189,7 +189,7 @@ export const UNDO_METHODS = {
     for (const one of primitives) {
       if ((one.op !== "add-edge" && one.op !== "remove-edge") || one.edge.id === undefined) continue;
       const holder = this.graph.linkById(one.edge.id);
-      if (holder && edgeId(holder) !== edgeId(one.edge) && !sees(holder)) throw new UndoBlockedError({ ok: false, ops: [], blockedBy: [], includeBatches: [], message: UNSEEN_LATER });
+      if (holder && edgeId(holder) !== edgeId(one.edge) && !sees(holder)) throw new UndoBlockedError({ ok: false, ops: [], blockedBy: [], includeBatches: [], code: "depends-on-unseen", message: UNSEEN_LATER });
     }
   },
 
@@ -209,8 +209,9 @@ export const UNDO_METHODS = {
   toldCheck<S extends AnySchema>(this: Store<S>, check: UndoCheck & { readonly ok: false }, ids: readonly string[], principal: Principal): UndoCheck {
     const sighted = (this.policy?.sees?.length ?? 0) > 0;
     const seen = sighted ? checkUndo(readingOf(redact(this.log.all(), seatLens(this, principal)), () => this.log.epochs()), ids, this.undoChecking()) : check;
-    const message = seen.ok ? UNSEEN_LATER : seen.message;
-    return { ok: false, ops: [], blockedBy: [], includeBatches: [], message, ...(check.reason ? { reason: check.reason } : {}) };
+    // Refused only over what the seat cannot see: told so, and nothing of why the whole log refuses it, as `undo` throws it.
+    if (seen.ok) return { ok: false, ops: [], blockedBy: [], includeBatches: [], code: "depends-on-unseen", message: UNSEEN_LATER };
+    return { ok: false, ops: [], blockedBy: [], includeBatches: [], code: seen.code, message: seen.message, ...(seen.reason ? { reason: seen.reason } : {}) };
   },
 
   /** The record a seat was bound to just before `seq`: from the bindings where the log begins, through every one it holds since. Undefined where it was bound to none. */

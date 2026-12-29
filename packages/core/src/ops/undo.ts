@@ -19,6 +19,71 @@ export interface UndoBlock {
   readonly overlap: readonly string[];
 }
 
+/**
+ * WHY AN UNDO WAS REFUSED, AS A CODE A HOST READS instead of the sentence
+ * (HQ feature:f-core-exports-visitor-key-helpers). One a cause, closed:
+ *
+ * - `nothing-to-undo` — no batch given, or nothing live in it: already
+ *   undone, or never applied.
+ * - `not-after-horizon` — a batch the log holds no op of past its undo
+ *   horizon: archived, or never made.
+ * - `puts-back-before-horizon` — an undo, a redo or a Restore to here that
+ *   would put back a change made before the undo horizon.
+ * - `publish-before-horizon` — a publish whose predecessor is behind it.
+ * - `across-declaration-change` — done before the app's declaration
+ *   changed.
+ * - `declaration-change` — a change to the declaration itself, taken back
+ *   as a job of its own.
+ * - `unseen` — a change the seat cannot see, or part of one.
+ * - `depends-on-unseen` — a later change the seat cannot see depends on it.
+ * - `depends-on-later` — a later operation the seat sees depends on it
+ *   (`includeBatches` names what to bring along).
+ * - `binding-changed` — the record was removed, or whose record it is
+ *   changed, since.
+ * - `moved-to-another-person` — what it linked was moved to another
+ *   person's record since.
+ * - `module-toggle` — turning a module off or on.
+ * - `sent-out` — what a connection sent out.
+ * - `host-acted` — records kept outside this app.
+ *
+ * A code says no more than the sentence beside it does: a seat refused
+ * over a change it cannot see is told `unseen` or `depends-on-unseen`,
+ * never the code the change itself would have been refused with.
+ */
+export type UndoRefusalCode =
+  | "nothing-to-undo"
+  | "not-after-horizon"
+  | "puts-back-before-horizon"
+  | "publish-before-horizon"
+  | "across-declaration-change"
+  | "declaration-change"
+  | "unseen"
+  | "depends-on-unseen"
+  | "depends-on-later"
+  | "binding-changed"
+  | "moved-to-another-person"
+  | "module-toggle"
+  | "sent-out"
+  | "host-acted";
+
+/** Every `UndoRefusalCode`, in the order the check judges them. */
+export const UNDO_REFUSAL_CODES: readonly UndoRefusalCode[] = Object.freeze([
+  "nothing-to-undo",
+  "not-after-horizon",
+  "unseen",
+  "module-toggle",
+  "sent-out",
+  "host-acted",
+  "publish-before-horizon",
+  "puts-back-before-horizon",
+  "across-declaration-change",
+  "declaration-change",
+  "binding-changed",
+  "moved-to-another-person",
+  "depends-on-unseen",
+  "depends-on-later",
+] as const);
+
 export type UndoCheck =
   | { readonly ok: true; readonly ops: readonly Operation[] }
   | {
@@ -34,6 +99,8 @@ export type UndoCheck =
        * see. Absent, the undo is blocked (`invalid`).
        */
       readonly reason?: "missing" | "forbidden";
+      /** Which cause refused it (`UndoRefusalCode`), for a host to read instead of the sentence. */
+      readonly code: UndoRefusalCode;
     };
 
 /** An undo check that said no. */
@@ -53,6 +120,11 @@ export class UndoBlockedError extends GraphError {
   constructor(readonly check: UndoRefused) {
     super(check.message);
     this.name = "UndoBlockedError";
+  }
+
+  /** Which cause refused it (`UndoRefusalCode`): read this, never the sentence. */
+  get code(): UndoRefusalCode {
+    return this.check.code;
   }
 
   /** The ops in the way, with what each read that the undo would take back. */
@@ -79,6 +151,7 @@ export function behindTheHorizon(op: Operation, root: Operation, horizon: number
     blockedBy: [],
     includeBatches: [],
     reason: "missing",
+    code: "puts-back-before-horizon",
     message: `Cannot undo "${op.intent}" here: the change it puts back was made before the undo horizon at op ${horizon}, and undo does not reach behind it.`,
   };
 }
@@ -116,6 +189,7 @@ export function checkUndo(
         blockedBy: [],
         includeBatches: [],
         reason: "missing",
+        code: "not-after-horizon",
         message: `Cannot undo ${behind.map((id) => `batch ${id}`).join(", ")}: it is not after the undo horizon at op ${horizon.seq}${horizon.at ? ` (${horizon.at})` : ""}. What was done before the horizon is archived, and undo does not reach behind it.`,
       };
     }
@@ -128,6 +202,7 @@ export function checkUndo(
       blockedBy: [],
       includeBatches: [],
       reason: "missing",
+      code: "nothing-to-undo",
       message:
         batchIds.length === 0
           ? "No batch given to undo"
@@ -148,6 +223,7 @@ export function checkUndo(
       blockedBy: [],
       includeBatches: [],
       reason: "forbidden",
+      code: "unseen",
       message: ops.every(isWithheld)
         ? "Cannot undo a change you cannot see: only somebody who can see it can take it back."
         : "Cannot undo this here: part of it is a change you cannot see, and only somebody who can see it can take it back.",
@@ -165,6 +241,7 @@ export function checkUndo(
       ops,
       blockedBy: [],
       includeBatches: [],
+      code: "module-toggle",
       message: "Cannot undo turning a module off or on: it is changed by turning the module the other way.",
     };
   }
@@ -181,6 +258,7 @@ export function checkUndo(
       ops,
       blockedBy: [],
       includeBatches: [],
+      code: "sent-out",
       message: ops.every((op) => op.sentOut === undefined || op.sentOut.refused)
         ? "Nothing to take back: nothing went out."
         : "Nothing to take back: an invitation already went out. Change the guests here, and the next pass sends that.",
@@ -193,7 +271,7 @@ export function checkUndo(
    * is the host's to take back, by an act of its own where it has one.
    */
   if (ops.some((op) => op.hostActed !== undefined)) {
-    return { ok: false, ops, blockedBy: [], includeBatches: [], message: "This changed records kept outside this app, which it can't take back here." };
+    return { ok: false, ops, blockedBy: [], includeBatches: [], code: "host-acted", message: "This changed records kept outside this app, which it can't take back here." };
   }
 
   /*
@@ -202,7 +280,7 @@ export function checkUndo(
    * loaded wherever a store of an app that publishes is served.
    */
   const unpublishable = horizon && ops.some((op) => op.publishedThrough !== undefined) ? PUBLISHING.undo?.(log, ops, horizon) : undefined;
-  if (unpublishable) return { ok: false, ops, blockedBy: [], includeBatches: [], message: unpublishable };
+  if (unpublishable) return { ok: false, ops, blockedBy: [], includeBatches: [], code: "publish-before-horizon", message: unpublishable };
 
   /*
    * NOT PUTTING BACK A CHANGE MADE BEFORE THE UNDO HORIZON (FR-23). An undo
@@ -238,6 +316,7 @@ export function checkUndo(
       ops,
       blockedBy: [],
       includeBatches: [],
+      code: "across-declaration-change",
       // The upgrade itself stood in its own way: "it was done before the declaration changed (migration 1→2 …)", of migration 1→2 (W-185).
       message: `Cannot undo "${before.intent}": ${before.intent === crossed.change ? "it changed the declaration" : `it was done before the declaration changed (${crossed.change})`}, and undo does not reach back across that change.`,
     };
@@ -300,6 +379,7 @@ export function checkUndo(
       ops,
       blockedBy,
       includeBatches: [],
+      code: "binding-changed",
       message: "This cannot be taken back: the record was removed, or whose record it is changed, since.",
     };
   }
@@ -311,7 +391,7 @@ export function checkUndo(
    */
   const moved = blockedBy.find((b) => isBindingAct(b.op.mutation?.name) && b.op.primitives.some((one) => one.op === "add-edge" || one.op === "remove-edge") && b.overlap.some((id) => !seatsPutBack.has(id)));
   if (moved) {
-    return { ok: false, ops, blockedBy, includeBatches: [], message: `Cannot undo "${ops[0]!.intent}" on its own: what it linked was moved to another person's record since.` };
+    return { ok: false, ops, blockedBy, includeBatches: [], code: "moved-to-another-person", message: `Cannot undo "${ops[0]!.intent}" on its own: what it linked was moved to another person's record since.` };
   }
 
   /*
@@ -329,6 +409,7 @@ export function checkUndo(
       ops,
       blockedBy,
       includeBatches: [],
+      code: "depends-on-unseen",
       message: `Cannot undo on its own — ${named ? `a later operation depends on it: ${named}; and ` : ""}a later change you cannot see depends on it, which only somebody who can see it can take back.`,
     };
   }
@@ -338,6 +419,7 @@ export function checkUndo(
     ops,
     blockedBy,
     includeBatches,
+    code: "depends-on-later",
     message: `Cannot undo on its own — a later operation depends on it: ${named}. Include ${includeBatches
       .map((id) => `batch ${id}`)
       .join(", ")} to undo them together.`,

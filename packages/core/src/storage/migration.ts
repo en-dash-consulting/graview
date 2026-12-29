@@ -1218,7 +1218,7 @@ export function undoPortMigration(port: StoragePort, ask: PortMigrationUndo): Mi
     throw new RangeError(`The apps handed are not the ones the change ${batch} was made between: hand the app as it was before it, and as it is open now.`);
   // Behind the horizon, the change's ops are the host's archive's and no longer the port's: refused as any undo there is.
   const start = logStartOf(port);
-  if (start.seq > last.from) throw new UndoBlockedError({ ok: false, ops: [], blockedBy: [], includeBatches: [], reason: "missing", message: `Cannot undo batch ${batch}: it is not after the undo horizon at op ${start.seq}${start.at ? ` (${start.at})` : ""}. What was done before the horizon is archived, and undo does not reach behind it.` });
+  if (start.seq > last.from) throw new UndoBlockedError({ ok: false, ops: [], blockedBy: [], includeBatches: [], reason: "missing", code: "not-after-horizon", message: `Cannot undo batch ${batch}: it is not after the undo horizon at op ${start.seq}${start.at ? ` (${start.at})` : ""}. What was done before the horizon is archived, and undo does not reach behind it.` });
   const at = now();
   const replans = replanned(port, limits, at);
   const marker: Marker = {
