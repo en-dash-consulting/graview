@@ -155,6 +155,47 @@ export function workflowsSetBy(before: Doc | undefined, after: Doc, by: Principa
   return { document: { ...after, workflows }, beyond };
 }
 
+/**
+ * WHO IS SHOWN WHO SET EACH WORKFLOW (`setBy`): the app's owners
+ * (`isWorkflowOwner`), who are told why a run of theirs did not go ahead,
+ * and the host's own system, which runs the workflows by it. Nobody else —
+ * not a member who may change every record, not a seat handed the
+ * declaration whole for that, not a visitor — whatever else of the
+ * declaration they are shown.
+ */
+export function seesWorkflowSetters(seat: Principal, owners: readonly string[] | "*"): boolean {
+  return isSystem(seat) || isWorkflowOwner(seat, owners);
+}
+
+/**
+ * THE DECLARATION WITHOUT WHO SET EACH WORKFLOW: every workflow as it is,
+ * less its `setBy`. The same object where no workflow says one, so a host
+ * can tell nothing changed. What every read of the declaration a seat is
+ * handed goes through, unless `seesWorkflowSetters` says the seat is shown
+ * it; a host that writes a seat's declaration back (`workflowsSetBy`)
+ * keeps the setter each unchanged workflow had.
+ */
+export function withoutWorkflowSetters<D>(document: D): D {
+  if (!isDoc(document) || !isDoc(document["workflows"])) return document;
+  const workflows = document["workflows"] as Doc;
+  if (!Object.values(workflows).some((workflow) => isDoc(workflow) && Object.hasOwn(workflow, "setBy"))) return document;
+  const out: Doc = {};
+  for (const [name, workflow] of Object.entries(workflows)) {
+    if (!isDoc(workflow) || !Object.hasOwn(workflow, "setBy")) {
+      out[name] = workflow;
+      continue;
+    }
+    const { setBy: _setBy, ...rest } = workflow;
+    out[name] = rest;
+  }
+  return { ...document, workflows: out } as D;
+}
+
+/** The declaration as `seat` is shown its workflows: whole for whoever `seesWorkflowSetters` names (or the host says, `sees`), else without who set each. */
+export function workflowSettersSeenBy<D>(document: D, seat: Principal, sees?: boolean): D {
+  return (sees ?? seesWorkflowSetters(seat, documentOwnersOf(isDoc(document) ? document : {}))) ? document : withoutWorkflowSetters(document);
+}
+
 /** Whether a workflow's steps name another app's kind or act (`@<address>/<name>`), in any of their words. */
 export function reachesAnotherApp(steps: readonly unknown[] | undefined): boolean {
   return [...wordsOf(steps ?? [])].some((word) => word.startsWith("@"));

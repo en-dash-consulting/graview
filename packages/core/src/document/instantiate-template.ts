@@ -6,6 +6,7 @@ import { seedLinks, uncitedValues } from "../cited.js";
 import { uncitedFinding } from "./uncited-findings.js";
 import { hostKeysOf } from "../host/mark.js";
 import { error } from "./findings.js";
+import { withoutWorkflowSetters } from "../workflows/setter.js";
 
 /*
  * A TEMPLATE NEVER KEEPS A KIND IN THE HOST (Graview HQ feature:f-host-backed-kinds):
@@ -65,7 +66,8 @@ export function templateFindings(raw: unknown, compiled?: Extract<ReturnType<typ
 export function instantiateTemplate(raw: unknown, answers: Readonly<Record<string, unknown>> = {}, options: CompileOptions = {}): InstantiatedTemplate | RefusedTemplate {
   const read = readGraviewTemplate(raw);
   if (!read.ok) return read;
-  const template = read.template;
+  // A new app's workflows are its own: none says who set it in the app the template was made from.
+  const template = { ...read.template, document: withoutWorkflowSetters(read.template.document) };
   const hosted = keptInTheHost(template.document);
   if (hosted.length > 0) return { ok: false, findings: hosted };
 
