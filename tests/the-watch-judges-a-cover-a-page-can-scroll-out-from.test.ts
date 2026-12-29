@@ -80,3 +80,22 @@ describe("a control under a pinned bar", () => {
     expect(scrollsOutFrom("top", { top: 10, bottom: 40 }, BAR, [])).toBe(false);
   });
 });
+
+describe("a control a press reaches clear of a pinned handle", () => {
+  /* A phone's sheet at 375 wide: its height handle, fixed, 28 tall, stands 14 pixels into the sheet's top at 295. */
+  const HANDLE: Rect = { top: 281, bottom: 309 };
+  const handle = { position: "fixed", top: "281px", bottom: "358px" };
+  /* "+Add a feature", 28 tall, with the sheet scrolled 12 pixels down its list. */
+  const scrolled: Rect = { top: 295, bottom: 323 };
+
+  it("is not covered when the sheet scrolls back far enough to clear the points a press is judged at (focus-clear, Firefox)", () => {
+    expect(scrollsOutFrom(pinnedEdge(handle), scrolled, HANDLE, [{ up: 12, down: 3000 }])).toBe(true);
+  });
+
+  it("is covered when the sheet cannot scroll far enough to clear those points", () => {
+    expect(scrollsOutFrom(pinnedEdge(handle), scrolled, HANDLE, [{ up: 5, down: 3000 }])).toBe(false);
+    /* Seven clears them; six leaves the upper quarter's row a pixel under the handle. */
+    expect(scrollsOutFrom(pinnedEdge(handle), scrolled, HANDLE, [{ up: 7, down: 3000 }])).toBe(true);
+    expect(scrollsOutFrom(pinnedEdge(handle), scrolled, HANDLE, [{ up: 6, down: 3000 }])).toBe(false);
+  });
+});
