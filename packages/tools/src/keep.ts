@@ -1,5 +1,5 @@
 import { lowerFirst } from "@graview/core/words";
-import { isLensItem, ofKinds, placeSlug, pluralOf, type AnySchema, type AppPlace, type GraviewApp, type ShippedLensName, type ViewItem } from "@graview/core";
+import { isLensItem, ofKinds, placeSlug, pluralOf, type AnySchema, type AppPlace, type GraviewApp, type Principal, type ShippedLensName, type ViewItem } from "@graview/core";
 import { placesOf } from "@graview/core/seat";
 import { checkApp, compileDocument } from "@graview/core/check";
 import { diffDocuments, editDocument, upgradeDocument, type DocumentEdit, type GraviewDocument } from "@graview/core/document";
@@ -41,6 +41,12 @@ export interface LensKept<S extends AnySchema = AnySchema> {
   readonly place?: AppPlace;
 }
 
+/** What a host says of a lens kept or taken back. */
+export interface LensOptions {
+  /** The seat the change is made by (`EditOptions.by`): a member's change to a document is held to what that seat may change. Unsaid, it is the declaration's author's. */
+  readonly by?: Principal;
+}
+
 export interface LensRefused {
   readonly ok: false;
   readonly failed: string;
@@ -56,25 +62,24 @@ export interface LensRefused {
  * the edit to hand the host (`onKeepLens`). Either way, the `remove-view`
  * edit that takes it back.
  */
-export async function keepLens<S extends AnySchema>(holder: LensHolder<S>, edit: AddViewEdit): Promise<LensKept<S> | LensRefused> {
-  return changeLenses(holder, edit, takeBackEditOf(edit));
+export async function keepLens<S extends AnySchema>(holder: LensHolder<S>, edit: AddViewEdit, options: LensOptions = {}): Promise<LensKept<S> | LensRefused> {
+  return changeLenses(holder, edit, takeBackEditOf(edit), options);
 }
 
 /** TAKE A KEPT LENS BACK: the `remove-view` edit, through the same checks; its undo adds it again. */
-export async function takeBackLens<S extends AnySchema>(holder: LensHolder<S>, edit: RemoveViewEdit, kept?: AddViewEdit): Promise<LensKept<S> | LensRefused> {
+export async function takeBackLens<S extends AnySchema>(holder: LensHolder<S>, edit: RemoveViewEdit, kept?: AddViewEdit, options: LensOptions = {}): Promise<LensKept<S> | LensRefused> {
   // The view as it is now, upgraded where the document is older (format 2 says the app's views as `views.items`).
   const items: readonly ViewItem[] = "document" in holder ? (((upgradeDocument(holder.document).document as GraviewDocument).views?.["items"] as readonly ViewItem[] | undefined) ?? []) : (holder.app.viewItems ?? []);
   const was = items.find((item) => isLensItem(item) && (item.title === edit.title || item.id === edit.title) && (edit.of === undefined || ofKinds(item).length === 0 || ofKinds(item).includes(edit.of))) as Record<string, unknown> | undefined;
   const again: AddViewEdit = kept ?? (was ? lensEditOf({ name: was["draws"] as ShippedLensName, title: edit.title, on: ofKinds(was as unknown as ViewItem)[0] ?? edit.of ?? "", ...(was["bindings"] ? { bindings: was["bindings"] as Record<string, unknown> } : {}), ...(was["options"] ? { options: was["options"] as Record<string, unknown> } : {}) }) : { op: "add-view", title: edit.title, draws: "blocks", of: edit.of ?? "" });
-  return changeLenses(holder, edit, again);
+  return changeLenses(holder, edit, again, options);
 }
 
-async function changeLenses<S extends AnySchema>(holder: LensHolder<S>, edit: AddViewEdit | RemoveViewEdit, undo: AddViewEdit | RemoveViewEdit): Promise<LensKept<S> | LensRefused> {
-
+async function changeLenses<S extends AnySchema>(holder: LensHolder<S>, edit: AddViewEdit | RemoveViewEdit, undo: AddViewEdit | RemoveViewEdit, options: LensOptions): Promise<LensKept<S> | LensRefused> {
   const adding = edit.op === "add-view";
   const said = adding ? `Adds “${edit.title}” to the places.` : `Takes “${edit.title}” out of the places.`;
   if ("document" in holder) {
-    const edited = editDocument(holder.document, [edit as unknown as DocumentEdit]);
+    const edited = editDocument(holder.document, [edit as unknown as DocumentEdit], options.by ? { by: options.by } : {});
     if (!edited.ok) return refused(edited.findings);
     const compiled = compileDocument(edited.document);
     if (!compiled.ok) return refused(compiled.findings.filter((finding) => finding.severity === "error"));

@@ -84,27 +84,43 @@ function wordsOf(value: unknown, out: Set<string> = new Set()): Set<string> {
  * names one of those kinds or is named for one (`edit-<kind>`,
  * `archive-<kind>`), since a step calls those without saying them.
  */
-export function actsNamedBy(workflow: unknown, document: Doc = {}): { readonly kinds: readonly string[]; readonly acts: readonly string[] } {
+export function actsNamedBy(workflow: unknown, document: Doc = {}, index: ActsByKind = actsByKind(document)): { readonly kinds: readonly string[]; readonly acts: readonly string[] } {
   const words = wordsOf(workflow);
   const kinds = Object.keys(isDoc(document["kinds"]) ? (document["kinds"] as Doc) : {}).filter((kind) => words.has(kind));
   const acts = isDoc(document["acts"]) ? (document["acts"] as Doc) : {};
   const named = new Set([...words].filter((word) => Object.hasOwn(acts, word)));
-  for (const [act, spec] of Object.entries(acts)) {
-    if (kinds.some((kind) => act.endsWith(`-${kind}`))) named.add(act);
-    else {
-      const said = wordsOf(spec);
-      if (kinds.some((kind) => said.has(kind))) named.add(act);
-    }
-  }
+  for (const kind of kinds) for (const act of index.get(kind) ?? []) named.add(act);
   return { kinds, acts: [...named] };
 }
 
+/** The acts that name each kind of a document, or are named for one (`edit-<kind>`): read once for every workflow judged against it. */
+export type ActsByKind = ReadonlyMap<string, readonly string[]>;
+export function actsByKind(document: Doc): ActsByKind {
+  const kinds = new Set(Object.keys(isDoc(document["kinds"]) ? (document["kinds"] as Doc) : {}));
+  const longest = [...kinds].reduce((most, kind) => Math.max(most, kind.length), 0);
+  const out = new Map<string, string[]>();
+  const add = (kind: string, act: string) => {
+    const list = out.get(kind);
+    if (!list) out.set(kind, [act]);
+    else if (list[list.length - 1] !== act) list.push(act);
+  };
+  for (const [act, spec] of Object.entries(isDoc(document["acts"]) ? (document["acts"] as Doc) : {})) {
+    // Named for a kind: what follows any hyphen in its name, no longer than the longest kind's name.
+    for (let at = act.indexOf("-", Math.max(0, act.length - longest - 1)); at >= 0; at = act.indexOf("-", at + 1)) {
+      const tail = act.slice(at + 1);
+      if (kinds.has(tail)) add(tail, act);
+    }
+    for (const word of wordsOf(spec)) if (kinds.has(word)) add(word, act);
+  }
+  return out;
+}
+
 /** Whether a change rewrote anything a workflow runs on: a kind or an act it reaches (`actsNamedBy`), the app's own facts, connections or publishing. */
-function rewroteWhatItRunsOn(before: Doc, after: Doc, workflow: unknown): boolean {
+function rewroteWhatItRunsOn(before: Doc, after: Doc, workflow: unknown, indexes?: readonly [ActsByKind, ActsByKind]): boolean {
   const part = (doc: Doc, key: string) => (isDoc(doc[key]) ? (doc[key] as Doc) : {});
   const differs = (key: string, name?: string) => canonicalize((name === undefined ? before[key] : part(before, key)[name]) ?? null) !== canonicalize((name === undefined ? after[key] : part(after, key)[name]) ?? null);
   if (differs("computed") || differs("connections") || differs("publishing")) return true;
-  const reach = [actsNamedBy(workflow, before), actsNamedBy(workflow, after)];
+  const reach = [actsNamedBy(workflow, before, indexes?.[0]), actsNamedBy(workflow, after, indexes?.[1])];
   return reach.some((one) => one.kinds.some((kind) => differs("kinds", kind)) || one.acts.some((act) => differs("acts", act)));
 }
 
@@ -139,6 +155,7 @@ export function workflowsSetBy(before: Doc | undefined, after: Doc, by: Principa
   const owners = ownersSaid ?? documentOwnersOf(before ?? {});
   const workflows: Doc = {};
   const beyond: WorkflowBeyondItsSetter[] = [];
+  let indexes: readonly [ActsByKind, ActsByKind] | undefined;
   for (const [name, workflow] of Object.entries(now)) {
     if (!isDoc(workflow)) {
       workflows[name] = workflow;
@@ -151,7 +168,7 @@ export function workflowsSetBy(before: Doc | undefined, after: Doc, by: Principa
     const { setBy: _said, ...own } = workflow;
     const kept = same && isDoc(prior) && prior["setBy"] !== undefined ? { ...own, setBy: prior["setBy"] } : same ? own : setter ? { ...own, setBy: setter } : own;
     workflows[name] = kept;
-    if (!by || (same && !rewroteWhatItRunsOn(before ?? {}, after, own))) continue;
+    if (!by || (same && !rewroteWhatItRunsOn(before ?? {}, after, own, (indexes ??= [actsByKind(before ?? {}), actsByKind(after)])))) continue;
     const why = workflowSetterRefusal({ title: String(own["title"] ?? name), ...(typeof own["runsAs"] === "string" ? { runsAs: own["runsAs"] } : {}), ...(Array.isArray(own["steps"]) ? { steps: own["steps"] as unknown[] } : {}) }, by, owners);
     if (why) beyond.push({ name, why });
   }

@@ -466,3 +466,92 @@ describe("what the maker is not shown, and a policy where there was none", () =>
     expect(paths(open as unknown as GraviewDocument, taken, OWNER as never)).toEqual([]);
   });
 });
+
+describe("a declaration read as the compile reads it, and quickly", () => {
+  const spelled = handed((doc) => {
+    doc["acts"] = { "mark-done": { title: "Done", on: "task", sets: { done: true } } };
+    doc["policy"] = { grants: [{ roles: ["owner", "editor"], mutations: "*" }, { roles: ["viewer"], mutations: ["markDone"] }], sees: [{ roles: ["owner", "editor"], kinds: ["staff", "task", "note"] }] };
+  }) as unknown as GraviewDocument;
+
+  it("reads each act a grant names as the act it spells", () => {
+    expect(paths(spelled, handed((doc) => ((doc["acts"] as Doc)["mark-done"] = { title: "Done", on: "staff", sets: { salary: 0 } }), spelled))).toContain("acts.mark-done");
+  });
+
+  it("judges a word of a thousand parts, and of ten thousand, in well under a second", () => {
+    for (const count of [1000, 10_000]) {
+      const word = Array.from({ length: count }, (_, i) => `b${i}`).join("-");
+      const after = handed((doc) => (doc["workflows"] = { w: { title: "W", runsAs: "editor", when: [{ every: "day 03:00" }], steps: [{ act: "finish", args: { title: word } }] } }));
+      const started = performance.now();
+      changeBeyondItsMaker(SHOP as unknown as Doc, after, EDITOR);
+      expect(performance.now() - started).toBeLessThan(1000);
+    }
+  });
+
+  it("still reads a declared name inside a longer word", () => {
+    const named = handed((doc) => {
+      (doc["kinds"] as Doc)["day-plan"] = { label: "{text}", fields: { text: { type: "string", required: true } } };
+      (doc["policy"] as { grants: Doc[] }).grants[1] = { roles: ["editor"], mutations: ["finish", "add-day-plan-entry"] };
+    }) as unknown as GraviewDocument;
+    expect(paths(named, handed((doc) => ((((doc["kinds"] as Doc)["day-plan"] as Doc)["fields"] as Doc)["more"] = { type: "string" }), named))).toContain("kinds.day-plan");
+  });
+});
+
+describe("what people beyond the members reach", () => {
+  const open = handed((doc) => {
+    doc["roles"] = ["owner", "editor", "visitor"];
+    doc["policy"] = { grants: [{ roles: "*", mutations: "*" }], sees: [{ roles: "*", kinds: ["staff", "task", "note"] }, { roles: ["visitor"], kinds: ["task"], where: { field: "done", is: [true] } }] };
+  }) as unknown as GraviewDocument;
+
+  it("holds to the owner the fields a visitor's sight reads, though every member reaches everything", () => {
+    const renamed = handed((doc) => (((doc["kinds"] as Doc)["task"] as Doc)["fields"] = { title: { type: "string", required: true }, wasDone: { type: "boolean", renamedFrom: "done" }, done: { type: "boolean", renamedFrom: "title" } }), open);
+    expect(paths(open, renamed)).toContain("kinds.task");
+    expect(paths(open, handed((doc) => (((doc["kinds"] as Doc)["note"] as Doc)["description"] = "Notes"), open))).toEqual([]);
+  });
+
+  it("holds them where nobody is called the owner, too", () => {
+    const unowned = handed((doc) => (doc["roles"] = ["editor", "visitor"]), open) as unknown as GraviewDocument;
+    const renamed = handed((doc) => (((doc["kinds"] as Doc)["task"] as Doc)["fields"] = { title: { type: "string", required: true }, done: { type: "boolean", renamedFrom: "title" } }), unowned);
+    expect(paths(unowned, renamed)).toContain("kinds.task");
+    expect(paths(unowned, handed((doc) => ((((doc["kinds"] as Doc)["note"] as Doc)["fields"] as Doc)["more"] = { type: "string" }), unowned))).toEqual([]);
+  });
+});
+
+describe("what only the owner changes, whoever reaches it", () => {
+  const plain = handed((doc) => {
+    doc["policy"] = { grants: [{ roles: ["owner", "editor"], mutations: "*" }, { roles: ["viewer"], mutations: ["finish"] }] };
+  }) as unknown as GraviewDocument;
+
+  it("leaves taking a kind away, renaming it and whether it archives to the owner", () => {
+    expect(codes(editDocument(plain, [{ op: "remove-kind", kind: "note" }], { by: EDITOR }))).toEqual(["change-beyond-its-maker"]);
+    expect(codes(editDocument(plain, [{ op: "rename-kind", kind: "note", to: "memo" }], { by: EDITOR }))).toEqual(["change-beyond-its-maker"]);
+    expect(codes(editDocument(plain, [{ op: "set-archives", kind: "note", archives: false }], { by: EDITOR }))).toEqual(["change-beyond-its-maker"]);
+    expect(editDocument(plain, [{ op: "remove-kind", kind: "note" }], { by: OWNER }).ok).toBe(true);
+  });
+
+  it("leaves what a list opens as, who a place or a job is for, and the app's history to the owner", () => {
+    const placed = handed((doc) => {
+      doc["views"] = { items: [{ id: "tasks", title: "Tasks", of: "task" }, { id: "board", title: "Board", draws: "board", of: "task", roles: ["owner"] }] };
+      doc["purpose"] = { jobs: [{ name: "open-tasks", ask: "What is open?", kind: "task", roles: ["owner"] }] };
+    }, plain) as unknown as GraviewDocument;
+    expect(paths(placed, handed((doc) => ((doc["views"] as { items: Doc[] }).items[0]!["opens"] = "board"), placed))).toEqual(["views"]);
+    expect(paths(placed, handed((doc) => delete ((doc["purpose"] as { jobs: Doc[] }).jobs[0]!["roles"]), placed))).toEqual(["purpose"]);
+    expect(paths(placed, handed((doc) => ((doc["purpose"] as { jobs: Doc[] }).jobs[0]!["ask"] = "What is still open?"), placed))).toEqual([]);
+    expect(paths(placed, handed((doc) => (doc["pages"] = { history: false }), placed))).toEqual(["pages.history"]);
+    expect(paths(placed, handed((doc) => (doc["lenses"] = [{ name: "board", of: "task", roles: ["editor"] }]), placed))).toEqual(["lenses"]);
+  });
+
+  it("lets a member take away only a workflow they set", () => {
+    const viewer = { kind: "human" as const, id: "u:v", roles: ["viewer"] };
+    expect(codes(editDocument(owned, [{ op: "remove-workflow", name: "daily" }], { by: EDITOR }))).toEqual(["workflow-beyond-its-setter"]);
+    const theirs = editDocument(SHOP, [{ op: "add-workflow", name: "rounds", workflow: { title: "Rounds", when: [{ every: "day 09:00" }], runsAs: "viewer", steps: [{ act: "finish" }] } }], { by: viewer });
+    if (!theirs.ok) throw new Error(JSON.stringify(theirs.findings));
+    expect(codes(editDocument(theirs.document, [{ op: "remove-workflow", name: "rounds" }], { by: viewer }))).toEqual([]);
+    expect(codes(editDocument(theirs.document, [{ op: "remove-workflow", name: "rounds" }], { by: { ...viewer, id: "u:w" } }))).toEqual(["workflow-beyond-its-setter"]);
+    expect(editDocument(owned, [{ op: "remove-workflow", name: "daily" }], { by: OWNER }).ok).toBe(true);
+  });
+
+  it("takes a new app whole from whoever makes it", () => {
+    expect(changeSetBy(undefined, structuredClone(SHOP) as unknown as Doc, EDITOR).beyond).toEqual([]);
+    expect(changeSetBy(undefined, structuredClone(SHOP) as unknown as Doc, { kind: "human", id: "u:x", roles: [], linkVisitor: true } as never).beyond).not.toEqual([]);
+  });
+});

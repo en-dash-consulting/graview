@@ -121,6 +121,13 @@ export interface StudioOptions {
   readonly name?: string;
   readonly principal?: Principal;
   /**
+   * The seat whose change the studio's document is (`EditOptions.by`): a
+   * member's change is held to what that seat may change, in `document()`,
+   * `check`, `would` and `apply` alike. Unsaid, it is the declaration's
+   * author's.
+   */
+  readonly by?: Principal;
+  /**
    * The document the app was compiled from, said outright (FR-54). Without
    * it the studio knows the document only for the very object
    * `compileDocument` returned; a host that copies that app, or swaps its
@@ -173,7 +180,8 @@ export function createStudio<S extends AnySchema>(base: GraviewApp<S>, options: 
   let against: GraviewDocument | undefined;
   const reference = () => opened ?? (against ??= toDocument(base).document);
   const made = () => documentEdits(reference(), seed, held(store));
-  const document = (): EditOutcome | undefined => (opened ? documentAfter(opened, made()) : undefined);
+  const by = options.by ? { by: options.by } : {};
+  const document = (): EditOutcome | undefined => (opened ? documentAfter(opened, made(), by) : undefined);
   /*
    * ONE JUDGE, AND FOR A DOCUMENT IT IS THE DOCUMENT'S. The studio's own
    * TypeScript reading of a document does not carry a removal into the acts
@@ -191,7 +199,7 @@ export function createStudio<S extends AnySchema>(base: GraviewApp<S>, options: 
   const following = { ...holding, previous: base };
   const judge = (graph: GraphSnapshot): { readonly check: CheckResult; readonly compiled?: CompiledDocument | RefusedDocument; readonly said?: EditOutcome } => {
     if (opened) {
-      const said = documentAfter(opened, documentEdits(opened, seed, graph));
+      const said = documentAfter(opened, documentEdits(opened, seed, graph), by);
       if (said.ok) {
         const compiled = compileDocument(said.document, holding);
         return { check: verdictOf(base.name, compiled.findings), compiled, said };
