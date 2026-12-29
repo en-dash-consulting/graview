@@ -27,6 +27,12 @@ describe("a view's check, as each seat", () => {
     expect(seatsOfPolicy(undefined, member).map((seat) => seat.name)).toEqual(["owner"]);
   });
 
+  it("names the visitor a grant names, though the declared roles never name it (Graview HQ feature:f-visitor-grant-is-not-a-role)", () => {
+    const seats = seatsOfPolicy({ roles: ["member"], grants: [{ roles: ["member"], mutations: "*" }, { roles: ["visitor"], mutations: ["rsvp"] }] }, member);
+    expect(seats.map((seat) => seat.name)).toEqual(["owner", "member", "visitor"]);
+    expect(seats.find((seat) => seat.name === "visitor")!.principal.roles).toEqual(["visitor"]);
+  });
+
   it("names the owner once where the app's policy has an owner role", () => {
     const owner: Principal = { kind: "human", id: "owner:olu", roles: ["owner"] };
     const seats = seatsOfPolicy({ ...clubPolicy, roles: ["owner", "member", "parent"] }, owner);

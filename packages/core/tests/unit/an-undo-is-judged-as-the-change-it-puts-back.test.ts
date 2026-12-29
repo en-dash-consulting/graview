@@ -68,6 +68,16 @@ function compactedAt(store: Store<AnySchema>, seq: number): void {
   expect(store.log.horizon).toBe(seq);
 }
 
+const codeOf = (run: () => unknown): string => {
+  try {
+    run();
+  } catch (error) {
+    expect(error).toBeInstanceOf(UndoBlockedError);
+    return (error as UndoBlockedError).code;
+  }
+  throw new Error("it was not refused");
+};
+
 const refusal = (run: () => unknown): string => {
   try {
     run();
@@ -86,6 +96,8 @@ describe("an undo past the horizon", () => {
     expect(said).toMatch(/the change it puts back was made before the undo horizon at op 3, and undo does not reach behind it/);
     expect(store.graph.getNode(id)).not.toHaveProperty("pinned", true);
     expect(() => store.undo(unpinned, { author: kimAsMember })).toThrow(UndoBlockedError);
+    expect(codeOf(() => store.undo(unpinned, { author: kimAsMember }))).toBe("puts-back-before-horizon");
+    expect(store.mayUndo(unpinned, kimAsMember)).toMatchObject({ ok: false, check: { code: "puts-back-before-horizon" } });
   });
 
   it("is refused in the same words to a keeper and to the host", () => {
@@ -94,7 +106,8 @@ describe("an undo past the horizon", () => {
     const asKeeper = refusal(() => store.undo(unpinned, { author: kim }));
     expect(asKeeper).toMatch(/before the undo horizon at op 3/);
     expect(refusal(() => store.undo(unpinned))).toBe(asKeeper);
-    expect(store.canUndo(unpinned)).toMatchObject({ ok: false, reason: "missing", message: asKeeper });
+    expect(store.canUndo(unpinned)).toMatchObject({ ok: false, reason: "missing", code: "puts-back-before-horizon", message: asKeeper });
+    expect(codeOf(() => store.undo(unpinned, { author: kim }))).toBe("puts-back-before-horizon");
   });
 
   it("is refused however long the chain", () => {
@@ -102,6 +115,7 @@ describe("an undo past the horizon", () => {
     const repinned = store.undo(unpinned, { author: kim });
     compactedAt(store, unpinnedSeq);
     expect(refusal(() => store.undo(repinned.batch, { author: kimAsMember }))).toMatch(/before the undo horizon/);
+    expect(codeOf(() => store.undo(repinned.batch, { author: kimAsMember }))).toBe("puts-back-before-horizon");
   });
 });
 
@@ -136,5 +150,14 @@ describe("an ordinary undo and redo", () => {
     const { store, added, unpinnedSeq } = lived();
     compactedAt(store, unpinnedSeq);
     expect(refusal(() => store.undo(added, { author: sam }))).toMatch(/it is not after the undo horizon at op 3/);
+    expect(codeOf(() => store.undo(added, { author: sam }))).toBe("not-after-horizon");
+  });
+
+  it("say nothing is there to take back, and what depends on it, each by its code", () => {
+    const { store, other, renamed } = lived();
+    expect(codeOf(() => store.undo([], { author: sam }))).toBe("nothing-to-undo");
+    store.apply({ name: "rename-task", args: { id: other, label: "Paint the south shed" } } as never, { author: sam });
+    expect(store.canUndo(renamed)).toMatchObject({ ok: false, code: "depends-on-later" });
+    expect(codeOf(() => store.undo(renamed, { author: sam }))).toBe("depends-on-later");
   });
 });

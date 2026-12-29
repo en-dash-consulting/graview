@@ -1,0 +1,10 @@
+schema: "rex/v2"
+items:
+  "dcab9359-b428-47c0-ac20-ed27c57fe4f4":
+    status: "completed"
+    startedAt: "2026-12-29T15:00:00Z"
+    completedAt: "2026-12-29T17:00:00Z"
+    endedAt: "2026-12-29T17:00:00Z"
+    resolutionType: "code-change"
+    resolutionDetail: "Built in #1197."
+    lastModified: "2026-12-29T17:00:00Z"

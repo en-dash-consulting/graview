@@ -97,7 +97,7 @@ import { capitalize, listed as listOf } from "../capital.js";
 import { quoted } from "./quote.js";
 import { grantHeldInProblems, membershipProblems, sightConditionProblems } from "./sight-conditions.js";
 import { testsOf } from "../permissions/conditions/types.js";
-import { FIRST_GRANT, FIRST_SIGHT, grantBody, grantGone, grantSentence, NO_GRANT_LEFT, NO_SIGHT_LEFT, membershipSentence, credentialSentence, peopleKinds, peopleSentence, appTidyingSentence, archivesSentence, tidyingSentence, nounWords, pluralWords as pluralOf, sightGone, sightSentence, sightWords, whoWords, type GrantWords, type SightWords } from "./policy-words.js";
+import { FIRST_GRANT, FIRST_SIGHT, VISITOR_UNDECLARED, grantBody, grantGone, grantSentence, NO_GRANT_LEFT, NO_SIGHT_LEFT, membershipSentence, credentialSentence, peopleKinds, peopleSentence, appTidyingSentence, archivesSentence, tidyingSentence, nounWords, pluralWords as pluralOf, sightGone, sightSentence, sightWords, whoWords, type GrantWords, type SightWords } from "./policy-words.js";
 import { own, plainData } from "../own.js";
 import { navFindings, navSentences } from "../nav-findings.js";
 
@@ -2979,10 +2979,10 @@ class Editor {
       }
     }
     const said: string[] = [];
-    // A role the app has not declared becomes one of its roles, where it declares them.
+    // A role the app has not declared becomes one of its roles, where it declares them. A visitor is whoever never joined, not a role a member is offered.
     if (Array.isArray(this.doc.roles) && part.roles !== "*") {
       for (const role of part.roles as string[]) {
-        if (this.doc.roles.includes(role)) continue;
+        if (role === VISITOR_SEAT || this.doc.roles.includes(role)) continue;
         this.doc.roles.push(role);
         said.push(`${capitalize(whoWords([role]))} is a new role.`);
       }
@@ -4709,7 +4709,9 @@ export function editDocument(document: GraviewDocument, edits: readonly unknown[
   const up = upgradeDocument(document);
   const current = up.document as GraviewDocument;
   const upgraded = up.from !== undefined ? { upgraded: up.from } : {};
-  const movedSaid = up.from !== undefined ? [`The app is written in format ${FORMAT_VERSION} now (it was in format ${up.from}): its lists and its lenses are one list of views, views.items, each at the address it had.`, ...(up.folded ?? []).map((fold) => `"${fold.title}" only listed every ${fold.kind}, so it is the list of ${pluralWords(current, fold.kind)} now (${fold.into})${fold.titled ? ", under its title" : `, which keeps its own title`}${fold.lands ? "; its old address still lands there" : "; its old address was another view's already, so it no longer lands there"}.`)] : [];
+  // "visitor" declared among the roles is read as none, and the next document written says so (Graview HQ feature:f-visitor-grant-is-not-a-role).
+  const undeclaredSaid = up.undeclared?.length ? [VISITOR_UNDECLARED] : [];
+  const movedSaid = [...undeclaredSaid, ...(up.from !== undefined ? [`The app is written in format ${FORMAT_VERSION} now (it was in format ${up.from}): its lists and its lenses are one list of views, views.items, each at the address it had.`, ...(up.folded ?? []).map((fold) => `"${fold.title}" only listed every ${fold.kind}, so it is the list of ${pluralWords(current, fold.kind)} now (${fold.into})${fold.titled ? ", under its title" : `, which keeps its own title`}${fold.lands ? "; its old address still lands there" : "; its old address was another view's already, so it no longer lands there"}.`)] : [])];
   // No edits is no change: the document as it was, in the current spelling and format, and nothing else said.
   if (edits.length === 0) return { ok: true, document: plainData(clone(current)), said: movedSaid, fills: [], ...upgraded };
   // Its tables of names hold only what it declares, as a compile reads them: an edit naming `constructor` finds that kind or none.

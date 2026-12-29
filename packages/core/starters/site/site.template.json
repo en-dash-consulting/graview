@@ -135,8 +135,7 @@
       }
     },
     "roles": [
-      "owner",
-      "visitor"
+      "owner"
     ],
     "policy": {
       "grants": [

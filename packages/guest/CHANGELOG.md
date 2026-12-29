@@ -1,5 +1,24 @@
 # @graview/guest
 
+## 0.4.13
+
+### Patch Changes
+
+- df3e510: A grant to visitors adds no role. A visitor is whoever never joined the app, not a role a member holds, but `add-grant` (and `add-sight`) to `["visitor"]` put "visitor" among the app's declared roles and said "A visitor is a new role.", so a host that lists the declared roles to offer a member offered "visitor" too. Now the roles are left as they were, and the grant is said as a grant to visitors: `Visitors (people who never joined) may "RSVP".`, in the edit and in the change's preview alike, and so is its removal. A document that declares its roles may name "visitor" in a grant or a sight without declaring it, and what judges each role judges the visitor a grant or a sight names beside the declared ones (`rolesOf`): the checker (an act granted to visitors alone is no longer unreachable by any role, and one asking for records a visitor cannot see is still said), a view's check as each seat, and the "Who may do what" lens. A room may let visitors read, post or moderate without declaring them (`room-role-unknown`). The studio writes no "visitor" back among the roles. A stored document an earlier `add-grant` gave "visitor" is read without it, in any format (`upgradeDocument` says where in `undeclared`), its grants and sights to visitors judged as before, and the next edit writes it so and says so first. `graview check` warns where a declaration in code declares "visitor" among its roles (`role-visitor-declared`). The site starter no longer declares it. Visitors are said the same way everywhere: a sight to them reads `Visitors (people who never joined) see participants.`, and a grant to them beside a role `An elf or visitors (people who never joined) may "Draw a match".`
+  
+  Compatibility: a host listing an app's declared roles no longer sees "visitor" added by a visitor grant. A stored document that declares "visitor" is compiled, diffed and edited without it, and an edit's `said` opens with a sentence saying so. A grant or a sight naming "visitor" in a document that declares its roles now compiles where it was refused (`grant-role`, `sight-role`), and the check code `role-visitor-declared` is new: a warning, never a failure. `rolesOf` adds "visitor" to the declared roles where a grant or a sight names it. `VISITOR_SEAT` is exported as before.
+- f0010b8: A worker view is no longer stopped as slow because its page sat in a background tab. The push clock pauses while the page is hidden (`document.visibilityState`) or frozen (the `freeze` and `resume` events, where the browser has them), and each push still waiting is timed afresh once the page is shown again; the view's own time over a push, as its runtime measured it, is no longer charged the time its page slept while the push waited (frozen, or a gap of more than ten seconds in its timers). A hidden page's worker runs at its own pace, so the view's own time there is still charged. The host keeps a clock of its own all the same: a view stuck in a loop never answers, so on a hidden page a push is held to a minute of the page's time, counted across every time the page is hidden and at most ten seconds of any one gap in its slowed timers, and once the page is shown again to `pushMs` as fitted. `onFailure` is handed what the stop measured beside the reason and the sentence (`WorkerViewFailureFacts`): how long the page had been open, whether it was hidden, and for a stop by the push clock how long the push waited, the view's own time over it, how much of the wait the page was hidden or frozen and the budget it was held to.
+  
+  Compatibility: additive. `onFailure` on `mountWorkerView` and on `workerView` and `workerHome` takes a third argument, `WorkerViewFailureFacts`, exported beside `WorkerViewFailure`; a handler that reads two is unchanged. A view whose push waits while its page is hidden is held to a minute of the hidden page's time there, not to `pushMs`, and the sentence says so.
+- Updated dependencies [a933c31]
+- Updated dependencies [df3e510]
+- Updated dependencies [de61f94]
+- Updated dependencies [67e4240]
+- Updated dependencies [b301f88]
+- Updated dependencies [27ba623]
+  - @graview/core@0.4.13
+  - @graview/react@0.4.13
+
 ## 0.4.12
 
 ### Patch Changes
