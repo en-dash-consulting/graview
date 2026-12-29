@@ -1,4 +1,5 @@
 import {
+  VISITOR_SEAT,
   appLinkField,
   citedFieldsOf,
   markCites,
@@ -477,7 +478,8 @@ export function graphToDeclaration(snapshot: GraphSnapshot | Reading, options: D
     } as never) as InvariantDefinition;
   });
 
-  const roles = read.ofKind("role").map(name);
+  // A visitor is whoever never joined, never one of the declared roles: its grants and sights name it as it is.
+  const roles = read.ofKind("role").map(name).filter((role) => role !== VISITOR_SEAT);
   const grants: Grant[] = read.ofKind("grant").map((g) => {
     const lets = read.out(g.id, "lets").map(name);
     const may = read.out(g.id, "may").map(name);

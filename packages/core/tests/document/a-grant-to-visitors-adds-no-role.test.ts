@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { diffDocuments, editDocument, readDocument, type GraviewDocument } from "../../src/document/index.js";
 import { checkApp, compileDocument } from "../../src/check.js";
 import { declaredRolesOf } from "../../src/views/seen-by-role.js";
+import { rolesOf } from "../../src/permissions/policy.js";
 
 /**
  * A GRANT TO VISITORS ADDS NO ROLE (Graview HQ
@@ -19,6 +20,13 @@ function edited(document: GraviewDocument, edits: readonly unknown[]) {
   const outcome = editDocument(document, edits);
   if (!outcome.ok) throw new Error(JSON.stringify(outcome.findings));
   return outcome;
+}
+
+/** The document compiled, or the reason it was refused. */
+function compiledApp(document: GraviewDocument) {
+  const made = compileDocument(document);
+  if (!made.ok) throw new Error(made.findings.map((finding) => `${finding.path}: ${finding.message}`).join("\n"));
+  return made;
 }
 
 describe("a grant to visitors adds no role", () => {
@@ -60,19 +68,32 @@ describe("a grant to visitors adds no role", () => {
       { op: "add-grant", roles: ["organizer"], mutations: ["add-participant", "draw"] },
       { op: "add-grant", roles: ["visitor"], mutations: ["wave"] },
     ]);
-    const compiled = compileDocument(outcome.document);
-    expect((compiled.findings ?? []).filter((finding) => finding.severity === "error")).toEqual([]);
-    expect(compiled.ok).toBe(true);
-    const codes = checkApp(compiled.app!).findings.map((finding) => finding.code);
+    const compiled = compiledApp(outcome.document);
+    const codes = checkApp(compiled.app).findings.map((finding) => finding.code);
     expect(codes).not.toContain("mutation-unreachable-by-any-role");
     expect(codes).not.toContain("role-visitor-declared");
-    expect(declaredRolesOf({ policy: compiled.app!.policy })).toContain("visitor");
+    expect(declaredRolesOf({ policy: compiled.app.policy })).toContain("visitor");
+  });
+
+  it("is judged as the visitor it names, though the declared roles never name them", () => {
+    expect(rolesOf({ roles: ["owner"], grants: [{ roles: ["visitor"], mutations: ["rsvp"] }] })).toEqual(["owner", "visitor"]);
+    expect(rolesOf({ roles: ["owner"], grants: [{ roles: ["owner"], mutations: "*" }], sees: [{ roles: ["visitor"], kinds: ["event"] }] })).toEqual(["owner", "visitor"]);
+    expect(rolesOf({ roles: ["owner"], grants: [{ roles: "*", mutations: ["rsvp"], visitors: true }] })).toEqual(["owner"]);
+    // Participants seen by members alone: a visitor granted the draw can never give one, and the checker says so.
+    const outcome = edited(santa, [
+      { op: "remove-sight", roles: "*", kinds: ["participant"] },
+      { op: "add-sight", roles: ["organizer", "participant"], kinds: ["participant"] },
+      { op: "add-grant", roles: ["visitor"], mutations: ["draw"] },
+    ]);
+    expect(outcome.document.roles).toEqual(santa.roles);
+    const compiled = compiledApp(outcome.document);
+    const hidden = checkApp(compiled.app).findings.find((finding) => finding.code === "act-reads-hidden-kind" && finding.message.includes('"visitor"'));
+    expect(hidden?.message).toContain('"draw" asks for participant records');
   });
 
   it("the checker warns where visitor is declared as one of the app's roles (role-visitor-declared)", () => {
-    const compiled = compileDocument({ ...structuredClone(santa), roles: [...santa.roles!, "visitor"] });
-    expect(compiled.ok).toBe(true);
-    const finding = checkApp(compiled.app!).findings.find((one) => one.code === "role-visitor-declared");
+    const compiled = compiledApp({ ...structuredClone(santa), roles: [...santa.roles!, "visitor"] });
+    const finding = checkApp(compiled.app).findings.find((one) => one.code === "role-visitor-declared");
     expect(finding).toMatchObject({ severity: "warning", where: "roles" });
   });
 });

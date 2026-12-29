@@ -108,14 +108,12 @@ export function checkPolicy<S extends AnySchema>(ctx: CheckContext<S>): void {
         fix: `Take "${VISITOR_SEAT}" out of the roles: a grant, a sight or a place still names it for people who never joined.`,
       });
     }
-    // An act granted only to visitors is reachable, though an app that declares its roles never names them there.
-    const judged = [...new Set([...roles, ...app.policy.grants.some((grant) => grant.roles !== "*" && grant.roles.includes(VISITOR_SEAT)) ? [VISITOR_SEAT] : []])];
     for (const mutation of app.mutations ?? []) {
       const subjectKinds =
         mutation.subject && mutation.subject.kinds !== "*"
           ? (mutation.subject.kinds as readonly string[])
           : [undefined];
-      const reachable = judged.some((role) =>
+      const reachable = roles.some((role) =>
         subjectKinds.some(
           // A self grant counts: a role that may edit its own record may do
           // something, so the role is judged as somebody acting on themselves.
