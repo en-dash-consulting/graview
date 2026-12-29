@@ -10,7 +10,7 @@ import { isArchived, MARKS, PERSON_SEAT, personSeatOf, type ArchivedOption } fro
 import { changedFields, diffSnapshots, EMPTY_DIFF, type GraphDiff, type NodeChange } from "./diff.js";
 import { edgeFieldsProblem } from "./edge-fields.js";
 import { isUnset, writesOf, type Primitive } from "./primitives.js";
-import { CREATED_AT, CREATED_BY, isMigration, isTouchedField, lastOf, madeOf, makingIn, TOUCHED_FIELDS, touchedOf, touchOf, UPDATED_AT, UPDATED_BY, withTouches, type Touch, type Touched } from "./touched.js";
+import { CREATED_AT, CREATED_BY, isInstant, isMigration, isTouchedField, lastOf, madeOf, makingIn, TOUCHED_FIELDS, touchedOf, touchOf, UPDATED_AT, UPDATED_BY, withTouches, type Touch, type Touched } from "./touched.js";
 
 /** An op as a graph stamps it (`touched.ts`). */
 type TouchingOp = { readonly id?: string; readonly primitives: readonly Primitive[]; readonly writes?: readonly string[]; readonly at: string; readonly author: Author; readonly undoes?: string; readonly withheld?: true; readonly stamps?: false };
@@ -1074,17 +1074,49 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
    * that wrote it, in order — made by the one that added it, where the log
    * still holds that one, and otherwise said to be made at no time at all,
    * never at a time made up. A record no op of `ops` wrote stays as stored.
+   * And a record stored saying it was last touched before the last op of
+   * `ops` that touched it is touched by that op (`touchedBehind`).
    */
   touchFrom(ops: readonly TouchingOp[]): void {
     const bare = new Set([...this.nodes.keys()].filter((id) => !this.hasTouched(id)));
-    if (bare.size === 0) return;
+    // The last op of `ops` that touched each record, for `touchedBehind`: never one served withheld, whose author (a migration's too) is not the seat's to read, nor one that took the record out and left it out.
+    const last = new Map<string, TouchingOp>();
     for (const op of ops) {
       if (op.stamps === false || isMigration(op.author)) continue;
-      const writes = [...op.primitives.flatMap(writesOf), ...(op.writes ?? [])].filter((id) => bare.has(id));
-      if (writes.length === 0) continue;
+      const writes = new Set([...op.primitives.flatMap(writesOf), ...(op.writes ?? [])]);
+      if (writes.size === 0) continue;
+      if (op.withheld !== true) {
+        const added = new Set(op.primitives.flatMap((primitive) => (primitive.op === "add-node" ? [primitive.node.id] : [])));
+        const gone = new Set(op.primitives.flatMap((primitive) => (primitive.op === "remove-node" && !added.has(primitive.node.id) ? [primitive.node.id] : [])));
+        for (const id of writes) if (gone.has(id)) last.delete(id); else last.set(id, op);
+      }
+      if (bare.size === 0) continue;
       const touch = touchOf(op);
       const making = makingIn(op);
-      for (const id of new Set(writes)) this.stamp(id, touch, making.get(id));
+      for (const id of writes) if (bare.has(id)) this.stamp(id, touch, making.get(id));
+    }
+    this.touchedBehind(last, bare);
+  }
+
+  /**
+   * A GRAPH STORED WITHOUT ITS LOG'S TOUCHES, read with that log: a record
+   * that says it was last touched before an op of the log that touched it
+   * was folded by a host that applied the ops' primitives alone (a refold
+   * from a checkpoint and its tail), so it says the time of a change behind
+   * the one that touched it last. It is stamped by that op: when, and who
+   * where it already says who. Nothing it does not hold is added (a seat
+   * may be told when and not who), and its making stands.
+   */
+  private touchedBehind(last: ReadonlyMap<string, TouchingOp>, bare: ReadonlySet<string>): void {
+    for (const [id, op] of last) {
+      if (bare.has(id)) continue;
+      const node = this.nodes.get(id);
+      if (!node) continue;
+      const { updatedAt, updatedBy } = touchedOf(node);
+      if (updatedAt === undefined || !isInstant(op.at)) continue;
+      if (Date.parse(updatedAt) >= Date.parse(op.at)) continue;
+      const touch = touchOf(op);
+      this.stampAs(id, { ...madeOf(node), [UPDATED_AT]: touch.at, ...(updatedBy !== undefined && touch.by !== undefined ? { [UPDATED_BY]: touch.by } : {}) });
     }
   }
 
