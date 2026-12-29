@@ -238,13 +238,17 @@ describe.each(PORTS)("an act offered or previewed through %s shows only what its
     expect(store.mayRun(reader, [{ act: "close-task", record: "task-a1" }]).answers).toEqual([{ answer: "refused", rule: "condition", reason: "refused", message: "This task is closed already." }]);
   });
 
-  it("refuses an act it would allow but for the app's limits, as apply refuses it", () => {
+  it("refuses an act it would allow but for the app's limits, as apply refuses it, to a seat that sees the whole app alone", () => {
     const { store } = teams(makePort(), { limits: { records: 4 } });
     const ask: MayRunAsk = { act: "add-task", args: { id: "task-a9", label: "One more", team: "a" } };
-    const [answer] = store.mayRun(reader, [ask]).answers;
-    expect(answer).toMatchObject({ answer: "refused", reason: "limit" });
+    expect(store.mayRun(keeper, [ask]).answers).toEqual([expect.objectContaining({ answer: "refused", reason: "limit" })]);
+    expect(store.preview([{ name: ask.act, args: ask.args! }], { author: keeper })).toMatchObject({ ok: false });
+    expect(store.apply({ name: "add-task", args: ask.args! }, { author: keeper }).ok).toBe(false);
+    expect(store.mayRun(keeper, [{ act: "close-task", record: "task-a1" }]).answers).toEqual([{ answer: "allowed" }]);
+    // How near the app is to its limits turns on records the reader may not see: it is told so only when it acts.
+    expect(store.mayRun(reader, [ask]).answers).toEqual([{ answer: "allowed" }]);
+    expect(store.preview([{ name: ask.act, args: ask.args! }], { author: reader })).toMatchObject({ ok: true });
     expect(store.apply({ name: "add-task", args: ask.args! }, { author: reader }).ok).toBe(false);
-    expect(store.mayRun(reader, [{ act: "close-task", record: "task-a1" }]).answers).toEqual([{ answer: "allowed" }]);
   });
 
   it("answers a vote on a suggestion as the memory store answers it", () => {
@@ -394,17 +398,17 @@ describe.each(PORTS)("a page asks which acts it may offer and what a gesture wou
     expect(!pressed.ok && pressed.error).toBeInstanceOf(ChangedSince);
   });
 
-  it("says a gesture over the app's limits without its totals, the same whatever the reader may not see", () => {
-    const said = (secrets: number) => {
+  it("says a gesture over the app's limits without its totals, and to the reader the same whatever it may not see", () => {
+    const said = (secrets: number, seat: Principal) => {
       const { store, act } = teams(makePort(), { limits: { records: 6 } });
       for (let n = 0; n < secrets; n++) act("file-secret", { label: `Extra ${n}` });
-      const socket = windowAskOf(store).connect(reader);
+      const socket = windowAskOf(store).connect(seat);
       const calls = [1, 2, 3].map((n) => ({ name: "add-task", args: { id: `task-a${n + 10}`, label: `More ${n}`, team: "a" } }));
       return JSON.stringify([socket.preview({ calls }), socket.may({ asks: calls.map((call) => ({ act: call.name, args: call.args })) })]).replace(/"c\.[A-Za-z0-9_-]+"/g, "since");
     };
-    expect(said(0)).toBe(said(1));
-    expect(said(0)).not.toMatch(/\d+ records|make it/);
-    expect(said(0)).toContain("past what it may hold");
+    expect(said(0, reader)).toBe(said(2, reader));
+    expect(said(0, keeper)).toContain("past what it may hold");
+    expect(said(0, keeper)).not.toMatch(/\d+ records|make it/);
   });
 
   it("reads only what an ask says, and refuses one that is not an ask", () => {

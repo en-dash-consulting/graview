@@ -2007,7 +2007,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     }
     if (!answer) return mayRefusedBy(new ReadsPastItsWorkingSet(ask.act, []));
     // Held to the app's limits, which `mayRun` does not judge: an act it allows is tried as `apply` writes it, and one over them is refused as `apply` refuses it.
-    if (answer.answer === "allowed" && this.limits) {
+    if (answer.answer === "allowed" && this.limits && this.seesWholeApp(seat)) {
       const trial = new Pending(this.port, this.shape);
       if (head === 0) formatWrites(trial, this.shape.said);
       this.targetsFor(trial, head);
@@ -2048,11 +2048,28 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       if (head === 0) formatWrites(pending, this.shape.said);
       this.targetsFor(pending, head);
       const ops = this.run(pending, { act: acts[0]!, also: acts.slice(1), author: by.author });
-      this.written(pending, ops);
+      // Held to the app's limits only for a seat that sees every record and field: whether a gesture is over them turns on what the app holds, so for any other seat it is `apply` alone that says so.
+      this.written(pending, ops, this.seesWholeApp(by.author));
       return this.previewed(pending, ops, by.author, head);
     } catch (error) {
       return { ok: false, error: error as Error };
     }
+  }
+
+  /**
+   * Whether a seat sees every record of every kind and every field of them:
+   * the system, or a seat whose sights show it each kind whole and keep no
+   * field. Only such a seat is told, before it acts, that a gesture would
+   * take the app past its limits, which count what any other seat may not see.
+   */
+  private seesWholeApp(seat: Principal): boolean {
+    if (isSystem(seat)) return true;
+    if (isBounded(seat)) return false;
+    const seated = seatedIn(this.judging as never, seat);
+    const every = seesEveryRecord(this.judged, seated);
+    if (!(this.options.app.schema.kinds as readonly string[]).every((kind) => every(kind))) return false;
+    const acting = actingAs(seated);
+    return !((this.policy?.sees ?? []) as readonly Sight[]).some((sight) => grantsTo(sight, acting) && (sight as { readonly fields?: unknown }).fields !== undefined);
   }
 
   /** A gesture's ops, written into its group and never committed, said as the seat is served each record and link before and after them. */
@@ -2579,9 +2596,9 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * no further past `records` or `graphBytes` is kept, even where it is
    * over one already.
    */
-  private written(pending: Pending, ops: readonly Operation[]): void {
+  private written(pending: Pending, ops: readonly Operation[], limited = true): void {
     // Written on trial with or without limits: an op that throws part way through is put back whole, never committed in part with the group.
-    const judge = this.limitsJudge(pending, ops);
+    const judge = limited ? this.limitsJudge(pending, ops) : () => undefined;
     pending.try(() => {
       for (const op of ops) writeOp(pending, op);
     }, judge);

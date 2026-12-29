@@ -190,7 +190,7 @@ export interface WindowSocket {
   may(asked: unknown): WindowMayRun | WindowRefused;
   /** What `{ calls: [{ name, args }] }`, as one gesture, would do, as the seat would be served it, nothing written; refused (`refused`) in the act's own sentence where it would be. */
   preview(asked: unknown): WindowPreview | WindowRefused;
-  /** What a `since` this socket was handed says, as an act's `ifUnchangedSince` for its host to ask the store with; undefined for one sealed for another socket's seat or store, changed, or made up. */
+  /** What a `since` this socket was handed says, as an act's `ifUnchangedSince` for its host to ask the store with; undefined for one sealed for another socket's seat or store, changed, or made up. A host takes an act's `ifUnchangedSince` from a page only this way, never as a number the page sent. */
   since(token: unknown): number | undefined;
   /** Closes one of this socket's windows; an id it does not hold is passed over. */
   close(window: unknown): void;

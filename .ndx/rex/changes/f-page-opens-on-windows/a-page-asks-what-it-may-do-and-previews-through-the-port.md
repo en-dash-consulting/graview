@@ -9,7 +9,7 @@ acceptanceCriteria:
   - "Every act it answers allowed runs (unit)"
   - "A task the seat may not see is answered, offered and previewed exactly as one that does not exist (unit)"
   - "A may answer ages: once somebody changes the record, an act asked with its asOf is refused as a change since, said without seqs, and asking again says what holds now (unit)"
-  - "An act mayRun would allow but for the app's limits is refused as apply refuses it, and a vote on a suggestion is answered as in memory (unit)"
+  - "An act mayRun would allow but for the app's limits is refused as apply refuses it to a seat that sees the whole app, and to no other seat before it acts; a vote on a suggestion is answered as in memory (unit)"
   - "A preview serves a record whose field names a record the same gesture makes (unit)"
   - "A preview shows each record as the seat is served it before and after, never a field it is not shown, and writes nothing (unit)"
   - "A record a gesture makes that the seat may not see is left out and counted nowhere: two such gestures, and a gesture of nothing, preview alike (unit)"
