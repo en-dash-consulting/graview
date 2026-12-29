@@ -3241,9 +3241,14 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     this.servable(seat);
     const asOf = this.head;
     const watched = new Set<string>([ask.id]);
-    const node = this.shownHeld(seat, this.recordOf(ask.id), heldKinds);
-    // A record the seat may not see and none at all: the same answer, and nothing of its links read.
-    if (!node) return { page: { id: ask.id, neighbors: [], links: [], count: { count: 0, exact: true, asOf }, asOf }, watched };
+    const kept = this.recordOf(ask.id);
+    const node = this.shownHeld(seat, kept, heldKinds);
+    if (!node) {
+      // Withheld for a field naming a record the seat may not see, it is served once that record is seen: watched, never said.
+      if (kept) for (const names of this.namesOf([ask.id], new Map()).values()) for (const name of names) watched.add(name);
+      // A record the seat may not see and none at all: the same answer, and nothing of its links read.
+      return { page: { id: ask.id, neighbors: [], links: [], count: { count: 0, exact: true, asOf }, asOf }, watched };
+    }
     const neighbors = new Map<string, AnyGraphNode>();
     const links: RecordLinks[] = [];
     const budget = Math.min(this.budget, MOST_LINKS_JUDGED);

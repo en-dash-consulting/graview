@@ -26,7 +26,9 @@ const task = defineNode("task", {
 });
 const secret = defineNode("secret", { fields: z.object({ label: z.string().min(1) }), plural: "Secrets" });
 const orphan = defineNode("orphan", { fields: z.object({ label: z.string().min(1) }), edges: { of: { to: ["task"], cardinality: "many" } }, plural: "Orphans" });
-const schema = createSchema([task, secret, orphan]);
+/** A pin cannot do without the task it pins: one pinning a task the seat may not see is withheld from it whole. */
+const pin = defineNode("pin", { fields: z.object({ label: z.string().min(1), of: z.string() }), plural: "Pins" });
+const schema = createSchema([task, secret, orphan, pin]);
 
 const addTask = defineMutation("add-task", {
   title: "Add a task",
@@ -50,6 +52,14 @@ const addOrphan = defineMutation("add-orphan", {
   input: z.object({ id: z.string() }),
   apply(ctx, args) {
     ctx.addNode({ id: args.id, kind: "orphan", label: `Orphan ${args.id}` } as never);
+  },
+});
+const addPin = defineMutation("add-pin", {
+  title: "Pin a task",
+  creates: ["pin"],
+  input: z.object({ id: z.string(), of: z.string() }),
+  apply(ctx, args) {
+    ctx.addNode({ id: args.id, kind: "pin", label: `Pin ${args.id}`, of: args.of } as never);
   },
 });
 const link = defineMutation("link", {
@@ -85,11 +95,12 @@ const policy = {
   roles: ["keeper", "reader"],
   grants: [{ roles: ["keeper"], mutations: "*" as const }],
   sees: [
-    { roles: ["keeper"], kinds: ["task", "secret"] },
+    { roles: ["keeper"], kinds: ["task", "secret", "pin"] },
     { roles: ["reader"], kinds: ["task"], where: { field: "status", is: ["open"] } },
+    { roles: ["reader"], kinds: ["pin"] },
   ],
 };
-const app = defineApp({ name: "ledger", schema, mutations: [addTask, addSecret, addOrphan, link, unlink, setStatus, relabel] as never, policy: policy as never });
+const app = defineApp({ name: "ledger", schema, mutations: [addTask, addSecret, addOrphan, addPin, link, unlink, setStatus, relabel] as never, policy: policy as never });
 
 const keeper: Principal = { kind: "human", id: "user:kay", name: "Kay", roles: ["keeper"] };
 const reader: Principal = { kind: "human", id: "user:rea", name: "Rea", roles: ["reader"] };
@@ -246,6 +257,19 @@ describe.each(PORTS)("a record window answers only what its seat sees, through %
     expect(told).toHaveLength(1);
     expect(ids(told[0]!.changed)).toEqual(["t-pointer"]);
     expect(Object.hasOwn(told[0]!.changed[0]!, "note")).toBe(false);
+  });
+
+  it("serves a record withheld for the record it names once the seat sees that record", () => {
+    const { store, act } = ledger(makePort());
+    act("add-pin", { id: "p-1", of: "t-01" });
+    const told: RecordWindowUpdate[] = [];
+    store.onRecordWindow((one) => told.push(one));
+    const window = store.openRecordWindow(reader, { id: "p-1", neighbors: 2 });
+    expect(window.page.record).toBeUndefined();
+    act("set-status", { id: "t-01", status: "open" });
+    expect(told.map((one) => ids(one.entered))).toEqual([["p-1"]]);
+    act("set-status", { id: "t-01", status: "closed" });
+    expect(told.map((one) => one.left)).toEqual([[], ["p-1"]]);
   });
 
   it("matches a record that comes to exist after its window opened", () => {
