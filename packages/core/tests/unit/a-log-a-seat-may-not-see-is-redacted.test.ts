@@ -136,6 +136,13 @@ describe("a log a seat may not fully see", () => {
     expect(store.mayUndo(theirs.batch, bethan)).toMatchObject({ ok: false, check: { code: "unseen" } });
   });
 
+  it("refuses a seat a change it cannot see that nothing later stands in the way of, as a change it cannot see", () => {
+    const store = new Store({ schema, mutations: [ask, compare, rename], policy, snapshot: { nodes: [{ id: "shopper:freya", kind: "shopper", label: "Freya Davies" }] as never, edges: [] } });
+    const theirs = store.apply({ name: "ask", args: { shopperId: "shopper:freya", label: "Finance on the Golf" } }, { author: staff });
+    expect(store.canUndo(theirs.batch).ok).toBe(true);
+    expect(store.mayUndo(theirs.batch, bethan)).toMatchObject({ ok: false, check: { code: "unseen" } });
+  });
+
   it("refuses a change the seat cannot see that puts back one from before the horizon as one it cannot see, never as one behind the horizon", () => {
     const store = new Store({ schema, mutations: [ask, compare, rename], policy, snapshot: { nodes: [{ id: "shopper:freya", kind: "shopper", label: "Freya Davies" }] as never, edges: [] } });
     const theirs = store.apply({ name: "ask", args: { shopperId: "shopper:freya", label: "Finance on the Golf" } }, { author: staff });

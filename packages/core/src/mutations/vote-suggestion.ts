@@ -53,7 +53,12 @@ export function signedOutSeat(principal: Principal | undefined): boolean {
   return signedOutSeat(principal.onBehalfOf);
 }
 
-/** The key an advisory vote from this seat is kept under: the host's for its visitor, else a form visitor's own id; undefined when it names nobody. */
+/**
+ * The key an advisory vote from this seat is kept under: the host's for its
+ * visitor, else a form visitor's own id; undefined when it names nobody.
+ * It is the host's own key, served to no other seat: never log it or key
+ * anything another seat reads by it — `visitorsApartKeyOf` is the key for that.
+ */
 export function advisoryVoterOf(principal: Principal | undefined): string | undefined {
   if (!principal) return undefined;
   if (principal.shared !== true && principal.kind !== "visitor") return advisoryVoterOf(principal.onBehalfOf);

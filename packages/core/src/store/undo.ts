@@ -196,11 +196,17 @@ export const UNDO_METHODS = {
   mayUndo<S extends AnySchema>(this: Store<S>, batchIds: string | readonly string[], principal: Principal = this.by as Principal): { readonly ok: true } | { readonly ok: false; readonly refusal?: Refusal; readonly check?: UndoCheck } {
     const kept = DECLINES.liftRefusal?.(this, typeof batchIds === "string" ? [batchIds] : batchIds, principal);
     if (kept) return kept.refusal ? { ok: false, refusal: kept.refusal } : { ok: true };
+    const ids = typeof batchIds === "string" ? [batchIds] : batchIds;
+    // Judged first as this seat sees the log, as `undo` judges it: a change it cannot see is refused as one, before anything is asked of the whole log.
+    if ((this.policy?.sees?.length ?? 0) > 0 && !isSystem(principal)) {
+      const seen = checkUndo(readingOf(redact(this.log.all(), seatLens(this, principal)), () => this.log.epochs()), ids, this.undoChecking());
+      if (!seen.ok) return { ok: false, check: { ok: false, ops: [], blockedBy: [], includeBatches: [], code: seen.code, message: seen.message, ...(seen.reason ? { reason: seen.reason } : {}) } };
+    }
     const check = this.canUndo(batchIds);
     const keptBinding = check.ok || !isSystem(principal) ? undefined : this.bindingKept(check.ops);
     if (keptBinding) return { ok: false, refusal: keptBinding };
     // What stands in the way, as this seat may be told it: in words, judged over what it sees, as `undo` says it.
-    if (!check.ok) return { ok: false, check: isSystem(principal) ? check : this.toldCheck(check, typeof batchIds === "string" ? [batchIds] : batchIds, principal) };
+    if (!check.ok) return { ok: false, check: isSystem(principal) ? check : this.toldCheck(check, ids, principal) };
     const refusal = this.undoRefusal(check.ops, principal);
     return refusal ? { ok: false, refusal } : { ok: true };
   },
