@@ -34,7 +34,8 @@ import { viewsPolicyBreaks, type ViewPolicyLoss } from "../revisions/policy-view
 import { sightNotices, viewActNotices, type ChangeNotice } from "./sight-notices.js";
 import { declaredRolesOf, rolesListFindings, VISITOR_SEAT } from "../views/seen-by-role.js";
 import { WORKFLOW_JUDGING } from "../workflows/judging.js";
-import { documentOwnersOf, workflowSetterOf, workflowSetterRefusal, workflowsSetBy } from "../workflows/setter.js";
+import { documentOwnersOf, workflowSetterOf, workflowSetterRefusal } from "../workflows/setter.js";
+import { changeBeyondItsMaker, fillsBeyondItsMaker } from "./maker-reach.js";
 import type { Principal } from "../permissions/types.js";
 import { aliasWord, documentAliasFindings } from "../alias-findings.js";
 import { humanizeField, withArticle } from "../schema/define-node.js";
@@ -96,7 +97,7 @@ import { capitalize, listed as listOf } from "../capital.js";
 import { quoted } from "./quote.js";
 import { grantHeldInProblems, membershipProblems, sightConditionProblems } from "./sight-conditions.js";
 import { testsOf } from "../permissions/conditions/types.js";
-import { FIRST_GRANT, FIRST_SIGHT, grantBody, grantGone, grantSentence, NO_GRANT_LEFT, NO_SIGHT_LEFT, membershipSentence, credentialSentence, peopleKinds, peopleSentence, appTidyingSentence, archivesSentence, tidyingSentence, nounWords, pluralWords as pluralOf, sightGone, sightSentence, sightWords, whoWords, type GrantWords, type SightWords } from "./policy-words.js";
+import { FIRST_GRANT, FIRST_SIGHT, VISITOR_UNDECLARED, grantBody, grantGone, grantSentence, NO_GRANT_LEFT, NO_SIGHT_LEFT, membershipSentence, credentialSentence, peopleKinds, peopleSentence, appTidyingSentence, archivesSentence, tidyingSentence, nounWords, pluralWords as pluralOf, sightGone, sightSentence, sightWords, whoWords, type GrantWords, type SightWords } from "./policy-words.js";
 import { own, plainData } from "../own.js";
 import { navFindings, navSentences } from "../nav-findings.js";
 
@@ -864,11 +865,14 @@ class Editor {
   /** Each name this change moved, in order: what a kept view's manifest reads follows it (HQ feature:f-rename-carries-kept-views). */
   readonly moves: Move[] = [];
 
+  private readonly ownersBefore: readonly string[] | "*";
   constructor(
     readonly doc: Doc,
     base: GraviewDocument,
     private readonly options: EditOptions = {},
   ) {
+    // Who may set a workflow is judged by the app as it stood before the change, never by what the change makes of it.
+    this.ownersBefore = documentOwnersOf(base as unknown as Doc);
     for (const [kind, spec] of Object.entries(base.kinds)) {
       this.kindOrigin.set(kind, kind);
       for (const f of Object.keys(spec.fields)) this.fieldOrigin.set(`${kind}.${f}`, f);
@@ -1688,7 +1692,7 @@ class Editor {
     const { setBy: _said, ...own } = workflow;
     const by = this.options.by;
     if (by) {
-      const beyond = workflowSetterRefusal({ title: String(own.title), ...(typeof own.runsAs === "string" ? { runsAs: own.runsAs } : {}), steps: own.steps as unknown[] }, by, documentOwnersOf(this.doc));
+      const beyond = workflowSetterRefusal({ title: String(own.title), ...(typeof own.runsAs === "string" ? { runsAs: own.runsAs } : {}), steps: own.steps as unknown[] }, by, this.ownersBefore);
       if (beyond) return this.failAs("workflow-beyond-its-setter", i, typeof own.runsAs === "string" ? "workflow.runsAs" : "workflow", beyond, typeof own.runsAs === "string" ? "Run it as a role you hold, or have somebody who holds it set it." : "Say the role it runs as (runsAs), or have the app's owner set it.");
     }
     const setter = by ? workflowSetterOf(by) : undefined;
@@ -2975,10 +2979,10 @@ class Editor {
       }
     }
     const said: string[] = [];
-    // A role the app has not declared becomes one of its roles, where it declares them.
+    // A role the app has not declared becomes one of its roles, where it declares them. A visitor is whoever never joined, not a role a member is offered.
     if (Array.isArray(this.doc.roles) && part.roles !== "*") {
       for (const role of part.roles as string[]) {
-        if (this.doc.roles.includes(role)) continue;
+        if (role === VISITOR_SEAT || this.doc.roles.includes(role)) continue;
         this.doc.roles.push(role);
         said.push(`${capitalize(whoWords([role]))} is a new role.`);
       }
@@ -4705,7 +4709,9 @@ export function editDocument(document: GraviewDocument, edits: readonly unknown[
   const up = upgradeDocument(document);
   const current = up.document as GraviewDocument;
   const upgraded = up.from !== undefined ? { upgraded: up.from } : {};
-  const movedSaid = up.from !== undefined ? [`The app is written in format ${FORMAT_VERSION} now (it was in format ${up.from}): its lists and its lenses are one list of views, views.items, each at the address it had.`, ...(up.folded ?? []).map((fold) => `"${fold.title}" only listed every ${fold.kind}, so it is the list of ${pluralWords(current, fold.kind)} now (${fold.into})${fold.titled ? ", under its title" : `, which keeps its own title`}${fold.lands ? "; its old address still lands there" : "; its old address was another view's already, so it no longer lands there"}.`)] : [];
+  // "visitor" declared among the roles is read as none, and the next document written says so (Graview HQ feature:f-visitor-grant-is-not-a-role).
+  const undeclaredSaid = up.undeclared?.length ? [VISITOR_UNDECLARED] : [];
+  const movedSaid = [...undeclaredSaid, ...(up.from !== undefined ? [`The app is written in format ${FORMAT_VERSION} now (it was in format ${up.from}): its lists and its lenses are one list of views, views.items, each at the address it had.`, ...(up.folded ?? []).map((fold) => `"${fold.title}" only listed every ${fold.kind}, so it is the list of ${pluralWords(current, fold.kind)} now (${fold.into})${fold.titled ? ", under its title" : `, which keeps its own title`}${fold.lands ? "; its old address still lands there" : "; its old address was another view's already, so it no longer lands there"}.`)] : [])];
   // No edits is no change: the document as it was, in the current spelling and format, and nothing else said.
   if (edits.length === 0) return { ok: true, document: plainData(clone(current)), said: movedSaid, fills: [], ...upgraded };
   // Its tables of names hold only what it declares, as a compile reads them: an edit naming `constructor` finds that kind or none.
@@ -4719,10 +4725,10 @@ export function editDocument(document: GraviewDocument, edits: readonly unknown[
     keepNamesByName(editor.doc);
   });
   if (editor.findings.length > 0) return { ok: false, findings: editor.findings };
-  // Each workflow the change leaves as the seat it is made by could not set it, a rewritten act it calls included.
+  // Each part of the change beyond the seat it is made by: who may see, do or run what, and each workflow it could not set.
   if (options.by) {
-    const beyond = workflowsSetBy(current as Doc, editor.doc, options.by).beyond;
-    if (beyond.length > 0) return { ok: false, findings: beyond.map((one) => error("workflow-beyond-its-setter", `workflows.${one.name}`, one.why, "Leave what it runs as it is, or have somebody who may set the workflow make the change.")) };
+    const beyond = [...changeBeyondItsMaker(current as Doc, editor.doc, options.by), ...fillsBeyondItsMaker(current as Doc, editor.doc, options.by, editor.fills)];
+    if (beyond.length > 0) return { ok: false, findings: beyond.map((one) => error(one.code, one.path, one.why, one.code === "workflow-beyond-its-setter" ? "Leave what it runs as it is, or have somebody who may set the workflow make the change." : "Leave it as it is, or have the app's owner make the change.")) };
   }
   // A device's screens follow a place renamed, and leave with one taken away (Roadmap f-device-nav-bar).
   editor.followScreens(current);

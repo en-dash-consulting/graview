@@ -1,4 +1,4 @@
-import { actSpelledAs, nearestAct } from "../mutations/act-spelling.js";
+import { nearestAct, spellingOf } from "../mutations/act-spelling.js";
 import { derivedActsOf, relationActsOf } from "../mutations/derived-names.js";
 import { documentRelations } from "./relation-acts.js";
 import type { GraviewDocument } from "./schema.js";
@@ -35,10 +35,16 @@ export function actsSpelledAsGiven(raw: unknown): unknown {
     return raw;
   }
   const known = new Set(acts);
+  // Each act by its words, read once: a spelling two acts share is neither (`actSpelledAs`).
+  const bySpelling = new Map<string, string | null>();
+  for (const act of known) {
+    const words = spellingOf(act);
+    bySpelling.set(words, bySpelling.has(words) ? null : act);
+  }
   let changed = false;
   const said = (name: unknown): unknown => {
     if (typeof name !== "string" || known.has(name)) return name;
-    const real = actSpelledAs(name, acts);
+    const real = bySpelling.get(spellingOf(name)) ?? undefined;
     if (real === undefined) return name;
     changed = true;
     return real;

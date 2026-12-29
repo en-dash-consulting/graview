@@ -3247,9 +3247,9 @@
       "status": "open"
     },
     {
-      "id": "census:packages/core/src/store/undo.ts#toldCheck",
+      "id": "census:packages/core/src/store/undo.ts#seatUndoCheck",
       "file": "packages/core/src/store/undo.ts",
-      "function": "toldCheck",
+      "function": "seatUndoCheck",
       "package": "core",
       "reads": {
         "log.all()": 1
@@ -3265,7 +3265,7 @@
       "function": "undoing",
       "package": "core",
       "reads": {
-        "log.all()": 2
+        "log.all()": 1
       },
       "design": null,
       "oracle": null,

@@ -2,7 +2,7 @@ import type { GraviewApp } from "../app.js";
 import type { AnySchema } from "../schema/schema.js";
 import { ownerRolesOfFolded, unfoldedApp } from "./kind.js";
 import type { Policy, Principal } from "../permissions/types.js";
-import { accountAsker, actingAs, isLinkVisitor, isSystem, servedAsker, visitorAskerOf } from "../permissions/policy.js";
+import { accountAsker, actingAs, isLinkVisitor, isSystem, rolesListed, servedAsker, visitorAskerOf } from "../permissions/policy.js";
 import type { TalkSettings } from "./talk-shape.js";
 import { isFrameworkRoom, mayReadRoom, MESSAGE_KIND, roomKey, rolesMayPostIn, type AppRooms, type MessageRecord, type RoomDeclaration } from "./shape.js";
 import { own, nameTable, plainData } from "../own.js";
@@ -172,7 +172,7 @@ export function mayRemove(room: RoomDeclaration | undefined, message: MessageRec
   if (message.removed) return false;
   if (tendedBy(message, seat)) return true;
   if (room?.to === "owners" && (seat.visitor || seat.linkVisitor)) return false;
-  return room?.moderate !== undefined && (seat.roles ?? []).some((role) => room.moderate!.includes(role));
+  return room?.moderate !== undefined && rolesListed(seat.roles).some((role) => room.moderate!.includes(role));
 }
 
 /**
@@ -187,7 +187,7 @@ export function mayRemove(room: RoomDeclaration | undefined, message: MessageRec
 export function mayResolve(room: RoomDeclaration | undefined, opener: MessageRecord, seat: TalkSeat): boolean {
   if (room === undefined || room.to === "owners" || isFrameworkRoom(opener.room)) return false;
   if (tendedBy(opener, seat)) return true;
-  return room.moderate !== undefined && (seat.roles ?? []).some((role) => room.moderate!.includes(role));
+  return room.moderate !== undefined && rolesListed(seat.roles).some((role) => room.moderate!.includes(role));
 }
 
 /** Whether a thread is resolved: the message it began with says when (`resolvedAt`). */

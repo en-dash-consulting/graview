@@ -132,6 +132,35 @@ describe("a log a seat may not fully see", () => {
     expect(check.ok).toBe(false);
     expect(!check.ok && check.message).toBe("Cannot undo a change you cannot see: only somebody who can see it can take it back.");
     expect(() => store.undo(theirs.batch, { author: bethan })).toThrow(/a change you cannot see/);
+    expect(!check.ok && check.code).toBe("unseen");
+    expect(store.mayUndo(theirs.batch, bethan)).toMatchObject({ ok: false, check: { code: "unseen" } });
+  });
+
+  it("refuses a seat a change it cannot see that nothing later stands in the way of, as a change it cannot see", () => {
+    const store = new Store({ schema, mutations: [ask, compare, rename], policy, snapshot: { nodes: [{ id: "shopper:freya", kind: "shopper", label: "Freya Davies" }] as never, edges: [] } });
+    const theirs = store.apply({ name: "ask", args: { shopperId: "shopper:freya", label: "Finance on the Golf" } }, { author: staff });
+    expect(store.canUndo(theirs.batch).ok).toBe(true);
+    expect(store.mayUndo(theirs.batch, bethan)).toMatchObject({ ok: false, check: { code: "unseen" } });
+  });
+
+  it("refuses a change the seat cannot see that puts back one from before the horizon as one it cannot see, never as one behind the horizon", () => {
+    const store = new Store({ schema, mutations: [ask, compare, rename], policy, snapshot: { nodes: [{ id: "shopper:freya", kind: "shopper", label: "Freya Davies" }] as never, edges: [] } });
+    const theirs = store.apply({ name: "ask", args: { shopperId: "shopper:freya", label: "Finance on the Golf" } }, { author: staff });
+    const undone = store.undo(theirs.batch, { author: staff });
+    store.compact(store.checkpoint({ seq: undone.ops[0]!.seq })!);
+    // The host is told why the whole log refuses it.
+    expect(store.canUndo(undone.batch)).toMatchObject({ ok: false, code: "puts-back-before-horizon" });
+    // The seat is told only that it cannot see it.
+    expect(store.mayUndo(undone.batch, bethan)).toMatchObject({ ok: false, check: { code: "unseen" } });
+    let refused: unknown;
+    try {
+      store.undo(undone.batch, { author: bethan });
+    } catch (error) {
+      refused = error;
+    }
+    expect(refused).toBeInstanceOf(UndoBlockedError);
+    expect((refused as UndoBlockedError).code).toBe("unseen");
+    expect((refused as Error).message).not.toMatch(/horizon/);
   });
 });
 
@@ -154,8 +183,10 @@ describe("checkUndo, blocked by a change the seat cannot see", () => {
     }
     expect(refused).toBeInstanceOf(UndoBlockedError);
     for (const secret of ["Freya", "Compare", "shopper:freya"]) expect((refused as Error).message).not.toContain(secret);
+    expect(!check.ok && check.code).toBe("depends-on-unseen");
+    expect((refused as UndoBlockedError).code).toBe("depends-on-unseen");
 
     // Staff, who can see it, are told what it was.
-    expect(store.seenBy(staff).canUndo(mine.batch)).toMatchObject({ ok: false, message: expect.stringContaining("Compare with Freya Davies") });
+    expect(store.seenBy(staff).canUndo(mine.batch)).toMatchObject({ ok: false, code: "depends-on-later", message: expect.stringContaining("Compare with Freya Davies") });
   });
 });
