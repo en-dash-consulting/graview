@@ -8,7 +8,7 @@ import type { DeckHears, DeckLink, Presenting as PresentingDeck, RemoteDeck } fr
 import { frameChunk, untilItArrives, workerChunk } from "./arrive.js";
 import type { GuestFrame } from "./frame.js";
 import type { GuestBrand } from "./theme.js";
-import type { GuestLimits, GuestReads, GuestViewInput } from "./session.js";
+import type { GuestLimits, GuestReads, GuestViewInput, HostActs } from "./session.js";
 import type { KitLinks } from "./kit.js";
 import type { GuestPictures, PictureServedAt } from "./pictures.js";
 import type { GuestWorkerSource } from "./worker.js";
@@ -69,6 +69,10 @@ export interface GuestViewOptions {
   readonly files?: readonly string[];
   /** The app's visitor forms a frame guest may open and send (`MountGuestViewOptions.forms`), as its manifest names them: by the page's `forms` (`HostForms`). */
   readonly forms?: readonly string[];
+  /** The acts a frame guest's host answers itself, in its own time (`MountGuestViewOptions.hostActs`): the host's code says it, never a manifest. */
+  readonly hostActs?: HostActs;
+  /** The acts a frame guest may run for somebody who has not joined (`MountGuestViewOptions.visitorActs`), as its manifest lists them. None by default. */
+  readonly visitorActs?: readonly string[];
   /**
    * Each height a frame guest is given, once the frame has taken it
    * (Roadmap f-guest-growth-guard): what a host that sizes what holds the
@@ -361,6 +365,8 @@ export function guestView(options: GuestViewOptions): ViewComponent<AnySchema> {
           ...(fits ? { height: "window" as const } : {}),
           ...(options.files ? { files: options.files } : {}),
           ...(options.forms ? { forms: options.forms, hostForms: () => box.formed.current } : {}),
+          ...(options.hostActs ? { hostActs: options.hostActs } : {}),
+          ...(options.visitorActs ? { visitorActs: options.visitorActs } : {}),
           ...(options.poster ? { poster: options.poster } : {}),
         });
         if (!mounted.iframe.style.height) mounted.iframe.style.height = fits ? "100vh" : `${first}px`;
@@ -411,7 +417,7 @@ export function guestView(options: GuestViewOptions): ViewComponent<AnySchema> {
 }
 
 /** A frame view as a host keeps it: its manifest, and the rest of what `guestView` takes. */
-export interface FrameViewDefinition extends Omit<GuestViewOptions, "name" | "title" | "reads" | "attach" | "flows" | "bleed" | "heading" | "create" | "present" | "worker" | "files" | "forms"> {
+export interface FrameViewDefinition extends Omit<GuestViewOptions, "name" | "title" | "reads" | "attach" | "flows" | "bleed" | "heading" | "create" | "present" | "worker" | "files" | "forms" | "visitorActs"> {
   readonly url: string;
   readonly manifest: FrameViewManifest;
 }
@@ -447,6 +453,7 @@ export function registerFrameView<S extends AnySchema>(views: ReactViewRegistry<
     ...(manifest.height !== undefined ? { height: manifest.height } : {}),
     ...(manifest.files !== undefined ? { files: manifest.files } : {}),
     ...(manifest.forms !== undefined ? { forms: manifest.forms } : {}),
+    ...(manifest.visitorActs !== undefined ? { visitorActs: manifest.visitorActs } : {}),
     ...(manifest.poster !== undefined ? { poster: manifest.poster } : {}),
   }) as unknown as ViewComponent<S>;
   if (manifest.attach === "home") {

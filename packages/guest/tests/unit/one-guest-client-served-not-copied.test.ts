@@ -42,7 +42,8 @@ describe("the client", () => {
     // 7 500 until a frame that presents set its own slide, went to one by its place and asked for full screen by F (Graview HQ feature:f-present-mode-view-control): about 0.2 KB more.
     // 8 000 until a frame heard the window it is seen through, and asked its host to open, send and hand (HQ feature:f-frame-view-window-open-form-file): about 1.3 KB more.
     // 9 300 until a frame said a WebGL context its page asked for was not given (Graview HQ feature:f-frame-view-poster-for-pictures): about 0.65 KB more.
-    expect(file.length).toBeLessThan(10_000);
+    // 10 000 until a frame asked the page to scroll to one of its own parts (Graview HQ feature:f-guest-scroll-host-window): about 0.5 KB more.
+    expect(file.length).toBeLessThan(10_800);
   });
 
   it("is in the package's tarball and its exports, at a fixed path", () => {

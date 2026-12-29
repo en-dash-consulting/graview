@@ -437,6 +437,15 @@ export interface FrameViewManifest {
   /** The app's visitor forms it may open and send (`guest.openForm`, `guest.submitForm`), by the names `app.forms` gives them. */
   readonly forms?: readonly string[];
   /**
+   * THE ACTS IT MAY RUN FOR SOMEBODY WHO HAS NOT JOINED (Graview HQ
+   * feature:f-frame-host-acts-hook), by name: each one the app grants
+   * `visitor` by name — a grant whose roles list "visitor", never one to
+   * `"*"` — and each only from their press. Any other act a signed-out
+   * visitor asks for from the frame is refused. A visitor form (`forms`) is
+   * enough where all they do is send an answer that makes a record.
+   */
+  readonly visitorActs?: readonly string[];
+  /**
    * THE STILL IT IS DRAWN AS WHERE WEBGL IS NOT (Graview HQ
    * feature:f-frame-view-poster-for-pictures): an image field of its kind
    * (`"cover"`), on a view of one, or a picture the app holds
@@ -445,6 +454,30 @@ export interface FrameViewManifest {
    * and a host's covers and share cards may draw it too.
    */
   readonly poster?: string;
+}
+
+/**
+ * What is wrong with the acts a frame says it may run for a signed-out
+ * visitor: each an act of the app, granted `visitor` by name — a grant
+ * whose roles list "visitor", never `"*"`, so a grant to every member
+ * reaching people who came by the link (`visitors: true`) is no word that
+ * a stranger's frame may run it.
+ */
+function visitorActsProblems(view: FrameViewManifest, app?: FrameViewApp): readonly string[] {
+  const { visitorActs } = view;
+  if (visitorActs === undefined) return [];
+  if (!Array.isArray(visitorActs) || visitorActs.length > 50 || !visitorActs.every((one) => typeof one === "string" && one !== "" && one.length <= 100)) return ["The view's visitorActs is a list of at most 50 of the app's acts, by name."];
+  if (!app) return [];
+  /* A store's acts, or an app's. */
+  const held = app as { readonly allMutations?: () => readonly { readonly name: string }[]; readonly mutations?: readonly { readonly name: string }[] };
+  const acts = new Set((typeof held.allMutations === "function" ? held.allMutations() : Array.isArray(held.mutations) ? held.mutations : []).map((one) => one.name));
+  const known = acts.size > 0;
+  const grants = app.policy?.grants ?? [];
+  const granted = (act: string) => grants.some((grant) => Array.isArray(grant.roles) && grant.roles.includes("visitor") && Array.isArray(grant.mutations) && grant.mutations.includes(act));
+  return visitorActs.flatMap((act) => {
+    if (known && !acts.has(act)) return [`The view's visitorActs names "${act}", which is no act of this app.`];
+    return granted(act) ? [] : [`The view's visitorActs names "${act}", which the app grants nobody who has not joined by name: add a grant with roles ["visitor"] that names it. A grant to "*" with visitors true, or of every act, is not enough.`];
+  });
 }
 
 const POSTER_SHAPE = 'The view\'s poster is the still it is drawn as where WebGL is not: an image field of the kind it draws ("cover"), on a view of one record, or a picture the app holds ("/graview/assets/<sha256>.png").';
@@ -538,6 +571,8 @@ export type FrameOptionTakes =
   | { readonly type: "files" }
   /** A list of the app's visitor forms, by name. */
   | { readonly type: "forms" }
+  /** A list of the app's acts it grants `visitor` by name. */
+  | { readonly type: "acts" }
   /** An image field of the kind it draws, on a view of one, or a picture the app holds by its address (`/graview/assets/<sha256>.png`). */
   | { readonly type: "poster" };
 
@@ -753,6 +788,13 @@ export const FRAME_VIEW_OPTIONS: readonly FrameViewOption[] = [
     says: "The app's visitor forms it may open, and send when somebody presses.",
     takes: { type: "forms" },
     wrong: ({ forms }, app) => formsProblems(forms, app?.forms),
+  },
+  {
+    name: "visitorActs",
+    title: "Visitors' acts",
+    says: "The acts it may run for somebody who has not joined, each one the app grants visitors by name, from their press.",
+    takes: { type: "acts" },
+    wrong: visitorActsProblems,
   },
   {
     name: "poster",
