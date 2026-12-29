@@ -21,6 +21,7 @@ export { compiledAsItsHostsOwn, hostKeysOf, isSystemDeclaration, type SystemDecl
 export { declarationHash, manifestProblem, systemDeclaration } from "./host/system.js";
 export { hostKindsOf } from "./host/declared.js";
 export { hostKindFindings, type HostKindCheck } from "./host/findings.js";
-export { bindKindHost, hostIdsWrittenFor, pastTheCut, readHostWindow, servedHostRecord, touchPastTheCut, HOST_DEADLINE_MS, HOST_PAST_CUT_FRESH_MS, HOST_PAST_CUT_MOST, HOST_REREAD_MS, type HostBinding, type PastTheCut } from "./host/window.js";
+export { bindKindHost } from "./host/bind.js";
+export { hostIdsWrittenFor, pastTheCut, readHostWindow, servedHostRecord, touchPastTheCut, HOST_DEADLINE_MS, HOST_PAST_CUT_FRESH_MS, HOST_PAST_CUT_MOST, HOST_REREAD_MS, type HostBinding, type HostDoor, type PastTheCut } from "./host/window.js";
 export { actOnHost, hostActorOf, HostBusy, HostUnreached, isHostAct, type HostActDone } from "./host/act.js";
 export { hostLinkJudge, hostLinksAsSeat, HOST_LINK_NOT_SERVED } from "./host/links.js";

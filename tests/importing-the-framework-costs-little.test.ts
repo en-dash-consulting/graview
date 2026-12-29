@@ -1,10 +1,10 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 // @ts-expect-error — a plain .mjs module, without types.
-import { bundleEntry, IMPORT_BUDGET, measureAgainst, REFERENCE, RUNNER_SPREAD, WORKER_BUDGET, WORKER_SHAPED } from "../scripts/lib/import-cost.mjs";
+import { bundleEntry, IMPORT_BUDGET, measureAgainst, REFERENCE, RUNNER_SPREAD, WORKER_BUDGET, WORKER_LEAVES_OUT, WORKER_SHAPED } from "../scripts/lib/import-cost.mjs";
 // @ts-expect-error — a plain .mjs module, without types.
 import { holdBytes } from "../scripts/lib/budget-mode.mjs";
 
@@ -30,7 +30,7 @@ import { holdBytes } from "../scripts/lib/budget-mode.mjs";
  */
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const budget = IMPORT_BUDGET as Record<string, number>;
-type Bundle = { file: string; bytes: number; zod: number };
+type Bundle = { file: string; bytes: number; zod: number; modules: string[] };
 type Measured = { scaled: number; cpu: number; factor: number };
 
 let dir: string;
@@ -55,6 +55,16 @@ describe("importing the framework", () => {
     // The bytes are a ceiling the batch raises (a warning on a pull request that is not a batch); zod's share is held everywhere.
     expect(holdBytes({ name: "Cloud's worker", minified: worker.bytes, budget: { minified: WORKER_BUDGET.bytes } })).toEqual([]);
     expect(worker.zod, `${Math.round(worker.zod / 1024)} KB of zod`).toBeLessThanOrEqual(WORKER_BUDGET.zod);
+  });
+
+  it("the names Cloud's worker imports carry none of the storage port, its migration jobs and windows, SQLite's adapter, the door to a host's own kinds, or a kind read a page at a time", () => {
+    const leavesOut = WORKER_LEAVES_OUT as string[];
+    // Each one named is built, so the claim can fail.
+    for (const module of leavesOut) expect(existsSync(join(repo, "packages", module)), `packages/${module} is built`).toBe(true);
+    const carried = worker.modules.filter((module) => leavesOut.some((out) => (out.endsWith("/") ? module.startsWith(out) : module === out)));
+    expect(carried).toEqual([]);
+    // And the measure sees modules at all: the store is in it.
+    expect(worker.modules).toContain("core/dist/store.js");
   });
 
   it("each entry Cloud's worker imports loads within its budget of CPU, measured beside the reference, an overrun confirmed by a second, longer measure", () => {

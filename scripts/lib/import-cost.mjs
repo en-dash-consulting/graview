@@ -91,22 +91,48 @@ export const WORKER_SHAPED = join(ROOT, "scripts/fixtures/cloud-worker-imports.m
  * What the worker's bytes are held to past that base: raise files, like the
  * bundles' (`scripts/budget-raises/`), that name `"Cloud's worker"`, the
  * bytes they add and a note saying what grew and what it measured — never
- * an edit of the base.
+ * an edit of the base. A change that takes bytes out of the worker gives
+ * them back the same way, as a file whose bytes are below 0.
  */
 export const WORKER_BUDGET_NAME = "Cloud's worker";
 const WORKER_BASE = { cpu: 75, bytes: 2_250_000, zod: 260_000 };
 export const WORKER_BUDGET = { ...WORKER_BASE, bytes: WORKER_BASE.bytes + workerRaises(readRaises()).reduce((sum, raise) => sum + raise.bytes, 0) };
 
-/** The raises filed for the worker's bytes, each judged: whole bytes above 0, and a note. */
+/** The raises filed for the worker's bytes, each judged: whole bytes, above 0 for a raise and below 0 for bytes given back, and a note. */
 export function workerRaises(raises) {
   const mine = raises.filter((raise) => raise.budget === WORKER_BUDGET_NAME);
   for (const raise of mine) {
     const where = `scripts/budget-raises/${raise.file ?? "(a raise)"}`;
-    if (!Number.isInteger(raise.bytes) || raise.bytes <= 0) throw new Error(`${where} must say how many bytes it adds to ${WORKER_BUDGET_NAME}, as a whole number above 0`);
+    if (!Number.isInteger(raise.bytes) || raise.bytes === 0) throw new Error(`${where} must say how many bytes it adds to ${WORKER_BUDGET_NAME}, as a whole number: above 0 for a raise, below 0 for bytes it gives back`);
     if (typeof raise.note !== "string" || raise.note.trim().length < 20) throw new Error(`${where} carries no note: say what grew, why, and what it measured, in a sentence`);
   }
   return mine;
 }
+
+/**
+ * WHAT CLOUD'S WORKER LEAVES OUT, by module: what only a host that opens a
+ * storage port, or hands its kinds to a host of its own, runs. The storage
+ * port (`@graview/core/storage`: its stores, its migration jobs and format
+ * steps, its seat windows) and SQLite's adapter; and the door to a host's
+ * own kinds (`readHostWindow`, `actOnHost`, `hostLinkJudge`), which a
+ * server reaches only through the binding `bindKindHost` hands it
+ * (`HostBinding.door`; `actOnHost` reads through `window.js`, so a direct
+ * import of it brings that module back and fails here). And a kind read a
+ * page at a time (`@graview/core/kind-pages`), which a page's windowed list
+ * and a drawn view's host read with: a headless run answers a view's kinds
+ * itself. A path ending in `/` names every module under it.
+ * Each is a module of a package's `dist/`, from the package's directory,
+ * and each is built, so the claim can fail.
+ */
+export const WORKER_LEAVES_OUT = [
+  "core/dist/storage/",
+  "core/dist/persistence/sqlite.js",
+  "core/dist/persistence/sql.js",
+  "core/dist/host/bind.js",
+  "core/dist/host/window.js",
+  "core/dist/host/links.js",
+  "core/dist/kind-pages.js",
+];
 
 /** The file an entry resolves to in its package's dist/. */
 export function entryFile(entry) {
@@ -150,8 +176,8 @@ const workspace = {
 
 /**
  * The entry (a name, or a file that imports names) as one esbuild bundle in
- * `dir`, the way wrangler ships a Worker. Returns its path, its bytes and how
- * many of them are zod's.
+ * `dir`, the way wrangler ships a Worker. Returns its path, its bytes, how
+ * many of them are zod's, and the workspace modules it carries.
  */
 export async function bundleEntry(entry, dir) {
   const { build } = await import("esbuild");
@@ -168,6 +194,8 @@ export async function bundleEntry(entry, dir) {
     conditions: ["workerd", "worker", "browser"],
     external: ["node:*"],
     outfile,
+    // Every module's path comment is written from the checkout's root, wherever this runs: the bytes do not depend on the working directory.
+    absWorkingDir: ROOT,
     metafile: true,
     logLevel: "error",
   });
@@ -175,7 +203,12 @@ export async function bundleEntry(entry, dir) {
   const zod = Object.entries(output.inputs)
     .filter(([path]) => /node_modules\/(\.pnpm\/[^/]+\/node_modules\/)?zod\//.test(path))
     .reduce((sum, [, input]) => sum + input.bytesInOutput, 0);
-  return { file: outfile, bytes: output.bytes, zod };
+  // Every workspace module the bundle carries a byte of, from its package's directory ("core/dist/store.js"); esbuild names each from `absWorkingDir`.
+  const modules = Object.entries(output.inputs)
+    .filter(([, input]) => input.bytesInOutput > 0)
+    .map(([path]) => relative(join(ROOT, "packages"), resolve(ROOT, path)).split("\\").join("/"))
+    .filter((path) => !path.startsWith(".."));
+  return { file: outfile, bytes: output.bytes, zod, modules };
 }
 
 /** One fresh process: the CPU and wall milliseconds `await import(entry)` took (entry is a name or a file). */
