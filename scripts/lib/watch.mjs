@@ -276,11 +276,20 @@ export function pinnedEdge(style) {
  * window's own foot whose middle is lower than the field's: judged by
  * their middles, that row was told to scroll up, where there was no room,
  * and a page that scrolls on was said to end under the field.
+ *
+ * How far: until the points a press is judged at are clear, not the whole
+ * box. A phone's sheet scrolled 12 pixels left "+Add a feature" with its
+ * upper quarter under the sheet's height handle, which reaches 14 pixels
+ * into the sheet; scrolled back it stands 2 pixels under the handle and
+ * every point a press is judged at is clear, yet the watch asked for 14
+ * and said it covered for good (focus-clear, Firefox at 375 wide).
  */
 export function scrollsOutFrom(edge, mine, theirs, rooms) {
+  /* The rows a press reaches: the middle and a quarter in from each corner (`coveredAt`). Its outer rows can stay under the bar. */
+  const pressed = { top: mine.top + (mine.bottom - mine.top) / 4, bottom: mine.bottom - (mine.bottom - mine.top) / 4 };
   const below = (edge ?? (theirs.top + theirs.bottom > mine.top + mine.bottom ? "bottom" : "top")) === "bottom";
-  const needed = below ? mine.bottom - theirs.top : theirs.bottom - mine.top;
-  return rooms.some((room) => (below ? room.down : room.up) >= needed - 1);
+  const needed = below ? pressed.bottom - theirs.top : theirs.bottom - pressed.top;
+  return rooms.some((room) => (below ? room.down : room.up) >= needed - 0.5);
 }
 
 /* ------------------------------------------------------------------ */
@@ -409,6 +418,41 @@ function watchInPage() {
    */
   const CONTROL = "a[href],button,select,input:not([type=hidden]):not([type=checkbox]):not([type=radio]),[role=button],[role=link],[role=menuitem],[role=tab],[role=option]";
   /*
+   * Scrolled or cut out of sight by a box that clips it, a control is
+   * pressed nowhere and crowds nothing: a phone's sheet scrolled down its
+   * list left "Feature number 29" laid out above the sheet's top, over the
+   * city, and the city's 22-pixel ring beside it was said too small. Each
+   * axis is clipped only where its overflow is; a box fixed or laid in the
+   * top layer (an open popover or dialog) escapes the boxes around it, so
+   * none past it is asked.
+   */
+  const topLayer = (el) => {
+    try {
+      return el.matches(":modal, :popover-open");
+    } catch {
+      return false;
+    }
+  };
+  const outOfSight = (el) => {
+    let { left, top, right, bottom } = el.getBoundingClientRect();
+    for (let at = el; at && at !== document.documentElement; at = at.parentElement) {
+      const style = getComputedStyle(at);
+      if (at !== el && (style.overflowX !== "visible" || style.overflowY !== "visible")) {
+        const box = at.getBoundingClientRect();
+        if (style.overflowX !== "visible") {
+          left = Math.max(left, box.left);
+          right = Math.min(right, box.right);
+        }
+        if (style.overflowY !== "visible") {
+          top = Math.max(top, box.top);
+          bottom = Math.min(bottom, box.bottom);
+        }
+      }
+      if (style.position === "fixed" || topLayer(at)) break;
+    }
+    return right - left < 1 || bottom - top < 1;
+  };
+  /*
    * Asked again before it is said, as a covered control is: in Firefox the
    * rota's Find box measured the browser's own 19 pixels for a beat before
    * its line's stylesheet held it to 28.
@@ -444,13 +488,14 @@ function watchInPage() {
       if (own.width >= 23.5 && own.height >= 23.5) continue;
       // The standard's "equivalent": the same thing, by the same name, is a full-size control elsewhere on the page.
       if (boxes.some(({ el: other, own: theirs }) => other !== el && theirs.width >= 23.5 && theirs.height >= 23.5 && said(other) && said(other) === said(el))) continue;
+      if (outOfSight(el)) continue;
       const x = box.left + box.width / 2;
       const y = box.top + box.height / 2;
       // Its 24-pixel circle meets another control — or, when that one is small too, that one's circle.
       const crowded = boxes.find(({ el: other, box: near, own: theirs }) => {
         if (other === el || other.contains(el) || el.contains(other)) return false;
-        if (theirs.width < 23.5 || theirs.height < 23.5) return (near.left + near.width / 2 - x) ** 2 + (near.top + near.height / 2 - y) ** 2 < 576;
-        return Math.max(near.left - x, 0, x - near.right) ** 2 + Math.max(near.top - y, 0, y - near.bottom) ** 2 < 144;
+        const close = theirs.width < 23.5 || theirs.height < 23.5 ? (near.left + near.width / 2 - x) ** 2 + (near.top + near.height / 2 - y) ** 2 < 576 : Math.max(near.left - x, 0, x - near.right) ** 2 + Math.max(near.top - y, 0, y - near.bottom) ** 2 < 144;
+        return close && !outOfSight(other);
       });
       if (!crowded) continue;
       if (!again) {

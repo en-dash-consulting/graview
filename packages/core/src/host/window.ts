@@ -7,8 +7,9 @@ import type { Policy } from "../permissions/types.js";
 import { hidesFrom, seatLens } from "../seen.js";
 import { hostNodeOf, type HostWindowPart } from "./held.js";
 import { DEFAULT_LIMITS, limitsHeldBy } from "../limits.js";
-import { compiledAsItsHostsOwn } from "./mark.js";
 import type { HostRecord, KindHost } from "./types.js";
+import type { actOnHost } from "./act.js";
+import type { hostLinkJudge } from "./links.js";
 
 /*
  * THE HOST'S RECORDS, READ AS THE SEAT ASKING (Graview HQ
@@ -27,7 +28,7 @@ export const HOST_DEADLINE_MS = 2_000;
 export const HOST_REREAD_MS = 60_000;
 
 /** One kind the host keeps, as a binding reads it: its collection and the fields its declaration names. */
-interface BoundKind {
+export interface BoundKind {
   readonly collection: string;
   readonly fields: ReadonlySet<string>;
 }
@@ -41,25 +42,25 @@ export interface HostBinding {
   readonly kinds: ReadonlyMap<string, BoundKind>;
   readonly deadlineMs: number;
   readonly rereadEveryMs: number;
+  /** What reads and acts through it run (`HostDoor`). */
+  readonly door: HostDoor;
 }
 
 /**
- * HAND A HOST TO AN APP — only one compiled under its host's mark
- * (`compileDocument(raw, { system, app })`). Any other app, however it says
- * `host`, is refused here, so a builder's declaration can never reach the
- * host's records.
+ * WHAT READS AND ACTS THROUGH A BINDING RUN, carried by the binding
+ * `bindKindHost` makes: `readHostWindow`, `actOnHost`, `hostLinkJudge` and
+ * the reads past a seat's cut, the same functions this entry exports. A
+ * server that serves a binding calls them through it, so one that binds no
+ * host (a worker that serves only the app's own records) carries none of
+ * them.
  */
-export function bindKindHost(app: GraviewApp<AnySchema>, host: KindHost, options: { readonly name?: string } = {}): HostBinding {
-  if (!compiledAsItsHostsOwn(app)) throw new TypeError("A host is handed only to the app compiled under its own mark for that app (systemDeclaration, @graview/core/host).");
-  const kinds = new Map<string, BoundKind>();
-  for (const definition of app.schema.definitions) {
-    const collection = (definition as { readonly host?: string }).host;
-    if (collection === undefined) continue;
-    kinds.set(definition.kind, { collection, fields: new Set(Object.keys((definition.fields as { shape?: object }).shape ?? {})) });
-  }
-  const name = typeof options.name === "string" && options.name.trim().length > 0 ? options.name.trim() : "the host";
-  const positive = (value: unknown, otherwise: number) => (typeof value === "number" && Number.isFinite(value) && value > 0 ? value : otherwise);
-  return { app, host, name, kinds, deadlineMs: positive(host.deadlineMs, HOST_DEADLINE_MS), rereadEveryMs: positive(host.rereadEveryMs, HOST_REREAD_MS) };
+export interface HostDoor {
+  readonly readWindow: typeof readHostWindow;
+  readonly act: typeof actOnHost;
+  readonly linkJudge: typeof hostLinkJudge;
+  readonly idsWrittenFor: typeof hostIdsWrittenFor;
+  readonly pastTheCut: typeof pastTheCut;
+  readonly touchPastTheCut: typeof touchPastTheCut;
 }
 
 /** Asked of the host within its deadline: the answer, or a throw once it is past. */
