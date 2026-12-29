@@ -3,6 +3,7 @@ import { editDocument, changeBeyondItsMaker, changeSetBy } from "../../src/docum
 import { composeAppChange } from "../../src/compose.js";
 import { composeAppChange as composeOnAPage } from "../../src/composer.js";
 import { acceptAppSuggestion } from "../../src/learn.js";
+import { workflowsSetBy } from "../../src/workflows.js";
 import type { GraviewDocument } from "../../src/document/schema.js";
 
 /*
@@ -122,14 +123,10 @@ describe("a visitors' form", () => {
 });
 
 describe("what an editor may still change", () => {
-  it("takes the app's look, and a kind and an act nobody short of everything reaches", () => {
+  it("takes the app's look from an editor short of everything, and nothing the owner reaches", () => {
     expect(codes(editDocument(SHOP, [{ op: "set-brand", accent: "#bd486e" }], { by: EDITOR }))).toEqual([]);
-    expect(codes(editDocument(SHOP, [{ op: "add-field", kind: "note", field: "copy", type: "string" }], { by: EDITOR }))).toEqual([]);
-  });
-
-  it("takes an act an editor rewrites to write where they see, refusing it where that is somebody else's sight", () => {
-    // jot is the owner's alone, and note is seen by the owner alone, until the act writes a kind the editor sees.
-    expect(paths(SHOP, handed((doc) => ((doc["acts"] as Doc)["jot"] = { title: "Jot", effects: [{ create: "task", set: { title: "x" } }] })))).toEqual(["acts.jot"]);
+    // jot is the owner's alone: changed by somebody who does not reach everything, the owner's next press is the editor's act.
+    expect(paths(SHOP, handed((doc) => ((doc["acts"] as Doc)["jot"] = { title: "Jot", effects: [{ create: "note", set: { text: "x" } }] })))).toEqual(["acts.jot"]);
   });
 
   it("takes any change in an app whose editors may run every act and see everything", () => {
@@ -168,10 +165,11 @@ describe("every door a change comes in by", () => {
   });
 
   it("leaves who may run and see what an editor's composed change adds to the owner", () => {
-    const out = composeAppChange({ document: SHOP, edits: [{ op: "add-kind", kind: "memo", fields: { text: { type: "string", required: true } } }], by: EDITOR });
-    expect(out.ok && out.document.policy).toEqual(SHOP.policy);
-    const owners = composeAppChange({ document: SHOP, edits: [{ op: "add-kind", kind: "memo", fields: { text: { type: "string", required: true } } }], by: OWNER });
-    expect(owners.ok && owners.document.policy).not.toEqual(SHOP.policy);
+    const OPEN = { ...structuredClone(SHOP), roles: ["owner", "editor"], policy: { grants: [{ roles: ["owner"], mutations: "*" }, { roles: ["editor"], mutations: "*" }], sees: [{ roles: "*", kinds: ["staff", "task", "note"] }] } } as unknown as GraviewDocument;
+    const out = composeAppChange({ document: OPEN, edits: [{ op: "add-kind", kind: "memo", fields: { text: { type: "string", required: true } } }], by: EDITOR });
+    expect(out.ok && out.document.policy).toEqual(OPEN.policy);
+    const owners = composeAppChange({ document: OPEN, edits: [{ op: "add-kind", kind: "memo", fields: { text: { type: "string", required: true } } }], by: OWNER });
+    expect(owners.ok && owners.document.policy).not.toEqual(OPEN.policy);
     expect(owners.ok).toBe(true);
   });
 
@@ -179,5 +177,104 @@ describe("every door a change comes in by", () => {
     const owners = composeAppChange({ document: SHOP, add: ["history"], by: OWNER });
     expect(owners.ok).toBe(true);
     expect(composeAppChange({ document: SHOP, add: ["history"], by: EDITOR }).ok).toBe(false);
+  });
+});
+
+describe("what is reached through what it names", () => {
+  const signed = handed((doc) => {
+    (doc["kinds"] as Doc)["signoff"] = { label: "{who}", fields: { who: { type: "string", required: true }, ok: { type: "boolean" } }, edges: { signs: { to: ["task"] } } };
+    ((doc["acts"] as Doc)["finish"] as Doc)["allowedWhen"] = "some(in('signs'), ok)";
+  }) as unknown as GraviewDocument;
+
+  it("refuses a change to a kind a granted act reads through a relation it names alone", () => {
+    const after = handed((doc) => {
+      const signoff = (doc["kinds"] as Doc)["signoff"] as { fields: Doc; computed?: Doc };
+      delete signoff.fields["ok"];
+      signoff.computed = { ok: "true" };
+    }, signed);
+    expect(paths(signed, after)).toEqual(["kinds.signoff"]);
+  });
+
+  it("refuses a change by somebody short of everything to what only the owner reaches", () => {
+    expect(codes(editDocument(SHOP, [{ op: "remove-field", kind: "note", field: "text" }], { by: EDITOR }))).not.toEqual([]);
+    expect(paths(SHOP, handed((doc) => delete (doc["kinds"] as Doc)["note"]))).toContain("kinds.note");
+  });
+
+  it("refuses an owner's act rewritten to write through a relation to a kind somebody else sees", () => {
+    const linked = handed((doc) => {
+      ((doc["kinds"] as Doc)["note"] as Doc)["edges"] = { about: { to: ["task"] } };
+      (doc["acts"] as Doc)["close"] = { title: "Close", on: "note", sets: { text: "closed" } };
+    }) as unknown as GraviewDocument;
+    expect(paths(linked, handed((doc) => (((doc["acts"] as Doc)["close"] as Doc)["setsLinked"] = { about: { done: true } }), linked))).toContain("acts.close");
+  });
+
+  it("refuses a relation that takes another kind's links, and a kind that takes another's records", () => {
+    const staffed = handed((doc) => (((doc["kinds"] as Doc)["staff"] as Doc)["edges"] = { mentor: { to: ["staff"] } })) as unknown as GraviewDocument;
+    const open = { ...structuredClone(staffed), policy: { grants: [{ roles: ["owner", "editor"], mutations: "*" }], sees: [{ roles: "*", kinds: ["staff", "task", "note"] }] }, roles: ["owner", "editor"] } as unknown as GraviewDocument;
+    expect(paths(open, handed((doc) => (((doc["kinds"] as Doc)["note"] as Doc)["edges"] = { guide: { to: ["note"], renamedFrom: "mentor" } }), open))).toEqual(["kinds.note.edges.guide"]);
+    expect(paths(open, handed((doc) => ((doc["kinds"] as Doc)["crew"] = { renamedFrom: "staff", fields: { name: { type: "string" } } }), open))).toEqual(["kinds.crew"]);
+  });
+
+  it("follows a relation whatever it is called", () => {
+    const named = handed((doc) => (((doc["kinds"] as Doc)["task"] as Doc)["edges"] = { setBy: { to: ["note"] } })) as unknown as GraviewDocument;
+    const open = { ...structuredClone(named), policy: { grants: [{ roles: ["owner", "editor"], mutations: "*" }, { roles: ["viewer"], mutations: ["finish"] }], sees: [{ roles: ["owner", "editor"], kinds: ["staff", "task", "note"] }, { roles: ["viewer"], kinds: ["task"] }] } } as unknown as GraviewDocument;
+    expect(paths(open, handed((doc) => (((doc["kinds"] as Doc)["note"] as { fields: Doc }).fields["more"] = { type: "string" }), open))).toEqual(["kinds.note"]);
+  });
+});
+
+describe("who counts as the owner, and the app's clock", () => {
+  it("judges the owner by the app before the change: a role granted every act is not one while it is kept from something", () => {
+    const shared = handed((doc) => {
+      doc["roles"] = ["manager", "staffer"];
+      doc["policy"] = { grants: [{ roles: ["manager", "staffer"], mutations: "*" }], sees: [{ roles: ["manager"], kinds: ["staff", "task", "note"] }, { roles: ["staffer"], kinds: ["task"] }] };
+    }) as unknown as GraviewDocument;
+    const staffer = { kind: "human" as const, id: "u:s", roles: ["staffer"] };
+    const wider = handed((doc) => ((doc["policy"] as { sees: Doc[] }).sees[1]!["kinds"] = ["task", "staff"]), shared);
+    expect(paths(shared, wider, staffer as never)).toEqual(["policy"]);
+    expect(paths(shared, wider, { kind: "human", id: "u:m", roles: ["manager"] } as never)).toEqual([]);
+  });
+
+  it("never lets a change make its own seat an owner, a workflow's setter included", () => {
+    const unowned = handed((doc) => {
+      doc["roles"] = ["admin", "editor"];
+      doc["policy"] = { grants: [{ roles: ["admin"], mutations: "*" }, { roles: ["editor"], mutations: ["finish"] }], sees: [{ roles: ["admin", "editor"], kinds: ["staff", "task", "note"] }] };
+    }) as unknown as GraviewDocument;
+    const crowned = handed((doc) => {
+      (doc["policy"] as { grants: Doc[] }).grants.push({ roles: ["editor"], mutations: "*" });
+      doc["workflows"] = { sweep: { title: "Sweep", when: [{ every: "day 03:00" }], steps: [{ archive: "task" }] } };
+    }, unowned);
+    expect(paths(unowned, crowned)).toEqual(expect.arrayContaining(["policy", "workflows.sweep"]));
+    expect(workflowsSetBy(unowned as unknown as Doc, crowned, EDITOR).beyond.map((one) => one.name)).toEqual(["sweep"]);
+  });
+
+  it("refuses a change to the app's time zone, which says what today is", () => {
+    expect(paths(SHOP, handed((doc) => (doc["brand"] = { timeZone: "Pacific/Kiritimati" })))).toEqual(["brand.timeZone"]);
+  });
+
+  it("refuses a change to who a place is for", () => {
+    const placed = handed((doc) => (doc["views"] = { items: [{ id: "desk", title: "Desk", roles: ["owner"] }] })) as unknown as GraviewDocument;
+    expect(paths(placed, handed((doc) => ((doc["views"] as { items: Doc[] }).items[0]!["roles"] = ["owner", "viewer"]), placed))).toEqual(["views"]);
+  });
+});
+
+describe("what an editor who reaches everything may change", () => {
+  const open = handed((doc) => {
+    doc["roles"] = ["owner", "editor"];
+    doc["policy"] = { grants: [{ roles: ["owner"], mutations: "*" }, { roles: ["editor"], mutations: "*" }], sees: [{ roles: "*", kinds: ["staff", "task", "note"] }] };
+  }) as unknown as GraviewDocument;
+
+  it("takes a change to any kind where everybody sees everything", () => {
+    expect(codes(editDocument(open, [{ op: "set-label", kind: "task", label: "{title}!" }, { op: "add-field", kind: "staff", field: "bonus", type: "number" }], { by: EDITOR }))).toEqual([]);
+  });
+
+  it("judges an app kept in an older format on what the change does, not on its spelling", () => {
+    const older = { ...structuredClone(open), formatVersion: 1 } as unknown as GraviewDocument;
+    expect(composeAppChange({ document: older, edits: [{ op: "set-brand", accent: "#bd486e" }], by: EDITOR }).ok).toBe(true);
+    expect(changeBeyondItsMaker(older as unknown as Doc, handed((doc) => (doc["description"] = "A shop."), open), EDITOR)).toEqual([]);
+  });
+
+  it("refuses rather than throws on what it cannot read", () => {
+    expect(changeBeyondItsMaker(SHOP as unknown as Doc, null as never, EDITOR).length).toBe(1);
+    expect(changeSetBy(SHOP as unknown as Doc, handed((doc) => (doc["policy"] = { grants: [null] })), EDITOR).beyond.length).toBeGreaterThan(0);
   });
 });

@@ -130,12 +130,13 @@ export interface WorkflowBeyondItsSetter {
  * changed, or one whose kinds or acts the change rewrote — which a host
  * refuses the change for. `editDocument` holds its edits to the same.
  */
-export function workflowsSetBy(before: Doc | undefined, after: Doc, by: Principal | undefined): { readonly document: Doc; readonly beyond: readonly WorkflowBeyondItsSetter[] } {
+export function workflowsSetBy(before: Doc | undefined, after: Doc, by: Principal | undefined, ownersSaid?: readonly string[] | "*"): { readonly document: Doc; readonly beyond: readonly WorkflowBeyondItsSetter[] } {
   const was = isDoc(before?.["workflows"]) ? (before!["workflows"] as Doc) : {};
   const now = isDoc(after["workflows"]) ? (after["workflows"] as Doc) : undefined;
   if (!now) return { document: after, beyond: [] };
   const setter = by ? workflowSetterOf(by) : undefined;
-  const owners = documentOwnersOf(after);
+  // Who may set it is judged by the app as it stood before the change: a change that makes its seat an owner does not make it one.
+  const owners = ownersSaid ?? documentOwnersOf(before ?? {});
   const workflows: Doc = {};
   const beyond: WorkflowBeyondItsSetter[] = [];
   for (const [name, workflow] of Object.entries(now)) {

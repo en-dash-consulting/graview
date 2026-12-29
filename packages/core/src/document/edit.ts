@@ -865,11 +865,14 @@ class Editor {
   /** Each name this change moved, in order: what a kept view's manifest reads follows it (HQ feature:f-rename-carries-kept-views). */
   readonly moves: Move[] = [];
 
+  private readonly ownersBefore: readonly string[] | "*";
   constructor(
     readonly doc: Doc,
     base: GraviewDocument,
     private readonly options: EditOptions = {},
   ) {
+    // Who may set a workflow is judged by the app as it stood before the change, never by what the change makes of it.
+    this.ownersBefore = documentOwnersOf(base as unknown as Doc);
     for (const [kind, spec] of Object.entries(base.kinds)) {
       this.kindOrigin.set(kind, kind);
       for (const f of Object.keys(spec.fields)) this.fieldOrigin.set(`${kind}.${f}`, f);
@@ -1689,7 +1692,7 @@ class Editor {
     const { setBy: _said, ...own } = workflow;
     const by = this.options.by;
     if (by) {
-      const beyond = workflowSetterRefusal({ title: String(own.title), ...(typeof own.runsAs === "string" ? { runsAs: own.runsAs } : {}), steps: own.steps as unknown[] }, by, documentOwnersOf(this.doc));
+      const beyond = workflowSetterRefusal({ title: String(own.title), ...(typeof own.runsAs === "string" ? { runsAs: own.runsAs } : {}), steps: own.steps as unknown[] }, by, this.ownersBefore);
       if (beyond) return this.failAs("workflow-beyond-its-setter", i, typeof own.runsAs === "string" ? "workflow.runsAs" : "workflow", beyond, typeof own.runsAs === "string" ? "Run it as a role you hold, or have somebody who holds it set it." : "Say the role it runs as (runsAs), or have the app's owner set it.");
     }
     const setter = by ? workflowSetterOf(by) : undefined;
