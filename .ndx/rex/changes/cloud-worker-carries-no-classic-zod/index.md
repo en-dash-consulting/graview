@@ -13,5 +13,6 @@ tags:
   - "core"
   - "performance"
   - "cloud"
+  - "hq:feature:f-worker-carries-less-0-4-13"
 source: "Graview HQ brief:b-cloud-2026-12-29-worker-size-0-4-12"
 ---
