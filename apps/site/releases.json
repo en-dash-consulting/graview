@@ -2,6 +2,14 @@
   "about": "The release records of graview.dev: one per version in packages/core/CHANGELOG.md, newest first, written with the Version packages pull request. A version npm never got says which version carried it (shippedIn) and is said inside that version's section. The date is the day npm published it (UTC). tests/the-releases-page-says-what-each-version-brought.test.ts fails while a version in the changelog has no record here.",
   "releases": [
     {
+      "version": "0.4.12",
+      "date": "2026-12-29",
+      "headline": "A record keeps the time it was last changed when a host folds its log again, and Cloud's worker carries less.",
+      "summary": "- **A record keeps its last change across a refold.** A store opened on a graph and its log stamps each record with the op that last touched it, so `updatedAt` and `updatedBy` no longer go back to an earlier change when a host folds a checkpoint and its tail by each op's primitives alone; `Graph.touchFrom` mends a graph whose stamps went back.\n- **A worker that binds no host carries none of its door.** A server reaches a host's own kinds only through the binding `bindKindHost` hands it, so Cloud's worker leaves out the 15,934 bytes of the door it never calls.\n- A hosted page carries 0.1 KB more up front.\n- Security and reliability fixes to workflows.",
+      "compatibility": "Breaks: a `HostBinding` written by hand rather than made by `bindKindHost` needs a `door` now (`bindKindHost` fills it). A host that lets anybody but the app's owner change the app passes who makes each change (`EditOptions.by`) and who set each workflow (`RunWorkflowOptions.setter`, `seatWorkflows({ setter })`). A store opened on a snapshot and its log may say a later `updatedAt` and `updatedBy` than the snapshot held, where the log says the record was touched later; a host that folds by hand calls `graph.touch(op)` after each op's primitives, as `OperationLog.fold` does. A hosted page carries 0.1 KB more up front. The wire is unchanged. Gains: `Graph.touchFrom` on `@graview/core`, `HostDoor` on `@graview/core/host`, and who set a workflow on `@graview/core/workflows`, with one new check finding code.",
+      "published": true
+    },
+    {
       "version": "0.4.11",
       "date": "2026-12-28",
       "headline": "A large app moves onto a storage port and changes there in steps, a view reads a kind a page at a time, and every date reads the same on every machine.",

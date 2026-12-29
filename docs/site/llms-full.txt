@@ -6,7 +6,7 @@
 - Start a product: `npm create graview@latest my-app` (Node 22.22 or later; Node 24 from March 2027)
 - License: Elastic License 2.0 — source-available, free to build with and to ship products on
 - Source: https://github.com/en-dash-consulting/graview
-- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.4.11)
+- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.4.12)
 - Hosted: Graview Cloud, https://graview.cloud (private alpha, invite-only)
 
 ## Questions, answered plainly
@@ -908,7 +908,7 @@ An app whose declaration keeps a kind in its host (`"host": "<collection>"`, sec
 
 ##### The declaration a seat is handed (0.4.2)
 
-A host that hands a page, a model or a tool the app's declaration hands each seat the declaration as it may see it: `declarationSeenBy(document, store, seat, { keeps? })` from `@graview/core/declaration-seen`, on no page. It is judged by the sight the store serves the seat's records by (`Store.kindsKeptFrom`, field sight), and what it answers compiles (`compileDocument`), so a page handed it and the app compiled from it draws. Whoever keeps the app (`keepsTheDeclaration`, or the host's own `keeps`) is handed the document as it was; a seat that sees no kind of the app is handed its name and one kind of nobody's (`NOTHING_KIND`). What is left out may grow within a major as the sight does; a host must not hand a seat any other declaration.
+A host that hands a page, a model or a tool the app's declaration hands each seat the declaration as it may see it: `declarationSeenBy(document, store, seat, { keeps? })` from `@graview/core/declaration-seen`, on no page. It is judged by the sight the store serves the seat's records by (`Store.kindsKeptFrom`, field sight), and what it answers compiles (`compileDocument`), so a page handed it and the app compiled from it draws. Whoever keeps the app (`keepsTheDeclaration`, or the host's own `keeps`) is handed the document as it was, but for who set each workflow (`setBy`), which only the app's owners and the host's own system are shown (`seesWorkflowSetters`, or the host's own `seesSetters`; `withoutWorkflowSetters` from `@graview/core/workflows` for any other read of the declaration a host hands a seat); a seat that sees no kind of the app is handed its name and one kind of nobody's (`NOTHING_KIND`). What is left out may grow within a major as the sight does; a host must not hand a seat any other declaration.
 
 #### 4. The declaration, the document format and check finding codes
 
@@ -1139,6 +1139,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.4.12`](https://graview.dev/docs/releases.html#v0-4-12)
 - [`0.4.11`](https://graview.dev/docs/releases.html#v0-4-11)
 - [`0.4.10`](https://graview.dev/docs/releases.html#v0-4-10)
 - [`0.4.9`](https://graview.dev/docs/releases.html#v0-4-9)
@@ -1286,9 +1287,24 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.4.12
+
+Published December 29, 2026 · the current version
+
+A record keeps the time it was last changed when a host folds its log again, and Cloud's worker carries less.
+
+- **A record keeps its last change across a refold.** A store opened on a graph and its log stamps each record with the op that last touched it, so `updatedAt` and `updatedBy` no longer go back to an earlier change when a host folds a checkpoint and its tail by each op's primitives alone; `Graph.touchFrom` mends a graph whose stamps went back.
+- **A worker that binds no host carries none of its door.** A server reaches a host's own kinds only through the binding `bindKindHost` hands it, so Cloud's worker leaves out the 15,934 bytes of the door it never calls.
+- A hosted page carries 0.1 KB more up front.
+- Security and reliability fixes to workflows.
+
+**Before you upgrade:** Breaks: a `HostBinding` written by hand rather than made by `bindKindHost` needs a `door` now (`bindKindHost` fills it). A host that lets anybody but the app's owner change the app passes who makes each change (`EditOptions.by`) and who set each workflow (`RunWorkflowOptions.setter`, `seatWorkflows({ setter })`). A store opened on a snapshot and its log may say a later `updatedAt` and `updatedBy` than the snapshot held, where the log says the record was touched later; a host that folds by hand calls `graph.touch(op)` after each op's primitives, as `OperationLog.fold` does. A hosted page carries 0.1 KB more up front. The wire is unchanged. Gains: `Graph.touchFrom` on `@graview/core`, `HostDoor` on `@graview/core/host`, and who set a workflow on `@graview/core/workflows`, with one new check finding code.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.4.12) · [The full changelog for 0.4.12](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0412)
+
 ## 0.4.11
 
-Published December 28, 2026 · the current version
+Published December 28, 2026
 
 A large app moves onto a storage port and changes there in steps, a view reads a kind a page at a time, and every date reads the same on every machine.
 
@@ -12393,7 +12409,7 @@ Source: https://graview.dev/docs/site.html
 
 # This site is a Graview app
 
-graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 665 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
+graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 666 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
 
 ## The site, running
 
@@ -12418,7 +12434,7 @@ This is that declaration, compiled in your browser by the same compiler `graview
 | `chapter` | A step of the garden, grown: a declaration that passes its own check, opened in a browser on every push. | 16 |
 | `example` | An example app in the repository, described by its own package.json. | 5 |
 | `question` | A question the front page answers plainly, read off its FAQ. | 8 |
-| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 152 |
+| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 153 |
 | `scaffold` | What graview create writes, read from the generator itself. | 1 |
 | `starter` | A starter the CLI carries by name for graview create --template, and the add-ons graview add-on takes into a project made from it, read from packages/core/starters/. | 2 |
 

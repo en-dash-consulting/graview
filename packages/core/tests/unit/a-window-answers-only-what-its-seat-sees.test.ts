@@ -750,8 +750,9 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
         read.push(...answer.items.map((node) => node.id));
         if (answer.partly) stopped++;
         after = answer.cursor;
-        // What a page holds says nothing a page can read: no id, of a record shown or not.
-        if (after) expect(after).not.toMatch(/task/);
+        // What a page holds says nothing a page can read: no id, of a record shown or not. An id, not the kind's bare
+        // word: a sealed cursor is random text, and four letters of it spelled "task" by chance in 2 runs in 7 days.
+        if (after) expect(after).not.toMatch(/task-\d{4}/);
         pages++;
       } while (after && pages < 500);
       expect(stopped, ask).toBeGreaterThan(0);

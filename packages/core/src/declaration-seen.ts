@@ -14,7 +14,8 @@
  *
  * Whoever keeps the app (`keepsTheDeclaration`, or what the host says) is
  * handed the declaration whole, as is a seat of an app that keeps nothing
- * from anybody.
+ * from anybody — but for who set each workflow, which only the app's
+ * owners and the host's own system are shown (`seesWorkflowSetters`).
  *
  * On no page: it edits a document, which a page never does up front.
  */
@@ -23,6 +24,7 @@ import { upgradeDocument } from "./document/upgrade.js";
 import { jobWorldOfDocument } from "./job-findings.js";
 import { actingAs, actingSeat, grantReaches, grantsTo, isBounded, isLinkVisitor, isVisitorSeat, seatsOf } from "./permissions/policy.js";
 import { roomsOpenTo } from "./rooms/shape.js";
+import { seesWorkflowSetters, withoutWorkflowSetters, workflowOwnersOf } from "./workflows/setter.js";
 import type { AppRooms } from "./rooms/shape.js";
 import { keptOnEveryRecord } from "./permissions/sight.js";
 import type { Principal } from "./permissions/types.js";
@@ -39,6 +41,14 @@ export interface DeclarationSeenOptions {
    * (an owner it keeps outside the policy). `keepsTheDeclaration`, unsaid.
    */
   readonly keeps?: boolean;
+  /**
+   * Whether the seat is shown who set each workflow (`setBy`): the host's
+   * own judgment where it has one (an owner it keeps outside the policy).
+   * Unsaid, the app's owners and the host's own system are
+   * (`seesWorkflowSetters`); every other seat's declaration says none,
+   * handed whole or not.
+   */
+  readonly seesSetters?: boolean;
 }
 
 type Doc = { kinds?: Record<string, { fields?: Record<string, unknown>; computed?: Record<string, unknown> }>; [key: string]: unknown };
@@ -107,16 +117,19 @@ export const NOTHING_KIND = "record";
  * compiled from: without the kinds the store keeps from the seat (and those
  * its modules have off), without the fields every sight that shows the seat
  * a kind keeps from it, and without what names only those. Handed whole to
- * whoever keeps the app and where nothing is kept from anybody. Written in
- * the current format.
+ * whoever keeps the app and where nothing is kept from anybody, without who
+ * set each workflow but to the seats `DeclarationSeenOptions.seesSetters`
+ * names. Written in the current format.
  */
 export function declarationSeenBy(document: GraviewDocument, store: SeenDeclarationStore, seat: Principal, options: DeclarationSeenOptions = {}): GraviewDocument {
+  const setters = options.seesSetters ?? seesWorkflowSetters(seat, workflowOwnersOf(store.policy));
+  const handed = setters ? document : withoutWorkflowSetters(document);
   const keeps = options.keeps ?? keepsTheDeclaration(store, seat);
-  if (keeps) return document;
+  if (keeps) return handed;
   const policy = store.policy;
   const off = store.modules.disabledKinds;
   const administered = store.modules.administered.size > 0;
-  if (!policy?.sees?.length && off.size === 0 && !administered) return document;
+  if (!policy?.sees?.length && off.size === 0 && !administered) return handed;
   const current = upgradeDocument(document).document as Doc;
   const kinds = Object.keys(current.kinds ?? {});
   const kept = store.kindsKeptFrom(seat);

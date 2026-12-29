@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.4.12`](https://graview.dev/docs/releases.html#v0-4-12)
 - [`0.4.11`](https://graview.dev/docs/releases.html#v0-4-11)
 - [`0.4.10`](https://graview.dev/docs/releases.html#v0-4-10)
 - [`0.4.9`](https://graview.dev/docs/releases.html#v0-4-9)
@@ -151,9 +152,24 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.4.12
+
+Published December 29, 2026 · the current version
+
+A record keeps the time it was last changed when a host folds its log again, and Cloud's worker carries less.
+
+- **A record keeps its last change across a refold.** A store opened on a graph and its log stamps each record with the op that last touched it, so `updatedAt` and `updatedBy` no longer go back to an earlier change when a host folds a checkpoint and its tail by each op's primitives alone; `Graph.touchFrom` mends a graph whose stamps went back.
+- **A worker that binds no host carries none of its door.** A server reaches a host's own kinds only through the binding `bindKindHost` hands it, so Cloud's worker leaves out the 15,934 bytes of the door it never calls.
+- A hosted page carries 0.1 KB more up front.
+- Security and reliability fixes to workflows.
+
+**Before you upgrade:** Breaks: a `HostBinding` written by hand rather than made by `bindKindHost` needs a `door` now (`bindKindHost` fills it). A host that lets anybody but the app's owner change the app passes who makes each change (`EditOptions.by`) and who set each workflow (`RunWorkflowOptions.setter`, `seatWorkflows({ setter })`). A store opened on a snapshot and its log may say a later `updatedAt` and `updatedBy` than the snapshot held, where the log says the record was touched later; a host that folds by hand calls `graph.touch(op)` after each op's primitives, as `OperationLog.fold` does. A hosted page carries 0.1 KB more up front. The wire is unchanged. Gains: `Graph.touchFrom` on `@graview/core`, `HostDoor` on `@graview/core/host`, and who set a workflow on `@graview/core/workflows`, with one new check finding code.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.4.12) · [The full changelog for 0.4.12](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0412)
+
 ## 0.4.11
 
-Published December 28, 2026 · the current version
+Published December 28, 2026
 
 A large app moves onto a storage port and changes there in steps, a view reads a kind a page at a time, and every date reads the same on every machine.
 

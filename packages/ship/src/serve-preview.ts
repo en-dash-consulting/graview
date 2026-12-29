@@ -7,6 +7,7 @@ import { formVisitor } from "@graview/core/forms";
 import { randomUUID } from "node:crypto";
 import { compileDocument } from "@graview/core/check";
 import { declarationSeenBy, keepsTheDeclaration } from "@graview/core/declaration-seen";
+import { withoutWorkflowSetters } from "@graview/core/workflows";
 import type { KindHost, SystemDeclaration } from "@graview/core/host";
 import { sayFindings, serializeCompiled } from "@graview/core/compiled";
 import { runConnections, type RunConnectionsOptions, type RunningConnections } from "./connections.js";
@@ -394,14 +395,16 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
     if (code || !opened) return handed;
     const store = opened.store as unknown as Store<AnySchema>;
     const keeps = keepsTheWhole(store, seat);
-    if (keeps) return handed;
-    const frames = pushed ? new Set(framesNow(seat).map((view) => view.name)) : undefined;
-    const kept = `${[...store.kindsKeptFrom(seat), ...store.modules.disabledKinds].sort().join(",")}|${frames ? [...frames].sort().join(",") : "*"}`;
+    // Who set each workflow: the declaration's author on this machine, and whoever else `declarationSeenBy` says is shown it.
+    const seesSetters = isTheAuthor(store, seat) ? true : undefined;
+    if (keeps && (seesSetters || withoutWorkflowSetters(document) === document)) return handed;
+    const frames = keeps ? undefined : pushed ? new Set(framesNow(seat).map((view) => view.name)) : undefined;
+    const kept = keeps ? "whole" : `${[...store.kindsKeptFrom(seat), ...store.modules.disabledKinds].sort().join(",")}|${frames ? [...frames].sort().join(",") : "*"}`;
     // Judged by its kind, roles and bounds: a visitor minted for each answer is the same seat to it.
     const key = JSON.stringify([seat.kind, seat.roles ?? [], seat.shared === true, seat.linkVisitor === true, seat.boundBy ?? null, seat.onBehalfOf ?? null]);
     if (seenKept && seenKept.of === handed && seenKept.kept === kept && seenKept.seat === key) return seenKept.handed;
     const said = JSON.parse(handed) as Record<string, unknown>;
-    const seen = withHostViewsHanded(declarationSeenBy(document as never, store, seat, { keeps }), frames);
+    const seen = withHostViewsHanded(declarationSeenBy(document as never, store, seat, { keeps, ...(seesSetters ? { seesSetters } : {}) }), frames);
     let answer = handed;
     if (seen !== document) {
       const again = compileDocument(seen, marked);

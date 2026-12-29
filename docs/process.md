@@ -59,8 +59,9 @@ flowchart TD
    and a version npm lacks, `release.yml` starts the `publish` job directly,
    provided a green Nightly ran on the same tree (the batch head's, when the
    merge conflicts with nothing; otherwise dispatch Nightly on main and
-   re-run). It waits for Nick's approval, checks that gate again, then
-   publishes all sixteen packages, tags them and writes the GitHub
+   re-run). It waits for Nick's approval, checks that gate again, builds,
+   runs typecheck and the tests again only when no green CI run is on that
+   tree, then publishes all sixteen packages, tags them and writes the GitHub
    releases. No Version packages PR is opened for a batch; a changeset
    merged outside a batch still goes through one.
 6. **HQ booking.** The release, each feature `shipped`, each request
@@ -82,7 +83,7 @@ flowchart TD
 | PR CI | `ci.yml`: tests in three shards (a failed file rerun once; a pass then is a flake, annotated and listed for HQ, and a file that flakes twice in a week fails: `scripts/test-rerun-once.mjs`), typecheck, build, workerd, `graview check`, tarballs, scaffold, progression, first load, changeset | 6–13 min | what main's ruleset requires (`verify`, `changeset`) | automatic; the build reads it |
 | Nightly on a PR | `nightly.yml` dispatched on the frozen head: every harness in the chain but three that need a GPU, in sixteen shards, and the GPU leg | 27–34 min | harness, render and focus changes, before they merge | the dev-sync pass dispatches it |
 | The batch | merge in order, budget raises, `pnpm release:prepare` and the release record, PR CI, a Nightly on its head after the last push | about 80 min on 0.2.4 | the PRs hold together | the holder of `phase:release` |
-| Publish | `release.yml` in the `npm` environment: build, typecheck, tests, a green Nightly on the same tree, trusted publish, tags, releases | about 12 min of tests, then the publish | nothing reaches npm untested or unapproved | Nick approves; the workflow does the rest |
+| Publish | `release.yml` in the `npm` environment: a green Nightly on the same tree, the advisory and signature checks, build, typecheck and tests only when no green CI run (every test job green) is on the same tree, trusted publish, tags, releases | the publish alone when CI ran green on the tree; 17–29 min of tests first when it did not | nothing reaches npm untested or unapproved | Nick approves; the workflow does the rest |
 | Nightly on main | `nightly.yml` every day at 07:17 UTC; Mondays at 09:17 also WebKit and Firefox | 27–34 min | main stays green between releases | automatic; red on main is fixed first |
 | Pages | `pages.yml` on every push to main | a few minutes | graview.dev says what main has | automatic |
 
