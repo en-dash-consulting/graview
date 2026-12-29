@@ -70,10 +70,12 @@ export function grantedWhatItAdds(before: GraviewDocument, changed: GraviewDocum
  * of it reaches beyond that seat (`changeBeyondItsMaker`), a reshape's too.
  */
 export function grantedAsItsMakerMay(before: GraviewDocument, changed: GraviewDocument, said: string[], by: Principal | undefined): { readonly ok: true; readonly document: GraviewDocument } | { readonly ok: false; readonly refused: string } {
-  if (isOwnersChange(before as never, by)) return { ok: true, document: grantedWhatItAdds(before, changed, said) };
-  const beyond = changeBeyondItsMaker(before as never, changed as never, by);
+  const owners = isOwnersChange(before as never, by);
+  const granted = owners ? grantedWhatItAdds(before, changed, said) : changed;
+  const beyond = changeBeyondItsMaker(before as never, granted as never, by);
   if (beyond.length > 0) return { ok: false, refused: `It could not be written: ${beyond[0]!.why.replace(/\.$/, "")}.` };
   const adds = Object.keys(changed.acts ?? {}).some((name) => !(name in (before.acts ?? {}))) || Object.keys(changed.kinds).some((name) => !(name in before.kinds));
+  if (owners) return { ok: true, document: granted };
   if (adds && changed.policy) said.push("Who may run and see what it adds is the app's owner's to say.");
   return { ok: true, document: changed };
 }

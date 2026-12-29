@@ -22,7 +22,7 @@ const part = (doc: Doc, key: string): Doc => (isDoc(doc[key]) ? (doc[key] as Doc
 const listOf = (value: unknown): Doc[] => (Array.isArray(value) ? value.filter(isDoc) : []);
 
 /** What any member may change without the owner: how the app looks and is laid out, never what it holds or who reaches it. */
-const DRAWN = new Set(["$schema", "name", "description", "version", "lenses", "views", "brand", "purpose", "devices", "pages"]);
+const DRAWN = new Set(["$schema", "name", "description", "lenses", "views", "brand", "purpose", "devices", "pages"]);
 /** The named parts read by name, judged one by one. */
 const NAMED = ["kinds", "acts", "computed", "rules"] as const;
 /** What a kind or an act says only to be read by people. */
@@ -128,6 +128,8 @@ function reachersOf(doc: Doc, maker: readonly string[]): Reacher[] {
     const named = actsNamedBy(own, doc);
     out.push({ who: `the workflow “${String(workflow["title"] ?? name)}”`, words: new Set([...wordsIn(own), ...named.kinds, ...named.acts]) });
   }
+  // A kind whose page copy its roles edit is edited by them through `edit-<kind>`, granted when the app is compiled.
+  for (const [kind, spec] of Object.entries(part(doc, "kinds"))) if (isDoc(spec) && spec["content"] !== undefined) out.push({ who: `the roles that edit the copy of “${kind}”`, words: new Set([kind, `edit-${kind}`]) });
   // What the app shares and keeps in step, and its own actor's tidying: each part it names is held as the rest are.
   const kept: Doc = {};
   for (const key of Object.keys(doc)) if (!DRAWN.has(key) && !(NAMED as readonly string[]).includes(key) && !QUIET.has(key)) kept[key] = doc[key];
@@ -163,7 +165,7 @@ function reachedIn(doc: Doc, maker: readonly string[]): Map<string, string> {
     if (section === "kinds") for (const kind of pointing.get(name) ?? []) reach(`kinds.${kind}`, who);
   };
   // The kinds that say who people are and what they hold are read by every policy.
-  for (const [kind, spec] of Object.entries(kinds)) if (reachers.length > 0 && isDoc(spec) && (spec["people"] || spec["membership"] || spec["credential"] || spec["persona"])) reach(`kinds.${kind}`, "who the app's people are");
+  for (const [kind, spec] of Object.entries(kinds)) if (reachers.length > 1 && isDoc(spec) && (spec["people"] || spec["membership"] || spec["credential"] || spec["persona"])) reach(`kinds.${kind}`, "who the app's people are");
   for (const reacher of reachers) {
     if (reacher.everyAct) for (const act of Object.keys(acts)) reach(`acts.${act}`, reacher.who);
     if (reacher.everyKind) for (const kind of Object.keys(kinds)) reach(`kinds.${kind}`, reacher.who);
@@ -246,7 +248,8 @@ const roleNamedOwner = (doc: Doc, by: Principal): boolean => (actingAs(by).roles
 function beyondMembers(was: Doc, now: Doc): ChangeBeyondItsMaker[] {
   const out: ChangeBeyondItsMaker[] = [];
   if (listOf(part(now, "policy")["grants"]).some((grant) => grant["visitors"])) out.push({ code: "change-beyond-its-maker", path: "policy", why: ownersOnly("what people who come by the app's link may do", "they only read") });
-  for (const key of ["forms", "findable", "connections", "publishing"]) if (canonicalize(was[key] ?? null) !== canonicalize(now[key] ?? null)) out.push({ code: "change-beyond-its-maker", path: key, why: ownersOnly(key === "forms" ? "a visitors' form" : `the app's ${key}`, "it says what people beyond the app's members reach") });
+  if (canonicalize(part(was, "pages")["site"] ?? null) !== canonicalize(part(now, "pages")["site"] ?? null)) out.push({ code: "change-beyond-its-maker", path: "pages.site", why: ownersOnly("who is shown the app's own face", "it says who is a visitor") });
+  for (const key of ["forms", "findable", "connections", "publishing", "rooms", "version", "migrations"]) if (canonicalize(was[key] ?? null) !== canonicalize(now[key] ?? null)) out.push({ code: "change-beyond-its-maker", path: key, why: ownersOnly(key === "forms" ? "a visitors' form" : `the app's ${key}`, "it says what people beyond the app's members reach") });
   return out;
 }
 

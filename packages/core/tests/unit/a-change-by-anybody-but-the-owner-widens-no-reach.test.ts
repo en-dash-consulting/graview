@@ -333,3 +333,36 @@ describe("what reaching everything asks", () => {
     expect(changeSetBy(SHOP as unknown as Doc, null as never, EDITOR).beyond.length).toBe(1);
   });
 });
+
+describe("what reaches people beyond the members, and what is granted when the app is compiled", () => {
+  const member = { kind: "human" as const, id: "u:m", roles: ["editor"] };
+  const { policy: _none, ...unpoliced } = structuredClone(SHOP) as unknown as Doc;
+  const open = unpoliced as unknown as GraviewDocument;
+
+  it("in an app with no policy, leaves a room, the site and the version to the owner", () => {
+    expect(paths(open, handed((doc) => (doc["rooms"] = { lobby: { title: "Lobby" } }), open), member as never)).toEqual(["rooms"]);
+    expect(paths(open, handed((doc) => (doc["version"] = 7), open), member as never)).toEqual(["version"]);
+    expect(composeAppChange({ document: open, edits: [{ op: "set-description", description: "A shop." }], by: member }).ok).toBe(true);
+  });
+
+  it("holds a kind whose copy a role edits, and the act that stands for its edit", () => {
+    const copy = handed((doc) => {
+      doc["roles"] = ["owner", "editor", "writer"];
+      doc["policy"] = { grants: [{ roles: ["owner"], mutations: "*" }, { roles: ["editor"], mutations: "*" }, { roles: ["writer"], mutations: ["finish"] }] };
+      (doc["kinds"] as Doc)["page"] = { label: "{title}", fields: { title: { type: "string", required: true } }, content: { editableBy: "writer" } };
+      (doc["acts"] as Doc)["edit-page"] = { title: "Edit", on: "page", sets: { title: "$title" }, allowedWhen: "false" };
+    }) as unknown as GraviewDocument;
+    expect(paths(copy, handed((doc) => delete (doc["acts"] as Doc)["edit-page"], copy))).toEqual(["acts.edit-page"]);
+    expect(paths(copy, handed((doc) => (((doc["kinds"] as Doc)["page"] as { fields: Doc }).fields["live"] = { type: "boolean" }), copy))).toEqual(["kinds.page"]);
+  });
+
+  it("takes an editor's change in an app with a people kind where editors reach everything", () => {
+    const peopled = handed((doc) => {
+      doc["roles"] = ["owner", "editor"];
+      doc["policy"] = { grants: [{ roles: ["owner"], mutations: "*" }, { roles: ["editor"], mutations: "*" }] };
+      (doc["kinds"] as Doc)["person"] = { label: "{name}", people: true, fields: { name: { type: "string", required: true } } };
+      ((doc["kinds"] as Doc)["task"] as Doc)["edges"] = { assignee: { to: ["person"] } };
+    }) as unknown as GraviewDocument;
+    expect(codes(editDocument(peopled, [{ op: "add-field", kind: "task", field: "due", type: "date" }, { op: "add-field", kind: "person", field: "phone", type: "string" }, { op: "rename-field", kind: "task", field: "done", to: "finished" }], { by: EDITOR }))).toEqual([]);
+  });
+});
