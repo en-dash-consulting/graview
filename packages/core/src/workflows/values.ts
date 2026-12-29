@@ -59,9 +59,9 @@ export function workflowKey(template: string, values: Readonly<Record<string, un
   });
 }
 
-/** A workflow as declared, hashed — all but whether it is paused, which changes when it runs, not what it does. */
+/** A workflow as declared, hashed — all but whether it is paused, which changes when it runs, not what it does, and who set it. */
 export function workflowSpecHash(declared: WorkflowDeclaration): string {
-  const { status: _status, ...rest } = declared;
+  const { status: _status, setBy: _setBy, ...rest } = declared;
   return sha256Hex(canonicalize(rest));
 }
 

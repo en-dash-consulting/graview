@@ -582,7 +582,7 @@ export type AcceptedSuggestion =
  * no longer applies is refused with the editor's findings.
  */
 export function acceptAppSuggestion(document: GraviewDocument, suggestion: AppSuggestion, options: AnswerOptions & EditOptions = {}): AcceptedSuggestion {
-  const edited = editDocument(document, suggestion.edits, { ...(options.fonts ? { fonts: options.fonts } : {}), ...(options.views ? { views: options.views } : {}) });
+  const edited = editDocument(document, suggestion.edits, { ...(options.fonts ? { fonts: options.fonts } : {}), ...(options.views ? { views: options.views } : {}), ...(options.resolveFarApp ? { resolveFarApp: options.resolveFarApp } : {}), ...(options.by ? { by: options.by } : {}) });
   if (!edited.ok) return edited;
   const lineage = lineageOf({ basis: suggestion.why.slice(0, 500), suggestion: suggestion.key.slice(0, 120), actor: LEARNING_ACTOR })!;
   return { ok: true, document: edited.document, said: edited.said, fills: edited.fills, lineage, decision: decisionOf(suggestion, "accepted", options) };

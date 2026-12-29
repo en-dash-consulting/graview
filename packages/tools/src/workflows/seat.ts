@@ -1,5 +1,5 @@
 import type { AnySchema, GraviewApp, Store } from "@graview/core";
-import { declaredWorkflows } from "@graview/core/workflows";
+import { declaredWorkflows, isWorkflowOwner, workflowOwnersOf } from "@graview/core/workflows";
 import type { HostAi } from "../ai.js";
 import type { WorkflowTools } from "../agent/workflow-tools.js";
 import { runWorkflow } from "./run.js";
@@ -25,6 +25,8 @@ export function seatWorkflows<S extends AnySchema>(options: {
   /** The host's way to tell a person, and who a person is now, for a nudge step (`RunWorkflowOptions.tell`, `member`). */
   readonly tell?: RunWorkflowOptions["tell"];
   readonly member?: RunWorkflowOptions["member"];
+  /** Who set a workflow is now, so a run acts with no more than they may (`RunWorkflowOptions.setter`). */
+  readonly setter?: RunWorkflowOptions["setter"];
   readonly edit?: WorkflowTools["edit"];
 }): WorkflowTools {
   return {
@@ -43,7 +45,9 @@ export function seatWorkflows<S extends AnySchema>(options: {
         ...(options.host ? { host: options.host } : {}),
         ...(options.tell ? { tell: options.tell } : {}),
         ...(options.member ? { member: options.member } : {}),
+        ...(options.setter ? { setter: options.setter } : {}),
       }),
+    owns: (seat) => isWorkflowOwner(seat, workflowOwnersOf(options.store.policy)),
     ...(options.edit ? { edit: options.edit } : {}),
   };
 }

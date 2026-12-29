@@ -34,6 +34,8 @@ import { viewsPolicyBreaks, type ViewPolicyLoss } from "../revisions/policy-view
 import { sightNotices, viewActNotices, type ChangeNotice } from "./sight-notices.js";
 import { declaredRolesOf, rolesListFindings, VISITOR_SEAT } from "../views/seen-by-role.js";
 import { WORKFLOW_JUDGING } from "../workflows/judging.js";
+import { documentOwnersOf, workflowSetterOf, workflowSetterRefusal, workflowsSetBy } from "../workflows/setter.js";
+import type { Principal } from "../permissions/types.js";
 import { aliasWord, documentAliasFindings } from "../alias-findings.js";
 import { humanizeField, withArticle } from "../schema/define-node.js";
 import { ConnectionSpec, connectionKinds } from "./connection-spec.js";
@@ -204,6 +206,15 @@ export interface EditOptions {
    * refuses it. Unsaid, such a name is held to its shape alone.
    */
   readonly resolveFarApp?: FarAppResolver;
+  /**
+   * THE SEAT THE CHANGE IS MADE BY, where the host knows it: an
+   * `add-workflow` or `set-workflow` writes it on the workflow (`setBy`),
+   * and is refused where the workflow would act with more than that seat
+   * may (`workflow-beyond-its-setter`). A host that lets anybody but the
+   * app's owner change the declaration says it on every change. Unsaid,
+   * the workflow is the declaration's own, and says no setter.
+   */
+  readonly by?: Principal;
 }
 
 /** Every role a document declares, as `declaredRolesOf` reads a compiled app: its roles, its grants' and sights', and each visitor form's. */
@@ -1673,6 +1684,15 @@ class Editor {
     if (how === "set" && !Object.hasOwn(workflows, name) && !this.workflowNamed(i, name)) return;
     const shaped = typeof workflow.title === "string" && Array.isArray(workflow.when) && workflow.when.length > 0 && Array.isArray(workflow.steps) && workflow.steps.length > 0;
     if (!shaped) return this.fail(i, "workflow", "a workflow is { title, when: [...], steps: [...] }, each list with at least one", `{"op": "${how}-workflow", "name": "${name}", "workflow": {"title": "…", "when": [{"every": "day 03:00"}], "steps": [{"act": "…"}]}}`);
+    // Who set it is the host's to say (`by`), never the workflow's own words.
+    const { setBy: _said, ...own } = workflow;
+    const by = this.options.by;
+    if (by) {
+      const beyond = workflowSetterRefusal({ title: String(own.title), ...(typeof own.runsAs === "string" ? { runsAs: own.runsAs } : {}), steps: own.steps as unknown[] }, by, documentOwnersOf(this.doc));
+      if (beyond) return this.failAs("workflow-beyond-its-setter", i, typeof own.runsAs === "string" ? "workflow.runsAs" : "workflow", beyond, typeof own.runsAs === "string" ? "Run it as a role you hold, or have somebody who holds it set it." : "Say the role it runs as (runsAs), or have the app's owner set it.");
+    }
+    const setter = by ? workflowSetterOf(by) : undefined;
+    workflow = setter ? { ...own, setBy: setter } : own;
     // Judged as `graview check` judges it, where the checker is loaded; else kept as shaped, and the check says the rest.
     const judged = WORKFLOW_JUDGING.judge?.(name, workflow, { ...this.doc, workflows }, this.options.resolveFarApp ? { resolveFarApp: this.options.resolveFarApp } : undefined);
     for (const finding of judged?.errors ?? []) this.failAs(finding.code, i, `workflow${finding.path ? `.${finding.path}` : ""}`, finding.message, finding.fix);
@@ -4699,6 +4719,11 @@ export function editDocument(document: GraviewDocument, edits: readonly unknown[
     keepNamesByName(editor.doc);
   });
   if (editor.findings.length > 0) return { ok: false, findings: editor.findings };
+  // Each workflow the change leaves as the seat it is made by could not set it, a rewritten act it calls included.
+  if (options.by) {
+    const beyond = workflowsSetBy(current as Doc, editor.doc, options.by).beyond;
+    if (beyond.length > 0) return { ok: false, findings: beyond.map((one) => error("workflow-beyond-its-setter", `workflows.${one.name}`, one.why, "Leave what it runs as it is, or have somebody who may set the workflow make the change.")) };
+  }
   // A device's screens follow a place renamed, and leave with one taken away (Roadmap f-device-nav-bar).
   editor.followScreens(current);
   /*

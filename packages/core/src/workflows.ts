@@ -12,7 +12,7 @@
  * `@graview/tools/workflows`' (`runWorkflow`). An entry of its own, on no
  * page: nothing a page draws runs a workflow.
  */
-export type { ActStep, AgentStep, ArchiveStep, ClassifyFloorRule, ClassifyStep, NudgeStep, PublishStep, GenerateFrom, GenerateStep, GenerateWindow, AppWorkflows, WorkflowApproval, WorkflowDeclaration, WorkflowOver, WorkflowStep, WorkflowTrigger, WorkflowValue } from "./workflow-shape.js";
+export type { ActStep, AgentStep, ArchiveStep, ClassifyFloorRule, ClassifyStep, NudgeStep, PublishStep, GenerateFrom, GenerateStep, GenerateWindow, AppWorkflows, WorkflowApproval, WorkflowDeclaration, WorkflowOver, WorkflowSetter, WorkflowStep, WorkflowTrigger, WorkflowValue } from "./workflow-shape.js";
 export { MOST_NUDGE_SAYS, MOST_STEPS, MOST_WORKFLOWS } from "./workflow-shape.js";
 export { kindNoun, STEP_KINDS, stepKindOf, stepShapes, type KindNoun, type StepCheck, type StepKind, type StepKindKey, type StepShapes, type WorkflowFinding } from "./workflows/steps.js";
 export { actStep, keyFields } from "./workflows/step-act.js";
@@ -28,6 +28,7 @@ export { followsFindings, keeps, policiesOf, policyApplies, policyInstruction, t
 export { workflowWorldOfApp, workflowWorldOfDocument, type WorkflowConnection, type WorkflowWorld } from "./workflows/world.js";
 export { WorkflowSpec, WorkflowStepSpec, WorkflowTriggerSpec, WorkflowsSpec } from "./document/workflow-spec.js";
 export { declaredWorkflows, DREAMING, dreamingWorkflow, resolveWorkflow, workflowAuthor, workflowReach, workflowSeat, workflowsOf, type ResolvedWorkflow } from "./workflows/resolve.js";
+export { actsNamedBy, documentOwnersOf, isWorkflowOwner, reachesAnotherApp, setterAsKept, workflowOwnersOf, workflowsSetBy, type WorkflowBeyondItsSetter, WORKFLOW_SETTER_REFUSED, workflowSetterOf, workflowSetterRefusal } from "./workflows/setter.js";
 export { scheduleOf, scheduleOfCron, scheduleOfWords, scheduleWords, SCHEDULE_WORDS, type Schedule } from "./workflows/schedule.js";
 export { nextOf, nextRunAt } from "./workflows/next.js";
 export { triggerWords, workflowWords } from "./workflows/words.js";

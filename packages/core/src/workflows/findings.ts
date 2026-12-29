@@ -8,6 +8,7 @@ import { scheduleOf } from "./schedule.js";
 import { STEP_KINDS, stepKindOf, stepShapes, type WorkflowFinding } from "./steps.js";
 import { WORKFLOW_JUDGING } from "./judging.js";
 import { resolveWorkflow, workflowReach } from "./resolve.js";
+import { setterAsKept, workflowSetterRefusal } from "./setter.js";
 import { workflowWorldOfDocument, type WorkflowWorld } from "./world.js";
 import type { FarAppResolver } from "./far.js";
 
@@ -35,6 +36,7 @@ import type { FarAppResolver } from "./far.js";
  *   workflow-nudge-says           a nudge that says nothing, or more than `MOST_NUDGE_SAYS` characters (error)
  *   workflow-host-trigger         `hostChanged` names a kind kept here, or `made`/`changed` one the host keeps (error)
  *   workflow-runs-as-unknown      `runsAs` names no role of the app (error)
+ *   workflow-beyond-its-setter    it runs with more than whoever set it (`setBy`) held (warning; an edit by a seat refuses it, a run holds it)
  *   workflow-shape                anything else not shaped as a workflow (error)
  *
  * Another app's kind or act a step names (`@<address>/<name>`, `./far.ts`)
@@ -140,6 +142,12 @@ export function workflowFindingsOf(name: string, raw: unknown, world: WorkflowWo
   out.push(...followsFindings(declared.follows, world));
   if (declared.runsAs !== undefined && !world.roles.has(declared.runsAs)) {
     out.push({ code: "workflow-runs-as-unknown", severity: "error", path: "runsAs", message: `${said} runs as “${declared.runsAs}”, which is not one of the app's roles.`, fix: world.roles.size > 0 ? `Name one of ${quoted(world.roles)}: the role whose sight and grants it acts with.` : "The app declares no roles; declare the role it acts as, and what that role may see and do." });
+  }
+
+  if (isRecord(declared.setBy) && Array.isArray(declared.setBy.roles)) {
+    const beyond = workflowSetterRefusal({ title: declared.title, ...(declared.runsAs !== undefined ? { runsAs: declared.runsAs } : {}), ...(Array.isArray(declared.steps) ? { steps: declared.steps } : {}) }, setterAsKept(declared.setBy), world.owners);
+    // Said, not refused: who the owners are moves with the policy, and the run holds such a workflow itself.
+    if (beyond) out.push({ code: "workflow-beyond-its-setter", severity: "warning", path: declared.runsAs !== undefined ? "runsAs" : "", message: beyond, fix: declared.runsAs !== undefined ? `Run it as one of ${quoted(declared.setBy.roles)}, or have somebody who holds “${declared.runsAs}” set it.` : "Say the role it runs as (runsAs), or have the app's owner set it." });
   }
 
   // Said, not refused: a step that writes to another system unasked.

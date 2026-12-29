@@ -5,6 +5,7 @@ import type { GraviewApp } from "./app.js";
 import type { AnySchema } from "./schema/schema.js";
 import type { HostView } from "./views/types.js";
 import type { ChangeNotice } from "./document/sight-notices.js";
+import type { Principal } from "./permissions/types.js";
 
 /*
  * A CHANGE TO THE APP, COMPOSED, WITH THE COMPILE IT IS JUDGED BY HANDED IN
@@ -27,9 +28,10 @@ export type ComposedAppChange =
   | { readonly ok: false; readonly refused: string };
 
 /** The edits applied to a document: the changed document and what each edit said, or the refusal. */
-export function editedForChange(document: GraviewDocument, edits: readonly unknown[], views?: readonly HostView[]): { readonly ok: true; readonly document: GraviewDocument; readonly said: string[]; readonly notices?: readonly ChangeNotice[] } | { readonly ok: false; readonly refused: string } {
+export function editedForChange(document: GraviewDocument, edits: readonly unknown[], views?: readonly HostView[], by?: Principal): { readonly ok: true; readonly document: GraviewDocument; readonly said: string[]; readonly notices?: readonly ChangeNotice[] } | { readonly ok: false; readonly refused: string } {
   // The host's views, where it hands them: a change to who may do and see what says each view it takes from.
-  const edited = editDocument(document, edits, views ? { views } : {});
+  // And the seat it is made by, where the host knows it (`EditOptions.by`).
+  const edited = editDocument(document, edits, { ...(views ? { views } : {}), ...(by ? { by } : {}) });
   if (!edited.ok) return { ok: false, refused: `It could not be written: ${(edited.findings[0]?.message ?? "an edit was refused").replace(/\.$/, "")}.` };
   return { ok: true, document: edited.document, said: [...edited.said], ...(edited.notices ? { notices: edited.notices } : {}) };
 }
