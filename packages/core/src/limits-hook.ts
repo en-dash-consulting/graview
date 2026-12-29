@@ -47,6 +47,8 @@ export interface AppLimits {
   readonly windowOpensPerSecond: number;
   /** The most records one window's page may hold: an ask for more is served this many. Never more than `HOST_WINDOW_MOST`. */
   readonly windowPage: number;
+  /** How many asks of what a seat may do or what a gesture would do (`mayRun`, `preview`) one socket may make in a second, a few more at once where it asked none for a while; spent apart from `windowOpensPerSecond`. */
+  readonly asksPerSecond: number;
 }
 
 /** A host's tier: any part of `AppLimits`, `perOp` by its parts too. What it names stands over the default; the rest keep theirs. */
