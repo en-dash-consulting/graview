@@ -863,7 +863,7 @@ export class Store<S extends AnySchema> {
       this.graph = options.snapshot
         ? Graph.from(options.schema, options.snapshot, validate)
         : this.log.fold(options.schema, { ...validate, ...(last ? { from: last } : {}) });
-      // A graph stored before records kept when they were touched says so from the ops its log still holds, and no more (`touched.ts`).
+      // A graph stored before records kept when they were touched says so from the ops its log still holds, and no more (`touched.ts`); one a host folded from primitives alone says what its log's touches say.
       if (options.snapshot) this.graph.touchFrom(this.log.all());
     } else {
       this.log = OperationLog.from(

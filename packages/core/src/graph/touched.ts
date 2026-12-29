@@ -130,6 +130,9 @@ export function touchOf(op: { readonly at: string; readonly author: TouchingAuth
 /** An instant as the framework writes one: what `createdAt` and `updatedAt` hold; a day or a word a kind kept under the name is not one. */
 const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/;
 
+/** Whether a value is an instant as the framework writes one. */
+export const isInstant = (value: unknown): boolean => typeof value === "string" && INSTANT.test(value);
+
 /** Whether a value is a stamp the framework could have written: an instant for a time, a word for who. */
 const isStamp = (key: string, value: unknown): boolean => typeof value === "string" && (key === CREATED_AT || key === UPDATED_AT ? INSTANT.test(value) : value.length > 0);
 
