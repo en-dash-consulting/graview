@@ -78,6 +78,10 @@ function pageClock() {
     },
     freeze: () => document.dispatchEvent(new Event("freeze")),
     resume: () => document.dispatchEvent(new Event("resume")),
+    /* At once, no tick of the page's between. */
+    jump(ms: number) {
+      ahead += ms;
+    },
     async pass(ms: number) {
       for (let gone = 0; gone < ms; gone += 500) {
         ahead += Math.min(500, ms - gone);
@@ -256,9 +260,9 @@ describe("a worker view past its limits", () => {
     const { failures, worker, pushes } = started({ pushMs: 200 }, { acks: false });
     await until(() => pushes!.length > 0);
     clock.hide();
-    await clock.pass(50_000);
+    await clock.pass(40_000);
     expect(failures).toEqual([]);
-    await clock.pass(12_000);
+    await clock.pass(22_000);
     await until(() => failures.length > 0);
     expect(failures[0]).toMatchObject({ reason: "slow", detail: "It took longer than the 60,000 ms a view may take while its page is hidden to draw what it was shown." });
     expect(failures[0]!.facts).toMatchObject({ hidden: true, limitMs: 60_000 });
@@ -288,6 +292,19 @@ describe("a worker view past its limits", () => {
     clock.hide();
     await clock.pass(12_000);
     await until(() => failures.length > 0);
+    expect(failures[0]).toMatchObject({ reason: "slow", facts: { hidden: true, limitMs: 60_000 } });
+  });
+
+  it("is still stopped when it loops forever on a page glanced at now and then, its hidden spells holding no tick of their own", async () => {
+    const clock = pageClock();
+    const { failures, pushes } = started({ pushMs: 300 }, { acks: false });
+    await until(() => pushes!.length > 0);
+    for (let spell = 0; spell < 8 && failures.length === 0; spell += 1) {
+      clock.hide();
+      clock.jump(59_000);
+      clock.show();
+      await wait(40);
+    }
     expect(failures[0]).toMatchObject({ reason: "slow", facts: { hidden: true, limitMs: 60_000 } });
   });
 

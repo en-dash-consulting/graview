@@ -122,7 +122,7 @@ export interface WorkerViewFailureFacts {
   readonly waitedMs?: number;
   /** The view's own time over that push, as its runtime measured it: absent when it never answered. */
   readonly viewMs?: number;
-  /** How much of that wait the page was hidden or frozen, in ms. Only what it slept (frozen, or a gap in its slowed timers as long as a page put to sleep) is taken off the view's own time; on the push clock, time hidden is held to the longer budget instead. */
+  /** How much of that wait the page was hidden or frozen, in ms. Only what it slept (frozen, or a gap of more than ten seconds in its slowed timers) is taken off the view's own time; on the push clock, time hidden is held to the longer budget instead. */
   readonly awayMs?: number;
   /** The budget the push was held to, in ms: `pushMs` as fitted to the device, or the longer one a hidden page allows. */
   readonly limitMs?: number;
@@ -686,7 +686,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
    * when the page is shown again. Each push the view has not answered keeps
    * when it was sent, the moment its shown clock counts from, how long of
    * its wait the page was away, how long of that the page slept (frozen, or
-   * a gap in its ticks as long as a page put to sleep), how much its hidden
+   * a gap of more than ten seconds in its ticks), how much its hidden
    * clock has counted across every hidden spell, and whether it was hidden.
    */
   type Waiting = { readonly sentAt: number; since: number; away: number; asleep: number; counted: number; hidden: boolean };
@@ -710,6 +710,9 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
       return;
     }
     if (awaySince === undefined) return;
+    /* What its hidden clock has not counted since its last tick is counted now, as a tick would: a spell with no tick in it counts too. */
+    const over = countHidden(at);
+    if (over) return hiddenTooLong(over, at);
     for (const one of pending.values()) {
       one.away = awayOf(one, at);
       one.since = at;
@@ -717,6 +720,30 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
     awaySince = undefined;
     ticked = at;
   };
+  /*
+   * THE HIDDEN CLOCK, from its last tick to `at`, for each waiting push:
+   * what passed counts, up to `ASLEEP_MS` of any one gap; the rest of a gap
+   * that long is the page asleep (or its timers throttled hard), taken off
+   * the runtime's measure. Summed over every hidden spell of the push.
+   */
+  const countHidden = (at: number): Waiting | undefined => {
+    if (awaySince === undefined) return undefined;
+    for (const one of pending.values()) {
+      const passed = Math.max(0, at - Math.max(ticked, awaySince, one.sentAt));
+      one.counted += Math.min(passed, ASLEEP_MS);
+      one.asleep += Math.max(0, passed - ASLEEP_MS);
+      if (one.counted >= hiddenAllowed()) return one;
+    }
+    return undefined;
+  };
+  const hiddenAllowed = () => Math.max(AWAY_MS, limits.pushMs);
+  const hiddenTooLong = (one: Waiting, at: number) =>
+    fail("slow", `It took longer than the ${hiddenAllowed().toLocaleString("en-US")} ms a view may take while its page is hidden to draw what it was shown.`, {
+      waitedMs: exact(at - one.sentAt),
+      awayMs: exact(awayOf(one, at)),
+      hidden: true,
+      limitMs: hiddenAllowed(),
+    });
   const froze = () => {
     frozen = true;
     frozenSince ??= window.performance.now();
@@ -724,11 +751,13 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
   };
   const resumed = () => {
     const at = window.performance.now();
-    for (const one of pending.values()) one.asleep = asleepOf(one, at);
+    if (frozenSince !== undefined) {
+      for (const one of pending.values()) one.asleep = asleepOf(one, at);
+      /* What it slept through is counted here, not again as a late tick. */
+      ticked = at;
+    }
     frozen = false;
     frozenSince = undefined;
-    /* What it slept through is counted above, not again as a late tick. */
-    ticked = at;
     awayChanged();
   };
   document.addEventListener("visibilitychange", awayChanged);
@@ -1126,32 +1155,15 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
     ticked = clock.now();
     timing = window.setInterval(() => {
       const at = clock.now();
-      const gap = at - ticked;
-      const from = ticked;
-      ticked = at;
       if (awaySince !== undefined) {
-        /*
-         * HIDDEN, its timers slowed: each tick counts what passed since the
-         * last, up to a page put to sleep's gap (the rest is sleep, not the
-         * view's), against the longer clock a hidden page allows, summed
-         * over every hidden spell of the push so showing the page now and
-         * then gives a view that never answers no way out.
-         */
-        const allowed = Math.max(AWAY_MS, limits.pushMs);
-        for (const one of pending.values()) {
-          const passed = Math.max(0, at - Math.max(from, awaySince, one.sentAt));
-          one.counted += Math.min(passed, ASLEEP_MS);
-          one.asleep += Math.max(0, passed - ASLEEP_MS);
-          if (one.counted >= allowed)
-            return fail("slow", `It took longer than the ${allowed.toLocaleString("en-US")} ms a view may take while its page is hidden to draw what it was shown.`, {
-              waitedMs: exact(at - one.sentAt),
-              awayMs: exact(awayOf(one, at)),
-              hidden: true,
-              limitMs: allowed,
-            });
-        }
+        /* HIDDEN, its timers slowed: the hidden clock counts, against the longer budget a hidden page allows (`countHidden`). */
+        const over = countHidden(at);
+        ticked = at;
+        if (over) hiddenTooLong(over, at);
         return;
       }
+      const gap = at - ticked;
+      ticked = at;
       /* SHOWN, a tick later than two intervals is the page held up, not the view. */
       const held = gap > every * 2 ? gap - every : 0;
       for (const one of pending.values()) {
@@ -1883,12 +1895,12 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
           const pushWait = pending.get(push);
           pending.delete(push);
           /*
-           * The view's own time, as its runtime measured it, less what of it
-           * the page slept: a freeze partway through is not the view's. A
+           * The view's own time, as its runtime measured it, less what the
+           * page slept while the push waited: a freeze is not the view's. A
            * hidden page's worker runs at its pace, so hidden time is charged.
            */
           const at = clock.now();
-          const asleep = pushWait ? asleepOf(pushWait, at) : 0;
+          const asleep = pushWait ? Math.min(ms, asleepOf(pushWait, at)) : 0;
           if (ms - asleep >= limits.pushMs)
             return fail("slow", undefined, { ...(pushWait ? { waitedMs: exact(at - pushWait.sentAt), awayMs: exact(awayOf(pushWait, at)), hidden: pushWait.hidden } : {}), viewMs: exact(ms), limitMs: limits.pushMs });
           answered = true;
