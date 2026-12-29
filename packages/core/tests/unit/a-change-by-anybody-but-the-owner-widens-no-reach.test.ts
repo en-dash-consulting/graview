@@ -637,3 +637,14 @@ describe("what the owner sets, judged first, and a large app read in time", () =
     expect(changeSetBy(SHOP as unknown as Doc, deep, EDITOR).beyond).not.toEqual([]);
   });
 });
+
+describe("what a place says, read in time", () => {
+  it("judges a place whose options nest long keys over many records in well under a second", () => {
+    const placed = handed((doc) => (doc["views"] = { items: [{ id: "tasks", of: "task", draws: "list" }] })) as unknown as GraviewDocument;
+    let inner: unknown = Array.from({ length: 2000 }, (_, i) => ({ id: `x${i}` }));
+    for (let level = 0; level < 5; level++) inner = { [String.fromCharCode(97 + level).repeat(10_000)]: inner };
+    const started = performance.now();
+    expect(paths(placed, handed((doc) => ((doc["views"] as { items: Doc[] }).items[0]!["options"] = inner), placed))).not.toEqual([]);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+});

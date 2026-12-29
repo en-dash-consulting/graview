@@ -13,7 +13,7 @@ const doc = {
   formatVersion: 2,
   name: "Desk",
   kinds: { task: { label: "{title}", fields: { title: { type: "string", required: true }, notes: { type: "text" } } } },
-  acts: { finish: { title: "Finish", on: "task", sets: { notes: "done" } } },
+  acts: { finish: { title: "Finish", on: "task", sets: { notes: "done" } }, purge: { title: "Purge", on: "task", removes: true } },
   roles: ["owner", "editor"],
   policy: { grants: [{ roles: ["owner"], mutations: "*" }, { roles: ["editor"], mutations: ["finish"] }], sees: [{ roles: ["owner", "editor"], kinds: ["task"] }] },
 } as unknown as GraviewDocument;
@@ -42,5 +42,23 @@ describe("the studio's document, for a seat", () => {
     const made = { edits: [{ op: "remove-field" as const, kind: "task", field: "notes" }], unsaid: [] };
     expect(documentAfter(doc, made as never, { by: EDITOR }).ok).toBe(false);
     expect(documentAfter(doc, made as never, { by: OWNER }).ok).toBe(true);
+  });
+});
+
+describe("the studio's whole change, for a seat", () => {
+  it("is refused with what it cannot say, and on an app declared in code", () => {
+    const s = studio(EDITOR);
+    s.store.apply({ name: "grant", args: { role: "role:editor", act: "act:purge" } });
+    s.store.apply({ name: "add-role", args: { label: "helper" } });
+    expect(s.check().errors).toBeGreaterThan(0);
+    expect(s.apply().ok).toBe(false);
+    const compiled = compileDocument(doc);
+    if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings));
+    const coded = createStudio({ ...compiled.app }, { by: EDITOR });
+    coded.store.apply({ name: "add-role", args: { label: "helper" } });
+    expect(coded.apply().ok).toBe(false);
+    const owned = createStudio({ ...compiled.app }, { by: OWNER });
+    owned.store.apply({ name: "add-role", args: { label: "helper" } });
+    expect(owned.apply().ok).toBe(true);
   });
 });

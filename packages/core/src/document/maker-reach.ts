@@ -335,7 +335,11 @@ export function isOwnersChange(before: Doc | undefined, by: Principal | undefine
 }
 
 /** Whether a member holds the role called the owner (`ownerRolesOf`): never a visitor, a person on the link or a bounded seat. */
-const seatHoldsOwner = (by: Principal): boolean => !cameByLink(by) && !isVisitorSeat(by) && !isBounded(by) && (actingAs(by).roles ?? []).includes("owner");
+const seatHoldsOwner = (by: Principal): boolean => {
+  if (cameByLink(by) || isVisitorSeat(by) || isBounded(by)) return false;
+  const roles = actingAs(by).roles;
+  return Array.isArray(roles) && roles.includes("owner");
+};
 
 function ownersChange(was: Doc, by: Principal): boolean {
   // The role called the owner is the owner, named in the declaration or not (`ownerRolesOf`).
@@ -498,10 +502,15 @@ function namedChanged(was: Doc, after: Doc, reached: ReadonlyMap<string, string>
 /** Each value under a key that says who a place or a view is for, anywhere in what the app draws. */
 const FOR_WHOM = ["roles", "hidden", "visitors", "members", "export", "opens"];
 function forWhom(value: unknown, at = "", out: string[] = []): string[] {
+  spend(at.length + 1);
   if (Array.isArray(value)) value.forEach((one, i) => forWhom(one, isDoc(one) && typeof one["id"] === "string" ? `${at}.${one["id"]}` : `${at}.${i}`, out));
   else if (isDoc(value)) {
     // A place says who it is for even where it says nothing: unsaid, it is for everybody.
-    if (typeof value["id"] === "string") for (const key of FOR_WHOM) out.push(`${at}.${key}=${canonicalize(value[key] ?? null)}`);
+    if (typeof value["id"] === "string")
+      for (const key of FOR_WHOM) {
+        spend(at.length);
+        out.push(`${at}.${key}=${canonicalize(value[key] ?? null)}`);
+      }
     for (const [key, one] of Object.entries(value)) if (!FOR_WHOM.includes(key)) forWhom(one, `${at}.${key}`, out);
     else if (typeof value["id"] !== "string") out.push(`${at}.${key}=${canonicalize(one ?? null)}`);
   }
