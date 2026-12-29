@@ -167,6 +167,11 @@ describe("who is shown who set each workflow", () => {
     }
   });
 
+  it("is nobody but the host's system without a declaration to judge by", () => {
+    expect(seesWorkflowSetters(ALICE, undefined)).toBe(false);
+    expect(seesWorkflowSetters({ kind: "system", id: "host" }, undefined)).toBe(true);
+  });
+
   it("is not a role that runs every act but is kept from a kind, as a change judges it", () => {
     const doc = policy([{ roles: "*", kinds: ["task"] }]);
     expect(isOwnersChange(doc, ANN)).toBe(false);

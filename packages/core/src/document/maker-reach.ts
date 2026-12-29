@@ -588,19 +588,21 @@ function settersSaid(was: Doc, after: Doc, by: Principal): ChangeBeyondItsMaker[
 /**
  * WHO IS SHOWN WHO SET EACH WORKFLOW (`setBy`): the host's own system,
  * which runs the workflows by it, and the app's owners as a change to the
- * app judges them (`isOwnersChange`, the app as `document` says it) —
+ * app judges them (`isOwnersChange`, the app as `document` — the one its
+ * store was compiled from — says it) —
  * the role called the owner, every member where there is no policy, and
  * where none is named, a role that may run every act and sees every kind
  * whole. Nobody else: not a member who may run every act but is kept from
  * some of what there is, not a visitor, not a seat that only looks.
  */
 export function seesWorkflowSetters(seat: Principal, document: Doc | undefined): boolean {
-  return isSystem(seat) || isOwnersChange(document ?? {}, seat);
+  // Without the declaration to judge by, nobody but the host's system.
+  return isSystem(seat) || (isDoc(document) && isOwnersChange(document, seat));
 }
 
 /** The declaration as `seat` is shown its workflows: whole for whoever `seesWorkflowSetters` names (or the host says, `sees`), else without who set each (`withoutWorkflowSetters`). */
 export function workflowSettersSeenBy<D>(document: D, seat: Principal, sees?: boolean): D {
-  return (sees ?? seesWorkflowSetters(seat, isDoc(document) ? document : {})) ? document : withoutWorkflowSetters(document);
+  return (sees ?? seesWorkflowSetters(seat, isDoc(document) ? document : undefined)) ? document : withoutWorkflowSetters(document);
 }
 
 /** Each relation and field a kind takes from another kind's by its old name (`renamedFrom`). */
