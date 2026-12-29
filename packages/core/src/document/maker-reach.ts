@@ -1,7 +1,7 @@
 import { canonicalize } from "./canonical.js";
 import { actingAs, cameByLink, isBounded, isSystem, isVisitorSeat } from "../permissions/policy.js";
 import type { Principal } from "../permissions/types.js";
-import { actsNamedBy, workflowsSetBy } from "../workflows/setter.js";
+import { actsNamedBy, reachesAnotherApp, workflowsSetBy } from "../workflows/setter.js";
 import { upgradeDocument } from "./upgrade.js";
 
 /*
@@ -163,6 +163,8 @@ function reachedIn(doc: Doc, maker: readonly string[]): Map<string, string> {
     if (section === "kinds") for (const [act, spec] of Object.entries(acts)) if (wordsIn(spec).has(name) || wordsIn(act).has(name)) reach(`acts.${act}`, who);
     // And each kind that points at it, whose relation reads it or writes through to it.
     if (section === "kinds") for (const kind of pointing.get(name) ?? []) reach(`kinds.${kind}`, who);
+    // An act that takes a record as an argument may be pressed on a record of any kind.
+    if (section === "acts" && Object.values(part(part(doc, section)[name] as Doc ?? {}, "args")).some((arg) => isDoc(arg) && arg["type"] === undefined)) for (const kind of Object.keys(kinds)) reach(`kinds.${kind}`, who);
   };
   // The kinds that say who people are and what they hold are read by every policy.
   for (const [kind, spec] of Object.entries(kinds)) if (reachers.length > 1 && isDoc(spec) && (spec["people"] || spec["membership"] || spec["credential"] || spec["persona"])) reach(`kinds.${kind}`, "who the app's people are");
@@ -190,9 +192,7 @@ export function isOwnersChange(before: Doc | undefined, by: Principal | undefine
   if (!isDoc(was["policy"])) return true;
   // The app's own policy, never read as none: a role called the owner is the owner; where none is, a role that may run every act and sees everything.
   const roles = actingAs(by).roles ?? [];
-  const policy = part(was, "policy");
-  const named = new Set([...(Array.isArray(was["roles"]) ? (was["roles"] as unknown[]).map(String) : []), ...listOf(policy["grants"]).flatMap((grant) => (Array.isArray(grant["roles"]) ? (grant["roles"] as unknown[]).map(String) : []))]);
-  if (named.has("owner")) return roles.includes("owner");
+  if (ownerNamed(was)) return roles.includes("owner");
   return reachesEverything(was, "*") || roles.some((role) => reachesEverything(was, role));
 }
 
@@ -232,7 +232,8 @@ export function changeBeyondItsMaker(before: Doc | undefined, after: Doc, by: Pr
     const [was, now] = [upgraded(before ?? {}), upgraded(after)];
     judgedKinds = Object.keys(part(was, "kinds"));
     if (!isOwnersChange(was, by)) return beyondItsMaker(was, now, by);
-    return isDoc(was["policy"]) || roleNamedOwner(was, by) ? [] : beyondMembers(was, now);
+    // The role called the owner may change anything; an owner found as a member who may do everything, all but what reaches beyond the members.
+    return ownerNamed(was) && (actingAs(by).roles ?? []).includes("owner") ? [] : beyondMembers(was, now);
   } catch {
     // What cannot be read is the owner's.
     return [{ code: "change-beyond-its-maker", path: "", why: "Only the app's owner may make this change: it could not be read to say what it reaches." }];
@@ -241,14 +242,25 @@ export function changeBeyondItsMaker(before: Doc | undefined, after: Doc, by: Pr
   }
 }
 
-/** Whether a seat holds the role a declaration calls the owner. */
-const roleNamedOwner = (doc: Doc, by: Principal): boolean => (actingAs(by).roles ?? []).includes("owner") && Array.isArray(doc["roles"]) && (doc["roles"] as unknown[]).includes("owner");
+/** Whether a declaration calls a role the owner, in its roles or its grants. */
+function ownerNamed(doc: Doc): boolean {
+  const roles = Array.isArray(doc["roles"]) ? (doc["roles"] as unknown[]).map(String) : [];
+  return roles.includes("owner") || listOf(part(doc, "policy")["grants"]).some((grant) => Array.isArray(grant["roles"]) && (grant["roles"] as unknown[]).includes("owner"));
+}
 
 /** In an app with no policy, what a member who is not its named owner may not change: what people beyond its members may do. */
 function beyondMembers(was: Doc, now: Doc): ChangeBeyondItsMaker[] {
   const out: ChangeBeyondItsMaker[] = [];
-  if (listOf(part(now, "policy")["grants"]).some((grant) => grant["visitors"])) out.push({ code: "change-beyond-its-maker", path: "policy", why: ownersOnly("what people who come by the app's link may do", "they only read") });
+  const visitors = (doc: Doc) => canonicalize(listOf(part(doc, "policy")["grants"]).filter((grant) => grant["visitors"] || grant["roles"] === "*"));
+  if (visitors(was) !== visitors(now)) out.push({ code: "change-beyond-its-maker", path: "policy", why: ownersOnly("what people who come by the app's link may do", "they only read") });
   if (canonicalize(part(was, "pages")["site"] ?? null) !== canonicalize(part(now, "pages")["site"] ?? null)) out.push({ code: "change-beyond-its-maker", path: "pages.site", why: ownersOnly("who is shown the app's own face", "it says who is a visitor") });
+  const then = part(was, "workflows");
+  for (const [name, workflow] of Object.entries(part(now, "workflows"))) {
+    if (!isDoc(workflow)) continue;
+    const { setBy: _a, status: _b, ...own } = workflow;
+    const prior = isDoc(then[name]) ? (({ setBy: _c, status: _d, ...rest }) => rest)(then[name] as Doc) : undefined;
+    if (reachesAnotherApp(Array.isArray(own["steps"]) ? (own["steps"] as unknown[]) : []) && canonicalize(prior ?? null) !== canonicalize(own)) out.push({ code: "workflow-beyond-its-setter", path: `workflows.${name}`, why: ownersOnly(`“${String(own["title"] ?? name)}”`, "it reaches another app") });
+  }
   for (const key of ["forms", "findable", "connections", "publishing", "rooms", "version", "migrations"]) if (canonicalize(was[key] ?? null) !== canonicalize(now[key] ?? null)) out.push({ code: "change-beyond-its-maker", path: key, why: ownersOnly(key === "forms" ? "a visitors' form" : `the app's ${key}`, "it says what people beyond the app's members reach") });
   return out;
 }

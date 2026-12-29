@@ -145,7 +145,9 @@ export function workflowsSetBy(before: Doc | undefined, after: Doc, by: Principa
       continue;
     }
     const prior = was[name];
-    const same = prior !== undefined && withoutSetter(prior) === withoutSetter(workflow);
+    // Resuming one that was paused sets it running again: judged as setting it, as pausing is not.
+    const resumed = isDoc(prior) && prior["status"] === "paused" && workflow["status"] !== "paused";
+    const same = prior !== undefined && !resumed && withoutSetter(prior) === withoutSetter(workflow);
     const { setBy: _said, ...own } = workflow;
     const kept = same && isDoc(prior) && prior["setBy"] !== undefined ? { ...own, setBy: prior["setBy"] } : same ? own : setter ? { ...own, setBy: setter } : own;
     workflows[name] = kept;

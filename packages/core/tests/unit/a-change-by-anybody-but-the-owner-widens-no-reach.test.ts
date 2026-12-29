@@ -366,3 +366,38 @@ describe("what reaches people beyond the members, and what is granted when the a
     expect(codes(editDocument(peopled, [{ op: "add-field", kind: "task", field: "due", type: "date" }, { op: "add-field", kind: "person", field: "phone", type: "string" }, { op: "rename-field", kind: "task", field: "done", to: "finished" }], { by: EDITOR }))).toEqual([]);
   });
 });
+
+describe("an act on any record, an app where everybody does everything, and a paused workflow", () => {
+  it("reaches every kind through an act that takes a record of any kind", () => {
+    const stamped = handed((doc) => {
+      delete (doc["policy"] as Doc)["sees"];
+      doc["policy"] = { grants: [{ roles: ["owner"], mutations: "*" }, { roles: ["editor"], mutations: "*" }, { roles: ["viewer"], mutations: ["stamp"] }] };
+      ((doc["kinds"] as Doc)["task"] as { fields: Doc }).fields["flag"] = { type: "number" };
+      (doc["acts"] as Doc)["stamp"] = { title: "Stamp", args: { rec: { required: true } }, effects: [{ set: { flag: 0 }, target: "$rec" }] };
+    }) as unknown as GraviewDocument;
+    expect(paths(stamped, handed((doc) => {
+      const fields = ((doc["kinds"] as Doc)["staff"] as { fields: Doc }).fields;
+      delete fields["salary"];
+      fields["flag"] = { type: "number" };
+    }, stamped))).toContain("kinds.staff");
+  });
+
+  it("leaves what reaches beyond the members to the owner where everybody may do everything", () => {
+    const everybody = handed((doc) => {
+      doc["roles"] = ["member"];
+      doc["policy"] = { grants: [{ roles: "*", mutations: "*" }] };
+    }) as unknown as GraviewDocument;
+    const member = { kind: "human" as const, id: "u:m", roles: ["member"] };
+    expect(paths(everybody, handed((doc) => ((doc["policy"] as { grants: Doc[] }).grants[0]!["visitors"] = true), everybody), member as never)).toEqual(["policy"]);
+    expect(paths(everybody, handed((doc) => (doc["findable"] = { ai: true }), everybody), member as never)).toEqual(["findable"]);
+    expect(paths(everybody, handed((doc) => (((doc["kinds"] as Doc)["task"] as { fields: Doc }).fields["due"] = { type: "date" }), everybody), member as never)).toEqual([]);
+  });
+
+  it("refuses a member's resuming of a workflow the owner paused, and lets them pause it", () => {
+    const paused = editDocument(owned, [{ op: "pause-workflow", name: "daily" }], { by: OWNER });
+    if (!paused.ok) throw new Error(JSON.stringify(paused.findings));
+    const viewer = { kind: "human" as const, id: "u:v", roles: ["viewer"] };
+    expect(codes(editDocument(paused.document, [{ op: "resume-workflow", name: "daily" }], { by: viewer }))).toContain("workflow-beyond-its-setter");
+    expect(codes(editDocument(paused.document, [{ op: "resume-workflow", name: "daily" }], { by: OWNER }))).toEqual([]);
+  });
+});
