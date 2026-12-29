@@ -11,9 +11,10 @@
 #    scripts/lib/release.mjs, and tests/a-release-runs-only-when-its-gates-hold.test.ts
 #    holds them):
 #    - a changeset pending on main (a pull request merged outside a batch):
-#      it opens or updates the "Version packages" pull request, as before, and
-#      dispatches CI on its branch, since a pull request this workflow's token
-#      opens starts no workflow of its own. Nothing is stranded: that pull
+#      it opens or updates the "Version packages" pull request, as before.
+#      A pull request this workflow's token opens starts no workflow of its
+#      own, so CI is dispatched on its branch once, by hand or the dev-sync
+#      pass, after its record is written. Nothing is stranded: that pull
 #      request's merge is then released like a batch's;
 #    - nothing pending and a package at the version npm does not have: the
 #      `publish` job, but only when a green Nightly ran on this very tree
@@ -23,7 +24,8 @@
 #    - nothing pending and everything on npm: nothing.
 # 3. The `publish` job runs in the `npm` environment, whose required reviewer
 #    approves it once in GitHub. That approval is the release: nothing reaches
-#    npm before it. Approved, it asks the gate again, builds and tests,
+#    npm before it. Approved, it asks the gate again, builds, and tests unless
+#    a green CI run (every test job green) is on this tree,
 #    publishes every package by npm trusted publishing
 #    (`scripts/release-publish.mjs`), then tags each and writes a GitHub
 #    release. Re-running it finishes a release that stopped part way.
@@ -55,8 +57,8 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-      # Dispatches CI on the Version packages branch, and reads the Nightly runs.
-      actions: write
+      # Reads the Nightly runs.
+      actions: read
     outputs:
       path: ${{ steps.state.outputs.path }}
       version: ${{ steps.state.outputs.version }}
@@ -97,11 +99,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Run CI on it
-        if: steps.state.outputs.path == 'version-pr'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh workflow run ci.yml --ref changeset-release/main
+      # CI is not dispatched here: a bot push to the branch would start one
+      # run each. Once its release record is written, the dev-sync pass
+      # dispatches CI on `changeset-release/main` once (a pull request this
+      # workflow's token opens starts no workflow of its own).
 
       # With nothing pending on main, a Version packages pull request still
       # open was opened for changesets a batch has since spent: merged, it
@@ -123,13 +124,14 @@ jobs:
     runs-on: ubuntu-24.04
     # The required reviewer on this environment is the release's one approval.
     environment: npm
-    # The tests take about 12 minutes before anything is published, and one
-    # slow registry PUT took 8 on 2026-10-22; 30 cut that release in half.
+    # The tests, when CI has not run them on this tree, take 17 to 29 minutes
+    # before anything is published, and one slow registry PUT took 8 on
+    # 2026-10-22; 30 cut that release in half.
     timeout-minutes: 75
     permissions:
       contents: write
       id-token: write
-      # Reads the Nightly runs, for the gate.
+      # Reads the Nightly runs, for the gate, and the CI runs and their jobs.
       actions: read
     steps:
       - uses: actions/checkout@v4
@@ -173,12 +175,27 @@ jobs:
         run: node scripts/dependency-check.mjs signatures
 
       - run: pnpm build
+
+      # TESTED ONCE, BY CI ON THIS TREE. Typecheck and the tests took 17 to 29
+      # minutes here after the approval, and their only failures were a
+      # loaded runner's. A green CI run on this very tree, every `test` job
+      # of it green (each typechecks first), already ran both, so they are
+      # not run again; the log names that run. With none (cancelled, a shard
+      # red, another tree, or the API not answering), they run here as before.
+      # The advisory and signature checks above and the build always run.
+      - name: A green CI run on this tree, or the tests run here
+        id: ci
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/release-state.mjs --ci
       # The apps compile under typecheck (`tsc -b` over packages and apps), and
       # tests that typecheck Seedbed or read the launcher need the rota app's
       # output. CI runs it first; without it here, `pnpm test` failed on a
       # clean runner with "Cannot find module '@graview/rota'".
-      - run: pnpm typecheck
-      - run: pnpm test
+      - if: steps.ci.outputs.tested != 'true'
+        run: pnpm typecheck
+      - if: steps.ci.outputs.tested != 'true'
+        run: pnpm test
 
       - name: Publish, tag and release
         env:

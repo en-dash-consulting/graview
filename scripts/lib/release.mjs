@@ -20,6 +20,9 @@
  *     environment's one approval.
  *   - A version older than the one npm calls latest is never published: a
  *     stale run re-run after a newer release would hand it `latest`.
+ *
+ * After the approval the publish job builds, and runs `pnpm typecheck` and
+ * `pnpm test` only when no green CI run is on this tree (`ciOnTree`).
  */
 
 /** Whether version `a` is newer than `b` (x.y.z). */
@@ -56,6 +59,36 @@ export function nightlyOnTree(tree, runs, repository) {
         run.repository === repository &&
         run.tree === tree,
     ) ?? null
+  );
+}
+
+/** @typedef {NightlyRun & { jobs: { name: string, conclusion: string | null }[] }} CiRun */
+
+/** How many `test` jobs a CI run has: `ci.yml`'s matrix, Node 22.22.0 and 24 by three shards. */
+export const CI_TEST_JOBS = 6;
+
+/**
+ * The newest green CI run (`ci.yml`) on `tree` in `repository` whose every
+ * `test` job finished green, or null. The publish job runs `pnpm typecheck`
+ * and `pnpm test` again only when there is none: every test job typechecks
+ * the same tree first, so a run that counts already did both. Matched by
+ * tree, as the Nightly is, since a batch's merge is a new commit carrying
+ * the batch head's tree. A run that was cancelled, failed, is still running,
+ * or lacks a test job (`CI_TEST_JOBS` of them, each `success`) never
+ * counts, nor one a fork's branch started.
+ *
+ * @param {string} tree
+ * @param {CiRun[]} runs newest first
+ * @param {string} repository owner/name
+ */
+export function ciOnTree(tree, runs, repository) {
+  if (!tree) return null;
+  return (
+    runs.find((run) => {
+      if (run.conclusion !== "success" || run.repository !== repository || run.tree !== tree) return false;
+      const tests = (run.jobs ?? []).filter((job) => /^test \(/.test(job.name));
+      return tests.length === CI_TEST_JOBS && tests.every((job) => job.conclusion === "success");
+    }) ?? null
   );
 }
 

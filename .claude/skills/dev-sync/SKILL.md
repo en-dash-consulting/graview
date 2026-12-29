@@ -272,8 +272,11 @@ When the open PRs are green and reviewed, or something urgent stands:
   the new head before merging). The moment the batch is merged,
   `await-deployment` each feature it carries: on main, not yet on npm.
   No Version packages PR is opened. One opens only for a
-  changeset merged outside a batch: write its record there, dispatch
-  Nightly on `changeset-release/main`, and merge it on green.
+  changeset merged outside a batch: write its record there, then dispatch
+  CI on `changeset-release/main` once (`gh workflow run ci.yml --ref
+  changeset-release/main`; release.yml no longer does on each bot push,
+  and the PR starts none of its own) and Nightly there, and merge it on
+  green.
 - **Publish waits for Nick.** Nick approves the npm publish job in GitHub.
   Tell him the run URL. The pass that merged the batch files the ask as
   "Asks of Nick" says (one waiting feature linking the run, closed once the

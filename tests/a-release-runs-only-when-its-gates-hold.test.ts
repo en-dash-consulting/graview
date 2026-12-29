@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error — a plain .mjs module of the scripts, with no declarations.
-import { compatibilityOf, decide, firstSentence, newer, nightlyOnTree, scaffoldRecord, UNWRITTEN, withRecord } from "../scripts/lib/release.mjs";
+import { CI_TEST_JOBS, ciOnTree, compatibilityOf, decide, firstSentence, newer, nightlyOnTree, scaffoldRecord, UNWRITTEN, withRecord } from "../scripts/lib/release.mjs";
 
 /**
  * A RELEASE RUNS ONLY WHEN ITS GATES HOLD. A batch carries its own release
@@ -97,6 +97,52 @@ describe("the Nightly that stands for a tree", () => {
   });
 });
 
+describe("the CI run that spares the publish job its tests", () => {
+  type Job = { name: string; conclusion: string | null };
+  const shards = (conclusion: (index: number) => string | null = () => "success"): Job[] =>
+    ["22.22.0", "24"].flatMap((node, n) => [1, 2, 3].map((shard, s) => ({ name: `test (node ${node}, ${shard}/3)`, conclusion: conclusion(n * 3 + s) })));
+  const ci = (over: Partial<Run & { jobs: Job[] }> = {}) => ({
+    ...green({ event: "pull_request", url: "https://github.com/en-dash-consulting/graview/actions/runs/7" }),
+    jobs: [...shards(), { name: "verify", conclusion: "success" }],
+    ...over,
+  });
+
+  it("is a green run on the same tree, every test shard green, so the tests are skipped", () => {
+    expect(ciOnTree(TREE, [ci({ headSha: "c".repeat(40) })], REPO)?.url).toBe("https://github.com/en-dash-consulting/graview/actions/runs/7");
+  });
+
+  it("is never a green run on another tree", () => {
+    expect(ciOnTree(TREE, [ci({ tree: "d".repeat(40) })], REPO)).toBeNull();
+  });
+
+  it("is never a run with a test shard cancelled, failed, skipped or missing, nor a run cancelled whole", () => {
+    expect(ciOnTree(TREE, [ci({ jobs: shards((i) => (i === 4 ? "cancelled" : "success")) })], REPO)).toBeNull();
+    expect(ciOnTree(TREE, [ci({ jobs: shards((i) => (i === 0 ? "failure" : "success")) })], REPO)).toBeNull();
+    expect(ciOnTree(TREE, [ci({ jobs: shards((i) => (i === 2 ? "skipped" : "success")) })], REPO)).toBeNull();
+    expect(ciOnTree(TREE, [ci({ jobs: shards().slice(1) })], REPO)).toBeNull();
+    expect(ciOnTree(TREE, [ci({ conclusion: "cancelled" })], REPO)).toBeNull();
+    expect(ciOnTree(TREE, [ci({ repository: "someone/graview" })], REPO)).toBeNull();
+  });
+
+  it("is none when no CI ran at all, and the tests run", () => {
+    expect(ciOnTree(TREE, [], REPO)).toBeNull();
+    expect(ciOnTree("", [ci()], REPO)).toBeNull();
+  });
+
+  it("is the newest that counts, passing over a red one on the same tree", () => {
+    const runs = [ci({ id: 9, jobs: shards((i) => (i === 1 ? "failure" : "success")) }), ci({ id: 8 })];
+    expect(ciOnTree(TREE, runs, REPO)?.id).toBe(8);
+  });
+
+  it("counts as many test jobs as ci.yml's matrix makes", () => {
+    const yml = readFileSync(resolve(root, ".github/workflows/ci.yml"), "utf8");
+    const test = yml.slice(yml.indexOf("\n  test:"), yml.indexOf("\n    steps:", yml.indexOf("\n  test:")));
+    const nodes = /node: \[([^\]]+)\]/.exec(test)![1].split(",").length;
+    const parts = /shard: \[([^\]]+)\]/.exec(test)![1].split(",").length;
+    expect(nodes * parts).toBe(CI_TEST_JOBS);
+  });
+});
+
 describe("the release record a batch scaffolds", () => {
   const changesets = [
     {
@@ -148,6 +194,23 @@ describe("the release workflow", () => {
     expect(publish.indexOf("release-state.mjs --gate")).toBeGreaterThan(0);
     expect(publish.indexOf("release-state.mjs --gate")).toBeLessThan(publish.indexOf("release-publish.mjs"));
     expect(publish.indexOf("release-state.mjs --gate")).toBeLessThan(publish.indexOf("pnpm install"));
+  });
+
+  it("always builds and checks advisories and signatures, and typechecks and tests only without a green CI on this tree", () => {
+    expect(publish).toContain("node scripts/dependency-check.mjs --base");
+    expect(publish).toContain("node scripts/dependency-check.mjs signatures");
+    expect(publish).toMatch(/\n {6}- run: pnpm build\n/);
+    expect(publish).toContain("run: node scripts/release-state.mjs --ci");
+    expect(publish).toMatch(/- if: steps\.ci\.outputs\.tested != 'true'\n {8}run: pnpm typecheck\n/);
+    expect(publish).toMatch(/- if: steps\.ci\.outputs\.tested != 'true'\n {8}run: pnpm test\n/);
+    expect(publish.indexOf("release-state.mjs --ci")).toBeGreaterThan(publish.indexOf("pnpm build"));
+    expect(publish.indexOf("release-state.mjs --ci")).toBeLessThan(publish.indexOf("pnpm typecheck"));
+  });
+
+  it("dispatches no CI on the Version packages branch at every bot push; the dev-sync pass dispatches it once", () => {
+    expect(workflow).not.toContain("gh workflow run ci.yml");
+    const skill = readFileSync(resolve(root, ".claude/skills/dev-sync/SKILL.md"), "utf8").replace(/\s+/g, " ");
+    expect(skill).toContain("gh workflow run ci.yml --ref changeset-release/main");
   });
 
   it("holds the OIDC token to the publish job alone, and runs only on a push to main", () => {
