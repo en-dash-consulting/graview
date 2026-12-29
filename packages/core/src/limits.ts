@@ -58,6 +58,7 @@ export const DEFAULT_LIMITS: AppLimits = Object.freeze({
   windowsForVisitors: 500,
   windowOpensPerSecond: 20,
   windowPage: 200,
+  recordNeighbors: 24,
 });
 
 const counted = (value: unknown, fallback: number): number => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.floor(value) : fallback);
@@ -84,6 +85,7 @@ export function limitsOf(tier: AppLimitsTier | undefined): AppLimits {
     windowsForVisitors: counted(tier.windowsForVisitors, d.windowsForVisitors),
     windowOpensPerSecond: counted(tier.windowOpensPerSecond, d.windowOpensPerSecond),
     windowPage: counted(tier.windowPage, d.windowPage),
+    recordNeighbors: counted(tier.recordNeighbors, d.recordNeighbors),
   };
 }
 

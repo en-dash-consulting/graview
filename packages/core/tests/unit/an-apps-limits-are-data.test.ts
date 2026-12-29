@@ -190,7 +190,7 @@ describe("an app's limits are data", () => {
   });
 
   it("lets a host's tier stand over every default it names and keeps the rest", () => {
-    const tier = { records: 1, graphBytes: 2, tailOps: 3, tailBytes: 4, perOp: { primitives: 5, bytes: 6 }, seatWindow: 7, historyPage: 8, copyReach: 9, fieldsPage: 10, pastCut: 11, migrationReplans: 12, windowsPerSocket: 13, windowsPerSeat: 14, windowsPerApp: 15, windowsForVisitors: 18, windowOpensPerSecond: 16, windowPage: 17 };
+    const tier = { records: 1, graphBytes: 2, tailOps: 3, tailBytes: 4, perOp: { primitives: 5, bytes: 6 }, seatWindow: 7, historyPage: 8, copyReach: 9, fieldsPage: 10, pastCut: 11, migrationReplans: 12, windowsPerSocket: 13, windowsPerSeat: 14, windowsPerApp: 15, windowsForVisitors: 18, windowOpensPerSecond: 16, windowPage: 17, recordNeighbors: 19 };
     expect(limitsOf(tier)).toEqual(tier);
     // Every limit the shape has is one a tier can name.
     expect(Object.keys(limitsOf(tier)).sort()).toEqual(Object.keys(DEFAULT_LIMITS).sort());
