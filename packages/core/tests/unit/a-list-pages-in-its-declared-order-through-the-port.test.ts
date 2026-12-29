@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import "../../src/field-sight.js";
-import { arrangeable, listGroup, listOpening } from "../../src/arrange.js";
+import { admitArrangement, arrangeable, listGroup, listOpening, throughEdges, withWorkedOut } from "../../src/arrange.js";
 import { shownList } from "../../src/shown.js";
 import { createSchema, defineApp, defineMutation, defineNode, kindListOf, Store, z, type AnySchema, type GraviewApp, type Operation, type Principal } from "../../src/index.js";
 import { memoryPort } from "../../src/storage/memory.js";
@@ -35,7 +35,8 @@ const task = defineNode("task", {
   lifecycle: { field: "status", retired: ["dropped"] },
   computed: { double: "either(points, 0) * 2" },
 });
-const schema = createSchema([task]);
+const secret = defineNode("secret", { fields: z.object({ label: z.string().min(1), status: z.enum(["todo", "done"]), points: z.number().optional() }), plural: "Secrets", computed: { double: "either(points, 0) * 2" } });
+const schema = createSchema([task, secret]);
 const add = defineMutation("add", {
   title: "Add tasks",
   creates: ["task"],
@@ -60,9 +61,15 @@ const policy = {
     { roles: ["guest"], kinds: ["task"], hide: ["points"] },
     // The red team's tasks alone.
     { roles: ["reader"], kinds: ["task"], where: { field: "team", is: ["red"] } },
+    // The red team's tasks and what it made itself: judged record by record.
+    { roles: ["mixed"], kinds: ["task"], where: { field: "team", is: ["red"] } },
+    { roles: ["mixed"], kinds: ["task"], own: true },
   ],
 };
-const listed = (options: Record<string, unknown>) => [{ id: "tasks", of: "task", draws: "list", options }];
+const listed = (options: Record<string, unknown>) => [
+  { id: "tasks", of: "task", draws: "list", options },
+  { id: "secrets", of: "secret", draws: "list", options: { sort: { by: "double", direction: "desc" }, group: "status" } },
+];
 const DECLARED = { sort: { by: "points", direction: "desc", then: "label" }, group: { by: "status", order: ["doing", "todo"], closed: ["done"] } };
 const appOf = (options: Record<string, unknown> = DECLARED) => defineApp({ name: "Tasks", schema, mutations: [add, set] as never, policy, viewItems: listed(options) } as never) as GraviewApp<AnySchema>;
 
@@ -92,9 +99,9 @@ interface Fixture {
   act(name: string, args: Record<string, unknown>): void;
 }
 
-function fixture(port: StoragePort, app = appOf(), tasks: readonly Record<string, unknown>[] = TASKS): Fixture {
+function fixture(port: StoragePort, app = appOf(), tasks: readonly Record<string, unknown>[] = TASKS, budget?: number): Fixture {
   const memory = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations as never, policy: app.policy, now: () => NOW });
-  const store = openPortStore<AnySchema>({ port, app, now: () => NOW, sightClock: () => Date.parse(NOW) });
+  const store = openPortStore<AnySchema>({ port, app, now: () => NOW, sightClock: () => Date.parse(NOW), ...(budget !== undefined ? { budget } : {}) });
   const act = (name: string, args: Record<string, unknown>) => void store.commitOps(memory.apply({ name, args }, { author: keeper }).ops as Operation[]);
   act("add", { tasks });
   return { memory, store, act };
@@ -104,12 +111,20 @@ function fixture(port: StoragePort, app = appOf(), tasks: readonly Record<string
 function inMemory(memory: Store<AnySchema>, app: GraviewApp<AnySchema>, seat: Principal) {
   const seen = memory.seenBy(seat);
   const list = kindListOf(app.viewItems, "task");
+  const nodes = seen.graph.nodesOfKind("task" as never);
+  // As the list page opens it (`ListPage`, @graview/pages): by name where it is long, under the declared sort and grouping, each held to what the kind offers.
+  const schemaSeen = seen.schema as AnySchema;
+  const offers = withWorkedOut(schemaSeen, throughEdges(schemaSeen, arrangeable(schemaSeen, "task")));
+  const natural = nodes.length >= 40 ? { sort: { by: "label", direction: "asc" as const } } : {};
+  const declared = listOpening(list);
+  const chosen = admitArrangement(declared ? { ...natural, ...declared } : natural, offers).arrangement;
+  const arrangement = chosen.sort && declared?.sort?.then && chosen.sort.by === declared.sort.by && chosen.sort.direction === declared.sort.direction ? { ...chosen, sort: declared.sort } : chosen;
   const shown = shownList({
     schema: seen.schema as AnySchema,
     graph: seen.graph as never,
     kind: "task",
-    nodes: seen.graph.nodesOfKind("task" as never) as never,
-    arrangement: listOpening(list) ?? {},
+    nodes: nodes as never,
+    arrangement,
     offers: arrangeable(seen.schema as AnySchema, "task"),
     declaredGroup: listGroup(list?.group),
     today: NOW.slice(0, 10),
@@ -228,13 +243,27 @@ for (const [portName, makePort] of PORTS)
       expect(told.find((update) => update.window === guestWindow.id)!.left).toContain(leaving);
     });
 
-    it("says a page asked past a record that is on the list no more holds nothing, and reads the list in rank order where no arrangement is asked", () => {
-      const { store, act } = fixture(makePort());
-      const first = store.listPage(keeper, { kind: "task", limit: 2, arrangement: "declared" });
-      act("set", { id: first.items[1]!.id, status: "done" });
-      const next = store.listPage(keeper, { kind: "task", limit: 2, arrangement: "declared", after: first.cursor! });
-      expect(next).toMatchObject({ items: [], lost: true });
-      expect(next.cursor).toBeUndefined();
+    it("goes on from where a page ended however the record it ended on moved since, skipping and repeating none that did not move", () => {
+      for (const change of [{ points: 0 }, { points: 99 }, { status: "done" }, { status: "dropped" }]) {
+        const { store, act } = fixture(makePort());
+        const whole = paged(store, keeper, 50).ids;
+        const first = store.listPage(keeper, { kind: "task", limit: 3, arrangement: "declared" });
+        const ended = first.items.at(-1)!.id;
+        act("set", { id: ended, ...change });
+        const rest: string[] = [];
+        let after = first.cursor;
+        while (after) {
+          const page = store.listPage(keeper, { kind: "task", limit: 3, arrangement: "declared", after });
+          expect(page.lost).toBeUndefined();
+          rest.push(...page.items.map((node) => node.id));
+          after = page.cursor;
+        }
+        expect(rest.filter((id) => id !== ended)).toEqual(whole.slice(3));
+      }
+    });
+
+    it("reads a kind's list in rank order where no arrangement is asked", () => {
+      const { store } = fixture(makePort());
       const plain = store.listPage(keeper, { kind: "task", limit: 50 });
       expect(plain.groups).toBeUndefined();
       expect(plain.arranged).toBeUndefined();
@@ -306,5 +335,65 @@ describe("a list in its declared arrangement through the door, for a seat that s
       return said;
     });
     expect(answers[1]).toEqual(answers[0]);
+  });
+});
+
+describe("a list in its declared arrangement, for a seat whose read is judged record by record under a budget", () => {
+  it("arranges the records the seat may see however many it may not see come first", () => {
+    const mixed: Principal = { kind: "human", id: "user:mix", roles: ["mixed"] };
+    const red = Array.from({ length: 6 }, (_, n) => ({ id: `task-r${n}`, label: `Red ${n}`, status: "todo", team: "red", points: n }));
+    const answers = [0, 25].map((hidden) => {
+      const blue = Array.from({ length: hidden }, (_, n) => ({ id: `task-a${String(n).padStart(2, "0")}`, label: `Blue ${n}`, status: "todo", team: "blue", points: n }));
+      const { store } = fixture(memoryPort(), appOf(), [...blue, ...red], 10);
+      const page = store.listPage(mixed, { kind: "task", limit: 50, arrangement: "declared" });
+      expect(page.led).toBe("K, judged");
+      return { ids: page.items.map((node) => node.id), count: page.count.count, exact: page.count.exact, groups: page.groups?.map((group) => [group.value, group.count.count]) };
+    });
+    expect(answers[0]!.ids).toHaveLength(6);
+    expect(answers[1]).toEqual(answers[0]);
+  });
+});
+
+describe("a kind the seat sees none of, asked for in its declared arrangement", () => {
+  it("is answered as a kind the app does not declare, saying nothing of its list's declaration", () => {
+    const { store, memory } = fixture(memoryPort());
+    store.commitOps(memory.applyPrimitives([{ op: "add-node", node: { id: "secret-1", kind: "secret", label: "Vault", status: "todo", points: 3 } }] as never, { author: { kind: "system" } as never }).ops as Operation[]);
+    expect(store.listPage(keeper, { kind: "secret", limit: 3 }).items).toHaveLength(0);
+    const door = windowAskOf(store);
+    const socket = door.connect(reader);
+    const hidden = socket.page({ kind: "secret", limit: 3, arrangement: "declared" });
+    const none = socket.page({ kind: "nosuch", limit: 3, arrangement: "declared" });
+    expect(hidden).toEqual(none);
+    const opened = [socket.open({ kind: "secret", limit: 3, arrangement: "declared" }), socket.open({ kind: "nosuch", limit: 3, arrangement: "declared" })].map((one) => (one.ok ? { ...one, window: "" } : one));
+    expect(opened[0]).toEqual(opened[1]);
+    door.close();
+  });
+});
+
+describe("a list in its declared arrangement over a day turning and a long list", () => {
+  it("is read again for a window when the day turns: a record whose date has passed leaves it", () => {
+    const slot = defineNode("slot", { fields: z.object({ label: z.string().min(1), until: z.string() }), plural: "Slots", lifecycle: { field: "until", retired: "date" } });
+    const slotSchema = createSchema([slot]);
+    const addSlot = defineMutation("add-slot", { title: "Add a slot", creates: ["slot"], input: z.object({ id: z.string(), label: z.string(), until: z.string() }), apply(ctx, args) { ctx.addNode({ kind: "slot", ...args } as never); } });
+    const app = defineApp({ name: "Slots", schema: slotSchema, mutations: [addSlot] as never, policy: { grants: [{ roles: ["keeper"], mutations: "*" }], sees: [{ roles: ["keeper"], kinds: ["slot"] }] }, viewItems: [{ id: "slots", of: "slot", draws: "list", options: { sort: "until" } }] } as never) as GraviewApp<AnySchema>;
+    let now = Date.parse("2026-12-24T10:00:00.000Z");
+    const memory = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations as never, policy: app.policy, now: () => NOW });
+    const store = openPortStore<AnySchema>({ port: memoryPort(), app, now: () => NOW, sightClock: () => now });
+    for (const [id, until] of [["a", "2026-12-24"], ["b", "2026-12-26"]]) store.commitOps(memory.apply({ name: "add-slot", args: { id, label: id, until } }, { author: keeper }).ops as Operation[]);
+    const told: WindowUpdate[] = [];
+    store.onWindow((update) => told.push(update));
+    const window = store.openWindow(keeper, { kind: "slot", limit: 10, arrangement: "declared" });
+    expect(window.page.items.map((node) => node.id)).toEqual(["a", "b"]);
+    now = Date.parse("2026-12-25T10:00:00.000Z");
+    store.followClock();
+    expect(told.find((update) => update.window === window.id)?.left).toEqual(["a"]);
+  });
+
+  it("opens a long list grouped but not sorted by name, as the list page opens it", () => {
+    const many = Array.from({ length: 45 }, (_, n) => ({ id: `task-${String(n).padStart(2, "0")}`, label: `Task ${String((n * 17) % 45).padStart(2, "0")}`, status: ["todo", "doing"][n % 2]!, team: "red" }));
+    const app = appOf({ group: "status" });
+    const { memory, store } = fixture(memoryPort(), app, many);
+    expect(paged(store, keeper, 7).ids).toEqual(inMemory(memory, app, keeper).ids);
+    expect(paged(store, keeper, 7).ids).not.toEqual([...many.map((one) => one.id)]);
   });
 });
