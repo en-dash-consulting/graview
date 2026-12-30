@@ -126,7 +126,7 @@ export async function servePortPreview(options: PortPreviewOptions): Promise<Por
    * socket's life: nothing a message says names a seat.
    */
   const seatOf = (request: Request): Principal => {
-    // A seat the request's headers name is read from them alone; else the address's, whole, as the store's own routes read it (`seatRequest`).
+    // A seat the request's headers name is read from them alone; else the address's, whole, and only where it names a seat: the preview's own otherwise.
     if (request.headers.has(SEAT_HEADERS.seat)) return seatFromHeaders(request);
     const query = new URL(request.url, "http://localhost").searchParams;
     if (query.get(SEAT_HEADERS.seat) === null) return principal;

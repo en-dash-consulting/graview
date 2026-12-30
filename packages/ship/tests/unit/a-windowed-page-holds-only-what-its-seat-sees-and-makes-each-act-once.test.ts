@@ -3,7 +3,7 @@ import { createSchema, defineApp, defineMutation, defineNode, Store, z, type Any
 import { memoryPort, openPortStore, sqlitePort, type PortStore, type StoragePort } from "@graview/core/storage";
 import type { AppLimitsTier } from "@graview/core/limits";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { BUSY_CODE, openWindowed, portLiveProtocol, WindowedRefusal, type LiveSocketLike, type PortLiveProtocol, type PortPeer, type WindowedRemote, type WindowHandle } from "../../src/index.js";
+import { BUSY_CODE, openWindowed, portLiveProtocol, WindowCache, WindowedRefusal, type LiveSocketLike, type PortLiveProtocol, type PortPeer, type WindowedRemote, type WindowHandle } from "../../src/index.js";
 import { SEAT_LOST_CODE } from "../../src/live/sockets.js";
 
 /*
@@ -110,6 +110,10 @@ class Host {
   readonly sent: { readonly to: string; readonly message: Record<string, unknown> }[] = [];
   /** Loses the next ack on its way back, and drops the socket it was for. */
   loseNextAck = false;
+  /** What the protocol is told a host's hook threw: thrown into the test unless a test says otherwise. */
+  protocolError: (error: unknown) => void = (error) => {
+    throw error;
+  };
   constructor(
     readonly store: PortStore<AnySchema>,
     readonly limits: AppLimitsTier = {},
@@ -117,7 +121,7 @@ class Host {
     this.protocol = this.make();
   }
   private make(): PortLiveProtocol<AnySchema> {
-    return portLiveProtocol({ store: this.store, seatOf: (key) => this.seats.get(key), cursorKey: KEY, cursorScope: "ledger", limits: this.limits, now: () => Date.now(), onError: (error) => { throw error; } });
+    return portLiveProtocol({ store: this.store, seatOf: (key) => this.seats.get(key), cursorKey: KEY, cursorScope: "ledger", limits: this.limits, now: () => Date.now(), onError: (error) => this.protocolError(error) });
   }
   /** The host sleeps: nothing of the protocol is kept but each socket's own state, and it wakes. */
   sleepAndWake(): void {
@@ -365,6 +369,62 @@ describe.each(PORTS)("a windowed page, through %s", (_, makePort) => {
     await until(() => answered(list)() && page.status() === "online" && list.state().count?.count === TASKS / 2);
     expect((await settled(page.send([{ name: "relabel", args: { id: "task-0002", label: "Reader's word" } }]))).value).toMatchObject({ batch: expect.any(String) });
     page.close();
+  });
+
+  it("makes no change sent before a reset after the host wakes, even where the page opened a window as the new seat before it heard", async () => {
+    const store = ledger(makePort());
+    const host = new Host(store);
+    host.seats.set("tab", keeper);
+    const peer = { ...host.protocol.open("tab", "page"), said: [] as Record<string, unknown>[], send(text: string) { this.said.push(JSON.parse(text)); } };
+    await host.protocol.receive(peer, JSON.stringify({ t: "hello", windows: 1 }));
+    await host.protocol.receive(peer, JSON.stringify({ t: "open", wid: "a", window: { window: "list", kind: "task", limit: 5 } }));
+    host.seats.set("tab", reader);
+    const head = store.head;
+    await host.protocol.receive(peer, JSON.stringify({ t: "open", wid: "b", window: { window: "list", kind: "task", limit: 5 } }));
+    await host.protocol.receive(peer, JSON.stringify({ t: "open", wid: "c", window: { window: "list", kind: "task", limit: 5 } }));
+    // The host sleeps with the socket's state kept, and a change the page sent before it heard the reset arrives.
+    host.protocol.close();
+    host.protocol = portLiveProtocol({ store, seatOf: (key) => host.seats.get(key), cursorKey: KEY, cursorScope: "ledger", now: () => Date.now() });
+    host.protocol.wake([peer]);
+    await host.protocol.receive(peer, JSON.stringify({ t: "call", cid: "late", batch: "batch:tab:9", calls: [{ name: "relabel", args: { id: "task-0000", label: "Late" } }] }));
+    expect(peer.said.at(-1)).toMatchObject({ t: "refused", cid: "late", reason: "unavailable" });
+    expect(store.head).toBe(head);
+  });
+
+  it("opens its socket again when the hello it says after a reset is not welcomed, and acts as the seat it is now", async () => {
+    const host = new Host(ledger(makePort()));
+    host.protocolError = () => {};
+    host.seats.set("tab", keeper);
+    const page = openWindowed({ url: "http://ledger.test", socket: host.socketFor("tab"), backoff: () => 5, idleMs: 0, onError: () => {} });
+    const list = page.open({ window: "list", kind: "task", limit: 10 });
+    await until(answered(list));
+    host.seats.set("tab", reader);
+    // The host cannot tell who the socket is once, as the page says hello again.
+    const get = host.seats.get.bind(host.seats);
+    let failed = 0;
+    host.seats.get = (key) => {
+      if (failed === 0 && host.sent.some((one) => one.message["t"] === "reset")) {
+        failed++;
+        throw new Error("The sign-in is being refreshed.");
+      }
+      return get(key);
+    };
+    host.protocol.rebound(host.peers);
+    await until(() => failed === 1);
+    await until(() => page.status() === "online" && answered(list)() && list.state().count?.count === TASKS / 2);
+    expect((await settled(page.send([{ name: "relabel", args: { id: "task-0002", label: "After the refresh" } }]))).value).toMatchObject({ batch: expect.any(String) });
+    page.close();
+  });
+
+  it("asks a list opened from a place that is lost again from its start, once", async () => {
+    const opened: unknown[] = [];
+    const cache = new WindowCache({ open: (_wid, window) => void opened.push(window), more: () => {}, close: () => {} }, { idleMs: 0 });
+    const handle = cache.open({ window: "list", kind: "task", limit: 5, after: "somewhere" });
+    cache.heard({ t: "window", wid: handle.wid, part: 0, lost: true, asOf: 1, entered: [], changed: [], left: [] } as never);
+    expect(opened).toEqual([
+      { window: "list", kind: "task", limit: 5, after: "somewhere" },
+      { window: "list", kind: "task", limit: 5 },
+    ]);
   });
 
   it("holds a next page asked across a wake as the part it is, and answers questions asked across one", async () => {

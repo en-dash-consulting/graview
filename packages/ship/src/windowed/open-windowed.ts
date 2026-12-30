@@ -156,6 +156,8 @@ const SEAT_LOST_CODE = 4000;
 const BUSY_CODE = 1013;
 const OFFLINE = "This page cannot reach the server just now, so nothing new is sent. It tries again on its own.";
 const CLOSED = "This page closed its connection to the app.";
+/** How long a hello said again after a reset waits for its welcome before the socket is opened again. */
+const HELLO_WAIT_MS = 5_000;
 const RESET = "Who you are here changed, so what this page was still sending may not have been made. Look again before you make it once more.";
 const DEFAULT_LIMITS: WindowedLimits = { windowsPerSocket: 48, windowPage: 200, recordNeighbors: 24, windowOpensPerSecond: 20, asksPerSecond: 10 };
 
@@ -328,6 +330,11 @@ export function openWindowed(options: WindowedOptions): WindowedRemote {
   const hear = (message: WindowedServerMessage): void => {
     switch (message.t) {
       case "welcome": {
+        // Welcomed as another seat than the windows were held for (a new sign-in on a new socket): everything let go of first, before anything is asked.
+        if (message.seat !== undefined && seatSaid !== undefined && message.seat !== seatSaid) resetHeld(RESET);
+        if (message.seat !== undefined) seatSaid = message.seat;
+        if (helloTimer !== undefined) clearTimeout(helloTimer);
+        helloTimer = undefined;
         up = true;
         attempts = 0;
         welcomed = message.limits ?? DEFAULT_LIMITS;
@@ -337,9 +344,6 @@ export function openWindowed(options: WindowedOptions): WindowedRemote {
         holding = message.held;
         for (const listener of [...heldListeners]) listener(holding);
         become("online");
-        // Welcomed as another seat than the windows were held for (a new sign-in on a new socket): everything let go of first.
-        if (message.seat !== undefined && seatSaid !== undefined && message.seat !== seatSaid) resetHeld(RESET);
-        if (message.seat !== undefined) seatSaid = message.seat;
         // Every window asked again as it was held, then every act and question not yet answered, in order.
         queued.length = 0;
         cache.reopenAll();
@@ -364,6 +368,12 @@ export function openWindowed(options: WindowedOptions): WindowedRemote {
         up = false;
         resetHeld(message.sentence);
         sayHello();
+        // A hello the server could not answer just then: the socket opened again, which says hello afresh.
+        if (helloTimer !== undefined) clearTimeout(helloTimer);
+        helloTimer = setTimeout(() => {
+          helloTimer = undefined;
+          if (!up && !closed) socket?.close(1000, "No welcome.");
+        }, HELLO_WAIT_MS);
         return;
       }
       case "answer": {
@@ -432,6 +442,8 @@ export function openWindowed(options: WindowedOptions): WindowedRemote {
       // The close that follows decides what happens next.
     }
   }
+  /** Waiting for the welcome to a hello said again after a reset. */
+  let helloTimer: ReturnType<typeof setTimeout> | undefined;
   /** Who the server last welcomed this page as, as its digest. */
   let seatSaid: string | undefined;
   /** Everything held let go of, and what was sent as the seat before not made as the seat after. */
@@ -494,6 +506,7 @@ export function openWindowed(options: WindowedOptions): WindowedRemote {
       const wasUp = up;
       up = false;
       if (pumping !== undefined) (clearTimeout(pumping), (pumping = undefined));
+      if (helloTimer !== undefined) (clearTimeout(helloTimer), (helloTimer = undefined));
       queued.length = 0;
       if (closed) return;
       if (event?.code === SEAT_LOST_CODE || seatLost) {
@@ -546,6 +559,7 @@ export function openWindowed(options: WindowedOptions): WindowedRemote {
       closed = true;
       if (retry !== undefined) clearTimeout(retry);
       if (pumping !== undefined) clearTimeout(pumping);
+      if (helloTimer !== undefined) clearTimeout(helloTimer);
       for (const timer of timers) clearTimeout(timer);
       timers.clear();
       queued.length = 0;

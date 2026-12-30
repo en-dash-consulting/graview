@@ -62,6 +62,8 @@ export interface PortSocketState {
   readonly socket?: string;
   /** Who the socket's windows were last opened for, as a short digest: set by the protocol and kept by the host, so a seat that changed while the host slept is said `reset`. */
   seatKey?: string;
+  /** Told `reset` and not yet said hello again: set by the protocol and kept by the host, so a change sent before the page heard it is not made after a wake. */
+  resetOwed?: true;
 }
 
 /**
@@ -298,17 +300,10 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
       // Already closing.
     }
   };
-  /**
-   * The sockets told `reset` that have not said hello since: a change one
-   * sent before it heard the reset was meant as the seat before, so none is
-   * made until the page says hello again.
-   */
-  const resetIds = new Set<string>();
-  const resetObjects = new WeakSet<PortPeer>();
   const wasReset = {
-    has: (peer: PortPeer): boolean => (typeof peer.socket === "string" ? resetIds.has(peer.socket) : resetObjects.has(peer)),
-    add: (peer: PortPeer): void => void (typeof peer.socket === "string" ? resetIds.add(peer.socket) : resetObjects.add(peer)),
-    delete: (peer: PortPeer): void => void (typeof peer.socket === "string" ? resetIds.delete(peer.socket) : resetObjects.delete(peer)),
+    has: (peer: PortPeer): boolean => peer.resetOwed === true,
+    add: (peer: PortPeer): void => void (peer.resetOwed = true),
+    delete: (peer: PortPeer): void => void delete peer.resetOwed,
   };
   /** The seat changed under a socket: every window closed, and the page told before anything else is sent. */
   const reset = (peer: PortPeer, connection: Connection): void => {
@@ -485,8 +480,9 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
     const asked = message["window"];
     const heldRaw = message["held"];
     const partRaw = message["part"];
-    const part = partRaw === undefined ? undefined : typeof partRaw === "number" && Number.isInteger(partRaw) && partRaw >= 0 && partRaw < MOST_PARTS ? partRaw : -1;
+    const part = partRaw === undefined ? undefined : typeof partRaw === "number" && Number.isInteger(partRaw) && partRaw >= 0 ? partRaw : -1;
     if (part === -1) return say(peer, { t: "closed", wid, reason: "invalid", sentence: "A window's part is a whole number from 0." });
+    if (part !== undefined && part >= MOST_PARTS) return say(peer, { t: "closed", wid, part, reason: "limit", sentence: "This list holds as many pages as one window may: open it again from where the page is." });
     const held = heldRaw === undefined ? undefined : isRecord(heldRaw) ? { from: heldRaw["from"], held: heldRaw["ids"] } : null;
     if (held === null) return say(peer, { t: "closed", wid, ...(part !== undefined ? { part } : {}), reason: "invalid", sentence: "What a window held is the asOf it had and the ids it drew." });
     if (!isRecord(asked) || (asked["window"] !== "list" && asked["window"] !== "record")) return say(peer, { t: "closed", wid, ...(part !== undefined ? { part } : {}), reason: "invalid", sentence: "A window is a list of a kind or a record and its links." });

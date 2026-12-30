@@ -117,7 +117,8 @@ interface Part {
 
 interface Held {
   readonly wid: string;
-  readonly asked: WindowAsked;
+  /** What is asked of the server: the reader's ask, from its start once the place it began from is lost. */
+  asked: WindowAsked;
   readonly key: string;
   readonly parts: Map<number, Part>;
   refs: number;
@@ -292,7 +293,12 @@ export class WindowCache {
       held.parts.clear();
       // Closed first, so nothing asked of it before is sent, then asked afresh.
       this.link.close(held.wid);
-      this.openPart(held, 0, held.asked.window === "list" ? held.asked.after : undefined, false);
+      // Asked again from the list's start: the place it began from is the one lost.
+      if (held.asked.window === "list" && held.asked.after !== undefined) {
+        const { after: _lost, ...fromStart } = held.asked;
+        held.asked = fromStart;
+      }
+      this.openPart(held, 0, undefined, false);
       this.told(held, { purged, changed });
       return;
     }
