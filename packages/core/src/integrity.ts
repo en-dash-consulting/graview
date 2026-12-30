@@ -191,10 +191,24 @@ export function verifyFold<S extends AnySchema>(
   // A fold is judged by the hash of what it holds.
   const hashOf = graphHash;
 
+  /*
+   * Each op lands as the log's own fold lands it (`OperationLog.fold`): an
+   * op an older declaration accepted and this one does not — a date and
+   * time an earlier version took (`moment-from-before.ts`) — is held as
+   * written, not a log that does not fold. One that cannot apply at all
+   * still is.
+   */
+  const apply = (graph: Graph<S>, primitives: Operation["primitives"]): void => {
+    try {
+      graph.applyPrimitives(primitives);
+    } catch {
+      graph.applyPrimitives(primitives, { restoring: true });
+    }
+  };
   const folded = Graph.from(schema, base, { validate });
   for (const [index, op] of ops.entries()) {
     try {
-      folded.applyPrimitives(op.primitives);
+      apply(folded, op.primitives);
     } catch (error) {
       const previous = ops[index - 1];
       return {
@@ -211,13 +225,13 @@ export function verifyFold<S extends AnySchema>(
 
   const forwardAt = (k: number): string => {
     const graph = Graph.from(schema, base, { validate });
-    for (let i = 0; i <= k; i++) graph.applyPrimitives(ops[i]!.primitives);
+    for (let i = 0; i <= k; i++) apply(graph, ops[i]!.primitives);
     return hashOf(graph);
   };
   const backwardAt = (k: number): string | undefined => {
     try {
       const graph = Graph.from(schema, current as GraphSnapshot<NodeOfSchema<S>>, { validate });
-      for (let i = ops.length - 1; i > k; i--) graph.applyPrimitives(inverseOf(ops[i]!));
+      for (let i = ops.length - 1; i > k; i--) apply(graph, inverseOf(ops[i]!));
       return hashOf(graph);
     } catch {
       return undefined;
