@@ -278,6 +278,7 @@ export {
   MOST_BOUNDS,
   MOST_AGENTS,
   chainOf,
+  personOf,
   anyInChain,
   unbounded,
   OFFERED,

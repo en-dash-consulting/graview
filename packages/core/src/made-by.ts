@@ -1,6 +1,6 @@
 import { authorKindOf, type Author, type Operation } from "./ops/types.js";
 import { isWithheld } from "./ops/withheld.js";
-import { actingAs, isSharedSeat, isSystem, makerIdOf, profileOf, visitorMeOf } from "./permissions/policy.js";
+import { actingAs, isSharedSeat, isSystem, makerIdOf, personOf, profileOf, visitorMeOf } from "./permissions/policy.js";
 import { recordsOf, scopedSight, sightReaches, type RecordedLog } from "./permissions/sight.js";
 import type { Policy, Principal } from "./permissions/types.js";
 
@@ -73,7 +73,8 @@ const EMAIL = /[^\s@]@[^\s@]/;
 
 /** The name of who made a record, as the seat is told its maker, or none a view may be handed. */
 function makerName(author: Author): string | undefined {
-  const person = author.onBehalfOf ?? author;
+  const person = personOf(author as Principal);
+  if (!person) return undefined;
   const kind = authorKindOf(person);
   // The app itself — a rule, the system, a sync — is nobody a view says "sent by".
   if (kind !== "human" && kind !== "visitor" && kind !== "agent") return undefined;

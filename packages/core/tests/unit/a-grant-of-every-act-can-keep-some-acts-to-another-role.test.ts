@@ -163,6 +163,9 @@ describe("except in the declaration", () => {
     const codes = (grants: unknown[]) => compileDocument(studio(grants)).findings.filter((f) => f.severity === "warning").map((f) => f.code);
     for (const act of ["keep-ai-turn", "share-conversation"]) expect(codes([{ roles: ["owner"], mutations: "*" }, { roles: ["editor"], mutations: "*", except: [act] }])).toContain("check:grant-except-framework-act");
     expect(codes([{ roles: ["owner"], mutations: "*" }, { roles: ["editor"], mutations: "*", except: ["add-persona"] }])).not.toContain("check:grant-except-framework-act");
+    // An app that declares rooms carries the framework's acts among its own: still warned of.
+    const withRooms = (grants: unknown[]) => compileDocument({ ...studio(grants), rooms: { lobby: { title: "Lobby" } } } as unknown as GraviewDocument).findings.filter((f) => f.severity === "warning").map((f) => f.code);
+    for (const act of ["post-message", "keep-ai-turn"]) expect(withRooms([{ roles: ["owner"], mutations: "*" }, { roles: ["editor"], mutations: "*", except: [act] }])).toContain("check:grant-except-framework-act");
   });
 
   it("is added and removed by add-grant and remove-grant, and said in words", () => {

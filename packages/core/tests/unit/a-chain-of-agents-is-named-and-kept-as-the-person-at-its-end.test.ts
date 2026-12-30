@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { bindPerson, hostSeat } from "../../src/binding.js";
 import { BIND_PERSON, bindSchema, createSchema, defineNode, Store, z, type AnySchema, type Policy, type Principal } from "../../src/index.js";
 import { madeByFor } from "../../src/made-by.js";
+import { toucherOf } from "../../src/graph/touched.js";
 import { subscriberOf } from "../../src/subscription-shape.js";
 
 /**
@@ -53,6 +54,13 @@ describe("what a chain made", () => {
     store.apply({ name: "jot", args: { title: "by a visitor" } }, { author: shared });
     const made = store.graph.allNodes()[0]! as { id: string; kind: string };
     for (const depth of [0, 1, 2, 3]) expect(madeByFor(store as never, deep(shared, depth))(made)).not.toHaveProperty("$mine", true);
+  });
+});
+
+describe("who made a record", () => {
+  it("is kept as the person at the end of the chain, however deep", () => {
+    for (const depth of [1, 2, 3]) expect(toucherOf(deep({ kind: "human", id: "person:ada", roles: ["member"] }, depth) as never)).toBe("person:ada");
+    expect(toucherOf(deep({ kind: "human", id: "person:ada", roles: ["member"] }, 20) as never)).toBe("agent");
   });
 });
 
