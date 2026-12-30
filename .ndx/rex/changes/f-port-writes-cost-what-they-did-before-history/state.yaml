@@ -1,0 +1,10 @@
+schema: "rex/v2"
+items:
+  "bd1f4a23-ee83-4c42-b2e1-c25c2e79e921":
+    status: "completed"
+    startedAt: "2026-12-30T18:00:00Z"
+    completedAt: "2026-12-30T21:00:00Z"
+    endedAt: "2026-12-30T21:00:00Z"
+    resolutionType: "code-change"
+    resolutionDetail: "Built in PR_TBD."
+    lastModified: "2026-12-30T21:00:00Z"

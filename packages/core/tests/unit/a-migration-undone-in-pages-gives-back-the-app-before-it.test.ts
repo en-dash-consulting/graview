@@ -186,7 +186,7 @@ function stepToEnd(port: StoragePort, before: App, limit = 3): MigrationProgress
 }
 
 /** Every entry but the ones by design: the hour's count of plans with writes held. */
-const live = (port: StoragePort) => entries(port).filter(([key]) => key !== Buffer.from(encodeKey(["meta", "migration-replans"])).toString("hex"));
+const live = (port: StoragePort) => entries(port).filter((entry) => entry.slice(0, entry.indexOf(" ")) !== Buffer.from(encodeKey(["meta", "migration-replans"])).toString("hex"));
 
 describe("a migration undone in pages over a port gives back the app before it", () => {
   const zone = process.env["TZ"];
