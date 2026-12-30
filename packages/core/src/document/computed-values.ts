@@ -6,7 +6,7 @@ import { evaluateExpr, ExprEvalError, GRAPH_FACTS, NodeSet, unreadSaid, type Kin
 import { linkedReaderOf, type LinkedReader } from "../schema/linked.js";
 import { appLocaleFor, dayZoneFor, isoToday, localeFor, zoneFor } from "../days.js";
 import { shapesOfSchema } from "./rules.js";
-import { computedReachOver, type ComputedReach } from "./computed-reach.js";
+import { computedReachOver, computedSaysOver, type ComputedReach } from "./computed-reach.js";
 
 /*
  * A RECORD'S COMPUTED VALUES, READ (FR-83).
@@ -321,3 +321,6 @@ export function computedNames(schema: AnySchema, kind: string): readonly string[
 
 /** What the computed values of `kinds` may read, through every kind they reach (`computedReachOver`), over the schema's own shapes; `undefined` where that cannot be told (HQ feature:f-hq-feels-laggy). */
 export const computedReach = (schema: AnySchema, kinds: Iterable<string>): ComputedReach | undefined => computedReachOver(schema, shapesFor(schema), kinds);
+
+/** Every name one computed value of a kind says, the fields it is worked out from among them (`computedSaysOver`); `undefined` where that cannot be told. */
+export const computedSays = (schema: AnySchema, kind: string, name: string): ReadonlySet<string> | undefined => computedSaysOver(shapesFor(schema), kind, name);

@@ -9,7 +9,7 @@ import { choicesOf, citesFor, occurrencesFor, plainNode, readAcross, whoIsLookin
 import { linkedHanded, NOT_READ } from "./linked-handed.js";
 import { APP_IMAGE } from "./poster.js";
 import { unseenOf, viewKinds } from "./unseen.js";
-import { cutAllToFieldsRead, cutToFieldsRead, listsFields, readsField, type ReadsFields } from "./reads-fields.js";
+import { computedRead, cutAllToFieldsRead, cutToFieldsRead, listsFields, readsField, type ComputedSays, type ReadsFields } from "./reads-fields.js";
 
 /*
  * A WORKER VIEW IS A PLACE, WITH A MANIFEST THE HOST ENFORCES (FR-91).
@@ -1016,6 +1016,8 @@ export type ComputedOn = ((graph: unknown, node: unknown, linked?: LinkedReader)
    * told. Absent, a host takes it that any change may move them.
    */
   readonly reach?: (kinds: Iterable<string>) => { readonly kinds: ReadonlySet<string>; readonly edges: ReadonlySet<string> } | undefined;
+  /** Every name one computed value says, the fields it is worked out from among them (`computedSays`). Absent, a view that lists a kind's fields is handed none of its computed values. */
+  readonly says?: ComputedSays;
 };
 
 /** Whether any kind a view is handed records of has computed values: its own kind's, or one it reads. */
@@ -1196,7 +1198,8 @@ export function handedAs<S extends AnySchema>(store: Store<S>, principal: Princi
   return (one: unknown) => {
     const node = touches(plainNode(store, one));
     // Of a kind whose fields the manifest lists, only those (`reads.fields`, Graview HQ feature:f-view-declares-what-it-reads).
-    return cutToFieldsRead(reads, { ...node, ...(computed ? values(computed(graph, one, reader)) : {}), ...made(node) } as GuestNode);
+    // A computed value is handed only with the fields it is worked out from (`computedRead`).
+    return cutToFieldsRead(reads, { ...node, ...(computed ? computedRead(reads, store.schema, computed.says, String(node.kind), values(computed(graph, one, reader))) : {}), ...made(node) } as GuestNode);
   };
 }
 

@@ -68,6 +68,17 @@ export function computedReachOver(schema: AnySchema, shapes: ReadonlyMap<string,
 }
 
 /**
+ * EVERY NAME ONE COMPUTED VALUE SAYS: its identifiers, members and string
+ * literals, read from its expression without evaluating it — the fields it
+ * is worked out from among them. `undefined` where the kind declares no
+ * such value, or one this cannot read (`namedIn`).
+ */
+export function computedSaysOver(shapes: ReadonlyMap<string, KindShape>, kind: string, name: string): ReadonlySet<string> | undefined {
+  const expr = shapes.get(kind)?.computed?.get(name);
+  return expr === undefined ? undefined : namedIn(expr);
+}
+
+/**
  * WHAT A RULE CAN READ: the kind it judges, every relation and kind its
  * condition, its requirement and its sentence name (`exprs`, as parsed), and
  * what the computed values of each kind reached read in turn. `undefined`

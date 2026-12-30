@@ -8,7 +8,7 @@ import { anyText, composed, isPlain, MOST_ACT, plainCopy } from "./plain.js";
 import { beingAsked } from "./asked.js";
 import { signedOut, sightIsTotal } from "./total.js";
 import { unseenOf } from "./unseen.js";
-import { cutAllToFieldsRead, cutToFieldsRead, sealedReads } from "./reads-fields.js";
+import { computedRead, cutAllToFieldsRead, cutToFieldsRead, fieldsListed, listsFields, readsField, sealedReads } from "./reads-fields.js";
 /* The links' judging — a filter held to the kind's fields — fetched with the first navigate, so a frame's host carries none of it before. */
 /** What a view asks that moves where the page stands: nothing of it while the person is asked about a change. */
 const MOVES_THE_PAGE = new Set(["navigate", "full-screen", "deck", "leave"]);
@@ -865,7 +865,7 @@ export function createGuestHost<S extends AnySchema>(given: GuestHostOptions<S>)
     const plain = (one: unknown): GuestNode => {
       const node = touches(plainNode(options.store, one));
       // Of a kind whose fields the manifest lists, only those (Graview HQ feature:f-view-declares-what-it-reads).
-      return cutToFieldsRead(options.reads, { ...node, ...(computed ? values(computed(graph, one, reader ?? NOT_READ)) : {}), ...made(node) });
+      return cutToFieldsRead(options.reads, { ...node, ...(computed ? computedRead(options.reads, options.store.schema, computed.says, String(node.kind), values(computed(graph, one, reader ?? NOT_READ))) : {}), ...made(node) });
     };
     const visible = (ids: readonly string[] | undefined) => ids?.filter((id) => graph.has(id));
     // Who is looking, as a worker view is handed them (`whoIsLooking`): no seat or account id.
@@ -1002,6 +1002,35 @@ export function createGuestHost<S extends AnySchema>(given: GuestHostOptions<S>)
     }
     return calls;
   };
+  /* An act's title, as the person reads it. */
+  const titleOf = (name: string): string => {
+    try {
+      return options.store.mutation(name).title ?? name;
+    } catch {
+      return name;
+    }
+  };
+  /*
+   * WHAT AN ACT SAYS IT DID, TO A VIEW THAT LISTS THE FIELDS IT READS: its
+   * own sentence may quote any field of a record it read to word it, so
+   * where one of those is of a kind whose fields the view lists some of,
+   * the view is told the act's title instead (`reads.fields`).
+   */
+  const intentSaid = (said: string, ops: readonly { readonly described?: readonly string[] }[], calls: readonly { readonly name: string }[]): string => {
+    if (!listsFields(options.reads)) return said;
+    const quotes = ops.some((op) =>
+      (op.described ?? []).some((entry) => {
+        const at = entry.lastIndexOf("#");
+        const kind = (options.store.graph.getNode(at > 0 ? entry.slice(0, at) : entry) as { readonly kind?: unknown } | undefined)?.kind;
+        // A record gone since is read as one whose fields it leaves some out of.
+        if (typeof kind !== "string") return true;
+        const listed = fieldsListed(options.reads, kind);
+        const stored = Object.keys(((options.store.schema.tryDefinition(kind as never) as { readonly fields?: { readonly shape?: object } } | undefined)?.fields?.shape ?? {}) as object);
+        return listed !== undefined && stored.some((field) => !readsField(options.reads, kind, field));
+      }),
+    );
+    return quotes ? titleOf(calls[0]?.name ?? "") : said;
+  };
   /* `rehearse`: whether the store would take them, nothing applied. */
   const applyCalls = (calls: readonly { name: string; args: Record<string, unknown> }[], intent?: string, rehearse = false): Outcome => {
     try {
@@ -1010,10 +1039,13 @@ export function createGuestHost<S extends AnySchema>(given: GuestHostOptions<S>)
        * principal, refuses a record they may not see before any grant is
        * read, and the op says it came through this view.
        */
-      if (rehearse) return { ok: true, intent: options.store.previewAll(calls, { author: options.principal, via }).intent };
+      if (rehearse) {
+        const rehearsed = options.store.previewAll(calls, { author: options.principal, via });
+        return { ok: true, intent: intentSaid(rehearsed.intent, rehearsed.ops, calls) };
+      }
       const result = options.store.applyAll(calls, { author: options.principal, via, ...(intent ? { intent } : {}) });
       stats.applied += 1;
-      return { ok: true, intent: result.intent };
+      return { ok: true, intent: intentSaid(result.intent, result.ops, calls) };
     } catch (error) {
       if (error instanceof PermissionDeniedError) return refused("refused", error.refusal.message);
       /* Arguments the act's own schema refused name only what was sent, never what was read: said, so a press that sent the wrong thing says what (Roadmap f-views-work-end-to-end). */
@@ -1152,7 +1184,8 @@ export function createGuestHost<S extends AnySchema>(given: GuestHostOptions<S>)
     if (disposed) return left();
     if (answer?.ok === true) {
       stats.applied += 1;
-      return { ok: true, intent: typeof answer.intent === "string" && answer.intent !== "" ? answer.intent.slice(0, 300) : calls[0]!.name };
+      // A host's own sentence may read any field: to a view that lists the fields it reads, the act's title.
+      return { ok: true, intent: listsFields(options.reads) ? titleOf(calls[0]!.name) : typeof answer.intent === "string" && answer.intent !== "" ? answer.intent.slice(0, 300) : calls[0]!.name };
     }
     if (resting || signal.aborted) return left();
     const reason = typeof answer?.reason === "string" && GUEST_REFUSALS.has(answer.reason) ? answer.reason : "refused";
