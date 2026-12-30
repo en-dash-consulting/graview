@@ -173,11 +173,13 @@ describe("where it is set", () => {
     expect(setIn("ci.yml")).toHaveLength(1);
   });
 
-  it("warns on a pull request into main whose head is not a batch nor the Version packages branch", () => {
+  it("warns on a pull request into main or into a batch whose head is not a batch nor the Version packages branch", () => {
     const [set = ""] = setIn("ci.yml");
     expect(evaluate(set, pullRequest("build/fr-300"))).toBe("warn");
     expect(evaluate(set, pullRequest("process/byte-ceilings-warn-on-main"))).toBe("warn");
-    expect(evaluate(set, { ...pullRequest("build/fr-300"), base_ref: "batch/0-2-41" })).toBe("fail");
+    expect(evaluate(set, { ...pullRequest("build/fr-300"), base_ref: "batch/0-2-41" })).toBe("warn");
+    expect(evaluate(set, { ...pullRequest("batch/0-2-41"), base_ref: "batch/0-2-42" })).toBe("fail");
+    expect(evaluate(set, { ...pullRequest("build/fr-300"), base_ref: "release/elsewhere" })).toBe("fail");
   });
 
   it("warns on a push to main, whose job summary lists every entry over its ceiling", () => {

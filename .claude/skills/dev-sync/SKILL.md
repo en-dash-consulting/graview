@@ -258,7 +258,7 @@ dispatch `nightly.yml` on its head if it touches harnesses, render or focus.
 ### 4. Release (hold `phase:release`)
 
 When the open PRs are green and reviewed, or something urgent stands:
-- **Batch.** One `batch/0-1-NN` off main merging them in order. Re-measure
+- **Batch.** One `batch/0-1-NN` off main merging them in order. A build's PR into the batch warns on byte ceilings, so its CI is green when nothing is broken: merge one that is red only after writing on it why the failure is safe. Re-measure
   budgets as raise files. Full `pnpm test`, `pnpm verify`, `pnpm engines`,
   `node scripts/progression.mjs`.
 - **The batch carries the release.** On the batch, `pnpm build && pnpm
