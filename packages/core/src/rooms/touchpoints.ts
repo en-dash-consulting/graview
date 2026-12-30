@@ -1,5 +1,6 @@
 import { writesOf, type Primitive } from "../graph/primitives.js";
 import type { Policy, Principal } from "../permissions/types.js";
+import { personOf } from "../permissions/policy.js";
 import type { AnySchema } from "../schema/schema.js";
 import { editorRolesOf, roomsOfSchema } from "./kind.js";
 import { allMessages, askerSeenAs, mayReadAiTurn, talkSeatOf, talkSeenBy, threadRootOf } from "./read.js";
@@ -103,7 +104,7 @@ const reads = (graph: GraphLike, message: MessageRecord, seat: Principal | undef
 /** Whom a seat's own conversations with the AI are kept under: a visitor's one visitor, else the person it acts for, else itself. */
 function readerOf(seat: Principal): string | undefined {
   const talk = talkSeatOf(seat);
-  return talk.visitor ? askerSeenAs(talk) : (seat.onBehalfOf?.id ?? seat.id);
+  return talk.visitor ? askerSeenAs(talk) : (seat.onBehalfOf ? personOf(seat)?.id : seat.id);
 }
 
 /**

@@ -90,6 +90,13 @@ describe("a computed value a view lists", () => {
     expect(sheet({ team: ["name", "firstPhone"], player: ["name", "phone"] })).toMatchObject({ firstPhone: "555 0101" });
   });
 
+  it("of a kind the view lists nothing for is not handed where it says a field of a kind it lists and does not read", () => {
+    const sheet = (fields: Record<string, readonly string[]>) => workerViewProps(opened(), { manifest: { name: "team", attach: "team", cardinality: "one", reads: { kinds: ["player"], edges: ["has"], fields } }, input: { node: { id: "team:owls" } } }).node!;
+    expect(sheet({ player: ["name"] })).not.toHaveProperty("firstPhone");
+    expect(sheet({ player: ["name"] })).toHaveProperty("captain");
+    expect(sheet({ player: ["name", "phone"] })).toMatchObject({ firstPhone: "555 0101" });
+  });
+
   it("is pushed to a frame only with what it is worked out from", () => {
     const store = opened();
     const pushed = (fields: readonly string[]) => {

@@ -1,5 +1,5 @@
 import type { ViewProblem } from "./problems.js";
-import { chainOf, choiceWords, madeByFor, citedFieldsOf, dayZoneFor, holdsValue, InvalidArguments, isRepeat, isRoomAct, isSharedSeat, isSystem, isVisitorSeat, listSeenBy, profileOf, occurrences, repeatedBy, sightMayKeep, isoToday, localeFor, offersTouches, PermissionDeniedError, roomsOpenToPrincipal, timeZoneFor, unseated, zoneFor, type AnySchema, type LinkedReader, type Policy, type Principal, type Store, touchesSaid, valuesSaid, type ViewItem, type GraphDiff } from "@graview/core";
+import { chainOf, choiceWords, isLinkVisitor, madeByFor, citedFieldsOf, dayZoneFor, holdsValue, InvalidArguments, isRepeat, isRoomAct, isSharedSeat, isSystem, isVisitorSeat, listSeenBy, profileOf, occurrences, repeatedBy, sightMayKeep, isoToday, localeFor, offersTouches, PermissionDeniedError, roomsOpenToPrincipal, timeZoneFor, unseated, zoneFor, type AnySchema, type LinkedReader, type Policy, type Principal, type Store, touchesSaid, valuesSaid, type ViewItem, type GraphDiff } from "@graview/core";
 import type { GuestPictureLimits } from "./pictures.js";
 import type { Arrival, Destination } from "./links.js";
 import type { Mine } from "./mine.js";
@@ -1128,7 +1128,7 @@ export function createGuestHost<S extends AnySchema>(given: GuestHostOptions<S>)
   let hostWaiting = 0;
   const left = () => refused("refused", "The page this view is on has been left.");
   /* Whoever is looking and has not joined as a member: a signed-out visitor, or a person on the link. */
-  const stranger = notJoined || options.principal.linkVisitor === true || options.principal.onBehalfOf?.linkVisitor === true;
+  const stranger = notJoined || isLinkVisitor(options.principal);
   const answeredAsked = async (name: string, asked: readonly { readonly name: string; readonly args: Record<string, unknown> }[], visitor: boolean, host: HostActs | undefined): Promise<Outcome> => {
     const total = sightIsTotal(options.store, [...kindsHanded]);
     const calls = judgeAll(total ? asked : asked.map((one) => ({ name: one.name, args: composed(one.args) })));

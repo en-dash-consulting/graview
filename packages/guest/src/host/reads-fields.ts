@@ -114,12 +114,13 @@ const UNREAD = new WeakMap<object, WeakMap<object, Map<string, ReadonlySet<strin
  * value worked out from a field says that field, so a computed value the
  * view lists is handed only where it lists every field the value is worked
  * out from: of the value's own kind, and of any kind whose fields it lists.
- * One worked out from a value left out is left out too, and one whose
- * expression cannot be read, or with nothing to read it by (`says`), is
- * left out. Empty where the view lists none of the kind's fields.
+ * So is a value of a kind it lists nothing for, handed whole, that says a
+ * field of a kind it lists. One worked out from a value left out is left
+ * out too, and one whose expression cannot be read, or with nothing to read
+ * it by (`says`), is left out. Empty where the view lists no fields at all.
  */
 export function computedUnread(reads: ReadsFields | undefined, schema: KindsDeclared, says: ComputedSays | undefined, kind: string): ReadonlySet<string> {
-  if (!listsFields(reads) || fieldsListed(reads, kind) === undefined) return NONE;
+  if (!listsFields(reads)) return NONE;
   const bySchema = UNREAD.get(schema) ?? new WeakMap<object, Map<string, ReadonlySet<string>>>();
   UNREAD.set(schema, bySchema);
   const key = reads as object;
@@ -129,7 +130,7 @@ export function computedUnread(reads: ReadsFields | undefined, schema: KindsDecl
   const cacheKey = `${says ? "" : "\u0000"}${kind}`;
   const known = byKind.get(cacheKey);
   if (known) return known;
-  const unread = everyComputedUnread(reads, schema, says);
+  const unread = everyComputedUnread(reads, schema, says, kind);
   for (const [one, names] of unread) byKind.set(`${says ? "" : "\u0000"}${one}`, names);
   const out = unread.get(kind) ?? NONE;
   byKind.set(cacheKey, out);
@@ -137,16 +138,18 @@ export function computedUnread(reads: ReadsFields | undefined, schema: KindsDecl
 }
 
 /** Each kind's computed values a view lists, which say a field of a listed kind it does not read: worked out for every listed kind together, so a value worked out from another kind's left out is left out too. */
-function everyComputedUnread(reads: ReadsFields | undefined, schema: KindsDeclared, says: ComputedSays | undefined): Map<string, Set<string>> {
+function everyComputedUnread(reads: ReadsFields | undefined, schema: KindsDeclared, says: ComputedSays | undefined, asked: string): Map<string, Set<string>> {
   const fields = (reads?.fields ?? {}) as Readonly<Record<string, unknown>>;
   const kinds = isPlainObject(fields) ? Object.keys(fields) : [];
+  // The kind asked of too, where it lists nothing for it: its values are judged against the kinds it lists.
+  const judged = kinds.includes(asked) ? kinds : [...kinds, asked];
   const declared = new Map<string, { readonly stored: ReadonlySet<string>; readonly computed: ReadonlySet<string> }>();
-  for (const kind of kinds) {
+  for (const kind of judged) {
     const definition = schema.tryDefinition(kind as never) as { readonly fields?: { readonly shape?: object }; readonly computed?: object } | undefined;
     // Who made or last changed a record is a field to list like any (`TOUCHED_FIELDS`).
     declared.set(kind, { stored: new Set([...Object.keys(definition?.fields?.shape ?? {}), ...TOUCHED_FIELDS]), computed: new Set(Object.keys(definition?.computed ?? {})) });
   }
-  const cut = new Map<string, Set<string>>(kinds.map((kind) => [kind, new Set<string>()]));
+  const cut = new Map<string, Set<string>>(judged.map((kind) => [kind, new Set<string>()]));
   // A name some listed kind holds as a field or a value, which the view does not read of it, or reads as a value left out.
   const unreadName = (name: string): boolean =>
     !ALWAYS.has(name) &&
@@ -157,8 +160,9 @@ function everyComputedUnread(reads: ReadsFields | undefined, schema: KindsDeclar
     });
   for (let changed = true; changed; ) {
     changed = false;
-    for (const kind of kinds) {
-      const listed = fieldsListed(reads, kind) ?? NONE;
+    for (const kind of judged) {
+      // Those it lists of a kind it lists fields of; every one of a kind it is handed whole.
+      const listed = fieldsListed(reads, kind) ?? declared.get(kind)!.computed;
       for (const name of listed) {
         if (!declared.get(kind)!.computed.has(name) || cut.get(kind)!.has(name)) continue;
         const named = says?.(kind, name);

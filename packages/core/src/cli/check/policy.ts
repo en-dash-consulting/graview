@@ -201,7 +201,8 @@ export function checkPolicy<S extends AnySchema>(ctx: CheckContext<S>): void {
        */
       for (const name of grant.except ?? []) {
         /* An act the framework gives every seat it lets in, by a grant of its own: one of the app's grants keeping it out keeps nothing out. */
-        if (frameworkGiven(name)) {
+        // An app's own act by such a name (a document that held one before it was reserved) is its grants' to keep out.
+        if (frameworkGiven(name) && !mutations.has(name)) {
           add({
             severity: "warning",
             code: "grant-except-framework-act",

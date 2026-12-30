@@ -3976,8 +3976,10 @@ class Editor {
     if (Object.keys(this.doc.acts).length === 0) delete this.doc.acts;
     if (this.doc.policy) {
       this.doc.policy.grants = this.doc.policy.grants
-        .map((g: Doc) => withoutExcepted(Array.isArray(g.mutations) ? { ...g, mutations: g.mutations.filter((m: string) => m !== act) } : g, [act], this.exceptsDropped))
-        .filter((g: Doc) => g.mutations === "*" || g.mutations.length > 0);
+        .map((g: Doc) => (Array.isArray(g.mutations) ? { ...g, mutations: g.mutations.filter((m: string) => m !== act) } : g))
+        .filter((g: Doc) => g.mutations === "*" || g.mutations.length > 0)
+        // A grant gone whole keeps nothing out to say.
+        .map((g: Doc) => withoutExcepted(g, [act], this.exceptsDropped));
     }
     for (const [name, rule] of Object.entries(this.doc.rules ?? {}) as [string, Doc][]) {
       if (!rule.repairs) continue;

@@ -17,7 +17,7 @@ import type { Primitive } from "./graph/primitives.js";
 import { readsAs } from "./schema/linked.js";
 import { isWithheld, namesUnseen, redact, type SeatLens } from "./ops/withheld.js";
 import { labelOf } from "./schema/define-node.js";
-import { actingAs, askersServed, chainOf, grantsTo, isBounded, isSharedSeat, NO_SEAT, isLinkVisitor, isSystem, meOf, profileOf, seatedIn, seatPersonOf, seatsOf, visitorAskerOf, visitorMeOf } from "./permissions/policy.js";
+import { actingAs, askersServed, chainOf, personOf, grantsTo, isBounded, isSharedSeat, NO_SEAT, isLinkVisitor, isSystem, meOf, profileOf, seatedIn, seatPersonOf, seatsOf, visitorAskerOf, visitorMeOf } from "./permissions/policy.js";
 import { PERSON_SEAT } from "./graph/archived.js";
 import { seatsKept, unseated } from "./binding-served.js";
 import { FIELD_SIGHT, fieldsJudged, linksJudgedEach, movedElsewhere, partialSight, readsSightClock, recordsOf, scopedSight, sees, sightOptions, sightReaches, type Judged, type Records } from "./permissions/sight.js";
@@ -695,6 +695,13 @@ function seatKey(principal: Principal): string {
   return `${principal.kind}|${judged.id ?? ""}|${(judged.roles ?? []).join(",")}|${principal.onBehalfOf ? `for:${agentsOf(principal)}` : ""}${profileOf(principal) || meOf(principal) !== actingAs(principal).id ? `|as:${seatPersonOf(principal) ?? ""}>${meOf(principal) ?? ""}` : ""}${visitor !== undefined ? `${VISITOR_PART}${visitor}` : ""}${isLinkVisitor(principal) ? "|link" : ""}${credential !== undefined ? `|credential:${credential}` : ""}`;
 }
 
+/** A chain of agents with the seat at its end, `person`, put as `whom`: the agents as they are. */
+function withPersonAtEnd<A extends { readonly onBehalfOf?: unknown }>(author: A, person: unknown, whom: unknown): A {
+  if (author === person) return whom as A;
+  const below = author.onBehalfOf as A | undefined;
+  return below === undefined ? (whom as A) : ({ ...author, onBehalfOf: withPersonAtEnd(below, person, whom) } as A);
+}
+
 /** Each agent's id down a chain of agents, to the person it acts for: two chains through different agents are two seats. */
 const agentsOf = (principal: Principal): string =>
   (chainOf(principal) ?? [])
@@ -945,7 +952,8 @@ export function namedAuthors(store: Judged, lens: Pick<SeatLens, "shows" | "serv
     if (isWithheld(op)) return op;
     let out = op;
     const author = op.author;
-    const person = author.onBehalfOf ?? author;
+    // The person at the end of a chain of agents, however deep (`personOf`).
+    const person = (personOf(author as Principal) ?? author) as typeof author;
     const { seat, account, bound } = seated(person);
     let said: string | undefined;
     if (seat !== undefined && bound !== undefined) {
@@ -954,13 +962,13 @@ export function namedAuthors(store: Judged, lens: Pick<SeatLens, "shows" | "serv
       const { profile: _profile, name: own, id: _id, session: _session, ...rest } = person;
       // Where the reader may not see the record: somebody, by no id and no name of the account's — as a withheld op's author is.
       const whom = bound.shown ? { ...rest, id: bound.id, ...((said ?? own) !== undefined ? { name: said ?? own } : {}) } : { kind: rest.kind, id: SOMEONE.id, name: SOMEONE.name };
-      out = { ...out, author: author.onBehalfOf ? { ...author, onBehalfOf: whom } : whom };
+      out = { ...out, author: withPersonAtEnd(author, person, whom) };
     } else if (seat !== undefined && (graph.personBoundTo?.(seat) ?? everBound(store).get(seat)) !== undefined) {
       // The seat itself, or the host: its own account, named as its record — a profile's record is the profile's person, so its name is the profile's, never the account's: "Mia (Sam)", bound or once bound alike.
       said = nameOf((graph.personBoundTo?.(seat) ?? everBound(store).get(seat))!);
       const profile = seat === account ? undefined : profileOf(person);
       const named = said === undefined ? person : profile ? (profile.name === said ? person : { ...person, profile: { ...person.profile!, name: said } }) : person.name === said ? person : { ...person, name: said };
-      if (named !== person) out = { ...out, author: author.onBehalfOf ? { ...author, onBehalfOf: named } : named };
+      if (named !== person) out = { ...out, author: withPersonAtEnd(author, person, named) };
     }
     // Who proposed it, and who voted for it: never an account this reader may not be told.
     const lineage = op.lineage;
@@ -971,7 +979,7 @@ export function namedAuthors(store: Judged, lens: Pick<SeatLens, "shows" | "serv
        * proposal's author when this op accepted it.
        */
       const proposal = lineage.suggestion === undefined ? undefined : (store.log as { get?(id: string): Operation | undefined }).get?.(lineage.suggestion);
-      const proposer = proposal && !isWithheld(proposal) ? (proposal.author.onBehalfOf ?? proposal.author) : person;
+      const proposer = proposal && !isWithheld(proposal) ? ((personOf(proposal.author as Principal) ?? proposal.author) as typeof person) : person;
       const them = proposer === person ? { seat, account, bound } : seated(proposer);
       const by = lineage.proposedBy === undefined ? undefined : them.seat !== undefined && lineage.proposedBy === them.account ? them.bound : as(lineage.proposedBy);
       const voters = lineage.voters?.flatMap((voter) => seatSaid(voter) ?? []);

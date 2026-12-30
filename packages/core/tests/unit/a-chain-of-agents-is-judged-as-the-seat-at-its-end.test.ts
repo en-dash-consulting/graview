@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { actingAs, bindSchema, createSchema, defineNode, isBounded, isVisitorSeat, NO_SEAT, seatKeyOf, seatsOf, Store, z, type AnySchema, type Policy, type Principal } from "../../src/index.js";
 import { admitsSeat, membersOnly } from "../../src/permissions/sight.js";
+import { credentialIdOf } from "../../src/permissions/conditions/credential.js";
 
 /**
  * A CHAIN OF AGENTS IS JUDGED AS THE SEAT AT ITS END. An agent acting for an
@@ -75,6 +76,13 @@ describe("a chain of agents", () => {
     const s = store();
     expect(s.seenBy(seat).graph.has("note:a")).toBe(false);
     expect(s.permits({ name: "jot", args: { title: "B" } }, seat).ok).toBe(false);
+  });
+
+  it("came in on the credential of the seat at its end, whatever an agent in it names", () => {
+    const person: Principal = { ...member, credential: "pass:narrow" } as Principal;
+    const seat = { ...agent("agent:a", { ...agent("agent:b", person), credential: "pass:wide" } as Principal), credential: "pass:wider" } as Principal;
+    expect(credentialIdOf(seat)).toBe("pass:narrow");
+    expect(credentialIdOf(chain(person, 20))).toBeUndefined();
   });
 
   it("is a seat of its own through each agent in it", () => {

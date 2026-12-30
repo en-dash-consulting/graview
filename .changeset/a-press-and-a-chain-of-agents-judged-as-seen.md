@@ -1,6 +1,7 @@
 ---
 "@graview/core": patch
 "@graview/guest": patch
+"@graview/pages": patch
 "@graview/skills": patch
 ---
 
