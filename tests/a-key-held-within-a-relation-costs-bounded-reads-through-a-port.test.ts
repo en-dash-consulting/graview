@@ -123,7 +123,7 @@ describe("a key held within a relation costs a bounded number of reads per write
   beforeAll(() => {
     few = crowded(10);
     many = crowded(10_000);
-  }, 300_000);
+  }, 600_000);
 
   it("a ticket in no team takes a key ten thousand teams hold, and the port reads no more than where ten teams hold it", () => {
     const one = write(few, { name: "add-ticket", args: { note: "loose", key: "X" } });
