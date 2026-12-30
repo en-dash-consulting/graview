@@ -39,7 +39,7 @@ const decoder = new TextDecoder();
 /** Where the steps of an index's build into `format` (this version's, by default) stopped: the last key they read. Named by the format, so what a build into another left behind is never resumed. */
 export const rebuildCursorKey = (index: IndexName, format: number = INDEX_FORMATS[index]): Key => encodeKey(["meta", "rebuilt", index, format]);
 
-/** @internal How many entries the steps of an index have read so far. */
+/** How many entries the steps of an index have read so far. */
 export const rebuildReadKey = (index: IndexName, format: number = INDEX_FORMATS[index]): Key => encodeKey(["meta", "rebuilt-read", index, format]);
 /** What a part built in steps is being built under, where what it holds turns on the declaration (T, `KeptShape.wordsSaid`): steps begun under another are begun again. */
 export const rebuildUnderKey = (index: IndexName, format: number = INDEX_FORMATS[index]): Key => encodeKey(["meta", "rebuilt-under", index, format]);

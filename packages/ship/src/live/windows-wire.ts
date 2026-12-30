@@ -147,11 +147,11 @@ export type WindowedServerMessage =
       /** The host holds the app and takes no changes for now, in its own words (FR-66). */
       readonly held?: string;
       /** The limits a page keeps to, so it closes its least recently drawn window before asking past them. */
-      readonly limits: { readonly windowsPerSocket: number; readonly windowPage: number; readonly recordNeighbors: number };
+      readonly limits: { readonly windowsPerSocket: number; readonly windowPage: number; readonly recordNeighbors: number; readonly windowOpensPerSecond: number; readonly asksPerSecond: number };
     }
   | WindowSaid
   /** A window the server closed, or would not open, in its sentence: nothing more is sent of it. */
-  | { readonly t: "closed"; readonly wid: string; readonly part?: number; readonly reason: WindowClosedReason; readonly sentence: string }
+  | { readonly t: "closed"; readonly wid: string; readonly part?: number; readonly reason: WindowClosedReason; readonly sentence: string; /** Over the app's limits: ask again after this many milliseconds. */ readonly retryAfter?: number }
   /** The answer to an `ask` or a `preview`. */
   | ({ readonly t: "answer"; readonly cid: string } & (
       | ({ readonly q: "count"; readonly ok: true; readonly count: Count })
@@ -160,7 +160,7 @@ export type WindowedServerMessage =
       | ({ readonly q: "preview" } & WindowPreview)
       | ({ readonly q: "find" } & WindowFound)
       | ({ readonly q: "history" } & WindowHistory)
-      | { readonly ok: false; readonly reason: WindowClosedReason; readonly sentence: string }
+      | { readonly ok: false; readonly reason: WindowClosedReason; readonly sentence: string; readonly retryAfter?: number }
     ))
   /** Acts landed: the batch they landed in, for an undo, and the records they made that the seat is served, so a page can go to one. Every window the change reached was sent first. */
   | { readonly t: "ack"; readonly cid: string; readonly batch?: string; readonly made: readonly string[] }

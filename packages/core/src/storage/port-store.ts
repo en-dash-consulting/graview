@@ -4,6 +4,7 @@ import { listed } from "../capital.js";
 import { COUNT_BUDGET } from "../count-seen.js";
 import { fieldsKept, partialKinds } from "../field-sight.js";
 import { isArchived, type ArchivedOption } from "../graph/archived.js";
+import { isUnset } from "../graph/primitives.js";
 import { CREATED_BY, isTouchedField, untouched, UPDATED_BY } from "../graph/touched.js";
 import { PERSON_SEAT } from "../graph/archived.js";
 import { namesUnseen, redact, type SeatLens } from "../ops/withheld.js";
@@ -133,7 +134,7 @@ interface ServedHow {
   readonly fieldsKept?: false;
 }
 
-/** @internal The port as a gesture leaves it, which a record is served over in a preview: its graph, whether the seat sees an id, and who made a record. */
+/** The port as a gesture leaves it, which a record is served over in a preview: its graph, whether the seat sees an id, and who made a record. */
 interface ServedOver {
   readonly graph: unknown;
   readonly seesId: (id: string) => boolean;
@@ -651,6 +652,14 @@ const within = (key: Key, range: KeyRange): boolean => compareKeys(key, range.fr
 const past = (key: Key): Key => Uint8Array.from([...key, 0xff]);
 
 /** Every string an act's arguments hold, at any depth: the ids it may name. */
+/** How many changes back an act's `ifUnchangedSince` is judged: past it, the act is asked to look again. */
+const SINCE_REACH = 1_000;
+
+/** A value as text with its keys in order, so two records alike read alike. */
+function canonical(value: unknown): string {
+  return JSON.stringify(value, (_key, one: unknown) => (one && typeof one === "object" && !Array.isArray(one) ? Object.fromEntries(Object.entries(one as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : one));
+}
+
 function stringsIn(value: unknown, into: Set<string>): Set<string> {
   if (typeof value === "string") into.add(value);
   else if (Array.isArray(value)) for (const one of value) stringsIn(one, into);
@@ -1719,11 +1728,12 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   /** What the words T keeps were written under (`WORDS_KEY`), as last read; null where none is kept. */
   private wordsKept?: string | null;
 
-  /** @internal */ get shape(): KeptShape {
+  /** What the kept indexes read of this store's declaration (`portShapeOf`). */
+  get shape(): KeptShape {
     return (this.keptShape ??= shapeOf(this.options.app.schema, this.policy as { readonly sees?: readonly Sight[] } | undefined, (kind, field) => !this.optionalField(kind, field)));
   }
 
-  /** @internal What the port keeps was built further (`stepIndexRebuild`): what turns on its formats is read again. */
+  /** What the port keeps was built further (`stepIndexRebuild`): what turns on its formats is read again. */
   formatsMoved(): void {
     this.keptAside = undefined;
     this.wordsKept = undefined;
@@ -3596,21 +3606,66 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     throw new ReadsPastItsWorkingSet(act.name, []);
   }
 
-  /** The first record an act names that the seat sees now and that changed after the seq the act was asked with (`ifUnchangedSince`), judged on the port as the group has written it. */
-  // Said in one sentence (`ChangedSince`), the same whatever changed: the record's seq is the record's own.
+  /**
+   * The first record an act names that the seat sees now and that changed,
+   * as the seat is served it, after the seq the act was asked with
+   * (`ifUnchangedSince`), judged on the port as the group has written it. An
+   * answer more than `SINCE_REACH` changes old is asked to look again.
+   */
+  // Said in one sentence (`ChangedSince`), the same whatever changed.
   private changedSince(pending: Pending, acts: readonly PortAct[], author: Principal): ChangedSince | undefined {
+    let ops: readonly Operation[] | undefined;
     for (const one of acts) {
       if (one.ifUnchangedSince === undefined) continue;
       const since = one.ifUnchangedSince;
-      const changed = [...stringsIn(one.args, new Set())].flatMap((id) => {
-        const record = pending.record(id);
-        return record && record.seq >= since ? [[id, record.seq] as const] : [];
-      });
-      if (changed.length === 0) continue;
+      const named = [...stringsIn(one.args, new Set())].filter((id) => pending.record(id) !== undefined);
+      const stale = this.head - since > SINCE_REACH;
+      const moved = stale ? named : named.filter((id) => pending.record(id)!.seq >= since);
+      if (moved.length === 0) continue;
       const seesNow = this.seesFor(pending, author, new Map(), new Map());
-      for (const [id, seq] of changed) if (seesNow(id)) return new ChangedSince(id, since, seq);
+      for (const id of moved) {
+        if (!seesNow(id)) continue;
+        if (stale) return new ChangedSince(id, since, this.head);
+        const record = pending.record(id)!;
+        // Written earlier in this gesture: changed since, as it always was.
+        if (record.seq >= this.head) return new ChangedSince(id, since, record.seq);
+        ops ??= this.logPage({ reason: "changed since", from: since, limit: SINCE_REACH }).items;
+        if (this.servedMovedIn(author, record, ops, seesNow)) return new ChangedSince(id, since, record.seq);
+      }
     }
     return undefined;
+  }
+
+  /** Whether a record, as the seat is served it now, differs from the record as the seat would be served it before `ops`: put back field by field from what each op wrote. */
+  private servedMovedIn(author: Principal, record: KeptRecord, ops: readonly Operation[], seesNow: (id: string) => boolean): boolean {
+    const id = record.node.id;
+    const then: Record<string, unknown> = { ...(record.node as Record<string, unknown>) };
+    for (let at = ops.length - 1; at >= 0; at--) {
+      const primitives = ops[at]!.primitives;
+      for (let p = primitives.length - 1; p >= 0; p--) {
+        const one = primitives[p]!;
+        if ((one.op === "add-node" || one.op === "remove-node") && one.node.id === id) return true;
+        if ((one.op === "add-edge" || one.op === "remove-edge") && (one.edge.from === id || one.edge.to === id)) {
+          if (seesNow(one.edge.from === id ? one.edge.to : one.edge.from)) return true;
+          continue;
+        }
+        if (one.op === "patch-node" && one.id === id) {
+          for (const [field, value] of Object.entries(one.before)) {
+            // When a record was touched moves with every write, seen or not: what it says is judged elsewhere.
+            if (isTouchedField(field)) continue;
+            if (isUnset(value)) delete then[field];
+            else then[field] = value;
+          }
+        } else if (one.op === "splice-text" && one.id === id) {
+          const text = then[one.field];
+          if (typeof text !== "string") return true;
+          then[one.field] = text.slice(0, one.at) + one.removed + text.slice(one.at + one.inserted.length);
+        }
+      }
+    }
+    const now = this.served(author, record.node, record.wrote);
+    const before = this.served(author, then as AnyGraphNode, record.wrote);
+    return canonical(now) !== canonical(before);
   }
 
   private storeOver(set: { readonly snapshot: GraphSnapshot; readonly creators: Record<string, string>; readonly records?: ReadonlyMap<string, KeptRecord> }, head: number, ids: (() => string) | undefined, bound: Record<string, string>, history?: { readonly from: number; readonly at?: string; readonly ops: readonly Operation[] }, batchIds = this.options.batchIds): Store<S> {

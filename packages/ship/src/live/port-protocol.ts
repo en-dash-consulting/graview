@@ -1,4 +1,4 @@
-import { WIRE_PROTOCOL, refusalOf, seatKeyOf, type AnyGraphNode, type AnySchema, type MutationCall, type Operation, type Principal } from "@graview/core";
+import { InvalidArguments, UnknownMutationError, WIRE_PROTOCOL, refusalOf, seatKeyOf, sha256Hex, type WireRefusal, type AnyGraphNode, type AnySchema, type MutationCall, type Operation, type Principal } from "@graview/core";
 import type { AppLimitsTier } from "@graview/core/limits";
 import { ChangedSince, windowAskOf, type PortAct, type PortStore, type RecordWindowCaughtUp, type RecordWindowPage, type RecordWindowTold, type WindowCaughtUp, type WindowAsk, type WindowLimits, type WindowPage, type WindowRefused, type WindowSocket, type WindowTold } from "@graview/core/storage";
 import { bytesOf, LIVE_WIRE, type Limit } from "../live.js";
@@ -51,9 +51,23 @@ export interface PortSocketState {
   build?: string;
   /** The host's build this socket is served by, said at `open`. */
   readonly hostBuild?: string;
+  /**
+   * The host's own id for the socket, the same on every message and every
+   * wake: where it is given, a host may hand the protocol a fresh peer for
+   * each message, built from what it kept. Where it is not, the protocol
+   * knows a socket by its peer object, and the host hands it the same one
+   * for the socket's life.
+   */
+  readonly socket?: string;
+  /** Who the socket's windows were last opened for, as a short digest: set by the protocol and kept by the host, so a seat that changed while the host slept is said `reset`. */
+  seatKey?: string;
 }
 
-/** A windowed socket as the protocol is handed it: one object for the socket's whole life. */
+/**
+ * A windowed socket as the protocol is handed it. The protocol writes
+ * `windows`, `build` and `seatKey` on it: a host that keeps each socket's
+ * state between messages (a Durable Object's attachment) keeps them too.
+ */
 export interface PortPeer extends PortSocketState {
   send(text: string): void;
   /** Closes the socket: when its seat is one the host no longer knows, or it kept asking past the app's limits. */
@@ -124,6 +138,8 @@ const MOST_CALLS = 64;
 const MOST_PARTS = 1_000;
 /** How many asks past the app's limits in a row close a socket. */
 const MOST_PAST_LIMITS = 64;
+/** How long a page waits before it asks again what was refused over the app's limits. */
+const RETRY_AFTER_MS = 1_000;
 /** The close code of a socket that kept asking past the app's limits: try again later. */
 export const BUSY_CODE = 1013;
 
@@ -143,6 +159,8 @@ interface Window {
 
 /** What the protocol holds of one socket: its door socket, as its seat, and which of the page's windows each door window is. Made again from the page's asks. */
 interface Connection {
+  /** The peer it last heard from: where a host hands a fresh peer for each message, the latest one is the one told. */
+  peer: PortPeer;
   readonly socket: WindowSocket;
   readonly key: string;
   readonly windows: Map<string, Window>;
@@ -150,6 +168,8 @@ interface Connection {
   readonly stops: (() => void)[];
   pastLimits: number;
   ended: boolean;
+  /** Its seat changed, or is lost, as a change was told: nothing more is sent of its windows, and the page is told at its next message. */
+  owed?: true;
 }
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -167,6 +187,22 @@ function actsOf(raw: unknown): MutationCall[] | undefined {
     out.push({ name: one["name"], args: (args ?? {}) as Record<string, unknown> });
   }
   return out;
+}
+
+/**
+ * A STORE'S REFUSAL, SAID TO A PERSON (FR-46), as `wireRefusalOf` says it on
+ * the memory store's wire: an act the app has not, by the name the call
+ * gave, never the acts it has; arguments field by field; anything else in
+ * the refusal's own sentence.
+ */
+function refusalToPage(error: unknown): WireRefusal {
+  const refusal = refusalOf(error);
+  if (error instanceof UnknownMutationError) return { ...refusal, sentence: `This app has no act called “${error.mutation}”.` };
+  if (error instanceof InvalidArguments) {
+    const said = error.issues.map((issue) => (issue.path.length > 0 ? `${String(issue.path[0])} — ${issue.message.charAt(0).toLowerCase()}${issue.message.slice(1)}` : issue.message));
+    return { ...refusal, sentence: `“${error.mutation}” was not made: ${said.join("; ")}.` };
+  }
+  return refusal;
 }
 
 /**
@@ -189,9 +225,25 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
     ...(options.cursorKey !== undefined ? { cursorKey: options.cursorKey, cursorScope: options.cursorScope! } : {}),
     onError: reported,
   });
-  const connections = new WeakMap<PortPeer, Connection>();
+  /** Each socket's connection, by the host's id for it where it gives one, else by its peer object. */
+  const byId = new Map<string, Connection>();
+  const byObject = new WeakMap<PortPeer, Connection>();
+  const connections = {
+    get: (peer: PortPeer): Connection | undefined => (typeof peer.socket === "string" ? byId.get(peer.socket) : byObject.get(peer)),
+    has: (peer: PortPeer): boolean => connections.get(peer) !== undefined,
+    set: (peer: PortPeer, connection: Connection): void => void (typeof peer.socket === "string" ? byId.set(peer.socket, connection) : byObject.set(peer, connection)),
+    delete: (peer: PortPeer): void => void (typeof peer.socket === "string" ? byId.delete(peer.socket) : byObject.delete(peer)),
+  };
   /** The sockets this protocol welcomed or told to resubscribe: one it meets otherwise said hello to a protocol made before it. */
-  const known = new WeakSet<PortPeer>();
+  const knownIds = new Set<string>();
+  const knownObjects = new WeakSet<PortPeer>();
+  const known = {
+    has: (peer: PortPeer): boolean => (typeof peer.socket === "string" ? knownIds.has(peer.socket) : knownObjects.has(peer)),
+    add: (peer: PortPeer): void => void (typeof peer.socket === "string" ? knownIds.add(peer.socket) : knownObjects.add(peer)),
+    delete: (peer: PortPeer): void => void (typeof peer.socket === "string" ? knownIds.delete(peer.socket) : knownObjects.delete(peer)),
+  };
+  /** A seat's key as the socket keeps it: short, and nothing a page reads. */
+  const digestOf = (key: string): string => sha256Hex(key).slice(0, 16);
 
   const say = (peer: PortPeer, message: WindowedServerMessage): void => {
     try {
@@ -200,13 +252,14 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
       reported(error);
     }
   };
-  const principalOf = (peer: PortPeer): Principal | undefined => {
+  /** The socket's principal now; `null` where the host's `seatOf` threw, which is no word that the seat is gone. */
+  const principalOf = (peer: PortPeer): Principal | undefined | null => {
     if (typeof peer.seat !== "string") return peer.seat;
     try {
       return options.seatOf?.(peer.seat);
     } catch (error) {
       reported(error);
-      return undefined;
+      return null;
     }
   };
   const heldKindsOf = (seat: Principal): readonly string[] => {
@@ -230,12 +283,13 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
     } catch (error) {
       reported(error);
     }
-    if (connections.get(peer) === connection) connections.delete(peer);
+    if (!connection.owed && connections.get(peer) === connection) connections.delete(peer);
   };
   const lost = (peer: PortPeer): void => {
     const connection = connections.get(peer);
     if (connection) end(peer, connection);
     delete peer.windows;
+    known.delete(peer);
     say(peer, { t: "error", reopen: true, sentence: SEAT_LOST });
     try {
       peer.close?.(SEAT_LOST_CODE, "Seat no longer known: open it again.");
@@ -246,6 +300,7 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
   /** The seat changed under a socket: every window closed, and the page told before anything else is sent. */
   const reset = (peer: PortPeer, connection: Connection): void => {
     end(peer, connection);
+    if (connections.get(peer) === connection) connections.delete(peer);
     say(peer, { t: "reset", sentence: RESEATED });
   };
   /**
@@ -255,13 +310,18 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
    */
   const seated = (peer: PortPeer): { readonly seat: Principal; readonly held: readonly string[]; readonly reseated: boolean } | undefined => {
     const seat = principalOf(peer);
+    if (seat === null) {
+      say(peer, { t: "error", sentence: "The server could not tell who this socket is just now. Ask again." });
+      return undefined;
+    }
     if (!seat) {
       lost(peer);
       return undefined;
     }
     const held = heldKindsOf(seat);
     const connection = connections.get(peer);
-    if (connection && connection.key !== keyOf(seat, held)) {
+    if (connection) connection.peer = peer;
+    if (connection && (connection.owed || connection.key !== keyOf(seat, held))) {
       reset(peer, connection);
       return { seat, held, reseated: true };
     }
@@ -304,11 +364,17 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
   };
 
   /** Told by the door of a change that reached one of the socket's windows: sent only while the socket is still the seat it was opened for. */
-  const told = (peer: PortPeer, connection: Connection, update: WindowTold | RecordWindowTold, record: boolean): void => {
+  const told = (connection: Connection, update: WindowTold | RecordWindowTold, record: boolean): void => {
+    const peer = connection.peer;
     if (connection.ended || connections.get(peer) !== connection) return;
     const now = principalOf(peer);
-    if (!now) return lost(peer);
-    if (keyOf(now, heldKindsOf(now)) !== connection.key) return reset(peer, connection);
+    if (now === null) return;
+    // The seat changed, or is gone: its windows are closed, and the page is told at its own next message, or the host's `rebound`.
+    if (!now || keyOf(now, heldKindsOf(now)) !== connection.key) {
+      connection.owed = true;
+      end(peer, connection);
+      return;
+    }
     const at = connection.byDoor.get(update.window);
     if (!at) return;
     const said: WindowSaid = {
@@ -328,14 +394,24 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
     say(peer, said);
   };
 
+  /**
+   * A SOCKET THAT SAID HELLO TO A PROTOCOL MADE BEFORE THIS ONE: told to open
+   * its windows again, and, where its seat changed while the host slept, to
+   * let go of everything first.
+   */
+  const rejoin = (peer: PortPeer, key: string): void => {
+    known.add(peer);
+    if (peer.seatKey !== undefined && peer.seatKey !== digestOf(key)) say(peer, { t: "reset", sentence: RESEATED });
+    say(peer, { t: "resubscribe" });
+  };
+
   /** The socket's connection for its seat now, made where it has none. A socket this protocol never welcomed said hello to one made before it: told to open its windows again. */
   const connectionFor = (peer: PortPeer, seat: Principal, held: readonly string[]): Connection | undefined => {
     const had = connections.get(peer);
     if (had) return had;
-    if (!known.has(peer)) {
-      known.add(peer);
-      say(peer, { t: "resubscribe" });
-    }
+    const key = keyOf(seat, held);
+    if (!known.has(peer)) rejoin(peer, key);
+    peer.seatKey = digestOf(key);
     let socket: WindowSocket;
     try {
       socket = door.connect(seat, { heldKinds: [...held] });
@@ -343,20 +419,21 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
       reported(error);
       return undefined;
     }
-    const connection: Connection = { socket, key: keyOf(seat, held), windows: new Map(), byDoor: new Map(), stops: [], pastLimits: 0, ended: false };
-    connection.stops.push(socket.onUpdate((update) => told(peer, connection, update, false)));
-    connection.stops.push(socket.onRecordUpdate((update) => told(peer, connection, update, true)));
+    const connection: Connection = { peer, socket, key, windows: new Map(), byDoor: new Map(), stops: [], pastLimits: 0, ended: false };
+    connection.stops.push(socket.onUpdate((update) => told(connection, update, false)));
+    connection.stops.push(socket.onRecordUpdate((update) => told(connection, update, true)));
     connections.set(peer, connection);
     return connection;
   };
 
   /** An ask past the app's limits, counted: a socket that keeps asking past them is closed. Any ask answered starts the count again. */
-  const counted = (peer: PortPeer, connection: Connection, answer: { readonly ok: boolean; readonly reason?: string }): void => {
+  const counted = (peer: PortPeer, connection: Connection, answer: { readonly ok: boolean; readonly reason?: string }, catchingUp = false): void => {
     if (answer.ok) {
-      connection.pastLimits = 0;
+      connection.pastLimits = Math.max(0, connection.pastLimits - 1);
       return;
     }
-    if (answer.reason !== "limit") return;
+    // A window opened again after a resubscribe asks no more than the page held: never counted toward closing it.
+    if (answer.reason !== "limit" || catchingUp) return;
     if (++connection.pastLimits < MOST_PAST_LIMITS) return;
     end(peer, connection);
     say(peer, { t: "error", sentence: PAST_LIMITS });
@@ -366,7 +443,9 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
       // Already closing.
     }
   };
-  const closedSaid = (wid: string, part: number | undefined, refused: WindowRefused): WindowedServerMessage => ({ t: "closed", wid, ...(part !== undefined ? { part } : {}), reason: refused.reason as WindowClosedReason, sentence: refused.words });
+  /** A refusal over the app's limits is asked again after a second, when the opens and asks a second have filled again; a page waits that long. */
+  const retryOf = (refused: WindowRefused): { retryAfter?: number } => (refused.reason === "limit" ? { retryAfter: RETRY_AFTER_MS } : {});
+  const closedSaid = (wid: string, part: number | undefined, refused: WindowRefused): WindowedServerMessage => ({ t: "closed", wid, ...(part !== undefined ? { part } : {}), reason: refused.reason as WindowClosedReason, sentence: refused.words, ...retryOf(refused) });
 
   const release = (connection: Connection, wid: string, part?: number): void => {
     const window = connection.windows.get(wid);
@@ -394,14 +473,19 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
     const held = heldRaw === undefined ? undefined : isRecord(heldRaw) ? { from: heldRaw["from"], held: heldRaw["ids"] } : null;
     if (held === null) return say(peer, { t: "closed", wid, ...(part !== undefined ? { part } : {}), reason: "invalid", sentence: "What a window held is the asOf it had and the ids it drew." });
     if (!isRecord(asked) || (asked["window"] !== "list" && asked["window"] !== "record")) return say(peer, { t: "closed", wid, ...(part !== undefined ? { part } : {}), reason: "invalid", sentence: "A window is a list of a kind or a record and its links." });
-    // Opened again under an id it holds: the window it replaces is closed first (or the one part, opened again).
-    if (part === undefined || part === 0) release(connection, wid);
+    const had = connection.windows.get(wid);
+    // A part names a page of the list the window holds: of the same list, its kind, size and order.
+    if (part !== undefined && had && (had.kind !== asked["window"] || (had.kind === "list" && (had.ask["kind"] !== asked["kind"] || had.ask["limit"] !== asked["limit"] || had.ask["arrangement"] !== asked["arrangement"])))) {
+      return say(peer, { t: "closed", wid, part, reason: "invalid", sentence: "A part of a window is a page of the same list: open the window again under another id." });
+    }
+    // Opened again under an id it holds: the window it replaces is closed first, or, where a part is named, that part alone.
+    if (part === undefined) release(connection, wid);
     else release(connection, wid, part);
     if (asked["window"] === "record") {
       if (part !== undefined && part !== 0) return say(peer, { t: "closed", wid, part, reason: "invalid", sentence: "A record window has no parts." });
       const ask = { id: asked["id"], neighbors: asked["neighbors"] };
       const answer = held ? connection.socket.catchUpRecord(ask, held) : connection.socket.openRecord(ask);
-      counted(peer, connection, answer);
+      counted(peer, connection, answer, held !== undefined);
       if (!answer.ok) return say(peer, closedSaid(wid, undefined, answer));
       connection.windows.set(wid, { kind: "record", ask, parts: new Map([[0, answer.window]]), next: 1 });
       connection.byDoor.set(answer.window, { wid });
@@ -411,7 +495,7 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
     const ask = { kind: asked["kind"], limit: asked["limit"], ...(asked["arrangement"] !== undefined ? { arrangement: asked["arrangement"] } : {}) };
     const opening = { ...ask, ...(asked["after"] !== undefined ? { after: asked["after"] } : {}) };
     const answer = held ? connection.socket.catchUp(opening, held) : connection.socket.open(opening);
-    counted(peer, connection, answer);
+    counted(peer, connection, answer, held !== undefined);
     const at = part ?? 0;
     if (!answer.ok) return say(peer, closedSaid(wid, part, answer));
     const window = connection.windows.get(wid) ?? { kind: "list" as const, ask, parts: new Map<number, string>(), next: 1 };
@@ -443,7 +527,7 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
   /** A question, answered for the socket's seat. */
   const ask = (peer: PortPeer, connection: Connection, cid: string, q: unknown): void => {
     const question = isRecord(q) ? q["q"] : undefined;
-    const no = (refused: WindowRefused): void => say(peer, { t: "answer", cid, ok: false, reason: refused.reason as WindowClosedReason, sentence: refused.words });
+    const no = (refused: WindowRefused): void => say(peer, { t: "answer", cid, ok: false, reason: refused.reason as WindowClosedReason, sentence: refused.words, ...retryOf(refused) });
     const socket = connection.socket;
     const body = isRecord(q) ? q : {};
     switch (question) {
@@ -480,13 +564,29 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
   };
 
   /** The records a change made that the seat is served: a page goes to one. */
-  const madeFor = (seat: Principal, ops: readonly Operation[]): string[] => {
+  const madeFor = (seat: Principal, held: readonly string[], ops: readonly Operation[]): string[] => {
     const made: string[] = [];
-    for (const op of ops) for (const primitive of op.primitives) if (primitive.op === "add-node" && store.shownTo(seat, primitive.node.id)) made.push(primitive.node.id);
+    try {
+      for (const op of ops)
+        for (const primitive of op.primitives) {
+          if (primitive.op !== "add-node") continue;
+          const id = primitive.node.id;
+          // Served as the door serves it: by the app's sights, or whole where the host shows the seat a kind no sight names.
+          if (store.shownTo(seat, id)) made.push(id);
+          else if (held.includes(primitive.node.kind) && store.isUnsighted(primitive.node.kind)) {
+            const record = store.recordOf(id);
+            if (record && store.served(seat, record.node, record.wrote)) made.push(id);
+          }
+        }
+    } catch (error) {
+      // Landed all the same: answered with none named, never as a refusal.
+      reported(error);
+      return [];
+    }
     return [...new Set(made)];
   };
 
-  const change = async (peer: PortPeer, seat: Principal, connection: Connection, message: Readonly<Record<string, unknown>>, text: string): Promise<PortReceived> => {
+  const change = async (peer: PortPeer, seat: Principal, held: readonly string[], connection: Connection, message: Readonly<Record<string, unknown>>, text: string): Promise<PortReceived> => {
     const cid = message["cid"];
     if (!isId(cid)) {
       say(peer, { t: "error", sentence: `A change's cid is a string of at most ${MOST_WID} characters.` });
@@ -528,8 +628,14 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
       // The seat may have changed while the host's limit was asked: answered as it is now.
       const again = seated(peer);
       if (!again) return {};
-      if (again.reseated || connections.get(peer) !== connection) {
-        say(peer, { t: "refused", cid, reason: "unavailable", sentence: RESEATED });
+      if (again.reseated || connections.get(peer) !== connection || connection.ended) {
+        say(peer, { t: "refused", cid, reason: "unavailable", sentence: connection.ended && !again.reseated ? "This page's connection was closed; nothing was changed." : RESEATED });
+        return {};
+      }
+      // A hold that began while the host's limit was asked holds this change too.
+      const holdingNow = options.held?.();
+      if (typeof holdingNow === "string" && holdingNow.length > 0) {
+        say(peer, { t: "refused", cid, reason: "unavailable", sentence: holdingNow });
         return {};
       }
     }
@@ -545,13 +651,13 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
       const error = result.error;
       if (error instanceof ChangedSince) say(peer, { t: "conflict", cid, sentence: error.message, ids: [error.id] });
       else {
-        const refusal = refusalOf(error);
+        const refusal = refusalToPage(error);
         say(peer, { t: "refused", cid, reason: refusal.reason, sentence: refusal.sentence, ...(refusal.wouldNeed ? { wouldNeed: refusal.wouldNeed } : {}) });
       }
       return {};
     }
     const batch = result.ops[0]?.batch;
-    say(peer, { t: "ack", cid, ...(batch !== undefined ? { batch } : {}), made: madeFor(seat, result.ops) });
+    say(peer, { t: "ack", cid, ...(batch !== undefined ? { batch } : {}), made: madeFor(seat, held, result.ops) });
     return result.ops.length > 0 ? { landed: result.ops } : {};
   };
 
@@ -572,37 +678,46 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
         return {};
       }
       if (!isRecord(message)) return {};
-      const asked = seated(peer);
-      if (!asked) return {};
-      const { seat, held, reseated } = asked;
       const t = message["t"];
       try {
+        const asked = seated(peer);
+        if (!asked) return {};
+        const { seat, held, reseated } = asked;
         if (t === "hello") {
           if (typeof message["wire"] === "string" && message["wire"] !== LIVE_WIRE) {
             say(peer, { t: "error", sentence: `This socket speaks ${LIVE_WIRE}, not ${message["wire"]}: say hello in ${LIVE_WIRE}, or open the socket the ${message["wire"]} host serves.` });
             return {};
           }
           const speaks = typeof message["protocol"] === "number" && Number.isFinite(message["protocol"]) ? message["protocol"] : 1;
-          if (options.minProtocol !== undefined && speaks < options.minProtocol) {
+          const turnedAway = (): void => {
+            const had = connections.get(peer);
+            if (had) end(peer, had);
             delete peer.windows;
+          };
+          if (options.minProtocol !== undefined && speaks < options.minProtocol) {
+            turnedAway();
             say(peer, { t: "reload", reason: `This app was updated: its server no longer speaks protocol ${speaks} of the live wire, only ${options.minProtocol} and later. Reload the page; changes not yet sent are offered again after it.`, protocol: options.minProtocol });
             return {};
           }
           const hostSpeaks = typeof message["hostProtocol"] === "number" && Number.isFinite(message["hostProtocol"]) ? message["hostProtocol"] : 0;
           if (options.minHostProtocol !== undefined && hostSpeaks < options.minHostProtocol) {
-            delete peer.windows;
+            turnedAway();
             say(peer, { t: "reload", reason: "This app was updated, and this page is from before it. Reload the page; changes not yet sent are offered again after it.", protocol: options.minProtocol ?? WIRE_PROTOCOL, hostProtocol: options.minHostProtocol });
             return {};
           }
           if (message["windows"] !== WINDOWS_WIRE) {
-            delete peer.windows;
+            turnedAway();
             say(peer, { t: "error", sentence: NOT_WINDOWED });
             return {};
           }
           // A hello again begins again: every window the socket held is closed, and the page opens them again.
           const had = connections.get(peer);
-          if (had) end(peer, had);
+          if (had) {
+            end(peer, had);
+            connections.delete(peer);
+          }
           known.add(peer);
+          delete peer.seatKey;
           peer.windows = WINDOWS_WIRE;
           if (typeof message["build"] === "string" && message["build"].length > 0) peer.build = message["build"].slice(0, 64);
           const build = peer.hostBuild ?? options.build;
@@ -615,7 +730,7 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
             version: options.version ?? 1,
             ...(build ? { build } : {}),
             ...(typeof holding === "string" && holding.length > 0 ? { held: holding } : {}),
-            limits: { windowsPerSocket: door.limits.windowsPerSocket, windowPage: door.limits.windowPage, recordNeighbors: door.limits.recordNeighbors },
+            limits: { windowsPerSocket: door.limits.windowsPerSocket, windowPage: door.limits.windowPage, recordNeighbors: door.limits.recordNeighbors, windowOpensPerSecond: door.limits.windowOpensPerSecond, asksPerSecond: door.limits.asksPerSecond },
           });
           return {};
         }
@@ -670,7 +785,7 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
             return {};
           }
           default:
-            return await change(peer, seat, connection, message, text);
+            return await change(peer, seat, held, connection, message, text);
         }
       } catch (error) {
         reported(error);
@@ -681,12 +796,22 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
     wake(peers) {
       for (const peer of peers) {
         if (peer.windows !== WINDOWS_WIRE || known.has(peer) || connections.has(peer)) continue;
-        known.add(peer);
-        say(peer, { t: "resubscribe" });
+        const seat = principalOf(peer);
+        if (!seat) continue;
+        const key = keyOf(seat, heldKindsOf(seat));
+        rejoin(peer, key);
+        peer.seatKey = digestOf(key);
       }
     },
     rebound(peers) {
-      for (const peer of peers) if (connections.has(peer)) seated(peer);
+      for (const peer of peers) {
+        if (!connections.has(peer)) continue;
+        try {
+          seated(peer);
+        } catch (error) {
+          reported(error);
+        }
+      }
     },
     heldChanged(peers) {
       const holding = options.held?.();
@@ -696,6 +821,8 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
     gone(peer) {
       const connection = connections.get(peer);
       if (connection) end(peer, connection);
+      connections.delete(peer);
+      known.delete(peer);
     },
     close() {
       door.close();

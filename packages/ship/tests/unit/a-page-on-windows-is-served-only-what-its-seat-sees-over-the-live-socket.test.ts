@@ -22,7 +22,9 @@ import { portLiveProtocol, WINDOWS_WIRE, type PortLiveProtocolOptions, type Port
 
 const task = defineNode("task", { fields: z.object({ label: z.string().min(1), status: z.enum(["open", "closed"]) }), plural: "Tasks" });
 const secret = defineNode("secret", { fields: z.object({ label: z.string().min(1) }), plural: "Secrets" });
-const schema = createSchema([task, secret]);
+/** A kind no sight names: a seat sees it only where its host shows it whole. */
+const draft = defineNode("draft", { fields: z.object({ label: z.string().min(1) }), plural: "Drafts" });
+const schema = createSchema([task, secret, draft]);
 const addTasks = defineMutation("add-tasks", {
   title: "Add tasks",
   creates: ["task"],
@@ -42,9 +44,9 @@ const addTask = defineMutation("add-task", {
 const addSecret = defineMutation("add-secret", {
   title: "Add a secret",
   creates: ["secret"],
-  input: z.object({ id: z.string(), label: z.string().min(1) }),
+  input: z.object({ id: z.string().optional(), label: z.string().min(1) }),
   apply(ctx, args) {
-    ctx.addNode({ id: args.id, kind: "secret", label: args.label } as never);
+    ctx.addNode({ id: args.id ?? ctx.freshId(args.label, "secret"), kind: "secret", label: args.label } as never);
   },
 });
 const relabel = defineMutation("relabel", {
@@ -72,7 +74,15 @@ const policy = {
     { roles: ["reader"], kinds: ["task"], where: { field: "status", is: ["open"] } },
   ],
 };
-const app = defineApp({ name: "ledger", schema, mutations: [addTasks, addTask, addSecret, relabel, closeTask] as never, policy: policy as never });
+const addDraft = defineMutation("add-draft", {
+  title: "Add a draft",
+  creates: ["draft"],
+  input: z.object({ label: z.string().min(1) }),
+  apply(ctx, args) {
+    ctx.addNode({ id: ctx.freshId(args.label, "draft"), kind: "draft", label: args.label } as never);
+  },
+});
+const app = defineApp({ name: "ledger", schema, mutations: [addTasks, addTask, addSecret, relabel, closeTask, addDraft] as never, policy: policy as never });
 
 const keeper: Principal = { kind: "human", id: "user:kay", name: "Kay", roles: ["keeper"] };
 const reader: Principal = { kind: "human", id: "user:rea", name: "Rea", roles: ["reader"] };
@@ -245,7 +255,7 @@ describe.each(PORTS)("a page on windows over the live socket, through %s", (_, m
     }
     // A secret the keeper adds tells the reader nothing at all.
     const quiet = readerSocket.said.length;
-    expect((await say(protocol, keeperSocket, { t: "call", cid: "c2", calls: [{ name: "add-secret", args: { id: "secret-new", label: "New" } }] })).at(-1)).toMatchObject({ t: "ack", made: ["secret-new"] });
+    expect((await say(protocol, keeperSocket, { t: "call", cid: "c2", calls: [{ name: "add-secret", args: { label: "New" } }] })).at(-1)).toMatchObject({ t: "ack", made: [expect.stringMatching(/^secret/)] });
     expect(readerSocket.said.length).toBe(quiet);
     // A task the keeper adds enters every list, and the ack names it.
     const made = await say(protocol, keeperSocket, { t: "call", cid: "c3", calls: [{ name: "add-task", args: { label: "Fresh" } }] });
@@ -313,12 +323,12 @@ describe.each(PORTS)("a page on windows over the live socket, through %s", (_, m
     await say(protocol, other, hello);
     const opened = windows(await say(protocol, socket, { t: "open", wid: "tasks", window: tasks(200) }))[0]!;
     expect(opened.count.count).toBe(TASKS);
-    // Signed in again as the reader: the next change it would be told is not sent; the page is reset first.
+    // Signed in again as the reader: the change it would be told is not sent, and nothing is said as it lands; the page is reset at its next word.
     seats.set("s1", reader);
     const from = socket.said.length;
     await say(protocol, other, { t: "call", cid: "c", calls: [{ name: "relabel", args: { id: "task-0001", label: "Closed and renamed" } }] });
-    const after = socket.said.slice(from);
-    expect(after).toEqual([{ t: "reset", sentence: expect.any(String) }]);
+    expect(socket.said.slice(from)).toEqual([]);
+    expect(await say(protocol, socket, { t: "close", wid: "nothing" })).toEqual([{ t: "reset", sentence: expect.any(String) }]);
     // Opened afresh, it is answered as the reader.
     const again = windows(await say(protocol, socket, { t: "open", wid: "tasks", window: tasks(200) }))[0]!;
     expect(again.count.count).toBe(TASKS / 2);
@@ -399,6 +409,116 @@ describe.each(PORTS)("a page on windows over the live socket, through %s", (_, m
     // Asking past them on and on closes the socket.
     for (let n = 0; n < 80 && socket.closedWith === undefined; n++) await say(protocol, socket, { t: "ask", cid: "q", q: { q: "count", kind: "task" } });
     expect(socket.closedWith).toBe(1013);
+  });
+
+  it("opens one part of a list again without letting go of the others, and refuses a part of another list", async () => {
+    const store = ledger(makePort());
+    const protocol = protocolOver(store);
+    const socket = page(reader);
+    const keeperSocket = page(keeper);
+    await say(protocol, socket, hello);
+    await say(protocol, keeperSocket, hello);
+    const first = windows(await say(protocol, socket, { t: "open", wid: "tasks", window: tasks(10) }))[0]!;
+    const second = windows(await say(protocol, socket, { t: "more", wid: "tasks", after: first.cursor }))[0]!;
+    // Part 0 opened again, alone: part 1 is still told.
+    await say(protocol, socket, { t: "open", wid: "tasks", part: 0, window: tasks(10), held: { from: first.asOf, ids: first.order } });
+    const from = socket.said.length;
+    await say(protocol, keeperSocket, { t: "call", cid: "k", calls: [{ name: "relabel", args: { id: second.order![0], label: "Told on part one" } }] });
+    expect(windows(socket.said.slice(from))[0]).toMatchObject({ wid: "tasks", part: 1, changed: [{ id: second.order![0], label: "Told on part one" }] });
+    expect((await say(protocol, socket, { t: "open", wid: "tasks", part: 2, window: { window: "list", kind: "secret", limit: 10 } }))[0]).toMatchObject({ t: "closed", reason: "invalid" });
+    // Closed whole, nothing of it is held open on the store.
+    const open = store.openWindows;
+    await say(protocol, socket, { t: "close", wid: "tasks" });
+    expect(store.openWindows).toBeLessThan(open);
+  });
+
+  it("knows a socket by the host's id for it, so a host that hands a fresh peer for each message keeps one connection", async () => {
+    const store = ledger(makePort());
+    const protocol = protocolOver(store);
+    const kept = { seat: reader, via: "page", socket: "socket-1" } as { seat: Principal; via: string; socket: string; windows?: 1; seatKey?: string };
+    const said: WindowedServerMessage[] = [];
+    // A Durable Object's way: each message, a peer made again from the attachment, whose writes it keeps.
+    const fresh = (): Page => Object.assign(page(kept.seat), kept, { said, send: (text: string) => void said.push(JSON.parse(text)) });
+    const turn = async (message: unknown) => {
+      const peer = fresh();
+      await protocol.receive(peer, JSON.stringify(message));
+      Object.assign(kept, { windows: peer.windows, seatKey: peer.seatKey });
+    };
+    await turn(hello);
+    await turn({ t: "open", wid: "tasks", window: tasks(10) });
+    const open = store.openWindows;
+    for (let n = 0; n < 20; n++) await turn({ t: "ask", cid: `q${n}`, q: { q: "count", kind: "task" } });
+    expect(said.filter((one) => one.t === "resubscribe")).toEqual([]);
+    expect(store.openWindows).toBe(open);
+    // A change reaches the socket through the latest peer.
+    const keeperSocket = page(keeper);
+    await say(protocol, keeperSocket, hello);
+    await say(protocol, keeperSocket, { t: "call", cid: "k", calls: [{ name: "relabel", args: { id: "task-0000", label: "Seen by the fresh peer" } }] });
+    expect(windows(said).at(-1)).toMatchObject({ changed: [{ id: "task-0000", label: "Seen by the fresh peer" }] });
+    protocol.gone(fresh());
+    expect(store.openWindows).toBeLessThan(open);
+  });
+
+  it("resets a page whose seat changed while the host slept before it opens its windows again", async () => {
+    const store = ledger(makePort());
+    const seats = new Map<string, Principal>([["s1", keeper]]);
+    const first = protocolOver(store, { seatOf: (key) => seats.get(key) });
+    const socket = page("s1");
+    await say(first, socket, hello);
+    await say(first, socket, { t: "open", wid: "tasks", window: tasks(10) });
+    first.close();
+    seats.set("s1", reader);
+    const woken = protocolOver(store, { seatOf: (key) => seats.get(key) });
+    const back: Page = Object.assign(page("s1"), { windows: socket.windows, seatKey: socket.seatKey });
+    woken.wake([back]);
+    expect(back.said.map((one) => one.t)).toEqual(["reset", "resubscribe"]);
+  });
+
+  it("closes what a socket held when a hello again is turned away", async () => {
+    const store = ledger(makePort());
+    const protocol = protocolOver(store);
+    const socket = page(reader);
+    await say(protocol, socket, hello);
+    await say(protocol, socket, { t: "open", wid: "tasks", window: tasks(10) });
+    const open = store.openWindows;
+    expect((await say(protocol, socket, { t: "hello", windows: 2 }))[0]).toMatchObject({ t: "error" });
+    expect(store.openWindows).toBeLessThan(open);
+  });
+
+  it("names a record the host shows the seat whole in the ack of the act that made it", async () => {
+    const protocol = protocolOver(ledger(makePort()), { heldKindsOf: (seat) => (seat.id === keeper.id ? ["draft"] : []) });
+    const socket = page(keeper);
+    await say(protocol, socket, hello);
+    const answered = await say(protocol, socket, { t: "call", cid: "d", calls: [{ name: "add-draft", args: { label: "A draft" } }] });
+    expect(answered.at(-1), JSON.stringify(answered)).toMatchObject({ t: "ack", made: [expect.stringMatching(/^draft/)] });
+  });
+
+  it("asks a page reopening more windows than a second's opens to wait, and never closes it for that", async () => {
+    let at = 0;
+    const store = ledger(makePort());
+    const first = protocolOver(store, { now: () => at });
+    const socket = page(reader);
+    await say(first, socket, hello);
+    const held: WindowSaid[] = [];
+    for (let n = 0; n < 48; n++) {
+      if (n % 20 === 0) at += 1_000;
+      held.push(windows(await say(first, socket, { t: "open", wid: `w${n}`, window: { window: "record", id: `task-${String(n * 2).padStart(4, "0")}`, neighbors: 1 } }))[0]!);
+    }
+    first.close();
+    const woken = protocolOver(store, { now: () => at });
+    const back: Page = Object.assign(page(reader), { windows: socket.windows });
+    woken.wake([back]);
+    at += 1_000;
+    const refused: WindowedServerMessage[] = [];
+    for (let round = 0; round < 4; round++) {
+      for (const [n, window] of held.entries()) {
+        const said = await say(woken, back, { t: "open", wid: `w${n}`, window: { window: "record", id: `task-${String(n * 2).padStart(4, "0")}`, neighbors: 1 }, held: { from: window.asOf, ids: window.entered.map((node) => node.id) } });
+        if (said[0]?.t === "closed") refused.push(said[0]);
+      }
+    }
+    expect(refused.length).toBeGreaterThan(0);
+    expect(refused.every((one) => (one as { retryAfter?: number }).retryAfter === 1_000)).toBe(true);
+    expect(back.closedWith).toBeUndefined();
   });
 
   it("reads only the fields of an ask the door names, and refuses a malformed message without answering anything of the app", async () => {
