@@ -6,7 +6,7 @@
 - Start a product: `npm create graview@latest my-app` (Node 22.22 or later; Node 24 from March 2027)
 - License: Elastic License 2.0 — source-available, free to build with and to ship products on
 - Source: https://github.com/en-dash-consulting/graview
-- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.4.14)
+- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.4.15)
 - Hosted: Graview Cloud, https://graview.cloud (private alpha, invite-only)
 
 ## Questions, answered plainly
@@ -1143,6 +1143,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.4.15`](https://graview.dev/docs/releases.html#v0-4-15)
 - [`0.4.14`](https://graview.dev/docs/releases.html#v0-4-14)
 - [`0.4.13`](https://graview.dev/docs/releases.html#v0-4-13)
 - [`0.4.12`](https://graview.dev/docs/releases.html#v0-4-12)
@@ -1293,9 +1294,29 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.4.14
+## 0.4.15
 
 Published December 30, 2026 · the current version
+
+A page opens an app served through the storage port a window at a time, over the live socket, and the port's history pages at any depth and fingerprints the graph; the storage port is split so a host loads only what it calls.
+
+- **A page on windows.** `openWindowed` (`@graview/ship`) opens an app a host serves through its storage port a piece at a time, kept in a `WindowCache`, and `portLiveProtocol` carries the windows over the live socket, its acts answered through the port, a batch named per seat when one is asked for.
+- **History at any depth.** `historyPage` takes `from` and `archive` and says what is `later`; `momentsFrom` walks a record's moments; `snapshotHashOf` and `snapshotHashStep` take the graph's fingerprint in steps.
+- **The storage port, split.** Finds and history, previews, suggestions, the checkpoint fill, the trim, migrations, index rebuilds and the windows are functions on their own entries under `@graview/core/storage/*`, so a host serving through its port loads only what it calls: the storage modules went from 155.8 to 104.7 KiB.
+- **Writes cost what they did.** A large change through a storage port costs about what it did before the port kept its history; a small relabel on SQLite costs about a fifth more.
+- **A record's page leads with what it asks** of its reader (`lead`), and shows empty fields only to someone filling them in.
+- **Better UI** outlines the part a menu is open on only while the pointer is on its button or the keyboard is in it (`ai.betterUi: "inline" | "prompt" | "off"`).
+- A view's records are named from the fields it reads.
+- A hosted page carries 1.6 KB more up front.
+- Security and reliability fixes to how a seat that acts through agents is read and counted, to what a view is handed and told, and to acts asked through the port.
+
+**Before you upgrade:** Breaks, for a host of the storage port: its imports and calls move. `PortStore`'s methods became functions that take the store first: `find`, `historyPage` and `momentsFrom` on `@graview/core/storage/history`; `mayRun` and `preview` on `/storage/preview`; `voteSuggestion`, `acceptSuggestion`, `declineSuggestion`, `withdrawSuggestion` and `propose` on `/storage/suggestions`; `fillFromCheckpoint` and `checkpointGaps` (no longer a getter) on `/storage/fill`; `trimLog` on `/storage/trim`. The windows are `portWindows(store)` on `/storage/windows` (`openWindow`, `openRecordWindow`, `catchUp`, `followWindow`, `followClock`, `closeWindow` and the rest), with `windowAskOf` and every window type. The migration jobs and `comparePortShapes` moved to `/storage/migrate`, and the index rebuilds to `/storage/rebuild`. A server built with `portLiveProtocol` answers a hello without `windows: 1` with `error`, so an app served through its port opens only on a page that opens it on windows (`openWindowed`). A `call` or `undo` that names a batch takes only `batch:<tag>:<n>` or `undo:<tag>:<n>`, and is refused `invalid` for another seat's. Each change through a port writes a few rows more for its history, about the size of what it changed; a trim takes them out with the ops. Additive: `historyPage`'s `from` and `archive`, `later`, `momentsFrom`, the snapshot hash, `openWindowed`, `WindowCache`, a record page's `lead`, and `ai.betterUi`. `WIRE_PROTOCOL`, `LIVE_WIRE`, `liveProtocol` and `openRemote` are unchanged. A hosted page's first load is 1.6 KB larger at most.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.4.15) · [The full changelog for 0.4.15](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0415)
+
+## 0.4.14
+
+Published December 30, 2026
 
 A page served through the storage port opens a record, finds words, pages its history and pages a list in its declared order, a grant can keep some acts out, and a host can answer a frame view's acts itself.
 
@@ -12469,7 +12490,7 @@ Source: https://graview.dev/docs/site.html
 
 # This site is a Graview app
 
-graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 682 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
+graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 683 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
 
 ## The site, running
 
@@ -12494,7 +12515,7 @@ This is that declaration, compiled in your browser by the same compiler `graview
 | `chapter` | A step of the garden, grown: a declaration that passes its own check, opened in a browser on every push. | 16 |
 | `example` | An example app in the repository, described by its own package.json. | 5 |
 | `question` | A question the front page answers plainly, read off its FAQ. | 8 |
-| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 155 |
+| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 156 |
 | `scaffold` | What graview create writes, read from the generator itself. | 1 |
 | `starter` | A starter the CLI carries by name for graview create --template, and the add-ons graview add-on takes into a project made from it, read from packages/core/starters/. | 2 |
 
