@@ -2,7 +2,8 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { defineMutation, nodeRef, z, type AnySchema, type GraviewApp, type Principal } from "@graview/core";
 import { compileDocument } from "@graview/core/check";
-import { encodeNumber, FORMAT_PATHS, formatKey, holdIndexesBuilt, INDEX_FORMATS, indexesToRebuild, KEPT_INDEXES, memoryPort, openPortStore, PortNotReady, sqlitePort, STEP_ROWS, STEP_WALL_MS, stepIndexRebuild, type StoragePort } from "@graview/core/storage";
+import { encodeNumber, formatKey, INDEX_FORMATS, KEPT_INDEXES, memoryPort, openPortStore, PortNotReady, sqlitePort, type StoragePort } from "@graview/core/storage";
+import { FORMAT_PATHS, holdIndexesBuilt, indexesToRebuild, STEP_ROWS, STEP_WALL_MS, stepIndexRebuild } from "@graview/core/storage/rebuild";
 
 /*
  * EVERY KEPT INDEX FORMAT SAYS HOW THE ONE BEFORE IT IS READ (D10). A port

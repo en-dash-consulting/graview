@@ -2,7 +2,8 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { Store, type AnySchema, type GraviewApp, type Operation, type Principal } from "@graview/core";
 import { compileDocument } from "@graview/core/check";
-import { encodeKey, encodeNumber, formatKey, layout, memoryPort, openPortStore, prefixRange, rebuildFarEnds, sqlitePort, StorageHeadMovedError, type Cursor, type KeyRange, type PortStore, type StoragePort } from "@graview/core/storage";
+import { encodeKey, encodeNumber, formatKey, layout, memoryPort, openPortStore, prefixRange, sqlitePort, StorageHeadMovedError, type Cursor, type KeyRange, type PortStore, type StoragePort } from "@graview/core/storage";
+import { rebuildFarEnds } from "@graview/core/storage/rebuild";
 import { largeAppDocument, largeAppLog, randomFrom } from "../scripts/lib/large-app.mjs";
 import { compare, NOW, seats, TODAY } from "./large-apps/oracle.js";
 

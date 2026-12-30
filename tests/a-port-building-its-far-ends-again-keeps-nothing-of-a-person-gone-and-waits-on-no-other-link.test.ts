@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { type AnySchema, type GraviewApp, type Operation } from "@graview/core";
 import { compileDocument } from "@graview/core/check";
-import { encodeNumber, formatKey, layout, memoryPort, openPortStore, rebuildFarEnds, stepIndexRebuild, type StoragePort } from "@graview/core/storage";
+import { encodeNumber, formatKey, layout, memoryPort, openPortStore, type StoragePort } from "@graview/core/storage";
+import { rebuildFarEnds, stepIndexRebuild } from "@graview/core/storage/rebuild";
 
 /*
  * A PORT BUILDING ITS FAR ENDS AGAIN (E from format 4, `FORMAT_PATHS.E[4]`)

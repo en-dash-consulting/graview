@@ -46,6 +46,7 @@ const LIMIT = 25;
 const NOW = "2026-12-01T12:00:00.000Z";
 
 const storage = await import("../packages/core/dist/storage/index.js");
+const { portWindows } = await import("../packages/core/dist/storage/windows.js");
 const { compileDocument } = await import("../packages/core/dist/check.js");
 const large = await import("./lib/large-app.mjs");
 const { DatabaseSync } = await import("node:sqlite");
@@ -121,16 +122,16 @@ const server = createServer((request, response) => {
   }
   if (url.pathname === "/catch-up") {
     const held = (url.searchParams.get("held") ?? "").split(",").filter(Boolean);
-    return json(store.catchUp(seat, { kind: "task", limit: LIMIT }, { from: Number(url.searchParams.get("from")), held }));
+    return json(portWindows(store).catchUp(seat, { kind: "task", limit: LIMIT }, { from: Number(url.searchParams.get("from")), held }));
   }
   if (url.pathname === "/window") {
     response.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
-    const window = store.openWindow(seat, { kind: "task", limit: LIMIT });
-    const stop = store.onWindow((update) => update.window === window.id && response.write(`event: update\ndata: ${JSON.stringify(update)}\n\n`));
+    const window = portWindows(store).openWindow(seat, { kind: "task", limit: LIMIT });
+    const stop = portWindows(store).onWindow((update) => update.window === window.id && response.write(`event: update\ndata: ${JSON.stringify(update)}\n\n`));
     response.write(`event: opened\ndata: ${JSON.stringify(window.page)}\n\n`);
     const stream = { response, window, seat };
     streams.add(stream);
-    request.on("close", () => (stop(), store.closeWindow(window.id), streams.delete(stream)));
+    request.on("close", () => (stop(), portWindows(store).closeWindow(window.id), streams.delete(stream)));
     return undefined;
   }
   return response.writeHead(404).end();

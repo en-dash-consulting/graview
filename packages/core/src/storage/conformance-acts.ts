@@ -12,6 +12,9 @@ import { memoryPort } from "./memory.js";
 import { openPortStore, type PortStore, type PortStoreOptions } from "./port-store.js";
 import type { StoragePort } from "./port.js";
 import { decodeKey, decodeNumber, prefixRange } from "./key.js";
+import { find, historyPage } from "./history.js";
+import { trimLog } from "./trim.js";
+import type { PortHistoryPage } from "./port-find.js";
 
 /**
  * ACTS ON RECORDS SEEN AT A DISTANCE, OVER THE HOST'S PORT (Graview HQ
@@ -242,7 +245,7 @@ export function findsAndPagesAsInMemory(makePort: () => StoragePort): string | u
   }
   for (const seat of [DISTANCE_GUEST, { kind: "system" } as Principal]) {
     for (const words of FIND_WORDS) {
-      const found = stores.port.find(seat, words);
+      const found = find(stores.port, seat, words);
       // The system sees every record and field: what it finds is read by the words index.
       if (seat.kind === "system" && !found.byWords && /\w/.test(words.replace(/kind:\S+/, ""))) return `finding ${JSON.stringify(words)} through the port read every record, not the words index`;
       const wanted = search(stores.memory, words, { principal: seat });
@@ -252,7 +255,7 @@ export function findsAndPagesAsInMemory(makePort: () => StoragePort): string | u
     const pages: (readonly Operation[])[] = [];
     let before: number | undefined;
     for (let n = 0; n < 1000; n++) {
-      const page = stores.port.historyPage(seat, { limit: 7, ...(before !== undefined ? { before } : {}) });
+      const page = historyPage(stores.port, seat, { limit: 7, ...(before !== undefined ? { before } : {}) });
       pages.unshift(page.ops);
       if (page.earlier === undefined) break;
       before = page.earlier;
@@ -292,7 +295,7 @@ export function pagesHistoryAtAnyDepth(makePort: () => StoragePort, later = 400)
     const pages: (readonly Operation[])[] = [];
     let before: number | undefined;
     for (let n = 0; n < 10_000; n++) {
-      const page = stores.port.historyPage(seat, { limit: 9, ...(before !== undefined ? { before } : {}) });
+      const page = historyPage(stores.port, seat, { limit: 9, ...(before !== undefined ? { before } : {}) });
       pages.unshift(page.ops);
       if (page.earlier === undefined) break;
       before = page.earlier;
@@ -301,14 +304,14 @@ export function pagesHistoryAtAnyDepth(makePort: () => StoragePort, later = 400)
     if (paged !== served) return `paging the history back as ${seat.id ?? seat.kind} through the port served ${paged.slice(0, 300)}, and the store in memory ${served.slice(0, 300)}`;
     const forward: Operation[] = [];
     for (let from: number | undefined = 0, n = 0; from !== undefined && n < 10_000; n++) {
-      const page = stores.port.historyPage(seat, { from, limit: 11 });
+      const page: PortHistoryPage = historyPage(stores.port, seat, { from, limit: 11 });
       forward.push(...page.ops);
       from = page.later;
     }
     if (JSON.stringify(forward) !== served) return `paging the history forward as ${seat.id ?? seat.kind} through the port did not serve the log the store in memory serves the seat`;
   }
   const read = stores.port.rows.read;
-  const page = stores.port.historyPage(DISTANCE_GUEST, { before: deep, limit: 2 });
+  const page = historyPage(stores.port, DISTANCE_GUEST, { before: deep, limit: 2 });
   const rows = stores.port.rows.read - read;
   if (page.ops.length !== 2) return `the page before seq ${deep} held ${page.ops.length} changes, not 2`;
   if (rows >= later) return `the page of the first changes read ${rows} rows, as many as the ${later} changes between it and the head: the port read the log back from the head`;
@@ -346,13 +349,13 @@ export function trimsHistoryWithTheLog(makePort: () => StoragePort): string | un
     stores.port.commitOps(done.ops as readonly Operation[]);
   }
   const below = stores.port.head - 20;
-  stores.port.trimLog({ below, archived: below, steps: 1_000 });
+  trimLog(stores.port, { below, archived: below, steps: 1_000 });
   const horizon = stores.port.horizon;
   if (horizon < below) return `the trim stopped at seq ${horizon}, short of ${below}`;
   const kept = historyKeptBefore(stores.port.port, horizon);
   if (kept > 0) return `the port kept ${kept} rows of the history's moments behind its horizon at seq ${horizon}`;
   for (const seat of [DISTANCE_GUEST, system]) {
-    const page = stores.port.historyPage(seat, { from: 0, limit: 50 });
+    const page = historyPage(stores.port, seat, { from: 0, limit: 50 });
     if (page.ops[0]?.seq !== horizon || page.reached !== horizon) return `a page asked from seq 0 began at seq ${page.ops[0]?.seq}, reaching ${page.reached}, not at the horizon at seq ${horizon}`;
     const served = JSON.stringify(logSeenBy(stores.memory, seat).slice(horizon));
     if (JSON.stringify(page.ops) !== served) return `the history in front of the horizon, paged as ${seat.id ?? seat.kind}, was not the log the store in memory serves the seat`;

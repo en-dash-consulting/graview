@@ -2,7 +2,8 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { defineMutation, nodeRef, NotUniqueError, Store, z, type AnySchema, type GraviewApp, type Operation, type Principal } from "@graview/core";
 import { compileDocument } from "@graview/core/check";
-import { encodeNumber, formatKey, indexesToRebuild, layout, memoryPort, openPortStore, PortNotReady, sqlitePort, stepIndexRebuild, type StoragePort } from "@graview/core/storage";
+import { encodeNumber, formatKey, layout, memoryPort, openPortStore, PortNotReady, sqlitePort, type StoragePort } from "@graview/core/storage";
+import { indexesToRebuild, stepIndexRebuild } from "@graview/core/storage/rebuild";
 
 /*
  * READS STAY RIGHT WHILE AN INDEX IS BUILT AGAIN IN STEPS (D10). A port

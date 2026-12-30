@@ -9,7 +9,7 @@ import type { AnySchema } from "../schema/schema.js";
 import type { KindList } from "../views/types.js";
 import { kindListOf } from "../view-items.js";
 import { compareKeys, decodeKey, encodeKey, type Key } from "./key.js";
-import type { Count } from "./windows.js";
+import type { Count } from "./seams.js";
 
 /*
  * A KIND'S LIST IN THE ORDER AND GROUPS ITS APP DECLARES, A PAGE AT A TIME,

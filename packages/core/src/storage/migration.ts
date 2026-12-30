@@ -18,7 +18,7 @@ import { indexesToRebuild, rebuildCursorKey, rebuildReadKey, STEP_ROWS, STEP_WAL
 import { bytesOf, decodeRecord, decodeTotals, json, parsed, Pending, rebuildUnderKey, SHAPE_KEY, text, WORDS_KEY, writeOp, type KeptShape } from "./kept.js";
 import { compareKeys, decodeKey, encodeKey, encodeNumber, prefixRange, type Bytes, type Key, type KeyPart, type KeyRange } from "./key.js";
 import { INDEX_FORMATS, layout } from "./layouts.js";
-import { logStartOf } from "./log-horizon.js";
+import { logStartOf } from "./log-start.js";
 import { MIGRATED_KEY, MIGRATION_KEY, toldProgress, type Migrated, type MigrationPhase } from "./migration-hold.js";
 import { PortNotReady } from "./not-ready.js";
 import { formatKey, HEAD_KEY, keptHead, type StoragePort, type Write } from "./port.js";

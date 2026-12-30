@@ -7,9 +7,12 @@ import type { Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
 import { compareKeys, encodeKey, type Key } from "./key.js";
 import { layout } from "./layouts.js";
-import type { PortRecordWindow, PortStore, PortWindow, RecordLinks, RecordWindowAsk, RecordWindowUpdate, SeatPage, SeatPageAsk, WindowUpdate } from "./port-store.js";
+import type { PortStore, SeatPage, SeatPageAsk } from "./port-store.js";
+import { portWindows, type PortRecordWindow, type PortWindow, type RecordLinks, type RecordWindowAsk, type RecordWindowUpdate, type WindowUpdate } from "./port-windows.js";
+import { find, historyPage, momentsFrom } from "./port-history.js";
+import { mayRun, preview } from "./port-offer.js";
 import { decodeKey } from "./key.js";
-import { cursorAfter, cursorKey, type Count, type Cursor } from "./windows.js";
+import { cursorAfter, cursorKey, type Count, type Cursor } from "./seams.js";
 import { prefixRange } from "./key.js";
 import { cursorSeal, freshCursorKey, type CursorPosition } from "./window-cursor.js";
 import type { MayRunAnswer, MayRunAsk } from "../may-run.js";
@@ -724,6 +727,7 @@ interface Bucket {
  * each socket its own.
  */
 export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: WindowAskOptions = {}): WindowAsk {
+  const windows = portWindows(store);
   const tier = options.limits ? limitsOf(options.limits) : store.limitsHeld;
   const limits: WindowLimits = {
     windowsPerSocket: tier.windowsPerSocket,
@@ -910,12 +914,12 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
     }
   };
 
-  const stopRecords = store.onRecordWindow((update: RecordWindowUpdate) => {
+  const stopRecords = windows.onRecordWindow((update: RecordWindowUpdate) => {
     const one = recordByStore.get(update.window);
     if (one) tellRecord(one, update);
   });
 
-  const stopWindows = store.onWindow((update: WindowUpdate) => {
+  const stopWindows = windows.onWindow((update: WindowUpdate) => {
     const one = byStore.get(update.window);
     if (!one) return;
     const count = countSaid(update.count);
@@ -930,7 +934,7 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
   // A change a listener makes while the held windows are told is told once this pass is done, so every socket hears the changes in the order they were made.
   let passing = false;
   let again = false;
-  const stopMatched = store.onMatched(() => {
+  const stopMatched = windows.onMatched(() => {
     if (passing) {
       // What the pass read is as of before this change: read again from here, and the change told once the pass is done.
       again = true;
@@ -1079,12 +1083,12 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
       if ("record" in one) {
         recordShared.delete(one.key);
         recordByStore.delete(one.record.id);
-        store.closeWindow(one.record.id);
+        windows.closeWindow(one.record.id);
       } else {
         shared.delete(one.key);
         if (one.opened) {
           byStore.delete(one.opened.id);
-          store.closeWindow(one.opened.id);
+          windows.closeWindow(one.opened.id);
         }
       }
       if (one.visitor) visitorWindows--;
@@ -1103,7 +1107,7 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
     if (open) {
       let followed: boolean;
       try {
-        followed = store.followWindow(open.record.id);
+        followed = windows.followWindow(open.record.id);
       } catch (error) {
         reported(error);
         followed = false;
@@ -1115,7 +1119,7 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
     if (over) return over;
     let one = recordShared.get(key);
     if (!one) {
-      const record = store.openRecordWindow(socket.seat, ask, { heldKinds });
+      const record = windows.openRecordWindow(socket.seat, ask, { heldKinds });
       one = { key, record, visitor: socket.visitor, told: new Map() };
       recordShared.set(key, one);
       recordByStore.set(record.id, one);
@@ -1141,7 +1145,7 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
     if (open?.opened) {
       let followed: boolean;
       try {
-        followed = store.followWindow(open.opened.id);
+        followed = windows.followWindow(open.opened.id);
       } catch (error) {
         reported(error);
         followed = false;
@@ -1170,7 +1174,7 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
     if (held && !one && !shown) return refused("invalid", INVALID);
     if (held && one && ask.after && heldAt(heldList(socket.seat, ask.kind).entries, ask.kind, ask.after.after) < 0) return refused("invalid", INVALID);
     if (!one) {
-      const opened = held ? undefined : store.openWindow(socket.seat, ask);
+      const opened = held ? undefined : windows.openWindow(socket.seat, ask);
       one = {
         key,
         ...(opened ? { opened } : {}),
@@ -1380,7 +1384,7 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
             if (!asks) return refused("invalid", INVALID_MAY);
             let judged: { readonly asOf: number; readonly answers: readonly MayRunAnswer[] };
             try {
-              judged = store.mayRun(socket.seat, asks);
+              judged = mayRun(store, socket.seat, asks);
             } catch (error) {
               return refused("refused", saidToPage(error));
             }
@@ -1395,7 +1399,7 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
             const spent = spendAsks(socket, costOf(calls?.length ?? 1));
             if (spent) return spent;
             if (!calls) return refused("invalid", INVALID_PREVIEW);
-            const done = store.preview(calls, { author: socket.seat });
+            const done = preview(store, calls, { author: socket.seat });
             if (!done.ok) return refused("refused", saidToPage(done.error));
             if (socket.ended) return ended();
             return { ok: true, asOf: socket.seq, since: sealSince(done.asOf), records: done.records, links: done.links, said: done.said };
@@ -1410,7 +1414,7 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
             if (!ask) return refused("invalid", INVALID_FIND);
             let found: PortFound;
             try {
-              found = store.find(socket.seat, ask.words, ask.options);
+              found = find(store, socket.seat, ask.words, ask.options);
             } catch (error) {
               return refused("refused", saidToPage(error));
             }
@@ -1437,13 +1441,13 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
             const ask = historyAskOf(asked);
             // A page further back reads the log back to it from now: it costs as far as it reaches.
             // So does a page forward from a seq before the port's moments, read along from as far back as the port pages.
-            const depth = ask?.before !== undefined ? Math.max(0, store.head - ask.before) : ask?.from !== undefined && ask.from < store.momentsFrom() ? Math.max(0, store.head - ask.from) : 0;
+            const depth = ask?.before !== undefined ? Math.max(0, store.head - ask.before) : ask?.from !== undefined && ask.from < momentsFrom(store) ? Math.max(0, store.head - ask.from) : 0;
             const spent = spendAsks(socket, costOf(HISTORY_COST + Math.floor(depth / HISTORY_DEPTH_A_TOKEN) * ASKED_A_TOKEN));
             if (spent) return spent;
             if (!ask) return refused("invalid", INVALID_HISTORY);
             let page: PortHistoryPage;
             try {
-              page = store.historyPage(socket.seat, ask);
+              page = historyPage(store, socket.seat, ask);
             } catch (error) {
               return refused("refused", saidToPage(error));
             }

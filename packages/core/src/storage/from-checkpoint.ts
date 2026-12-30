@@ -3,11 +3,12 @@ import type { AnyGraphNode } from "../graph/types.js";
 import type { Epoch } from "../ops/log.js";
 import type { KeptDecline } from "../ops/tidying.js";
 import type { AnySchema } from "../schema/schema.js";
-import { encodeKey, encodeNumber, EVERY_KEY, type Key } from "./key.js";
+import { encodeNumber, EVERY_KEY } from "./key.js";
 import { formatKey, HEAD_KEY, type StoragePort } from "./port.js";
-import { boundBeforeKey, formatWrites, json, MODULES_KEY, parsed, Pending, writeCheckpointGone, writeCheckpointLink, writeCheckpointRecord, type KeptShape } from "./kept.js";
-import { LOG_START_KEY, type LogStart } from "./log-horizon.js";
+import { boundBeforeKey, formatWrites, json, MODULES_KEY, Pending, writeCheckpointGone, writeCheckpointLink, writeCheckpointRecord, type KeptShape } from "./kept.js";
+import { LOG_START_KEY, type LogStart } from "./log-start.js";
 import { keepDecline } from "./declines-kept.js";
+import { CHECKPOINT_KEY, FILLING_KEY, fillingOf, STAGES, type Filling, type KeptCheckpoint } from "./fill-kept.js";
 
 /*
  * A PORT FILLED FROM A CHECKPOINT AND THE OPS AFTER IT (Graview HQ
@@ -70,31 +71,12 @@ export interface CheckpointFilled {
 /** The parts a checkpoint keeps, each absent only where there was nothing to keep, once `whole` says so. */
 export const CHECKPOINT_PARTS: readonly CheckpointPart[] = ["creators", "removed", "writers", "bound", "declines", "far", "published"];
 
-/** Where a fill under way is kept: the checkpoint it fills from, the stage and how far into it. */
-export const FILLING_KEY: Key = encodeKey(["meta", "filling"]);
-
-/** What a port filled from a checkpoint keeps of it: its seq, and what it did not keep. */
-export const CHECKPOINT_KEY: Key = encodeKey(["meta", "checkpoint"]);
 
 
 
 
-/** What a port filled from a checkpoint keeps of it. */
-export interface KeptCheckpoint {
-  readonly seq: number;
-  readonly gaps?: readonly CheckpointPart[];
-}
 
-const STAGES = ["removed", "nodes", "links", "bound", "declines", "finish"] as const;
-type Stage = (typeof STAGES)[number];
 
-interface Filling {
-  /** The checkpoint, as `fingerprint` says it. */
-  readonly f: string;
-  readonly stage: Stage;
-  /** How far into the stage. */
-  readonly at: number;
-}
 
 /** The parts a port does not carry yet, whatever a checkpoint keeps of them: the changes from other apps, and what readers were served. */
 export const NOT_CARRIED: readonly CheckpointPart[] = ["far", "published"];
@@ -186,15 +168,7 @@ function unplacedIn(schema: AnySchema, node: AnyGraphNode, held: ReadonlySet<str
   for (const field in node) if (Object.hasOwn(node, field) && field !== "id" && field !== "kind") walk((node as Record<string, unknown>)[field]);
 }
 
-export function fillingOf(port: Pick<StoragePort, "get">): Filling | undefined {
-  const kept = port.get([FILLING_KEY])[0];
-  return kept === undefined ? undefined : parsed<Filling>(kept);
-}
 
-export function keptCheckpointOf(port: Pick<StoragePort, "get">): KeptCheckpoint | undefined {
-  const kept = port.get([CHECKPOINT_KEY])[0];
-  return kept === undefined ? undefined : parsed<KeptCheckpoint>(kept);
-}
 
 /**
  * WHERE A FILL BEGINS: refused, before anything is written, on a port that

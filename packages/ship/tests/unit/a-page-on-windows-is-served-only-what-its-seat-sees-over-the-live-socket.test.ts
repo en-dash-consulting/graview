@@ -6,6 +6,7 @@ import { createSchema, defineApp, defineMutation, defineNode, Store, z, type Any
 import { memoryPort, openPortStore, sqlitePort, type PortStore, type StoragePort } from "@graview/core/storage";
 import { describe, expect, it } from "vitest";
 import { portLiveProtocol, WINDOWS_WIRE, type PortLiveProtocolOptions, type PortPeer, type WindowedServerMessage, type WindowSaid } from "../../src/index.js";
+import { portWindows } from "@graview/core/storage/windows";
 
 /*
  * A PAGE ON WINDOWS IS SERVED ONLY WHAT ITS SEAT SEES, OVER THE LIVE SOCKET
@@ -427,9 +428,9 @@ describe.each(PORTS)("a page on windows over the live socket, through %s", (_, m
     expect(windows(socket.said.slice(from))[0]).toMatchObject({ wid: "tasks", part: 1, changed: [{ id: second.order![0], label: "Told on part one" }] });
     expect((await say(protocol, socket, { t: "open", wid: "tasks", part: 2, window: { window: "list", kind: "secret", limit: 10 } }))[0]).toMatchObject({ t: "closed", reason: "invalid" });
     // Closed whole, nothing of it is held open on the store.
-    const open = store.openWindows;
+    const open = portWindows(store).openWindows;
     await say(protocol, socket, { t: "close", wid: "tasks" });
-    expect(store.openWindows).toBeLessThan(open);
+    expect(portWindows(store).openWindows).toBeLessThan(open);
   });
 
   it("knows a socket by the host's id for it, so a host that hands a fresh peer for each message keeps one connection", async () => {
@@ -446,17 +447,17 @@ describe.each(PORTS)("a page on windows over the live socket, through %s", (_, m
     };
     await turn(hello);
     await turn({ t: "open", wid: "tasks", window: tasks(10) });
-    const open = store.openWindows;
+    const open = portWindows(store).openWindows;
     for (let n = 0; n < 20; n++) await turn({ t: "ask", cid: `q${n}`, q: { q: "count", kind: "task" } });
     expect(said.filter((one) => one.t === "resubscribe")).toEqual([]);
-    expect(store.openWindows).toBe(open);
+    expect(portWindows(store).openWindows).toBe(open);
     // A change reaches the socket through the latest peer.
     const keeperSocket = page(keeper);
     await say(protocol, keeperSocket, hello);
     await say(protocol, keeperSocket, { t: "call", cid: "k", calls: [{ name: "relabel", args: { id: "task-0000", label: "Seen by the fresh peer" } }] });
     expect(windows(said).at(-1)).toMatchObject({ changed: [{ id: "task-0000", label: "Seen by the fresh peer" }] });
     protocol.gone(fresh());
-    expect(store.openWindows).toBeLessThan(open);
+    expect(portWindows(store).openWindows).toBeLessThan(open);
   });
 
   it("resets a page whose seat changed while the host slept before it opens its windows again", async () => {
@@ -480,9 +481,9 @@ describe.each(PORTS)("a page on windows over the live socket, through %s", (_, m
     const socket = page(reader);
     await say(protocol, socket, hello);
     await say(protocol, socket, { t: "open", wid: "tasks", window: tasks(10) });
-    const open = store.openWindows;
+    const open = portWindows(store).openWindows;
     expect((await say(protocol, socket, { t: "hello", windows: 2 }))[0]).toMatchObject({ t: "error" });
-    expect(store.openWindows).toBeLessThan(open);
+    expect(portWindows(store).openWindows).toBeLessThan(open);
   });
 
   it("names a record the host shows the seat whole in the ack of the act that made it", async () => {

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { NotUniqueError, type AnySchema, type GraviewApp, type Principal } from "@graview/core";
 import { compileDocument } from "@graview/core/check";
-import { encodeNumber, formatKey, layout, memoryPort, openPortStore, rebuildFieldIndex, type StoragePort } from "@graview/core/storage";
+import { encodeNumber, formatKey, layout, memoryPort, openPortStore, type StoragePort } from "@graview/core/storage";
+import { rebuildFieldIndex } from "@graview/core/storage/rebuild";
 
 /*
  * F BUILT AGAIN ALONE (docs/storage-port.md, D10): a declaration that only

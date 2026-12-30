@@ -5,9 +5,12 @@ import { memoryPort } from "../../src/storage/memory.js";
 import { describe, expect, it } from "vitest";
 import { createSchema, declareInstallation, defineApp, defineMutation, defineNode, logSeenBy, nodeRef, Store, z, type AnySchema, type Operation, type Principal } from "../../src/index.js";
 import { openPortStore, type PortStore } from "../../src/storage/port-store.js";
-import type { PortHistoryArchive } from "../../src/storage/port-find.js";
+import type { PortHistoryArchive, PortHistoryPage } from "../../src/storage/port-find.js";
 import { historyKeptBefore } from "../../src/storage/conformance-acts.js";
 import { sqlitePort } from "../../src/storage/sqlite-port.js";
+import { historyPage, momentsFrom } from "../../src/storage/history.js";
+import { portHistoryOf } from "../../src/storage/port-history.js";
+import { trimLog } from "../../src/storage/trim.js";
 
 /*
  * HISTORY AT ANY DEPTH IS READ BY KEY THROUGH THE PORT (Graview HQ
@@ -184,7 +187,7 @@ function backward(store: PortStore<AnySchema>, seat: Principal, limit: number, a
   let most = 0;
   for (;;) {
     const read = store.rows.read;
-    const page = store.historyPage(seat, { limit, ...(before !== undefined ? { before } : {}), ...(archive ? { archive } : {}) });
+    const page = historyPage(store, seat, { limit, ...(before !== undefined ? { before } : {}), ...(archive ? { archive } : {}) });
     most = Math.max(most, store.rows.read - read);
     pages.unshift(page.ops);
     if (page.earlier === undefined) break;
@@ -211,7 +214,7 @@ describe("history at any depth, through the port", { timeout: 600_000 }, () => {
     // The deep changes alone, then three of them with the last three thousand tasks added.
     for (const before of [deep, deep - 12]) {
       const read = store.rows.read;
-      const page = store.historyPage(reader, { before, limit: 15 });
+      const page = historyPage(store, reader, { before, limit: 15 });
       const rows = store.rows.read - read;
       const touched = ops.slice(before - 15, before).reduce((sum, op) => sum + op.primitives.length, 0);
       expect(page.ops.length).toBe(15);
@@ -226,7 +229,7 @@ describe("history at any depth, through the port", { timeout: 600_000 }, () => {
     const forward: Operation[] = [];
     let from: number | undefined = 0;
     while (from !== undefined) {
-      const page = store.historyPage(reader, { from, limit: 37 });
+      const page: PortHistoryPage = historyPage(store, reader, { from, limit: 37 });
       expect(page.ops.length).toBe(Math.min(37, store.head - from));
       forward.push(...page.ops);
       from = page.later;
@@ -238,14 +241,14 @@ describe("history at any depth, through the port", { timeout: 600_000 }, () => {
     const { store, memory } = fixture("whole");
     const at = memory.log.all().findIndex((op) => op.undoes !== undefined);
     const read = store.rows.read;
-    const page = store.historyPage(reader, { from: at, limit: 1 });
+    const page = historyPage(store, reader, { from: at, limit: 1 });
     expect(store.rows.read - read).toBeLessThan(200);
     expect(page.ops).toEqual(logSeenBy(memory, reader).slice(at, at + 1));
   });
 
   it("holds a page to the app's historyPage however many are asked, and its positions are seqs alone", () => {
     const { store } = fixture("whole");
-    const page = store.historyPage(reader, { from: 10, limit: 10_000 });
+    const page = historyPage(store, reader, { from: 10, limit: 10_000 });
     expect(page.ops.map((op) => op.seq)).toEqual(Array.from({ length: 50 }, (_, n) => 10 + n));
     expect(page.later).toBe(60);
     expect(page.earlier).toBe(10);
@@ -254,19 +257,19 @@ describe("history at any depth, through the port", { timeout: 600_000 }, () => {
 
   it("keeps nothing of the history behind the horizon once the log is trimmed, and pages behind it only from the host's archive, as far back as the walk reads", () => {
     const { store, memory, ops } = fixture("whole");
-    const trimmed = store.trimLog({ below: 5_000, archived: 5_000, steps: 1_000, step: 1_000, budgetMs: 600_000 });
+    const trimmed = trimLog(store, { below: 5_000, archived: 5_000, steps: 1_000, step: 1_000, budgetMs: 600_000 });
     expect(trimmed.horizon ?? store.horizon).toBeGreaterThan(0);
     expect(store.horizon).toBeGreaterThan(1_000);
     expect(historyKeptBefore(store.port, store.horizon)).toBe(0);
     const wanted = logSeenBy(memory, reader);
     // In front of the horizon, judged on the moments as before.
-    const front = store.historyPage(reader, { from: 0, limit: 50 });
+    const front = historyPage(store, reader, { from: 0, limit: 50 });
     expect(front.ops[0]!.seq).toBe(store.horizon);
     expect(front.reached).toBe(store.horizon);
     expect(front.ops).toEqual(wanted.slice(store.horizon, store.horizon + 50));
     // Behind it, from the archive, as far back as the walk reads from the head.
     const archive: PortHistoryArchive = { ops: (from, to) => ops.slice(from, to) };
-    const behind = store.historyPage(reader, { before: store.horizon, limit: 5, archive });
+    const behind = historyPage(store, reader, { before: store.horizon, limit: 5, archive });
     expect(behind.reached).toBe(Math.max(0, store.head - 10_000));
     expect(behind.ops).toEqual(wanted.slice(store.horizon - 5, store.horizon));
   });
@@ -274,8 +277,8 @@ describe("history at any depth, through the port", { timeout: 600_000 }, () => {
   it("writes nothing", () => {
     const { store } = fixture("whole");
     const written = store.rows.written;
-    store.historyPage(reader, { from: 100, limit: 50 });
-    store.historyPage(reader, { before: store.head });
+    historyPage(store, reader, { from: 100, limit: 50 });
+    historyPage(store, reader, { before: store.head });
     expect(store.rows.written).toBe(written);
   });
 });
@@ -303,7 +306,7 @@ describe("history through the port, on a few tasks", () => {
     act("move-team", { id: "task-9", team: "a" });
     act("unlink-both", { id: "task-9", to: ["task-2", "task-3", "task-1"] });
     act("move-team", { id: "task-9", team: "a" });
-    expect(store.momentsFrom()).toBe(0);
+    expect(momentsFrom(store)).toBe(0);
     expect(backward(store, reader, 2).ops).toEqual(logSeenBy(memory, reader));
   });
 
@@ -313,10 +316,10 @@ describe("history through the port, on a few tasks", () => {
     act("relabel", { id: "task-2", label: "Written by a build that keeps no moments" });
     // As a build that keeps none leaves the port: the head moved on, the moments not with it.
     port.batch([{ put: encodeKey(["meta", "history-at"]), value: encodeNumber(store.head - 1) }]);
-    expect(store.momentsFrom()).toBe(store.head);
+    expect(momentsFrom(store)).toBe(store.head);
     const restart = store.head;
     act("relabel", { id: "task-3", label: "After" });
-    expect(store.momentsFrom()).toBe(restart);
+    expect(momentsFrom(store)).toBe(restart);
     const undone = memory.undo(moved.at(-1)!.batch!, { author: keeper });
     store.commitOps(undone.ops as Operation[]);
     act("relabel", { id: "task-1", label: "Back in the team" });
@@ -352,7 +355,8 @@ describe("history through the port, on a few tasks", () => {
     const { memory, store, act } = small();
     const commit = (primitives: unknown[], author: Principal) => store.commitOps(memory.applyPrimitives(primitives as never, { author }).ops as Operation[]);
     // The record as the port holds it, who wrote each field included: read through the store's own rebuild, which a test may reach.
-    const internal = store as unknown as { recordOf(id: string): { node: unknown; wrote?: unknown } | undefined; recordAt(id: string, seq: number, reads: unknown): { node?: unknown; wrote?: unknown } };
+    const internal = store as unknown as { recordOf(id: string): { node: unknown; wrote?: unknown } | undefined };
+    const history = portHistoryOf(store) as unknown as { recordAt(id: string, seq: number, reads: unknown): { node?: unknown; wrote?: unknown } };
     act("relabel", { id: "task-2", label: "Kay's words" });
     commit([{ op: "patch-node", id: "task-2", before: { label: "Kay's words" }, after: { label: "Rea's words" } }], reader);
     const at = store.head;
@@ -360,7 +364,7 @@ describe("history through the port, on a few tasks", () => {
     act("remove-task", { id: "task-2" });
     commit([{ op: "add-node", node: { id: "task-2", kind: "task", label: "Made again", team: "a", memo: "Rea's memo" } }], reader);
     act("relabel", { id: "task-2", label: "Kay's again" });
-    const rebuilt = internal.recordAt("task-2", at, { spend() {}, left: () => Number.MAX_SAFE_INTEGER, rebuilt: new Map() });
+    const rebuilt = history.recordAt("task-2", at, { spend() {}, left: () => Number.MAX_SAFE_INTEGER, rebuilt: new Map() });
     expect(rebuilt.node).toEqual(then.node);
     expect(rebuilt.wrote ?? {}).toEqual(then.wrote ?? {});
     for (const seat of [reader, keeper]) for (const limit of [1, 2, 3]) expect(backward(store, seat, limit).ops).toEqual(logSeenBy(memory, seat));
@@ -379,9 +383,9 @@ describe("history through the port, on a few tasks", () => {
     for (let n = 0; n < 5; n++) commit([{ op: "patch-node", id: "task-0", before: { label: n === 0 ? "Renamed 0" : `Again ${n - 1}` }, after: { label: `Again ${n}` } }]);
     const head = store.head;
     batches.length = 0;
-    let trimmed = store.trimLog({ below: head - 1, archived: head - 1, step: 4, steps: 3 });
+    let trimmed = trimLog(store, { below: head - 1, archived: head - 1, step: 4, steps: 3 });
     expect(trimmed.done).toBe(false);
-    for (let calls = 0; !trimmed.done && calls < 1_000; calls++) trimmed = store.trimLog({ below: head - 1, archived: head - 1, step: 4, steps: 3 });
+    for (let calls = 0; !trimmed.done && calls < 1_000; calls++) trimmed = trimLog(store, { below: head - 1, archived: head - 1, step: 4, steps: 3 });
     expect(trimmed).toMatchObject({ horizon: head - 1, done: true });
     expect(historyKeptBefore(port, head - 1)).toBe(0);
     // Each batch takes out at most sixteen parts of a change's history, each a few rows.
@@ -403,8 +407,8 @@ describe("history through the port, on a few tasks", () => {
     const at = store.head;
     for (let n = 0; n < 1_000; n++) commit(ids.map((id) => relabel(id, `${id} take ${n}`)));
     act("relabel", { id: "task-1", label: "Last" });
-    const page = store.historyPage(keeper, { before: at, limit: 1 });
+    const page = historyPage(store, keeper, { before: at, limit: 1 });
     expect(page.ops).toEqual(logSeenBy(memory, keeper).slice(at - 1, at));
-    expect(store.historyPage(reader, { before: at, limit: 1 }).ops).toEqual(logSeenBy(memory, reader).slice(at - 1, at));
+    expect(historyPage(store, reader, { before: at, limit: 1 }).ops).toEqual(logSeenBy(memory, reader).slice(at - 1, at));
   });
 });

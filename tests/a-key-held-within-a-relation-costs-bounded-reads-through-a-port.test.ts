@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { NotUniqueError, Store, type AnySchema, type GraviewApp, type Principal } from "@graview/core";
 import { compileDocument } from "@graview/core/check";
-import { layout, memoryPort, openPortStore, rebuildFieldIndex, type PortStore, type StoragePort } from "@graview/core/storage";
+import { layout, memoryPort, openPortStore, type PortStore, type StoragePort } from "@graview/core/storage";
+import { rebuildFieldIndex } from "@graview/core/storage/rebuild";
 
 /*
  * A KEY HELD WITHIN A RELATION COSTS A BOUNDED NUMBER OF READS PER WRITE
