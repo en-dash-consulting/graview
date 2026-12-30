@@ -76,6 +76,16 @@ export function advisoryVoterOf(principal: Principal | undefined): string | unde
  */
 export interface AppTidying {
   readonly autoAcceptAt?: number;
+  /**
+   * WHETHER A VOTE FROM SOMEBODY WHO CAME ONLY BY THE LINK COUNTS toward
+   * `autoAcceptAt` (Graview HQ feature:f-link-visitor-votes-and-auto-accept):
+   * a person signed in who is not a member (`Principal.linkVisitor`), or an
+   * agent acting for one. Unsaid, their vote is kept and shown in the tally
+   * and only members' votes count toward the suggestion being made; `true`
+   * counts them too. Judged by the seat the host said cast the vote, so a
+   * vote cast before this was said is judged the same way.
+   */
+  readonly countVisitorVotes?: boolean;
 }
 
 /**

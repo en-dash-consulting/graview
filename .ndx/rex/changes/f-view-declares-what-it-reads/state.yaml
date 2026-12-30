@@ -1,0 +1,10 @@
+schema: "rex/v2"
+items:
+  "442790d2-52a5-4225-9673-c55cc9ba0d98":
+    status: "completed"
+    startedAt: "2026-12-29T19:30:00Z"
+    completedAt: "2026-12-29T23:00:00Z"
+    endedAt: "2026-12-29T23:00:00Z"
+    resolutionType: "code-change"
+    resolutionDetail: "Built on fix/policy-says-what-it-keeps."
+    lastModified: "2026-12-29T23:00:00Z"

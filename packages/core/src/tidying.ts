@@ -61,7 +61,7 @@ import type { AnyMutationDefinition } from "./mutations/types.js";
 import {
   expired,
   suggestionsIn,
-  votesIn,
+  votesCountedFor,
   type Dismissal,
   type Suggestion,
 } from "./ops/suggestions.js";
@@ -132,6 +132,7 @@ export {
   suggestionsIn,
   takenIn,
   tallyOf,
+  votesCountedFor,
   votesIn,
 } from "./ops/suggestions.js";
 export type {
@@ -1423,10 +1424,10 @@ VOTING.accepting = (held, vote) => {
   const id = vote.vote.suggestion;
   const suggestion = suggestions(store).find((one) => one.id === id);
   if (!suggestion) return undefined;
-  const votes = votesIn(store.log.all()).get(id);
-  const voters = [...(votes ?? [])]
-    .filter(([, each]) => each === "for")
-    .map(([who]) => who);
+  // Only the votes that count: never one from somebody who came only by the link, unless the app counts them (`countVisitorVotes`).
+  const voters = votesCountedFor(store.log.all(), id, {
+    countVisitors: store.tidying?.countVisitorVotes === true,
+  });
   if (voters.length < at) return undefined;
   const author = isAutomated(suggestion.author)
     ? suggestion.author

@@ -106,6 +106,15 @@ describe("a view's manifest reads a relation to another app", () => {
     expect(checkManifest({ ...departure, reads: { edges: ["nonsense"] } }, hrStore)).toEqual(['The view reads the edge "nonsense", which no kind of this app declares.']);
   });
 
+  it("hands a relation it reads nothing of where its reads.fields leaves the relation out (Graview HQ feature:f-view-declares-what-it-reads)", async () => {
+    const { hrStore, reader } = await readerFor(MANAGER);
+    const props = workerViewProps(hrStore, asHuman(MANAGER), { manifest: { ...departure, reads: { ...departure.reads, fields: { departure: ["lastDay", "interviewer"] } } }, input: { node: { id: "d1" } }, linked: reader });
+    expect(props.edges).toContainEqual({ kind: "interviewer", from: "d1", to: "@nick/en-dash-org/person:person-ana" });
+    expect(props.edges.some((edge) => edge.kind === "person")).toBe(false);
+    expect(props.linked?.["@nick/en-dash-org/person:person-nick"]).toBeUndefined();
+    expect(JSON.stringify(props)).not.toContain("person-nick");
+  });
+
   it("as a frame view's does (HQ feature:f-frame-views-get-linked-reader)", () => {
     const { hrStore } = apps();
     expect(checkFrameView({ name: "frame", attach: "departure", cardinality: "one", reads: { edges: ["person"] } }, hrStore)).toEqual([]);

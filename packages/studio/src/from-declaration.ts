@@ -277,7 +277,7 @@ export function declarationToGraph<S extends AnySchema>(folded: GraviewApp<S>): 
   (app.policy?.grants ?? []).forEach((g, index) => {
     const id = `grant:${index + 1}`;
     const who = g.roles === "*" ? "everyone" : g.roles.join(", ");
-    const what = g.mutations === "*" ? "do anything" : g.mutations.join(", ");
+    const what = `${g.mutations === "*" ? "do anything" : g.mutations.join(", ")}${g.except !== undefined ? ` but ${g.except.join(", ")}` : ""}`;
     nodes.push({
       id,
       kind: "grant",
@@ -286,6 +286,7 @@ export function declarationToGraph<S extends AnySchema>(folded: GraviewApp<S>): 
       ...(g.ownEnd ? { ownEnd: true } : {}),
       ...(g.visitors !== undefined ? { visitors: g.visitors } : {}),
       ...(g.propose ? { propose: g.propose === "*" ? ["*"] : [...g.propose] } : {}),
+      ...(g.except !== undefined ? { except: [...g.except] } : {}),
       ...(g.heldIn ? { heldIn: JSON.stringify(g.heldIn) } : {}),
       everyone: g.roles === "*",
       allActs: g.mutations === "*",

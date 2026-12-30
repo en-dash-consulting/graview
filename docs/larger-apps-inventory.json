@@ -15,7 +15,7 @@
   "oracleTest": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts",
   "counts": {
     "design": 88,
-    "census": 407,
+    "census": 412,
     "heldByTheOracle": 9
   },
   "rows": [
@@ -2812,16 +2812,41 @@
       "status": "open"
     },
     {
-      "id": "census:packages/core/src/search.ts#search",
+      "id": "census:packages/core/src/search.ts#allNodes",
       "file": "packages/core/src/search.ts",
-      "function": "search",
+      "function": "allNodes",
       "package": "core",
       "reads": {
-        "log.all()": 1,
+        "allNodes(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/search.ts#records",
+      "file": "packages/core/src/search.ts",
+      "function": "records",
+      "package": "core",
+      "reads": {
         "nodesOfKind(": 1
       },
-      "design": "core.search",
-      "oracle": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts › search",
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/search.ts#touched",
+      "file": "packages/core/src/search.ts",
+      "function": "touched",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
       "source": "census",
       "status": "open"
     },
@@ -2940,6 +2965,45 @@
       "package": "core",
       "reads": {
         "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/storage/format-steps.ts#(module)",
+      "file": "packages/core/src/storage/format-steps.ts",
+      "function": "(module)",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/storage/format-steps.ts#shapePartsBetween",
+      "file": "packages/core/src/storage/format-steps.ts",
+      "function": "shapePartsBetween",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/storage/port-store.ts#allNodes",
+      "file": "packages/core/src/storage/port-store.ts",
+      "function": "allNodes",
+      "package": "core",
+      "reads": {
+        "allNodes(": 1
       },
       "design": null,
       "oracle": null,

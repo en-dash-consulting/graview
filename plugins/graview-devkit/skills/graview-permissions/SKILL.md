@@ -31,6 +31,9 @@ yesterday and now the button is gone.
      roles: ["coach", "analyst", "player"],
      grants: [
        { roles: ["coach"], mutations: "*" },
+       // Every act but these: the head coach alone picks and drops players.
+       { roles: ["assistant"], mutations: "*", except: ["pick-player", "drop-player"] },
+       { roles: ["head"], mutations: ["pick-player", "drop-player"] },
        { roles: ["analyst"], mutations: ["plan-drill", "cut-drill", "design-drill"] },
        // The line can be drawn by SUBJECT KIND on the same mutation: an
        // analyst may rename a drill and not a position, because a position's
@@ -61,7 +64,12 @@ yesterday and now the button is gone.
    (`no-policy-visitors-read`). A relation's derived `connect-<kind>-<relation>` and
    `disconnect-<kind>-<relation>` ride the edit's reading, on the kind the
    relation leaves. A refusal names who could, so a seat told no learns what
-   it lacks rather than concluding the capability is missing.
+   it lacks rather than concluding the capability is missing. A grant's
+   `except` keeps the acts it names from that grant alone — the role still
+   runs one another grant gives it — and a derived act it names
+   (`remove-player`) does not ride the acts the grant still gives; name
+   each one (`edit-player` is not `add-player`). The checker refuses an
+   act it does not declare (`grant-except-unknown-act`).
 
 3. **Give the provider a principal.** `<GraviewProvider principal={{ kind:
    "human", id: me.id, roles: me.roles }}>`. The interface reads it to decide
