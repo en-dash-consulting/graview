@@ -103,7 +103,8 @@ function fixture(port: StoragePort, app = appOf(), tasks: readonly Record<string
   const memory = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations as never, policy: app.policy, now: () => NOW });
   const store = openPortStore<AnySchema>({ port, app, now: () => NOW, sightClock: () => Date.parse(NOW), ...(budget !== undefined ? { budget } : {}) });
   const act = (name: string, args: Record<string, unknown>) => void store.commitOps(memory.apply({ name, args }, { author: keeper }).ops as Operation[]);
-  act("add", { tasks });
+  /* The tasks are seeded by the system: a keeper who does not see every kind makes records only under ids of its own. */
+  store.commitOps(memory.apply({ name: "add", args: { tasks } }, { author: { kind: "system" } as never }).ops as Operation[]);
   return { memory, store, act };
 }
 
