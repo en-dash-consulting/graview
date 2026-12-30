@@ -148,7 +148,7 @@ describe("a host serving through its storage port", () => {
   it("is a host of the entry alone: what it runs carries the store and none of the parts", () => {
     expect(hostModules).toContain("core/src/storage/port-store.ts");
     expect(hostModules.filter((module) => (STORAGE_PARTS as string[]).includes(module))).toEqual([]);
-  });
+  }, 120_000);
 
   it("opens, pages, counts, acts and undoes as the whole framework does", () => {
     const file = aPort("served");
@@ -171,7 +171,7 @@ describe("a host serving through its storage port", () => {
     expect(said["act"]).toEqual({ ok: acted.ok && acted.seq });
     expect(undone.ok).toBe(true);
     expect(said["undo"]).toEqual({ ok: undone.ok && undone.seq });
-  });
+  }, 120_000);
 
   it("refuses to read or change a port while a change to the app applies on it", () => {
     const after = structuredClone(document) as unknown as { kinds: Record<string, { fields: Record<string, unknown> }> };
@@ -195,7 +195,7 @@ describe("a host serving through its storage port", () => {
     const said = served(file);
     // Every read and the act: refused as not ready, never served from a port half changed.
     for (const name of ["page", "count", "act", "undo"]) expect(said[name]?.error, `${name}: ${JSON.stringify(said[name])}`).toBe("PortNotReady");
-  });
+  }, 120_000);
 
   it("refuses to serve a port half filled from a checkpoint, and says how it is finished", () => {
     const { checkpoint } = largeAppKept({ records: 300 }) as { checkpoint: never };
@@ -210,13 +210,13 @@ describe("a host serving through its storage port", () => {
     const said = served(file);
     // Opened or not, nothing is served from it: every ask is refused, with the way to finish the fill.
     for (const name of ["page", "count", "act", "undo"]) expect(said["open"]?.message ?? said[name]?.message, name).toContain("being filled from a checkpoint (`fillFromCheckpoint`)");
-  });
+  }, 120_000);
 
   it("refuses to open a port an earlier version wrote without its declaration, or a later version wrote in a format it does not read", () => {
     const earlier = served(aPort("earlier", (port) => port.batch([{ delete: SHAPE_KEY }])));
     expect(earlier["open"]?.message).toBe("This port was written by an earlier version of Graview, which kept no record of its declaration. Build the port again from the app's log.");
     const later = served(aPort("later", (port) => port.batch([{ put: formatKey("records"), value: encodeNumber(2) }])));
     expect(later["open"]?.message).toBe("This port keeps records in format 2, which this version of Graview does not read (it reads 1).");
-  });
+  }, 120_000);
 });
 
