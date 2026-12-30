@@ -2,6 +2,7 @@ import { InvalidArguments, UnknownMutationError, WIRE_PROTOCOL, refusalOf, seatK
 import type { AppLimitsTier } from "@graview/core/limits";
 import { ChangedSince, windowAskOf, type PortAct, type PortStore, type RecordWindowCaughtUp, type RecordWindowPage, type RecordWindowTold, type WindowCaughtUp, type WindowAsk, type WindowLimits, type WindowPage, type WindowRefused, type WindowSocket, type WindowTold } from "@graview/core/storage";
 import { bytesOf, LIVE_WIRE, type Limit } from "../live.js";
+import { authoredBy, isClientBatch } from "./batches.js";
 import { SEAT_LOST, SEAT_LOST_CODE } from "./sockets.js";
 import { MOST_WID, WINDOWS_WIRE, type WindowClosedReason, type WindowedServerMessage, type WindowSaid } from "./windows-wire.js";
 
@@ -603,6 +604,23 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
       say(peer, { t: "refused", cid, reason: "invalid", sentence: `An undo names at most ${MOST_CALLS} batches this page made.` });
       return {};
     }
+    // The batch the page names, so a change sent again after its answer was lost is answered as it was made (FR-49): only ever the shape a page may name.
+    const named = message["batch"];
+    if (named !== undefined && !isClientBatch(named)) {
+      say(peer, { t: "refused", cid, reason: "invalid", sentence: "A change names its batch as batch:<tag>:<n>, or an undo as undo:<tag>:<n>." });
+      return {};
+    }
+    const batch = named as string | undefined;
+    /** Made already under the batch it names: answered as it was, by its own seat alone; true where this answered it. */
+    const answeredBefore = (): boolean => {
+      if (batch === undefined) return false;
+      const made = store.namedBatch(batch);
+      if (!made) return false;
+      if (!authoredBy(made.author, seat)) say(peer, { t: "refused", cid, reason: "invalid", sentence: "That batch is not this page's: a change names a batch of its own." });
+      else say(peer, { t: "ack", cid, batch, made: madeFor(seat, held, made.ops) });
+      return true;
+    };
+    if (answeredBefore()) return {};
     // Offered on an answer: read as that answer's instant only where this socket's seat was handed it.
     let since: number | undefined;
     if (!undo && message["since"] !== undefined) {
@@ -640,10 +658,13 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
       }
     }
     const acts: PortAct[] = (calls ?? []).map((call) => ({ name: call.name, args: call.args, ...(since !== undefined ? { ifUnchangedSince: since } : {}) }));
+    // Sent twice while the host's limit was asked: the first is the one made, and this is answered as it.
+    if (answeredBefore()) return {};
+    const by = { author: seat, via: peer.via, ...(batch !== undefined ? { batch } : {}) };
     let result;
     try {
       // Every window the change reaches is told as it commits, down each socket, before this answers.
-      result = undo ? store.undo(batches as string[], { author: seat }) : store.applyAll(acts, { author: seat });
+      result = undo ? store.undo(batches as string[], by) : store.applyAll(acts, by);
     } catch (error) {
       result = { ok: false as const, error: error as Error };
     }
@@ -656,8 +677,8 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
       }
       return {};
     }
-    const batch = result.ops[0]?.batch;
-    say(peer, { t: "ack", cid, ...(batch !== undefined ? { batch } : {}), made: madeFor(seat, held, result.ops) });
+    const landedIn = result.ops[0]?.batch ?? batch;
+    say(peer, { t: "ack", cid, ...(landedIn !== undefined ? { batch: landedIn } : {}), made: madeFor(seat, held, result.ops) });
     return result.ops.length > 0 ? { landed: result.ops } : {};
   };
 

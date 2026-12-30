@@ -50,7 +50,7 @@ import { declarationPrint, holdMigration, holdOpening, MIGRATED_KEY, MIGRATION_K
 import { passedStoreOptions, refusedStoreOption, talkedApp, type PortStoreOptionsPassed } from "./port-store-options.js";
 import { relationWithin, uniqueKeyOf, type UniqueAsk } from "../unique.js";
 import { compareKeys, decodeKey, decodeNumber, encodeKey, prefixRange, stringPrefixRange, type Bytes, type Key, type KeyPart, type KeyRange } from "./key.js";
-import { WORDS_KEY, wroteGoneKey, boundBeforeKey, decodeRecord, decodeTotals, writerBefore, writerNow, totalsIn, hexOf, MODULES_KEY, SHAPE_KEY, EVERY_SEAT, EVERY_UNKEPT, formatWrites, goneKey, idShaped, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming, type Wrote } from "./kept.js";
+import { json, namedBatchKey, WORDS_KEY, wroteGoneKey, boundBeforeKey, decodeRecord, decodeTotals, writerBefore, writerNow, totalsIn, hexOf, MODULES_KEY, SHAPE_KEY, EVERY_SEAT, EVERY_UNKEPT, formatWrites, goneKey, idShaped, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming, type Wrote } from "./kept.js";
 import { isUnset, splicedRecord } from "../graph/primitives.js";
 import { indexedFields, indexedPart, leadingTest, onlyWhere, scopedField, scopedOf } from "./field-index.js";
 import { reachOf, type RankedReach, type ReachContext } from "./sight-reach.js";
@@ -123,6 +123,10 @@ export interface PortActAsked {
 /** Acts asked by one seat as one gesture (`PortStore.applyAll`): the first, and the rest after it. */
 interface GestureAsked extends PortActAsked {
   readonly also?: readonly PortAct[];
+  /** The batch its asker names for it (`PortGestureOptions.batch`): kept by name, so the same gesture asked again is answered as it was made. */
+  readonly batch?: string;
+  /** What it came through, the host's word, recorded on each op (`ApplyOptions.via`). */
+  readonly via?: Via;
   /** The instant the gesture is made at (`ApplyOptions.at`): what its acts' `$today`, `$now` and a following kind's values read. Unsaid, the clock as its first run begins. */
   readonly at?: number;
 }
@@ -142,6 +146,30 @@ interface ServedOver {
   readonly seesId: (id: string) => boolean;
   readonly makerOf: (id: string) => string | undefined;
 }
+
+/**
+ * HOW A GESTURE IS ASKED THROUGH THE PORT besides who asks: when, what it
+ * came through, and the batch its asker names for it. A page names the
+ * batch, so the same gesture sent again after its answer was lost is
+ * answered with what it made the first time (`PortStore.namedBatch`),
+ * never made twice.
+ */
+export interface PortGestureOptions {
+  readonly author: Principal;
+  readonly at?: number;
+  readonly via?: Via;
+  /** The batch the gesture lands in, named by its asker; refused where it names one the port holds already. */
+  readonly batch?: string;
+}
+
+/** A batch an asker named, as the port keeps it: who made it, and the ops it holds that the log still keeps (none once it was trimmed past them). */
+export interface NamedBatch {
+  readonly author: Operation["author"];
+  readonly ops: readonly Operation[];
+}
+
+/** The longest batch name the port keeps by name. */
+const MOST_NAMED_BATCH = 256;
 
 /** What one act of a group came to: the ops it committed, or why it was refused. */
 export type PortActResult = { readonly ok: true; readonly ops: readonly Operation[]; readonly seq: number } | { readonly ok: false; readonly error: Error };
@@ -472,6 +500,15 @@ export class ReadsPastItsWorkingSet extends Error {
 }
 
 /** An act that said `ifUnchangedSince` named a record changed after that seq (D4). */
+/** A gesture that names a batch the port will not land it in: one made already, or a name it does not keep. Nothing landed. */
+export class BatchNamedRefused extends Error {
+  readonly reason = "invalid" as const;
+  constructor(message: string) {
+    super(message);
+    this.name = "BatchNamedRefused";
+  }
+}
+
 export class ChangedSince extends Error {
   constructor(
     readonly id: string,
@@ -2835,8 +2872,10 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * batch, one undo unit, committed as a group of one; one of them refused
    * refuses them all, and nothing changes.
    */
-  applyAll(acts: readonly PortAct[], by: { readonly author: Principal; readonly at?: number }): PortActResult {
+  applyAll(acts: readonly PortAct[], by: PortGestureOptions): PortActResult {
     this.holdWrites(by.author);
+    const named = this.batchNamedFree(by.batch);
+    if (named) return { ok: false, error: named };
     if (acts.length === 0) {
       // Nothing asked is still asked by its seat: judged as any gesture is before it runs.
       try {
@@ -2847,7 +2886,32 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       }
       return { ok: true, ops: [], seq: this.head };
     }
-    return this.committed([{ act: acts[0]!, also: acts.slice(1), author: by.author, ...(by.at !== undefined && Number.isFinite(by.at) ? { at: by.at } : {}) }])[0]!;
+    return this.committed([{ act: acts[0]!, also: acts.slice(1), author: by.author, ...(by.at !== undefined && Number.isFinite(by.at) ? { at: by.at } : {}), ...(by.batch !== undefined ? { batch: by.batch } : {}), ...(by.via !== undefined ? { via: by.via } : {}) }])[0]!;
+  }
+
+  /**
+   * A BATCH AN ASKER NAMED, as the port keeps it: who made it and the ops
+   * of it the log still keeps; nothing where no gesture was made under that
+   * name. How a host answers a gesture sent again after its answer was lost
+   * with what it made the first time, and refuses one that names somebody
+   * else's batch, before anything is run.
+   */
+  namedBatch(batch: string): NamedBatch | undefined {
+    if (typeof batch !== "string" || batch.length === 0 || batch.length > MOST_NAMED_BATCH) return undefined;
+    const kept = this.port.get([namedBatchKey(batch)])[0];
+    if (kept === undefined) return undefined;
+    const { a: author, f: from, t: to } = parsed<{ readonly a: Operation["author"]; readonly f: number; readonly t: number }>(kept);
+    const start = Math.max(from, this.horizon);
+    const ops = start > to ? [] : [...this.port.scan({ ...layout.log.between(start, to + 1), limit: to + 1 - start })].map(([, value]) => parsed<Operation>(value)).filter((op) => op.batch === batch);
+    return { author, ops };
+  }
+
+  /** Why a gesture may not land in the batch it names: a name the port does not keep, or one a gesture was made under already. */
+  private batchNamedFree(batch: string | undefined): Error | undefined {
+    if (batch === undefined) return undefined;
+    if (typeof batch !== "string" || batch.length === 0 || batch.length > MOST_NAMED_BATCH) return new BatchNamedRefused(`A batch a change names is a string of 1 to ${MOST_NAMED_BATCH} characters.`);
+    if (this.port.get([namedBatchKey(batch)])[0] !== undefined) return new BatchNamedRefused("That batch was made already: a change sent again is answered with what it made (namedBatch), and a new one names a batch of its own.");
+    return undefined;
   }
 
   /**
@@ -3018,8 +3082,11 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       const made: { readonly at: number; readonly ops: readonly Operation[] }[] = [];
       for (const at of inTurns(group)) {
         try {
-          const ops = this.run(pending, group[at]!);
+          const asked = group[at]!;
+          const ops = this.run(pending, asked);
           this.written(pending, ops);
+          // A batch its asker named, kept by name in the same commit: asked again, the gesture is answered as it was made.
+          if (asked.batch !== undefined && ops.length > 0) pending.put(namedBatchKey(asked.batch), json({ a: ops[0]!.author, f: ops[0]!.seq, t: ops.at(-1)!.seq }));
           made.push({ at, ops });
         } catch (error) {
           results[start + at] = { ok: false, error: error as Error };
@@ -3045,8 +3112,10 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * the same words. Like an act, one that reads past its working set is run
    * again with what it read, and refused rather than judged on part of it.
    */
-  undo(batchIds: string | readonly string[], by: { readonly author: Principal }): PortActResult {
+  undo(batchIds: string | readonly string[], by: { readonly author: Principal; readonly via?: Via; readonly batch?: string }): PortActResult {
     this.holdWrites(by.author);
+    const named = this.batchNamedFree(by.batch);
+    if (named) return { ok: false, error: named };
     const batches = typeof batchIds === "string" ? [batchIds] : [...batchIds];
     // A change to the app's declaration is taken back whole, as a job of its own: never here, at an act's size.
     const changes = batches.filter((batch) => MIGRATION_BATCH.test(batch));
@@ -3055,8 +3124,9 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const head = this.head;
     this.targetsFor(pending, head);
     try {
-      const ops = this.run(pending, { act: { name: "undo", args: {} }, author: by.author }, batches);
+      const ops = this.run(pending, { act: { name: "undo", args: {} }, author: by.author, ...(by.batch !== undefined ? { batch: by.batch } : {}), ...(by.via !== undefined ? { via: by.via } : {}) }, batches);
       this.written(pending, ops);
+      if (by.batch !== undefined && ops.length > 0) pending.put(namedBatchKey(by.batch), json({ a: ops[0]!.author, f: ops[0]!.seq, t: ops.at(-1)!.seq }));
       if (pending.size > 0) {
         this.port.batch(pending.writes(), { head });
         this.kept = keptHead(this.port);
@@ -3906,7 +3976,9 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       // A refusal judged on the working set is answered only once nothing it read lay past it: one that did runs again with what it read.
       const { result: tried, reads } = graph.readsOf(() => {
         try {
-          return { done: answering ? answering.answer(store) : undoing ? store.undo(undoing, { author: asked.author }) : store.applyAll(acts.map((one) => ({ name: one.name, args: one.args as never })), { author: asked.author }) };
+          // The batch its asker named, and what it came through, as the memory store records them.
+          const said = { author: asked.author, ...(asked.batch !== undefined ? { batch: asked.batch } : {}), ...(asked.via !== undefined ? { via: asked.via } : {}) };
+          return { done: answering ? answering.answer(store) : undoing ? store.undo(undoing, said) : store.applyAll(acts.map((one) => ({ name: one.name, args: one.args as never })), said) };
         } catch (error) {
           return { error };
         }
