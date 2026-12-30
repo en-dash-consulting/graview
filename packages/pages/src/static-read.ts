@@ -20,7 +20,7 @@ import {
   type Principal,
   type Store,
 } from "@graview/core";
-import { readableFields, whoIn } from "@graview/core/words";
+import { arrivingWords, readableFields, whoIn } from "@graview/core/words";
 import { withComputed } from "@graview/core/blocks";
 import { describePlace, type DescribedItem, type DescribePlaceResult } from "@graview/core/describe";
 
@@ -120,7 +120,7 @@ export function relationsOf(seen: Store<AnySchema>, id: string, kept: ReadonlySe
     if (!other || kept.has(other.kind)) continue;
     const declaredOn = seen.schema.tryDefinition(direction === "out" ? node.kind : other.kind);
     const words = (declaredOn?.edges as Record<string, { description?: string; inverse?: string }> | undefined)?.[edge.kind];
-    const description = direction === "in" ? (words?.inverse ?? words?.description) : words?.description;
+    const description = direction === "in" ? arrivingWords(seen.schema, other.kind, edge.kind, words) : words?.description;
     const heading = description ? description.charAt(0).toUpperCase() + description.slice(1) : `${direction === "in" ? "← " : "→ "}${humanizeField(edge.kind)}`;
     const key = `${edge.kind}|${direction}|${heading}`;
     const group = groups.get(key) ?? { heading, targets: [] };

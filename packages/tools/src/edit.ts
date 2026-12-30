@@ -112,7 +112,9 @@ export function editableFields<S extends AnySchema>(
 
   // A field the seat's sight keeps from it is not offered: it may not write what it may not read (Roadmap f-field-sight).
   const seat = (store as { readonly seenFor?: Principal }).seenFor;
-  const kept = seat ? FIELD_SIGHT.keptFrom?.(store, seat)?.(node as { id: string; kind: string }) : undefined;
+  // The store's seat where it serves one; else who is changing it: a field kept from either is no field to offer.
+  const sighted = seat ?? options.principal;
+  const kept = sighted ? FIELD_SIGHT.keptFrom?.(store, sighted)?.(node as { id: string; kind: string }) : undefined;
   const candidates = new Map<string, EditableField[]>();
   for (const mutation of store.allMutations()) {
     const subject = mutation.subject;

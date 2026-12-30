@@ -32,6 +32,8 @@ const task = defineNode("task", {
     hide: ["note"],
     // What a glance says: the seventh walk's round trip dropped it (W-169).
     glance: ["plannedUntil", "plannedAt"],
+    // What leads its page where it is set (Graview HQ feature:f-record-page-leads-with-what-it-asks).
+    page: { lead: ["note"] },
   },
   fixed: { note: "a note is kept as it was written" },
 });
@@ -84,6 +86,8 @@ describe("a round trip through the studio", () => {
     expect(kind.display?.glance).toEqual(["plannedUntil", "plannedAt"]);
     const schema = createStudio(app).files().find((file) => file.path.endsWith("schema.ts"))!.contents;
     expect(schema).toContain('glance: ["plannedUntil", "plannedAt"],');
+    expect((kind.display as { page?: unknown } | undefined)?.page).toEqual({ lead: ["note"] });
+    expect(schema).toContain('page: { lead: ["note"] },');
     expect(kind.fixed).toEqual({ note: "a note is kept as it was written" });
     expect(kind.fieldRoles).toEqual({ start: "plannedAt", end: "plannedUntil" });
   });

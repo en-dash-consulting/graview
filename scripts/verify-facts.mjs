@@ -67,6 +67,11 @@ async function until(page, check, timeout = 10_000) {
 }
 
 const FACTS = '[data-testid="record-fields"]';
+/** The facts' fold of empty fields, opened (Graview HQ feature:f-record-page-leads-with-what-it-asks): an empty field is one press away. */
+const openFold = async (page) => {
+  const fold = '[data-testid="record-empty-fields"][aria-expanded="false"]';
+  if (await page.evaluate((one) => document.querySelector(one) !== null, fold)) await page.click(fold);
+};
 const textOf = (page, selector) => page.evaluate((one) => document.querySelector(one)?.textContent?.trim() ?? null, selector);
 const actsOf = (page) => page.evaluate(() => [...document.querySelectorAll('[data-testid="record-actions"] [data-affordance]')].map((button) => button.textContent?.replace("…", "").trim()));
 
@@ -126,6 +131,7 @@ try {
     /* AN EMPTY DATE: "Pick a day", given one through the date editor. */
     await attempt(seen.date, at("todo"), TASK, async (page) => {
       const slot = `${FACTS} [data-graview-blank-fact="due"] button[data-graview-blank]`;
+      await openFold(page);
       const words = await textOf(page, slot);
       await page.click(slot);
       const opened = await until(page, () => page.evaluate(() => document.activeElement?.closest('[data-graview-fact="due"]') != null && document.activeElement?.tagName === "INPUT"), 5000);
@@ -141,6 +147,7 @@ try {
     /* AN EMPTY NOTE: "Add notes", filled where it stands. */
     await attempt(seen.note, at("todo"), TASK, async (page) => {
       const slot = `${FACTS} [data-graview-blank-fact="notes"] button[data-graview-blank]`;
+      await openFold(page);
       const words = await textOf(page, slot);
       await page.click(slot);
       const box = `${FACTS} [data-graview-fact="notes"] input, ${FACTS} [data-graview-fact="notes"] textarea`;
@@ -221,6 +228,8 @@ try {
           await attempt(seen.layout, base, path, async (page) => ({
             app,
             where,
+            // The empty fields too, behind their fold (Graview HQ feature:f-record-page-leads-with-what-it-asks): laid out as the rest are.
+            ...(await openFold(page)),
             ...(await page.evaluate(() => {
               const rows = [...document.querySelectorAll("[data-graview-sheet] > div")].map((row) => {
                 const label = row.querySelector(":scope > dt")?.getBoundingClientRect();

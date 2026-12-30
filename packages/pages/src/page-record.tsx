@@ -15,7 +15,8 @@ import { recordPath } from "./registry.js";
 import { SceneLink, type PageContext, useStoreTick } from "./page-context.js";
 import { pathOfPlace, placeKey, placesOf } from "./page-places.js";
 import { ProblemSaid, Repairs } from "./page-problems.js";
-import { FactSheet, LABEL, QUIET_PRESS, ACT } from "./fact-sheet.js";
+import { FactSheet, LeadFacts, LABEL, QUIET_PRESS, ACT } from "./fact-sheet.js";
+import { editableFields } from "@graview/tools/edit";
 import { actsBeyondFacts, relationFacts, titleFieldOf } from "./fact-sheet-model.js";
 import {
   button,
@@ -69,6 +70,8 @@ export function DefaultRecordPage<S extends AnySchema>({ context }: { context: P
   const [threwOn, setThrewOn] = useState<{ readonly id: string; readonly tick: number } | null>(null);
   const threw = threwOn !== null && threwOn.id === id && threwOn.tick === tick;
   const actsHeading = useRef<HTMLHeadingElement | null>(null);
+  /** The fields that lead this record's page (`display.page.lead`), as they were set when it was opened. */
+  const leads = useRef<{ id: string; keys: ReadonlySet<string> }>({ id: "", keys: new Set() });
   const actForm = useRef<HTMLDivElement | null>(null);
   /*
    * THE ACTS ARE ONE STOP FOR TAB (`useRoving`), as a chosen card's are on
@@ -138,7 +141,19 @@ export function DefaultRecordPage<S extends AnySchema>({ context }: { context: P
    * change it, and is not said again among the facts.
    */
   const titleField = inPlace ? titleFieldOf(store, id, facts.label, principal) : undefined;
-  const fields = facts.fields.filter((field) => !said?.fields.has(field.key) && field.key !== titleField);
+  const drawnFields = facts.fields.filter((field) => !said?.fields.has(field.key) && field.key !== titleField);
+  /*
+   * WHAT THE RECORD ASKS OF ITS READER LEADS THE PAGE WHERE IT IS SET
+   * (Graview HQ feature:f-record-page-leads-with-what-it-asks): the kind's
+   * `display.page.lead`, under the name and above its own view. HQ put
+   * "Waiting on a human for" first for every feature, so a shipped one
+   * opened on an empty prompt.
+   */
+  // Decided once a record: a lead filled from the fold stays where it was filled, and one emptied where it leads stays there, under the keyboard.
+  if (leads.current.id !== id) leads.current = { id, keys: new Set(drawnFields.filter((field) => (definition?.display?.page?.lead ?? []).includes(field.key) && !field.blank).map((field) => field.key)) };
+  const leading = drawnFields.filter((field) => leads.current.keys.has(field.key));
+  // The sheet's: the rest.
+  const fields = drawnFields.filter((field) => !leading.includes(field));
   /*
    * EACH RELATION AS A ROW OF THE FACTS (Roadmap f-facts-by-type): the ones
    * it has, and the ones an act here could give it, each with the act that
@@ -158,7 +173,7 @@ export function DefaultRecordPage<S extends AnySchema>({ context }: { context: P
    * face changes values in place; a face that only reads them offers every
    * act here.
    */
-  const beyond = !inPlace ? facts.actions : actsBeyondFacts(store, id, facts.actions, { fields: [...fields.map((field) => field.key), ...(titleField ? [titleField] : [])], relations, ...(principal ? { principal } : {}) });
+  const beyond = !inPlace ? facts.actions : actsBeyondFacts(store, id, facts.actions, { fields: [...drawnFields.map((field) => field.key), ...(titleField ? [titleField] : [])], relations, ...(principal ? { principal } : {}) });
   const offered = [...beyond.affordances.filter((affordance) => affordance.provider !== "invariant"), ...proposable];
   /*
    * WHAT TAKES A RECORD AWAY WAITS ONE PRESS BEHIND THE REST (FR-173):
@@ -186,8 +201,14 @@ export function DefaultRecordPage<S extends AnySchema>({ context }: { context: P
    * the keyboard only. The trail stays: a person keeps where they are.
    */
   const ownHeading = whole && node !== undefined && (ownPage as { ownHeading?: boolean }).ownHeading === true;
-  // A file field that holds nothing yet is where one is put (FR-163): drawn where the face changes values in place and an act may write it.
-  const unfilled = inPlace && fileFieldsOf(definition).length > 0;
+  /*
+   * A file field that holds nothing yet is where one is put (FR-163): drawn where the face changes values in place and an act this seat may
+   * run writes it — behind the facts' fold with the other empty fields, and never one the seat's sight keeps from it (`editableFields`).
+   */
+  const fileFields = inPlace ? fileFieldsOf(definition) : [];
+  const writable = fileFields.length > 0 ? new Set(editableFields(store, id, principal ? { principal } : {}).map((field) => field.field)) : new Set<string>();
+  const emptyFiles = fileFields.filter((key) => writable.has(key) && !said?.fields.has(key) && !(definition?.display?.hide ?? []).includes(key) && !hasFiles(node?.[key]));
+  const unfilled = emptyFiles.length > 0;
   /*
    * WHERE IT IS SEEN: the pictures of its kind, or across it — never one
    * kept off the lists (`set-view-hidden`). A lens hidden is reached by its
@@ -254,6 +275,8 @@ export function DefaultRecordPage<S extends AnySchema>({ context }: { context: P
       {node && isArchived(node) ? <ArchivedSaid context={context} id={id} kind={facts.kind} /> : null}
       {node && isLeftAlone(store, id) ? <LeftAloneSaid context={context} id={id} kind={facts.kind} /> : null}
 
+      {!whole ? <LeadFacts<S> id={id} node={node} fields={leading} inPlace={inPlace} /> : null}
+
       {PageView && node ? (
         // The whole page a view's (`whole`): the one face puts what the record is connected to where it is seen without scrolling past the view.
         <section data-testid="record-view" {...(whole ? { "data-graview-whole-view": "" } : {})} style={{ display: "grid", minWidth: 0 }}>
@@ -317,9 +340,7 @@ export function DefaultRecordPage<S extends AnySchema>({ context }: { context: P
         * the ones an act here could give it.
         */}
       {!whole && (fields.length > 0 || unfilled || relations.length > 0) ? (
-        <FactSheet<S> context={context} id={id} facts={facts} fields={fields} relations={relations} inPlace={inPlace} style={rule}>
-          {unfilled ? <Files as="unfilled" nodeId={id} skip={[...(said?.fields ?? [])]} labelStyle={LABEL} style={{ gap: 4 }} /> : null}
-        </FactSheet>
+        <FactSheet<S> context={context} id={id} facts={facts} fields={fields} relations={relations} inPlace={inPlace} style={rule} emptyFiles={emptyFiles} files={(keys) => <Files as="unfilled" nodeId={id} skip={fileFields.filter((key) => !keys.includes(key))} labelStyle={LABEL} style={{ gap: 4 }} />} />
       ) : null}
 
       {!whole && (offered.length > 0 || facts.actions.withheld.length > 0) ? (
@@ -557,3 +578,7 @@ function ArchivedSaid<S extends AnySchema>({ context, id, kind }: { context: Pag
   );
 }
 
+/** Whether a file field holds a file (FR-162): one, or a list with any in it. */
+function hasFiles(value: unknown): boolean {
+  return Array.isArray(value) ? value.length > 0 : value !== undefined && value !== null && value !== "";
+}

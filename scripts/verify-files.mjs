@@ -224,6 +224,9 @@ try {
         const failed = await page.evaluate(() => window.__failed ?? null);
         if (failed) errors.push(`${engine} ${scheme} ${path}?${query}: the document did not compile: ${failed}`);
         await page.waitForTimeout(800);
+        // An empty file field waits behind the record page's fold of empty fields (Graview HQ feature:f-record-page-leads-with-what-it-asks): opened, as someone putting a file there would.
+        const fold = '[data-testid="record-empty-fields"][aria-expanded="false"]';
+        if (await page.evaluate((one) => document.querySelector(one) !== null, fold)) await page.click(fold);
         return { page, close: () => context.close() };
       };
       for (const screen of SCREENS) {

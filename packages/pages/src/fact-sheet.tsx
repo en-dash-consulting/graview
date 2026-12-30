@@ -1,7 +1,7 @@
 import { defOf, labelOf, listSeenBy, type AnySchema, type ReadableField } from "@graview/core";
 import { pageSections, failureWords, tellApart } from "@graview/core/words";
 import { linkProvenance } from "@graview/core/provenance";
-import { useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router";
 import type { RecordFacts } from "./facts.js";
 import type { RelationFact } from "./fact-sheet-model.js";
@@ -22,6 +22,17 @@ import { pluralSlug, recordPath } from "./registry.js";
  * a phone each label over its value. Nothing boxed but a chip; spacing
  * where there were borders. Every change is still the act the framework
  * found, so it is judged, kept in the history, and can be taken back.
+ *
+ * WHAT IS EMPTY WAITS BEHIND ONE PRESS (Graview HQ
+ * feature:f-record-page-leads-with-what-it-asks). Every empty field a seat
+ * could fill was drawn as a prompt where it stood — "Add public id", "Add
+ * target", "Add waiting on a human for" — so a reader waded through a form
+ * to find the few facts there were. The empty fields, the relations with
+ * none yet and the file fields with no file are behind "More fields", one
+ * press for someone filling them in; a field the kind cannot be without
+ * stays where it stands, marked "Needed". Only what this seat may fill is
+ * there at all (`blankWritable`), so a reader is offered no fold, and a
+ * field its sight keeps from it is never named or counted.
  */
 
 
@@ -39,12 +50,27 @@ export interface FactSheetProps<S extends AnySchema> {
   readonly heading?: ReactNode;
   readonly className?: string;
   readonly style?: CSSProperties;
-  /** Rows drawn after the facts and before the relations: a file field still to be filled. */
-  readonly children?: ReactNode;
+  /** The file fields with no file yet that this seat may fill (FR-163): counted with the empty fields, drawn by `files`. */
+  readonly emptyFiles?: readonly string[];
+  /** Draws the given file fields, each as the way to put a file there. */
+  readonly files?: (keys: readonly string[]) => ReactNode;
 }
 
-export function FactSheet<S extends AnySchema>({ context, id, facts, fields, relations, inPlace, heading, className, style, children }: FactSheetProps<S>) {
+export function FactSheet<S extends AnySchema>({ context, id, facts, fields, relations, inPlace, heading, className, style, emptyFiles = [], files }: FactSheetProps<S>) {
   const { store } = context;
+  /** What the fold held when it was opened, for which record: kept in it while it is open, so a field filled there stays under the keyboard. */
+  const [opened, setOpened] = useState<{ readonly id: string; readonly keys: ReadonlySet<string> } | null>(null);
+  const held = opened?.id === id ? opened.keys : null;
+  const panel = useId();
+  const sheetRef = useRef<HTMLElement | null>(null);
+  /*
+   * What this record's sheet has drawn where it stands: a value emptied
+   * there, a relation's last record or a field's last file taken off, stays
+   * where it was, under the keyboard that emptied it, rather than slipping
+   * into the fold.
+   */
+  const drawn = useRef<{ id: string; keys: Set<string> }>({ id, keys: new Set() });
+  if (drawn.current.id !== id) drawn.current = { id, keys: new Set() };
   const node = store.graph.getNode(id) as Record<string, unknown> | undefined;
   const definition = store.schema.tryDefinition(facts.kind);
   const shape = (definition?.fields as { shape?: Record<string, unknown> } | undefined)?.shape ?? {};
@@ -58,9 +84,31 @@ export function FactSheet<S extends AnySchema>({ context, id, facts, fields, rel
       violation.repairs.filter((repair) => Object.values(repair.args ?? {}).includes(id)).flatMap((repair) => repair.missing ?? []),
     ),
   );
-  if (fields.length === 0 && relations.length === 0 && !children) return null;
+  const required = (field: ReadableField) => field.blank === true && isRequired(shape[field.key]);
+  // Empty, and nothing this seat may do about it, a relation is not said: "None" is no fact.
+  const emptyRelation = (relation: RelationFact) => relation.targets.length === 0;
+  const fileKeys = inPlace && files ? emptyFiles : [];
+  const empty = [
+    ...fields.filter((field) => field.blank === true && !required(field)).map((field) => field.key),
+    ...relations.filter((relation) => emptyRelation(relation) && inPlace && relation.set).map((relation) => relation.key),
+    ...fileKeys,
+  ].filter((key) => !drawn.current.keys.has(key));
+  const folded = (key: string) => (held ? held.has(key) : empty.includes(key));
+  const sheet = fields.filter((field) => !folded(field.key));
+  const rows = relations.filter((relation) => !folded(relation.key) && (!emptyRelation(relation) || (inPlace && relation.set)));
+  const inlineFiles = fileKeys.filter((key) => !folded(key));
+  const behind = { fields: fields.filter((field) => folded(field.key)), relations: relations.filter((relation) => folded(relation.key)), files: fileKeys.filter((key) => folded(key)) };
+  const count = empty.length;
+  if (sheet.length === 0 && rows.length === 0 && inlineFiles.length === 0 && count === 0 && !held) return null;
+  for (const key of [...sheet.map((field) => field.key), ...rows.map((relation) => relation.key), ...inlineFiles]) drawn.current.keys.add(key);
+  const toggle = () => {
+    if (!held) return setOpened({ id, keys: new Set(empty) });
+    setOpened(null);
+    // Nothing left to fill, the press goes with the fold: the keyboard goes to the facts, never <body>.
+    if (count === 0) requestAnimationFrame(() => sheetRef.current?.focus());
+  };
   return (
-    <section data-testid="record-fields" data-graview-fact-sheet="" className={className} style={{ display: "grid", gap: 16, minWidth: 0, ...style }}>
+    <section ref={sheetRef} tabIndex={-1} data-testid="record-fields" data-graview-fact-sheet="" className={className} style={{ display: "grid", gap: 16, minWidth: 0, outline: "none", ...style }}>
       <style>{SHEET_CSS}</style>
       {heading ?? <h2 style={h2}>The facts</h2>}
       {/*
@@ -68,7 +116,7 @@ export function FactSheet<S extends AnySchema>({ context, id, facts, fields, rel
         * fields, each group under its title, the rest under "Details" — or,
         * unsaid, in declared order.
         */}
-      {pageSections(definition, fields).map((section, index) => (
+      {pageSections(definition, sheet).map((section, index) => (
         <div key={index} style={{ display: "grid", gap: 8, minWidth: 0 }}>
           {section.title ? (
             <h3 data-graview-field-group={section.title} style={GROUP}>
@@ -85,20 +133,74 @@ export function FactSheet<S extends AnySchema>({ context, id, facts, fields, rel
                 inPlace={inPlace}
                 labelStyle={LABEL}
                 late={late.has(field.key)}
-                required={field.blank === true && isRequired(shape[field.key])}
+                required={required(field)}
               />
             ))}
           </dl>
         </div>
       ))}
-      {children ? <dl data-graview-sheet="">{children}</dl> : null}
-      {relations.length > 0 ? (
+      {inlineFiles.length > 0 && files ? <dl data-graview-sheet="">{files(inlineFiles)}</dl> : null}
+      {rows.length > 0 ? (
         <dl data-graview-sheet="" data-graview-relations="">
-          {relations.map((relation) => (
+          {rows.map((relation) => (
             <RelationRow key={relation.key} context={context} id={id} relation={relation} inPlace={inPlace} />
           ))}
         </dl>
       ) : null}
+      {count > 0 || held ? (
+        <div data-graview-empty-fold="" style={{ display: "grid", gap: 12, minWidth: 0 }}>
+          <button
+            type="button"
+            data-testid="record-empty-fields"
+            aria-expanded={held !== null}
+            {...(held ? { "aria-controls": panel } : {})}
+            onClick={toggle}
+            style={{ ...QUIET_PRESS, justifySelf: "start", color: "var(--graview-ink-muted)" }}
+          >
+            {held ? "Fewer fields" : `More fields (${count} empty)`}
+          </button>
+          {held ? (
+            <div id={panel} data-graview-empty-fields="" style={{ display: "grid", gap: 12, minWidth: 0 }}>
+              {behind.fields.length > 0 ? (
+                <dl data-graview-sheet="">
+                  {behind.fields.map((field) => (
+                    <RecordField<S> key={field.key} nodeId={id} node={node} field={field} inPlace={inPlace} labelStyle={LABEL} late={late.has(field.key)} />
+                  ))}
+                </dl>
+              ) : null}
+              {behind.files.length > 0 && files ? <dl data-graview-sheet="">{files(behind.files)}</dl> : null}
+              {behind.relations.length > 0 ? (
+                <dl data-graview-sheet="" data-graview-relations="">
+                  {behind.relations.map((relation) => (
+                    <RelationRow key={relation.key} context={context} id={id} relation={relation} inPlace={inPlace} />
+                  ))}
+                </dl>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+/**
+ * WHAT LEADS A RECORD'S PAGE WHERE IT IS SET (`display.page.lead`): what the
+ * record asks of its reader — a feature's "Waiting on a human for" — under
+ * its name, above the kind's own view and the facts, each drawn and changed
+ * as the facts draw it. Unset, it is not said here; someone who may fill it
+ * finds it behind the facts' fold.
+ */
+export function LeadFacts<S extends AnySchema>({ id, node, fields, inPlace }: { id: string; node: Record<string, unknown> | undefined; fields: readonly ReadableField[]; inPlace: boolean }) {
+  if (fields.length === 0) return null;
+  return (
+    <section data-testid="record-lead" style={{ display: "grid", gap: 8, minWidth: 0 }}>
+      <style>{SHEET_CSS}</style>
+      <dl data-graview-sheet="">
+        {fields.map((field) => (
+          <RecordField<S> key={field.key} nodeId={id} node={node} field={field} inPlace={inPlace} labelStyle={LABEL} />
+        ))}
+      </dl>
     </section>
   );
 }
