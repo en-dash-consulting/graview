@@ -151,6 +151,26 @@ export const MOST_BOUNDS = 8;
 export const NO_SEAT: Principal = Object.freeze({ kind: "human", roles: Object.freeze([]) as unknown as string[] });
 
 /**
+ * A SEAT MADE AGAIN WITH ITS BOUNDS (`Principal.boundBy`): each chain of
+ * agents made again by `chainMade`, `each` handed a seat, what it acts for
+ * and its bound, both made again already. At most `MOST_BOUNDS` bounds are
+ * made in all; a bound past them is made as `NO_SEAT`, so what is made is
+ * judged as the least it could be, as `seatsOf` judges the seat it was.
+ */
+export function boundsMade<A extends { readonly onBehalfOf?: unknown; readonly boundBy?: unknown }>(author: A, each: (seat: A, below: A | null | undefined, bound: A | undefined) => A): A {
+  let bounds = 0;
+  const made = (seat: A): A =>
+    chainMade(seat, (one, below) => {
+      const within = one.boundBy as A | undefined;
+      if (within === undefined || within === null) return each(one, below, undefined);
+      bounds += 1;
+      // A bound said as anything but a seat is one that cannot be read: made as `NO_SEAT`, as `seatsOf` judges it.
+      return each(one, below, bounds > MOST_BOUNDS || typeof within !== "object" ? (NO_SEAT as unknown as A) : made(within));
+    });
+  return made(author);
+}
+
+/**
  * THE SEATS A BOUNDED SEAT IS JUDGED AS: itself without its bound, then the
  * bound (and any bound that bounds it). A seat bounded by none is the one
  * seat. An agent acting for a bounded seat is the agent for the seat, and
@@ -505,7 +525,7 @@ export function seatedIn<P extends Author>(graph: PersonBindings | undefined, pr
   const had = (principal as { readonly [BOUND_PERSON]?: unknown })[BOUND_PERSON];
   // A seat bounded by another's sight: the bound seated as well, as it is now (`Principal.boundBy`).
   const within = (principal as Principal).boundBy;
-  const seatedWithin = within === undefined || depth >= 8 ? within : seatedIn(graph, within, depth + 1);
+  const seatedWithin = within === undefined || depth >= MOST_BOUNDS ? within : seatedIn(graph, within, depth + 1);
   if (bound === had && seatedWithin === within) return principal;
   const { [BOUND_PERSON]: _given, ...rest } = principal as P & { readonly [BOUND_PERSON]?: unknown };
   const out = (bound === undefined ? rest : { ...rest, [BOUND_PERSON]: bound }) as P;

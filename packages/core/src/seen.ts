@@ -17,7 +17,7 @@ import type { Primitive } from "./graph/primitives.js";
 import { readsAs } from "./schema/linked.js";
 import { isWithheld, namesUnseen, redact, type SeatLens } from "./ops/withheld.js";
 import { labelOf } from "./schema/define-node.js";
-import { actingAs, askersServed, chainMade, chainOf, personOf, grantsTo, isBounded, isSharedSeat, NO_SEAT, isLinkVisitor, isSystem, meOf, profileOf, seatedIn, seatPersonOf, seatsOf, visitorAskerOf, visitorMeOf } from "./permissions/policy.js";
+import { actingAs, askersServed, chainMade, chainOf, personOf, grantsTo, isBounded, isSharedSeat, MOST_BOUNDS, NO_SEAT, isLinkVisitor, isSystem, meOf, profileOf, seatedIn, seatPersonOf, seatsOf, visitorAskerOf, visitorMeOf } from "./permissions/policy.js";
 import { PERSON_SEAT } from "./graph/archived.js";
 import { seatsKept, unseated } from "./binding-served.js";
 import { FIELD_SIGHT, fieldsJudged, linksJudgedEach, movedElsewhere, partialSight, readsSightClock, recordsOf, scopedSight, sees, sightOptions, sightReaches, type Judged, type Records } from "./permissions/sight.js";
@@ -1415,8 +1415,17 @@ function ownSeatOf(principal: Principal, other: Principal | Author | undefined):
   throw new Error("a seat's view acts and asks only as its own seat: another seat is asked of the store itself");
 }
 
-/** A seat bounded by another's sight as well as its own: the deepest of its bounds bounded by `by` too. */
-const boundWithin = (seat: Principal, by: Principal): Principal => ({ ...seat, boundBy: seat.boundBy === undefined ? by : boundWithin(seat.boundBy, by) });
+/** A seat bounded by another's sight as well as its own: the deepest of its bounds bounded by `by` too. A seat bounded past `MOST_BOUNDS` deep is bounded by `NO_SEAT`, itself bounded by `by`. */
+function boundWithin(seat: Principal, by: Principal): Principal {
+  const bounds: Principal[] = [];
+  for (let at: Principal | undefined = seat; at !== undefined && at !== null && typeof at === "object"; at = at.boundBy) {
+    if (bounds.length >= MOST_BOUNDS) return { ...seat, boundBy: { ...NO_SEAT, boundBy: by } };
+    bounds.push(at);
+  }
+  let made = by;
+  for (let at = bounds.length - 1; at >= 0; at -= 1) made = { ...bounds[at]!, boundBy: made };
+  return made;
+}
 
 /**
  * ANOTHER SEAT'S VIEW, ASKED OF A SEAT'S VIEW: its own seat's as it is, and
