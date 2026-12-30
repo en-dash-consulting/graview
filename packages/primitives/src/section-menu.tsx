@@ -10,7 +10,7 @@ import { pluralLabel } from "@graview/core";
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 import { Suspense, useEffect, useId, useMemo, useRef, useSyncExternalStore, type ComponentType } from "react";
 import type { SectionDrawnProps } from "./section-better.js";
-import { SectionOutline } from "./section-outline.js";
+import { betterUiOf } from "@graview/tools/frame";
 import { FACE_EVENT } from "./frame.js";
 
 /*
@@ -28,6 +28,8 @@ export type SectionMode = "just" | "describe" | "highlight" | "choose" | "option
 export type SectionAsk = ({ readonly section: MenuViewSection; readonly part?: undefined } | { readonly part: PagePart; readonly section?: undefined }) & {
   readonly mode: SectionMode;
   readonly words?: string;
+  /** The page a section of a view is drawn on, by its name in the declaration — a place's title, a kind's list, the home — never a record's: what a prompt to copy names it by. */
+  readonly page?: string;
   /** Asked with a right-click in the scene, and opened on the part's page: the card says so. */
   readonly fromScene?: boolean;
   readonly at: number;
@@ -37,6 +39,8 @@ export type SectionAsk = ({ readonly section: MenuViewSection; readonly part?: u
 /* The card asked, per desk, and the doors drawn (only the first draws, so a routed face inside a scene's shell draws once). */
 interface Held {
   ask: SectionAsk | null;
+  /** Whether the pointer is on Better UI's button, or the keyboard in it: the part is outlined only then. */
+  hinted: boolean;
   readonly doors: string[];
   readonly heard: Set<() => void>;
 }
@@ -45,7 +49,7 @@ const HELD = /* @__PURE__ */ new WeakMap<AiDesk, Held>();
 const OPEN = /* @__PURE__ */ new Set<Held>();
 const heldOf = (desk: AiDesk): Held => {
   let held = HELD.get(desk);
-  if (!held) HELD.set(desk, (held = { ask: null, doors: [], heard: new Set() }));
+  if (!held) HELD.set(desk, (held = { ask: null, hinted: false, doors: [], heard: new Set() }));
   return held;
 };
 const tell = (held: Held) => held.heard.forEach((listener) => listener());
@@ -70,7 +74,28 @@ export function askSection(desk: AiDesk, ask: DistributiveOmit<SectionAsk, "at">
   tell(held);
 }
 
-/* The outline over a section a menu is open on and the card asked for, fetched with the first right-click inside a view (the menu's `prepare`). */
+/** Outlines the part a menu is open on while Better UI's button is hovered or holds the keyboard; false takes it away. */
+export function hintSection(desk: AiDesk, shown: boolean): void {
+  const held = heldOf(desk);
+  if (held.hinted === shown) return;
+  held.hinted = shown;
+  tell(held);
+}
+
+/* The outline over a section a menu is open on, fetched as a menu with Better UI is prepared and drawn only while Better UI is hovered. */
+const outline = /* @__PURE__ */ lazyModule(retryingImport(() => import("./section-outline.js")));
+const Outline = /* @__PURE__ */ outline.part((module, props: { readonly elements: readonly Element[] }) => <module.SectionOutline {...props} />, { quiet: true });
+
+/*
+ * BETTER UI AS A PROMPT TO COPY (Graview HQ feature:f-menu-quiet-outline-and-copy-prompt):
+ * where the host says `betterUi: "prompt"`, the panel Better UI opens is a
+ * prompt for the person's own AI — fetched in place of the card, which
+ * asks a model and is never fetched here.
+ */
+const promptPanel = /* @__PURE__ */ lazyModule(retryingImport(() => import("./better-prompt.js")));
+const PromptPanel = /* @__PURE__ */ promptPanel.part((module, props: { readonly ask: SectionAsk; readonly close: () => void }) => <module.BetterPromptPanel {...props} />, { what: "Better UI" });
+
+/* The card asked for, fetched with the first right-click inside a view (the menu's `prepare`). */
 const drawn = /* @__PURE__ */ lazyModule(retryingImport(() => import("./section-better.js")));
 const Drawn = /* @__PURE__ */ drawn.part((module, props: SectionDrawnProps) => {
   const Part = module.SectionDrawn as ComponentType<SectionDrawnProps>;
@@ -91,18 +116,25 @@ export type SectionHere = Pick<GraviewContextValue<AnySchema>, "aiDesk" | "ai" |
  * with words, the card asks them at once; with none, it opens to choose —
  * Just do it, Describe changes…, Highlight area….
  */
-const betterMode = (here: SectionHere, name: string, open: (words?: string) => void, nudges: () => readonly string[], prepare: () => void): MenuSection => ({
+const betterMode = (here: SectionHere, name: string, open: (words?: string) => void, nudges: () => readonly string[]): MenuSection => ({
   id: "make-better",
   at: "start",
   mode: {
     id: "better",
     label: "Better UI",
     mark: "✨",
-    claims: async (words) => (await aboutTheLook(here.ai, words, name)).about === "look",
+    // As a prompt to copy, Better UI asks no model anything: typed words are judged by the words alone.
+    claims: async (words) => (await aboutTheLook(betterUiOf(here.ai) === "prompt" ? undefined : here.ai, words, name)).about === "look",
     open,
     nudges,
+    hint: (shown) => hintSection(here.aiDesk, shown),
   },
-  prepare,
+  // What Better UI draws, fetched as the menu is prepared: the outline, and the card — or, as a prompt to copy, the prompt's panel and nothing that asks a model.
+  prepare: () => {
+    outline.prefetch();
+    if (betterUiOf(here.ai) === "prompt") promptPanel.prefetch();
+    else drawn.prefetch();
+  },
 });
 
 /*
@@ -164,19 +196,24 @@ export function sectionFor(target: MenuTarget, here: SectionHere): MenuSection |
       }
       pages.click();
     };
-    return betterMode(here, scene.name, open, () => [`Make “${scene.name}” easier to read at a glance`], () => drawn.prefetch());
+    return betterMode(here, scene.name, open, () => [`Make “${scene.name}” easier to read at a glance`]);
   }
   if (section) {
     // Asked as the menu opens: the host says who may change views now, and the view's place must lend a revision.
     if (!keptViews?.revise || keptViews.current().may.views !== true || !viewPlaceOf(placeOfSection(section))) return null;
-    const open = (words?: string) => askSection(aiDesk, words ? { section, mode: "describe", words, returnTo } : { section, mode: "choose", returnTo });
-    return betterMode(here, section.name, open, () => [`Make “${section.name}” easier to read at a glance`], () => drawn.prefetch());
+    // The page it is drawn on, by the declaration's name for it: the place whose view it is, else the list or the home a page draws it on.
+    const placeAs = placeOfSection(section)?.getAttribute("data-worker-view-place");
+    const place = placeAs ? here.views.places?.().find((one) => one.name === placeAs || one.as === placeAs) : undefined;
+    const around = !place && target.page && target.face === "pages" ? pagePartOf(target.page, here) : undefined;
+    const page = place ? { page: place.title } : around && around.slot !== "record" && around.slot !== "group" ? { page: around.name } : {};
+    const open = (words?: string) => askSection(aiDesk, words ? { section, mode: "describe", words, returnTo, ...page } : { section, mode: "choose", returnTo, ...page });
+    return betterMode(here, section.name, open, () => [`Make “${section.name}” easier to read at a glance`]);
   }
   const part = target.page && target.face === "pages" ? pagePartOf(target.page, here) : undefined;
   if (!part || !pageMayChange(part, here)) return null;
   PARTS.set(target.page!.at, part);
   const open = (words?: string) => askSection(aiDesk, words ? { part, mode: "describe", words, returnTo } : { part, mode: "choose", returnTo });
-  return betterMode(here, part.name, open, () => nudgesFor(part, here), () => drawn.prefetch());
+  return betterMode(here, part.name, open, () => nudgesFor(part, here));
 }
 
 /**
@@ -228,6 +265,8 @@ export function SectionDoor() {
   latest.current = { here, goTo };
   /* A Better UI asked in the scene: once the pages are drawn here, its page is gone to and its card opened on it. */
   useEffect(() => {
+    // Where the host turned Better UI off, nothing asked of it is opened.
+    if (betterUiOf(latest.current.here.ai) === "off") return;
     let carried: Carried | null = null;
     try {
       carried = JSON.parse(sessionStorage.getItem(CARRY) ?? "null") as Carried | null;
@@ -310,14 +349,30 @@ export function SectionDoor() {
   }, [held, id]);
   const mine = useSyncExternalStore(subscribe, () => held.doors[0] === id, () => false);
   const ask = useSyncExternalStore(subscribe, () => held.ask, () => null);
+  const hinted = useSyncExternalStore(subscribe, () => held.hinted, () => false);
+  // A menu opened, or put away: nothing is hovered on it yet.
+  useEffect(() => hintSection(aiDesk, false), [aiDesk, menuAt]);
   const open = menuAt?.section?.elements ?? (menuAt?.page ? outlinedPart(menuAt.page) : undefined);
-  if (!mine || (!ask && !open)) return null;
-  /* The outline at once, over the section or the part a menu is open on; the card fetched when asked for. */
-  if (!ask) return <SectionOutline elements={open!} />;
+  if (!mine || (!ask && !(open && hinted))) return null;
+  /* The outline over the section or the part a menu is open on, only while Better UI is hovered or holds the keyboard; the card fetched when asked for. */
+  if (!ask) {
+    return (
+      <Suspense fallback={null}>
+        <Outline elements={open!} />
+      </Suspense>
+    );
+  }
   if (ask.mode === "options" && ask.part) {
     return (
       <Suspense fallback={null}>
         <OptionsSwitch ask={ask} close={() => askSection(aiDesk, null)} />
+      </Suspense>
+    );
+  }
+  if (betterUiOf(here.ai) === "prompt") {
+    return (
+      <Suspense fallback={null}>
+        <PromptPanel key={ask.at} ask={ask} close={() => askSection(aiDesk, null)} />
       </Suspense>
     );
   }

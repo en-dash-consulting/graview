@@ -140,6 +140,13 @@ export interface MenuMode {
   readonly open: (words?: string) => void;
   /** What is worth suggesting here in this mode, in words: the act alone. */
   readonly nudges?: () => readonly string[];
+  /**
+   * Told while the pointer is on its button or the keyboard is in it, and
+   * when either leaves (Graview HQ feature:f-menu-quiet-outline-and-copy-prompt):
+   * Better UI outlines the part it would change only then, never just
+   * because the menu is open.
+   */
+  readonly hint?: (shown: boolean) => void;
 }
 
 /**
