@@ -6,7 +6,7 @@ import type { AnySchema } from "../schema/schema.js";
 import { search, type SearchResult } from "../search.js";
 import { logSeenBy } from "../seen.js";
 import { Store } from "../store.js";
-import { snapshotHash } from "../integrity.js";
+import { graphHash } from "../integrity.js";
 import { snapshotHashOf } from "./snapshot-hash.js";
 import { memoryPort } from "./memory.js";
 import { openPortStore, type PortStore, type PortStoreOptions } from "./port-store.js";
@@ -321,7 +321,7 @@ export function pagesHistoryAtAnyDepth(makePort: () => StoragePort, later = 400)
  */
 export function fingerprintsAsInMemory(makePort: () => StoragePort): string | undefined {
   const stores = distanceStores(makePort());
-  const wanted = snapshotHash(stores.memory.graph.snapshot());
+  const wanted = graphHash(stores.memory.graph);
   for (const entries of [1, 7, 1_000]) {
     const found = snapshotHashOf(stores.port.port, { entries });
     if (found !== wanted) return `the fingerprint through the port, ${entries} a step, was ${found}, and core's of the same graph ${wanted}`;
@@ -330,6 +330,6 @@ export function fingerprintsAsInMemory(makePort: () => StoragePort): string | un
   stores.port.commitOps(done.ops as readonly Operation[]);
   const changed = snapshotHashOf(stores.port.port, { entries: 5 });
   if (changed === wanted) return "a record renamed left the fingerprint through the port as it was";
-  if (changed !== snapshotHash(stores.memory.graph.snapshot())) return "once a record was renamed, the fingerprint through the port was not core's of the same graph";
+  if (changed !== graphHash(stores.memory.graph)) return "once a record was renamed, the fingerprint through the port was not core's of the same graph";
   return undefined;
 }

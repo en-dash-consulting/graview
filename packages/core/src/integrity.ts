@@ -137,6 +137,11 @@ export function checkpointChanges(before: GraphSnapshot | undefined, after: Grap
  * Two snapshots of the same graph hash the same whatever order their nodes,
  * edges or fields are in; a graph that differs in any record does not.
  */
+/** The fingerprint of a graph held whole, as `snapshotHash` takes it of its snapshot: the one whole read of a graph a fingerprint makes. */
+export function graphHash(graph: { snapshot(): GraphSnapshot }): string {
+  return snapshotHash(graph.snapshot());
+}
+
 export function snapshotHash(snapshot: GraphSnapshot): string {
   return `sha256:${sha256Hex(canonicalSnapshot(snapshot))}`;
 }
@@ -183,8 +188,8 @@ export function verifyFold<S extends AnySchema>(
   const validate = options.validate ?? true;
   const base = (options.base ?? { nodes: [], edges: [] }) as GraphSnapshot<NodeOfSchema<S>>;
   const actual = snapshotHash(current);
-  // A fold is judged by the hash of what it holds: the one whole read here.
-  const hashOf = (graph: { snapshot(): GraphSnapshot }): string => snapshotHash(graph.snapshot());
+  // A fold is judged by the hash of what it holds.
+  const hashOf = graphHash;
 
   const folded = Graph.from(schema, base, { validate });
   for (const [index, op] of ops.entries()) {

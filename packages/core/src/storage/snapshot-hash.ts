@@ -1,7 +1,7 @@
 import type { AnyGraphNode, GraphEdge } from "../graph/types.js";
 import { canonicalLink, canonicalRecord } from "../integrity.js";
 import { Sha256, type Sha256State } from "../sha256.js";
-import { decodeKey, decodeNumber, encodeKey, encodeNumber, type Bytes, type Key, type KeyRange } from "./key.js";
+import { decodeKey, decodeNumber, encodeKey, encodeNumber, prefixRange, type Bytes, type Key, type KeyRange } from "./key.js";
 import { SNAPSHOT_ORDER_AT } from "./history-kept.js";
 import { decodeRecord, parsed } from "./kept.js";
 import { INDEX_FORMATS, layout } from "./layouts.js";
@@ -47,6 +47,11 @@ export type SnapshotHashStep =
 /** How many Z entries a step reads, unasked. */
 const STEP_ENTRIES = 1024;
 
+/* The key ranges a fingerprint and its order's build read a step of at a time: records, links (E) and the order itself (Z). */
+const RECORD_KEYS: KeyRange = prefixRange(["records"]);
+const LINK_KEYS: KeyRange = prefixRange(["E"]);
+const ORDER_KEYS: KeyRange = prefixRange(["Z"]);
+
 const fromHex = (hex: string): Key => Uint8Array.from((hex.match(/../g) ?? []).map((byte) => parseInt(byte, 16)));
 const toHex = (key: Key): string => [...key].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 
@@ -74,7 +79,7 @@ export function snapshotHashStep(port: StoragePort, ask: { readonly cursor?: Sna
   let nodes = given?.nodes ?? false;
   let any = given?.any ?? false;
   if (!given) sha.text('{"edges":[');
-  const all = layout.Z.all();
+  const all = ORDER_KEYS;
   const range: KeyRange = given?.after !== undefined ? { from: Uint8Array.from([...fromHex(given.after), 0]), to: all.to } : all;
   const most = Math.max(1, Math.floor(ask.entries !== undefined && Number.isFinite(ask.entries) ? ask.entries : STEP_ENTRIES));
   const page = [...port.scan({ ...range, limit: most })];
@@ -105,7 +110,7 @@ export function snapshotHashStep(port: StoragePort, ask: { readonly cursor?: Sna
 }
 
 /** Whether a port holds no record and no link: its graph is empty, whatever it kept of Z. */
-const holdsNothing = (port: StoragePort): boolean => [...port.scan({ ...layout.records.all(), limit: 1 })].length === 0 && [...port.scan({ ...layout.E.all(), limit: 1 })].length === 0;
+const holdsNothing = (port: StoragePort): boolean => [...port.scan({ ...RECORD_KEYS, limit: 1 })].length === 0 && [...port.scan({ ...LINK_KEYS, limit: 1 })].length === 0;
 
 /** The id a record's Z key names. */
 function idOf(key: Key): string {
@@ -148,12 +153,12 @@ export function stepSnapshotOrder(port: StoragePort, ask: { readonly entries?: n
   const [kept, keptAt] = port.get([BUILDING_KEY, SNAPSHOT_ORDER_AT]);
   // Begun, or begun again where a change since was written without keeping it: what Z held is taken out, and every change from here keeps it.
   if (kept === undefined || keptAt === undefined || decodeNumber(keptAt) !== head) {
-    port.batch([{ deleteRange: layout.Z.all() }, { delete: formatKey("Z") }, { put: SNAPSHOT_ORDER_AT, value: encodeNumber(head) }, { put: BUILDING_KEY, value: json({ stage: "records" }) }], { head });
+    port.batch([{ deleteRange: ORDER_KEYS }, { delete: formatKey("Z") }, { put: SNAPSHOT_ORDER_AT, value: encodeNumber(head) }, { put: BUILDING_KEY, value: json({ stage: "records" }) }], { head });
     return { read: 0, done: false };
   }
   const at = kept === undefined ? { stage: "records" as const } : parsed<{ readonly stage: "records" | "links"; readonly after?: string }>(kept);
   const most = Math.max(1, Math.floor(ask.entries !== undefined && Number.isFinite(ask.entries) ? ask.entries : STEP_ENTRIES));
-  const whole = at.stage === "records" ? layout.records.all() : layout.E.all();
+  const whole = at.stage === "records" ? RECORD_KEYS : LINK_KEYS;
   const range: KeyRange = at.after !== undefined ? { from: Uint8Array.from([...fromHex(at.after), 0]), to: whole.to } : whole;
   const page = [...port.scan({ ...range, limit: most })];
   const writes: Write[] = [];
