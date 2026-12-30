@@ -92,6 +92,11 @@ export type { AdapterStoreHandlerOptions, DeclarationChange, FormTaken, HeldStor
 export { FIELDS_PATH, idsOf, idsQuery } from "./fields-path.js";
 export { announcePresence, authoredBy, COPY_REACH, FIELDS_MOST, isClientBatch, keptOf, liveProtocol, opFormatOf, opsFor, presenceFrom, seatOfTab, serverBatchIds, visitorPresence, whoFor, wireRefusalOf } from "./live-protocol.js";
 export type { BatchClaim, CopyDropped, KeptCopy, LivePeer, LiveProtocol, LiveProtocolOptions, LiveReceived, LiveSocketState, ServedSocket, WireAnswer, WireAsked } from "./live-protocol.js";
+// The live wire over an app served through its port, on windows (Graview HQ feature:f-page-opens-on-windows, piece 6).
+export { BUSY_CODE, portLiveProtocol } from "./live/port-protocol.js";
+export type { PortLiveProtocol, PortLiveProtocolOptions, PortPeer, PortReceived, PortSocketState } from "./live/port-protocol.js";
+export { MOST_WID, WINDOWS_WIRE } from "./live/windows-wire.js";
+export type { WindowAsked, WindowClosedReason, WindowedClientMessage, WindowedServerMessage, WindowHeld, WindowQuestion, WindowSaid } from "./live/windows-wire.js";
 export { MAX_BODY_BYTES, SEAT_HEADERS, seatFromHeaders, serveStore, WIRE } from "./serve.js";
 export { SERVE_KEY, servedAddress } from "./seat-headers.js";
 export { visitorKeyOf } from "./visitor-key.js";
