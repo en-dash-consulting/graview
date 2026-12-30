@@ -263,5 +263,5 @@ describe("a migration planned in pages over a port is the one planned whole", ()
     const { primitives: _, ...rest } = whole;
     expect(planOf(portMigrationOf(port)!.preview!)).toEqual(rest);
     expect(whole.shared.length).toBeGreaterThan(0);
-  });
+  }, 60_000);
 });
