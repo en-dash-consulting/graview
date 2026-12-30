@@ -1,31 +1,5 @@
 # @graview/tools
 
-## 0.4.15
-
-### Patch Changes
-
-- cfcd296: A record's page leads with what it asks of its reader, and shows empty fields only to someone filling them in. A kind's page can say which fields lead it where they are set (`kinds.<kind>.page.lead`, `display.page.lead`, `set-page-fields`' `lead`): drawn under the record's name, above its own page view, and not said at all where they hold nothing, so a shipped feature no longer opens on an empty "Add waiting on a human for". Every empty field, relation with none yet and file field with no file a seat may fill now waits behind one press, "More fields (N empty)", reached by Tab and named by its state to a screen reader; a field the kind cannot be without stays where it stands, marked "Needed", and a value emptied where it stands stays there. A reader is offered no fold, and a field the seat's sight keeps from it is never named or counted. What a page's groups do not name joins a group already called "Details" instead of a second heading of that name; a worked-out value of 0, empty or none takes no row on a record's page unless the page names it; and a relation read from its far end with no `inverse` says what it lists ("Features that list this as what has to ship first"), where it said the near end's words.
-  
-  Compatibility: `kinds.<kind>.page` and `set-page-fields` gain an optional `lead`; a build that predates it refuses the key as `unknown-key`. `readableFields` takes `page: true` to read a record as its page does, `@graview/core/words` exports `arrivingWords`, `FactSheet` takes `emptyFiles` (the file fields with no file this seat may fill) and `files`, which draws them, in place of its children, and `editableFields` judges field sight by the `principal` it is given where the store serves no seat. `set-page-fields` without `lead` keeps the lead already set. A harness or a host that presses an empty field's "Add …" on a record's page opens `[data-testid="record-empty-fields"]` first.
-- 07ba30a: Better UI outlines the part a menu is open on only while the pointer is on its button or the keyboard is in it, never just because the menu is open. A host says what Better UI does with `HostAi.betterUi`: `"inline"`, the default, is its agent as before; `"prompt"` makes the panel it opens a short prompt naming the page and the part in the words the page draws, each name quoted and kept short, with a Copy button that says "Copied", a line on pasting it into the person's own AI, and "Inline AI is coming soon" — no model is asked (words typed in the menu are judged by the words alone), the agent is never fetched, and it is offered with no model given, the menu's field then a filter as it is with no model; `"off"` draws no Better UI button, and its outline is never fetched or drawn. The menu's own field, Chat and acts are as they were in every mode. It reaches `mount`, `<Embed>`, `@graview/embed/pages`, `PagesApp` and the Shell through `ai`, as every host AI option does. The `graview-view-specs` skill says how.
-  
-  Compatibility: the outline over a part no longer shows as the menu opens; it shows while Better UI is hovered or focused. Additive otherwise: new `HostAi.betterUi`, the type `BetterUi`, `betterUiOf` and `betterUiOn` on `@graview/tools` and `@graview/tools/frame`, and `MenuMode.hint` on `@graview/react`.
-- c4cf828: Security and reliability fixes to how a seat that acts through agents is read and counted, and to what a view is handed and told.
-  
-  Compatibility: additive. New on `@graview/core`: `chainMade`, which makes a chain of agents again seat by seat, and `personKeyOf`, the person at the end of a chain as a key. A view that lists the fields it reads (`reads.fields`) may be told an act's title where it was told its sentence, and handed fewer computed values. A view is told a refusal, and a change over the app's limits, in the sentence the wire tells the seat (`sentenceToSeat`). `pressedHere` (`@graview/guest/headless/pressed-here`) takes an optional `run`.
-- Updated dependencies [b7afa90]
-- Updated dependencies [9e68930]
-- Updated dependencies [a176904]
-- Updated dependencies [cd1e016]
-- Updated dependencies [c4676db]
-- Updated dependencies [31f1c38]
-- Updated dependencies [cfcd296]
-- Updated dependencies [b365b14]
-- Updated dependencies [0a593b3]
-- Updated dependencies [c4cf828]
-  - @graview/core@0.4.15
-  - @graview/ship@0.4.15
-
 ## 0.4.14
 
 ### Patch Changes

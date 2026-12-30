@@ -1,27 +1,5 @@
 # @graview/hub
 
-## 0.4.15
-
-### Patch Changes
-
-- c4cf828: Security and reliability fixes to how a seat that acts through agents is read and counted, and to what a view is handed and told.
-  
-  Compatibility: additive. New on `@graview/core`: `chainMade`, which makes a chain of agents again seat by seat, and `personKeyOf`, the person at the end of a chain as a key. A view that lists the fields it reads (`reads.fields`) may be told an act's title where it was told its sentence, and handed fewer computed values. A view is told a refusal, and a change over the app's limits, in the sentence the wire tells the seat (`sentenceToSeat`). `pressedHere` (`@graview/guest/headless/pressed-here`) takes an optional `run`.
-- Updated dependencies [b7afa90]
-- Updated dependencies [9e68930]
-- Updated dependencies [a176904]
-- Updated dependencies [cd1e016]
-- Updated dependencies [c4676db]
-- Updated dependencies [31f1c38]
-- Updated dependencies [cfcd296]
-- Updated dependencies [b365b14]
-- Updated dependencies [0a593b3]
-- Updated dependencies [07ba30a]
-- Updated dependencies [c4cf828]
-  - @graview/core@0.4.15
-  - @graview/ship@0.4.15
-  - @graview/tools@0.4.15
-
 ## 0.4.14
 
 ### Patch Changes
