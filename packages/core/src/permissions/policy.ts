@@ -162,9 +162,10 @@ export function boundsMade<A extends { readonly onBehalfOf?: unknown; readonly b
   const made = (seat: A): A =>
     chainMade(seat, (one, below) => {
       const within = one.boundBy as A | undefined;
-      if (within === undefined || within === null || typeof within !== "object") return each(one, below, undefined);
+      if (within === undefined || within === null) return each(one, below, undefined);
       bounds += 1;
-      return each(one, below, bounds > MOST_BOUNDS ? (NO_SEAT as unknown as A) : made(within));
+      // A bound said as anything but a seat is one that cannot be read: made as `NO_SEAT`, as `seatsOf` judges it.
+      return each(one, below, bounds > MOST_BOUNDS || typeof within !== "object" ? (NO_SEAT as unknown as A) : made(within));
     });
   return made(author);
 }

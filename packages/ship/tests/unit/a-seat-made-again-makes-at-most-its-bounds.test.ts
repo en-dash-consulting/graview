@@ -39,6 +39,15 @@ describe("a seat made again", () => {
     }
   });
 
+  it("makes a bound said as anything but a seat as the seat that sees nothing, and keeps the seat bounded", () => {
+    for (const odd of ["user:x", 1, true]) {
+      const seat = { kind: "human", id: "user:odd", roles: ["member"], boundBy: odd } as unknown as Principal;
+      const tab = seatOfTab(seat);
+      expect(tab.boundBy).toEqual(NO_SEAT);
+      expect(seatsOf(tab)).toContainEqual(NO_SEAT);
+    }
+  });
+
   it("makes a seat whose bound comes back to it, and judges it as the seat that sees nothing", () => {
     const seat = { kind: "human", id: "user:loop", roles: ["member"] } as { -readonly [K in keyof Principal]: Principal[K] };
     seat.boundBy = { kind: "human", id: "user:other", roles: ["member"], boundBy: seat } as Principal;

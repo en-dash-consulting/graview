@@ -8,6 +8,8 @@ import { createKindReads, type KindAnswer } from "../../src/host/kind-reads.js";
 import { handedAs, workerViewProps, type WorkerViewManifest } from "../../src/host/manifest.js";
 import { viewerOf } from "../../src/host/mine.js";
 import { createGuestHost } from "../../src/host/session.js";
+import { computedOn } from "../../src/host/computed.js";
+import { createSchema, defineNode, z } from "@graview/core";
 import type { GuestNode, GuestProps, HostMessage } from "../../src/protocol.js";
 import { coach, parent, world } from "../../../core/tests/support/hidden-phones.js";
 
@@ -39,14 +41,16 @@ function roster(phone?: string): Store<AnySchema> {
     kinds: {
       person: { noun: "person", plural: "people", people: true, label: "{name} {phone}", fields: { name: { type: "string", required: true }, phone: { type: "string" } } },
       contact: { noun: "contact", plural: "contacts", label: "{name} {phone}", fields: { name: { type: "string", required: true }, phone: { type: "string" } } },
+      task: { noun: "task", plural: "tasks", label: "{title}", fields: { title: { type: "string", required: true } }, edges: { owner: { to: ["contact"] } }, computed: { who: { expr: "first(out('owner'))", label: "Who" }, everyone: { expr: "out('owner')", label: "Everyone" } } },
     },
     acts: { "add-contact": { title: "Add a contact", creates: "contact" } },
     roles: ["coach", "parent"],
     policy: {
       grants: [{ roles: "*", mutations: "*" }],
       sees: [
-        { roles: ["coach"], kinds: ["contact", "person"] },
+        { roles: ["coach"], kinds: ["contact", "person", "task"] },
         { roles: ["parent"], kinds: ["contact", "person"], hide: ["phone"] },
+        { roles: ["parent"], kinds: ["task"] },
       ],
     },
   } as never);
@@ -59,10 +63,11 @@ function roster(phone?: string): Store<AnySchema> {
     snapshot: {
       nodes: [
         { id: "contact:doc", kind: "contact", name: "Doc", ...(phone !== undefined ? { phone } : {}) },
+        { id: "task:call", kind: "task", title: "Call" },
         { id: "person:cora", kind: "person", name: "Cora", ...(phone !== undefined ? { phone } : {}) },
         { id: "person:pat", kind: "person", name: "Pat", ...(phone !== undefined ? { phone } : {}) },
       ] as never,
-      edges: [],
+      edges: [{ kind: "owner", from: "task:call", to: "contact:doc" }] as never,
     },
   });
 }
@@ -128,6 +133,27 @@ describe("a record's name, handed to a view that lists the fields it reads", () 
     const props = workerViewProps(roster("555 0101") as never, seat, { manifest: people });
     expect(JSON.stringify(props)).not.toMatch(NUMBERS);
     expect(JSON.stringify(workerViewProps(roster("555 0101") as never, seat, { manifest: { ...people, reads: { kinds: ["person"] } } }))).toMatch(NUMBERS);
+  });
+});
+
+describe("a record a computed value names, handed to a view that lists the fields of its kind", () => {
+  it("is named from those fields, alone and in a set, for every seat", () => {
+    const manifest: WorkerViewManifest = { name: "task", attach: "task", cardinality: "one", reads: { kinds: ["contact"], edges: ["owner"], fields: { task: ["title", "who", "everyone"], contact: ["name"] } } };
+    for (const seat of SEATS) {
+      const store = roster("555 0101");
+      const task = workerViewProps(store as never, seat, { manifest, input: { node: { id: "task:call" } }, computed: computedOn(store.schema) }).node!;
+      expect(JSON.stringify(task)).not.toMatch(NUMBERS);
+      expect(task).toMatchObject({ who: { id: "contact:doc", kind: "contact", label: unheld() }, everyone: [{ id: "contact:doc", kind: "contact", label: unheld() }] });
+    }
+  });
+});
+
+describe("a label written in code that reads a field the view does not list", () => {
+  it("names the record by its id where it cannot name it without that field, and hands the rest as before", () => {
+    const task = defineNode("task", { fields: z.object({ title: z.string(), status: z.string() }), label: (node) => (node as { title: string }).title.slice(0, 60) });
+    const store = new Store<AnySchema>({ schema: createSchema([task]) as unknown as AnySchema, snapshot: { nodes: [{ id: "task:a", kind: "task", title: "Ring the plumber", status: "open" }] as never, edges: [] } });
+    const handed = workerViewProps(store as never, coach, { manifest: { name: "tasks", attach: "home", cardinality: "many", reads: { kinds: ["task"], fields: { task: ["status"] } } } }).nodes!;
+    expect(handed).toEqual([{ id: "task:a", kind: "task", label: "task:a", status: "open" }].map((one) => expect.objectContaining(one)));
   });
 });
 

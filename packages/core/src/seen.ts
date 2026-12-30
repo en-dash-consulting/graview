@@ -1415,11 +1415,11 @@ function ownSeatOf(principal: Principal, other: Principal | Author | undefined):
   throw new Error("a seat's view acts and asks only as its own seat: another seat is asked of the store itself");
 }
 
-/** A seat bounded by another's sight as well as its own: the deepest of its bounds bounded by `by` too. A seat bounded past `MOST_BOUNDS` deep is bounded by `NO_SEAT`. */
+/** A seat bounded by another's sight as well as its own: the deepest of its bounds bounded by `by` too. A seat bounded past `MOST_BOUNDS` deep is bounded by `NO_SEAT`, itself bounded by `by`. */
 function boundWithin(seat: Principal, by: Principal): Principal {
   const bounds: Principal[] = [];
   for (let at: Principal | undefined = seat; at !== undefined && at !== null && typeof at === "object"; at = at.boundBy) {
-    if (bounds.length >= MOST_BOUNDS) return { ...seat, boundBy: NO_SEAT };
+    if (bounds.length >= MOST_BOUNDS) return { ...seat, boundBy: { ...NO_SEAT, boundBy: by } };
     bounds.push(at);
   }
   let made = by;

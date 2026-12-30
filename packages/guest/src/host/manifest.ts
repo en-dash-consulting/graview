@@ -1199,7 +1199,7 @@ export function handedAs<S extends AnySchema>(store: Store<S>, principal: Princi
     const node = touches(plainNode(store, one));
     // Of a kind whose fields the manifest lists, only those (`reads.fields`, Graview HQ feature:f-view-declares-what-it-reads).
     // A computed value is handed only with the fields it is worked out from (`computedRead`).
-    return handedAsRead(store, reads, one, { ...node, ...(computed ? computedRead(reads, store.schema, computed.says, String(node.kind), values(computed(graph, one, reader))) : {}), ...made(node) } as GuestNode);
+    return handedAsRead(store, reads, one, { ...node, ...(computed ? computedRead(reads, store.schema, computed.says, String(node.kind), values(computed(graph, one, reader))) : {}), ...made(node) } as GuestNode, graph as { getNode(id: string): unknown });
   };
 }
 

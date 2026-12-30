@@ -1,4 +1,4 @@
-import { TOUCHED_FIELDS } from "@graview/core";
+import { linkedRelations, TOUCHED_FIELDS } from "@graview/core";
 import type { GuestNode } from "../protocol.js";
 
 /*
@@ -197,6 +197,8 @@ function kindsReached(schema: KindsDeclared, judged: readonly string[]): (kind: 
   for (const kind of judged) {
     const definition = schema.tryDefinition(kind as never) as { readonly people?: unknown; readonly edges?: Readonly<Record<string, { readonly to?: unknown }>> } | undefined;
     if (definition?.people === true) people.push(kind);
+    // A relation kept as a field — to another app's records, or the host's — is walked as no declared relation is: every kind is judged.
+    if (linkedRelations(definition as never).size > 0) anywhere = true;
     for (const [relation, edge] of Object.entries(definition?.edges ?? {})) {
       const to = edge?.to;
       if (!Array.isArray(to)) anywhere = true;
@@ -234,24 +236,29 @@ export function labelReads(definition: unknown, kind: string): ReadonlySet<strin
   const label = (definition as { readonly label?: unknown } | undefined)?.label;
   if (typeof label !== "function") return undefined;
   const read = new Set<string>();
-  const own = { id: `${kind}:x`, kind } as Record<string, unknown>;
-  const asked = (field: string | symbol): unknown => {
-    if (typeof field !== "string") return undefined;
-    if (Object.hasOwn(own, field)) return own[field];
-    read.add(field);
-    return "x";
-  };
-  const record = new Proxy(own, {
-    get: (_target, field) => asked(field),
-    has: (_target, field) => typeof field === "string",
-    getOwnPropertyDescriptor: (_target, field) => (typeof field === "string" ? { value: asked(field), writable: false, enumerable: true, configurable: true } : undefined),
-  });
-  try {
-    (label as (node: unknown) => unknown)(record);
-  } catch {
-    return undefined;
+  // Asked twice: of a record holding a word in every field, and of one holding none, so a fallback (`nickname ?? name`) is read both ways.
+  let told = 0;
+  for (const word of ["x", undefined]) {
+    const own = { id: `${kind}:x`, kind } as Record<string, unknown>;
+    const asked = (field: string | symbol): unknown => {
+      if (typeof field !== "string") return undefined;
+      if (Object.hasOwn(own, field)) return own[field];
+      read.add(field);
+      return word;
+    };
+    const record = new Proxy(own, {
+      get: (_target, field) => asked(field),
+      has: (_target, field) => typeof field === "string",
+      getOwnPropertyDescriptor: (_target, field) => (typeof field === "string" ? { value: asked(field), writable: false, enumerable: true, configurable: true } : undefined),
+    });
+    try {
+      (label as (node: unknown) => unknown)(record);
+      told += 1;
+    } catch {
+      // A label that cannot be asked so is read by the other.
+    }
   }
-  return read;
+  return told > 0 ? read : undefined;
 }
 
 /** The fields a kind's name is worked out from that a view listing the kind's fields does not list: its records are handed a name worked out without them. Empty where it lists none of the kind's. */

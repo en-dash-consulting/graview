@@ -1,4 +1,5 @@
 import { actsFromFrame, facesNotLentToFrames, frameFaceFix, frameFaceNotLentSentence } from "@graview/core/check";
+import { TOUCHED_FIELDS } from "@graview/core";
 import { computedSays } from "@graview/core/blocks";
 import { computedUnread, fieldsListed, labelUnread, readsField } from "./host/reads-fields.js";
 import { checkFrameView, checkFrameViewAlone, FRAME_VIEW_OPTIONS, unknownFrameOptions, type FrameViewManifest } from "./host/manifest.js";
@@ -64,7 +65,7 @@ function labelUnreadWarnings(manifest: FrameViewManifest, schema: Parameters<typ
   if (fields === undefined || fields === null || typeof fields !== "object") return [];
   return Object.keys(fields).flatMap((kind) => {
     const definition = schema.tryDefinition(kind as never);
-    const left = definition ? labelUnread(manifest.reads, definition, kind).filter((field) => hasField(schema, kind, field)) : [];
+    const left = definition ? labelUnread(manifest.reads, definition, kind).filter((field) => hasField(schema, kind, field) || (TOUCHED_FIELDS as readonly string[]).includes(field)) : [];
     if (left.length === 0) return [];
     const said = left.map((one) => `"${one}"`).join(", ");
     return [

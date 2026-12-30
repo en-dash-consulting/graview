@@ -643,7 +643,7 @@ function said<S extends AnySchema>(store: Store<S>, copy: GuestNode & Record<str
  * (`plainNode`) where it lists none of the kind's fields, or the kind has
  * no label of its own.
  */
-export function labelAsRead<S extends AnySchema>(store: Store<S>, reads: ReadsFields | undefined, node: unknown, plain: GuestNode = plainNode(store, node)): string | undefined {
+export function labelAsRead<S extends AnySchema>(store: Store<S>, reads: ReadsFields | undefined, node: unknown, plain: GuestNode = touchesSaid(store)(plainNode(store, node))): string | undefined {
   const listed = fieldsListed(reads, String(plain.kind));
   const definition = store.schema.tryDefinition(plain.kind) as { label?: (node: never) => string } | undefined;
   if (listed === undefined || !definition?.label || typeof node !== "object" || node === null) return plain.label;
@@ -654,15 +654,41 @@ export function labelAsRead<S extends AnySchema>(store: Store<S>, reads: ReadsFi
     const from = field === "label" ? held : (plain as Readonly<Record<string, unknown>>);
     if (field !== "id" && field !== "kind" && Object.hasOwn(from, field)) read[field] = from[field];
   }
-  const named = definition.label(read as never);
+  // A label written in code may not expect a field to be missing: one that cannot name the record so names it by its id.
+  let named: unknown;
+  try {
+    named = definition.label(read as never);
+  } catch {
+    named = undefined;
+  }
   return typeof named === "string" && named.trim() !== "" ? named : plain.id;
 }
 
-/** A record as a view that lists its kind's fields is handed it: cut to them (`cutToFieldsRead`), and named from them (`labelAsRead`). */
-export function handedAsRead<S extends AnySchema>(store: Store<S>, reads: ReadsFields | undefined, node: unknown, handed: GuestNode): GuestNode {
+/** A record a computed value names, as `computedValues` says one: its id, kind and name, and nothing else. */
+const isNamedRecord = (value: unknown): value is { readonly id: string; readonly kind: string; readonly label: string } =>
+  typeof value === "object" && value !== null && !Array.isArray(value) && Object.keys(value).length === 3 && typeof (value as { id?: unknown }).id === "string" && typeof (value as { kind?: unknown }).kind === "string" && typeof (value as { label?: unknown }).label === "string";
+
+/**
+ * A record as a view that lists its kind's fields is handed it: cut to them
+ * (`cutToFieldsRead`), and named from them (`labelAsRead`); and each record
+ * a computed value it is handed names, of a kind whose fields it lists,
+ * named from those fields too, read as the seat is served it (`graph`), or
+ * by its id where the seat is not served it.
+ */
+export function handedAsRead<S extends AnySchema>(store: Store<S>, reads: ReadsFields | undefined, node: unknown, handed: GuestNode, graph?: { getNode(id: string): unknown }): GuestNode {
   const cut = cutToFieldsRead(reads, handed);
-  if (!listsFields(reads) || fieldsListed(reads, String(handed.kind)) === undefined) return cut;
-  return { ...cut, label: labelAsRead(store, reads, node, handed) };
+  if (!listsFields(reads)) return cut;
+  let touches: ReturnType<typeof touchesSaid> | undefined;
+  const renamed = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.some((one) => isNamedRecord(one) || Array.isArray(one)) ? value.map(renamed) : value;
+    if (!isNamedRecord(value) || fieldsListed(reads, value.kind) === undefined) return value;
+    const held = graph?.getNode(value.id);
+    return { id: value.id, kind: value.kind, label: held ? (labelAsRead(store, reads, held, (touches ??= touchesSaid(store))(plainNode(store, held))) ?? value.id) : value.id };
+  };
+  const out: Record<string, unknown> = { ...cut };
+  for (const [key, value] of Object.entries(cut)) if (key !== "id" && key !== "kind" && key !== "label") out[key] = renamed(value);
+  if (fieldsListed(reads, String(handed.kind)) !== undefined) out["label"] = labelAsRead(store, reads, node, handed);
+  return out as GuestNode;
 }
 
 /** How many heights in a row may track the one last given, after the first that set the pattern, before a guest is held. */
@@ -898,7 +924,7 @@ export function createGuestHost<S extends AnySchema>(given: GuestHostOptions<S>)
     const plain = (one: unknown): GuestNode => {
       const node = touches(plainNode(options.store, one));
       // Of a kind whose fields the manifest lists, only those (Graview HQ feature:f-view-declares-what-it-reads).
-      return handedAsRead(options.store, options.reads, one, { ...node, ...(computed ? computedRead(options.reads, options.store.schema, computed.says, String(node.kind), values(computed(graph, one, reader ?? NOT_READ))) : {}), ...made(node) });
+      return handedAsRead(options.store, options.reads, one, { ...node, ...(computed ? computedRead(options.reads, options.store.schema, computed.says, String(node.kind), values(computed(graph, one, reader ?? NOT_READ))) : {}), ...made(node) }, graph as { getNode(id: string): unknown });
     };
     const visible = (ids: readonly string[] | undefined) => ids?.filter((id) => graph.has(id));
     // Who is looking, as a worker view is handed them (`whoIsLooking`): no seat or account id.
