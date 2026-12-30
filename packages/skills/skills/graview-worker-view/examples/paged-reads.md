@@ -48,7 +48,9 @@ graview.onProps(async () => {
   another ask or another person.
 - **Only the fields it lists.** `reads: { kinds: ["offer"], fields: {
   offer: ["label", "stage"] } }` hands each offer with its id, its kind,
-  its name and those two fields, here and in the props: a computed value
+  its name and those two fields, here and in the props, its name worked
+  out from the fields it lists alone (list what the kind's label reads to
+  be handed the name its pages say): a computed value
   or who made it (`createdAt`, `updatedBy`) is a field to list too, and a
   computed value is handed only with the fields it is worked out from
   listed as well; where an act's sentence read a record it lists some
