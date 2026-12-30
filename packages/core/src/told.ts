@@ -32,7 +32,7 @@
  */
 import type { Author } from "./ops/types.js";
 import type { Principal } from "./permissions/types.js";
-import { isVisitorSeat } from "./permissions/policy.js";
+import { chainMade, isVisitorSeat, personKeyOf, personOf as personAtEnd } from "./permissions/policy.js";
 
 // ── the shape ───────────────────────────────────────────────────────────────
 
@@ -153,8 +153,10 @@ const namesOf = (value: unknown, most: number): readonly string[] => (Array.isAr
 
 /** Who, as a telling keeps them: the kind and id, and whom an agent acted for — no session, no name. */
 function whoOf(author: Author): Author {
-  const id = typeof author.id === "string" ? author.id.slice(0, TOLD_LIMITS.name) : undefined;
-  return { kind: author.kind, ...(id !== undefined ? { id } : {}), ...(author.onBehalfOf ? { onBehalfOf: whoOf(author.onBehalfOf) } : {}) };
+  return chainMade(author, (one, below) => {
+    const id = typeof one.id === "string" ? one.id.slice(0, TOLD_LIMITS.name) : undefined;
+    return { kind: one.kind, ...(id !== undefined ? { id } : {}), ...(below ? { onBehalfOf: below } : {}) };
+  });
 }
 
 /** A visitor — who never joined, answering a form, or the seat a host serves signed-out visitors as — or an agent acting for one. */
@@ -407,8 +409,8 @@ export function toldOver(url: string, options: { readonly headers?: Readonly<Rec
 
 // ── reading it back ─────────────────────────────────────────────────────────
 
-/** The person a telling is of: whom an agent acted for, else the author. */
-const personOf = (author: Author): string => (author.onBehalfOf ? personOf(author.onBehalfOf) : author.id !== undefined ? `${author.kind}:${author.id}` : `${author.kind}:?`);
+/** The person a telling is of: whom an agent acted for, however many agents deep, else the author; nobody past `MOST_AGENTS`. */
+const personOf = (author: Author): string | undefined => personKeyOf(author);
 
 /** Every record a telling names: its target, the records it was read as, the people. */
 export const recordsOfTelling = (telling: Telling): readonly string[] => [...new Set([...(telling.target.id ? [telling.target.id] : []), ...(telling.reading?.records ?? []), ...(telling.people ?? [])])];
@@ -424,8 +426,9 @@ export function toldSeenBy(tellings: readonly Telling[], sees: (id: string) => b
 
 /** A person's own tellings, and an agent's acting for them. A seat with no id has none. */
 export function ownTold(tellings: readonly Telling[], principal: Principal): readonly Telling[] {
-  if (principal.id === undefined && principal.onBehalfOf?.id === undefined) return [];
+  if (personAtEnd(principal)?.id === undefined) return [];
   const me = personOf(principal);
+  if (me === undefined) return [];
   return tellings.filter((telling) => personOf(telling.by) === me);
 }
 
@@ -449,8 +452,9 @@ export function agreedLessons(tellings: readonly Telling[], options: { readonly 
   const people = new Map<string, Set<string>>();
   for (const telling of tellings) {
     const lesson = lessonOf(telling);
-    if (!lesson || !tellingWorked(telling) || personOf(telling.by) === reader) continue;
-    people.set(lesson, (people.get(lesson) ?? new Set()).add(personOf(telling.by)));
+    const who = personOf(telling.by);
+    if (!lesson || !tellingWorked(telling) || who === undefined || who === reader) continue;
+    people.set(lesson, (people.get(lesson) ?? new Set()).add(who));
   }
   return new Set([...people].filter(([, who]) => who.size >= minPeople).map(([lesson]) => lesson));
 }
@@ -465,7 +469,7 @@ export function toldFor(tellings: readonly Telling[], reader: Principal, options
   if (options.curator) return tellings;
   const me = personOf(reader);
   const agreed = agreedLessons(tellings, { reader, ...(options.minPeople !== undefined ? { minPeople: options.minPeople } : {}) });
-  return tellings.filter((telling) => (reader.id !== undefined && personOf(telling.by) === me) || (tellingWorked(telling) && agreed.has(lessonOf(telling) ?? "")));
+  return tellings.filter((telling) => (personAtEnd(reader)?.id !== undefined && me !== undefined && personOf(telling.by) === me) || (tellingWorked(telling) && agreed.has(lessonOf(telling) ?? "")));
 }
 
 /** What the Studio filters by: a rating (or none), an outcome, a kind. */

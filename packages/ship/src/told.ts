@@ -1,4 +1,4 @@
-import { isBounded, isSignedOutAuthor, seesId, type AnySchema, type Principal, type Store } from "@graview/core";
+import { isBounded, isSignedOutAuthor, personKeyOf, seesId, type AnySchema, type Principal, type Store } from "@graview/core";
 import { changedTelling, curatesOnly, tellingChange, tellingOf, tellsOnly, toldFor, toldSeenBy, type Telling, type TellingDraft, type ToldStore } from "@graview/core/told";
 
 /**
@@ -42,9 +42,13 @@ export interface ToldAnswer {
   readonly headers?: Readonly<Record<string, string>>;
 }
 
-const personKey = (seat: Principal): string => {
-  const person = seat.onBehalfOf ?? seat;
-  return person.id !== undefined ? `${person.kind}:${person.id}` : `${person.kind}:?`;
+/** The person at the end of the seat's chain of agents, however many agents stand between: one allowance each. A chain deeper than any host builds shares one. */
+const personKey = (seat: Principal): string => personKeyOf(seat) ?? "deeper:?";
+
+/** Whether a seat names one person a telling can be theirs: never one with no id at the end of its chain, nor one too deep to read. */
+const ownsAny = (seat: Principal): boolean => {
+  const key = personKeyOf(seat);
+  return key !== undefined && !key.endsWith(":?");
 };
 
 /** The route's answer, `rest` the path after `TOLD_PATH` (`""` or `/<id>`), the rate held in this closure, per person. */
@@ -86,13 +90,13 @@ export function toldDoor(options: ToldDoorOptions): (method: string, rest: strin
       if (!telling) return { status: 400, body: { error: "Say what was told: { telling: { words, target: { on, kind?, id? }, decided: { type }, outcome } }.", reason: "invalid" } };
       // An id taken by somebody else's telling is not theirs to write over.
       const had = await find(telling.id);
-      if (had && personKey(had.by) !== key) return { status: 409, body: { error: "That telling is somebody else's.", reason: "conflict" } };
+      if (had && (!ownsAny(seat) || personKey(had.by) !== key)) return { status: 409, body: { error: "That telling is somebody else's.", reason: "conflict" } };
       await options.store.add(telling);
       return { status: 201, body: { kept: true, id: telling.id } };
     }
     if (id === "") return { status: 405, body: { error: "/graview/told is read with GET and added to with POST; a telling is changed with PATCH and deleted with DELETE at /graview/told/<id>.", reason: "invalid" } };
     const telling = await find(id);
-    const own = telling !== undefined && personKey(telling.by) === key;
+    const own = telling !== undefined && ownsAny(seat) && personKey(telling.by) === key;
     // Somebody else's, to one who keeps the app, only where they may see what it is about: a telling about a record kept from them is not there (Graview HQ feature:f-sight-binds-the-owner).
     const keptApp = typeof options.app === "function" ? options.app() : options.app;
     const theirsToSee = own || (telling !== undefined && (!keptApp || toldSeenBy([telling], seesId(keptApp as never, seat)).length === 1));

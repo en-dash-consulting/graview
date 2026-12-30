@@ -1,3 +1,4 @@
+import { anyInChain } from "../permissions/policy.js";
 import { holdsOwner } from "../permissions/sight.js";
 import type { Principal } from "../permissions/types.js";
 import { parsed, text } from "./kept.js";
@@ -88,7 +89,8 @@ export function declarationPrint(schema: { readonly kinds: readonly string[]; tr
 /** Whether a seat is told how far a change is: an owner, and nobody in the chain it acts for a visitor, a shared seat, a member on a link or a seat bounded by another's. */
 export function toldProgress(seat: Principal | undefined): boolean {
   if (seat === undefined) return false;
-  for (let one: Principal | undefined = seat; one; one = one.onBehalfOf) if (one.kind === "visitor" || one.shared === true || one.linkVisitor === true || one.boundBy !== undefined) return false;
+  // A chain deeper than `MOST_AGENTS` is told nothing either.
+  if (anyInChain(seat, (one) => one.kind === "visitor" || one.shared === true || one.linkVisitor === true || one.boundBy !== undefined)) return false;
   return holdsOwner(seat);
 }
 

@@ -55,8 +55,8 @@
       "log.all()": 0
     },
     "guest": {
-      "total": 13,
-      "allNodes(": 1,
+      "total": 12,
+      "allNodes(": 0,
       "allEdges(": 0,
       "nodesOfKind(": 10,
       "edgesOfKind(": 0,

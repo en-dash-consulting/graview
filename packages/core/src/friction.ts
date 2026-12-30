@@ -27,6 +27,7 @@
  */
 import { isSignedOutAuthor, type FrictionDraft, type FrictionSink } from "./friction-record.js";
 import type { Author } from "./ops/types.js";
+import { chainMade, personKeyOf, personOf as personAtEnd } from "./permissions/policy.js";
 import type { Principal } from "./permissions/types.js";
 import { REFUSAL_REASONS, type RefusalReason } from "./refused.js";
 import { humanizeField, nounOf, pluralOf } from "./schema/define-node.js";
@@ -97,12 +98,10 @@ function nameOf(value: unknown): string | undefined {
 
 /** Who, as an event keeps them: the kind and id, and whom an agent acted for — no session, no name. */
 function whoOf(author: Author): Author {
-  const id = typeof author.id === "string" ? author.id.slice(0, FRICTION_LIMITS.name) : undefined;
-  return {
-    kind: author.kind,
-    ...(id !== undefined ? { id } : {}),
-    ...(author.onBehalfOf ? { onBehalfOf: whoOf(author.onBehalfOf) } : {}),
-  };
+  return chainMade(author, (one, below) => {
+    const id = typeof one.id === "string" ? one.id.slice(0, FRICTION_LIMITS.name) : undefined;
+    return { kind: one.kind, ...(id !== undefined ? { id } : {}), ...(below ? { onBehalfOf: below } : {}) };
+  });
 }
 
 const freshId = (): string => `fr-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -206,8 +205,8 @@ export function withinRetention(events: readonly FrictionEvent[], days: number =
 
 // ── reading it ──────────────────────────────────────────────────────────────
 
-/** The person an event is of: whom an agent acted for, else the author; a seat with no id is one anonymous person per kind. */
-const personOf = (author: Author): string => (author.onBehalfOf ? personOf(author.onBehalfOf) : author.id !== undefined ? `${author.kind}:${author.id}` : `${author.kind}:?`);
+/** The person an event is of: whom an agent acted for, however many agents deep, else the author; a seat with no id is one anonymous person per kind; nobody past `MOST_AGENTS`. */
+const personOf = (author: Author): string | undefined => personKeyOf(author);
 
 /** Words as they are counted: lower case, whitespace folded, the punctuation at the ends gone. */
 const foldWords = (words: string): string =>
@@ -218,8 +217,9 @@ const foldWords = (words: string): string =>
 
 /** A person's own events — and an agent's acting for them. A seat with no id has none. */
 export function ownFriction(events: readonly FrictionEvent[], principal: Principal): readonly FrictionEvent[] {
-  if (principal.id === undefined && principal.onBehalfOf?.id === undefined) return [];
+  if (personAtEnd(principal)?.id === undefined) return [];
   const me = personOf(principal);
+  if (me === undefined) return [];
   return events.filter((event) => personOf(event.by) === me);
 }
 
@@ -269,9 +269,10 @@ function grouped<T>(events: readonly FrictionEvent[], keyOf: (event: FrictionEve
   const groups = new Map<string, { first: FrictionEvent; people: Set<string>; times: number; last: FrictionEvent }>();
   for (const event of events) {
     const key = keyOf(event);
-    if (key === undefined) continue;
+    const who = personOf(event.by);
+    if (key === undefined || who === undefined) continue;
     const group = groups.get(key) ?? { first: event, people: new Set<string>(), times: 0, last: event };
-    group.people.add(personOf(event.by));
+    group.people.add(who);
     group.times += 1;
     group.last = event;
     groups.set(key, group);
@@ -287,7 +288,8 @@ export function frictionOf(events: readonly FrictionEvent[], options: FrictionOp
   const minPeople = Math.max(1, options.minPeople ?? 2);
   const most = options.most ?? 12;
   const reader = options.reader ? personOf(options.reader) : undefined;
-  const kept = events.filter((event) => !isSignedOutAuthor(event.by) && (reader === undefined || personOf(event.by) !== reader));
+  // An event of nobody (a chain deeper than `MOST_AGENTS`) is counted for nobody.
+  const kept = events.filter((event) => !isSignedOutAuthor(event.by) && personOf(event.by) !== undefined && (reader === undefined || personOf(event.by) !== reader));
   const byType = Object.fromEntries(
     FRICTION_TYPES.map((type) => {
       const of = kept.filter((event) => event.type === type);

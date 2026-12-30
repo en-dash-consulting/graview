@@ -1,4 +1,4 @@
-import { isBounded, isSignedOutAuthor, type Principal } from "@graview/core";
+import { isBounded, isSignedOutAuthor, personKeyOf, type Principal } from "@graview/core";
 import { FRICTION_RETENTION_DAYS, frictionEvent, frictionOf, keptFriction, ownFriction, type FrictionDraft, type FrictionStore } from "@graview/core/friction";
 import { FRICTION_PATH } from "./remote-friction.js";
 
@@ -41,10 +41,8 @@ export interface FrictionAnswer {
   readonly headers?: Readonly<Record<string, string>>;
 }
 
-const personKey = (seat: Principal): string => {
-  const person = seat.onBehalfOf ?? seat;
-  return person.id !== undefined ? `${person.kind}:${person.id}` : `${person.kind}:?`;
-};
+/** The person at the end of the seat's chain of agents, however many agents stand between: one allowance each. A chain deeper than any host builds shares one. */
+const personKey = (seat: Principal): string => personKeyOf(seat) ?? "deeper:?";
 
 /** The route's answer, with the rate held in this closure, per person. */
 export function frictionDoor(options: FrictionDoorOptions): (method: string, text: string, seat: Principal) => Promise<FrictionAnswer> {

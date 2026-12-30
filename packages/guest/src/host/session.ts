@@ -1,5 +1,5 @@
 import type { ViewProblem } from "./problems.js";
-import { chainOf, choiceWords, isLinkVisitor, madeByFor, citedFieldsOf, dayZoneFor, holdsValue, InvalidArguments, isRepeat, isRoomAct, isSharedSeat, isSystem, isVisitorSeat, listSeenBy, profileOf, occurrences, repeatedBy, sightMayKeep, isoToday, localeFor, offersTouches, PermissionDeniedError, roomsOpenToPrincipal, timeZoneFor, unseated, zoneFor, type AnySchema, type LinkedReader, type Policy, type Principal, type Store, touchesSaid, valuesSaid, type ViewItem, type GraphDiff } from "@graview/core";
+import { TOUCHED_FIELDS, chainOf, personOf, choiceWords, isLinkVisitor, madeByFor, citedFieldsOf, dayZoneFor, holdsValue, InvalidArguments, isRepeat, isRoomAct, isSharedSeat, isSystem, isVisitorSeat, listSeenBy, profileOf, occurrences, repeatedBy, sightMayKeep, isoToday, localeFor, offersTouches, PermissionDeniedError, roomsOpenToPrincipal, sentenceToSeat, timeZoneFor, unseated, zoneFor, type AnySchema, type LinkedReader, type Policy, type Principal, type Store, touchesSaid, valuesSaid, type ViewItem, type GraphDiff } from "@graview/core";
 import type { GuestPictureLimits } from "./pictures.js";
 import type { Arrival, Destination } from "./links.js";
 import type { Mine } from "./mine.js";
@@ -585,7 +585,9 @@ export function whoIsLooking<S extends AnySchema>(store: Store<S>, principal: Pr
   const profile = profileOf(principal);
   const myId = store.personOf(principal);
   const hasPeople = () => store.schema.definitions.some((definition) => (definition as { people?: boolean }).people);
-  const person = principal.onBehalfOf ?? principal;
+  // The person at the end of the chain of agents, however deep.
+  const person = personOf(principal);
+  if (!person) return undefined;
   // As a view is told who made a record: a host that says an account's id or an email as a name has said no name.
   const said = (given: string | undefined) => {
     const name = typeof given === "string" ? given.trim().slice(0, MOST_NAME) : "";
@@ -1025,7 +1027,10 @@ export function createGuestHost<S extends AnySchema>(given: GuestHostOptions<S>)
         // A record gone since is read as one whose fields it leaves some out of.
         if (typeof kind !== "string") return true;
         const listed = fieldsListed(options.reads, kind);
-        const stored = Object.keys(((options.store.schema.tryDefinition(kind as never) as { readonly fields?: { readonly shape?: object } } | undefined)?.fields?.shape ?? {}) as object);
+        // An entry that names the field it read is judged by that field alone.
+        if (at > 0) return listed !== undefined && !readsField(options.reads, kind, entry.slice(at + 1));
+        // Who made or last changed a record is a field to list like any (`TOUCHED_FIELDS`).
+        const stored = [...Object.keys(((options.store.schema.tryDefinition(kind as never) as { readonly fields?: { readonly shape?: object } } | undefined)?.fields?.shape ?? {}) as object), ...TOUCHED_FIELDS];
         return listed !== undefined && stored.some((field) => !readsField(options.reads, kind, field));
       }),
     );
@@ -1047,7 +1052,9 @@ export function createGuestHost<S extends AnySchema>(given: GuestHostOptions<S>)
       stats.applied += 1;
       return { ok: true, intent: intentSaid(result.intent, result.ops, calls) };
     } catch (error) {
-      if (error instanceof PermissionDeniedError) return refused("refused", error.refusal.message);
+      /* A refusal, and a change over the app's limits, in the words every surface tells a seat (`sentenceToSeat`). */
+      if (error instanceof PermissionDeniedError) return refused("refused", sentenceToSeat(error));
+      if (error instanceof Error && error.name === "LimitError") return refused("failed", sentenceToSeat(error));
       /* Arguments the act's own schema refused name only what was sent, never what was read: said, so a press that sent the wrong thing says what (Roadmap f-views-work-end-to-end). */
       if (error instanceof InvalidArguments) return refused("failed", argumentsRefused(error));
       /* An act's own error can name what it read; the guest is told only that it did not happen. */

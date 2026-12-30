@@ -1,5 +1,5 @@
 import { isArchived } from "../../graph/archived.js";
-import { ownsId } from "../policy.js";
+import { anyInChain, ownsId } from "../policy.js";
 import type { HeldIn, Membership, Policy, Principal } from "../types.js";
 import { fieldOf, judgedBy, type Joined, type Judging, type SightCondition, type SightConditionSaid } from "./types.js";
 
@@ -39,8 +39,8 @@ export function heldTarget(node: { readonly id: string; readonly kind: string },
   return named.length === 1 ? named[0]!.id : undefined;
 }
 
-/** A seat every signed-out visitor shares, or a visitor's, or an agent's for one: nobody's member. */
-const signedOut = (principal: Principal | undefined): boolean => principal !== undefined && (principal.shared === true || principal.kind === "visitor" || signedOut(principal.onBehalfOf));
+/** A seat every signed-out visitor shares, or a visitor's, or an agent's for one, or a chain deeper than `MOST_AGENTS`: nobody's member. */
+const signedOut = (principal: Principal | undefined): boolean => anyInChain(principal, (one) => one.shared === true || one.kind === "visitor");
 
 /**
  * THE ROLES A SEAT HOLDS IN ONE RECORD, by the memberships given: one

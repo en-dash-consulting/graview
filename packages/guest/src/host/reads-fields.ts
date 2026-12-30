@@ -104,6 +104,8 @@ export type ComputedSays = (kind: string, name: string) => ReadonlySet<string> |
 /** The kinds as a view's reads are judged against: each kind's stored fields and computed values. */
 interface KindsDeclared {
   tryDefinition(kind: never): unknown;
+  /** Every kind, so a value worked out from one the view is handed nothing of is judged too; without them, those listed and the one asked. */
+  readonly definitions?: readonly { readonly kind?: unknown }[];
 }
 
 const NONE: ReadonlySet<string> = new Set();
@@ -141,8 +143,9 @@ export function computedUnread(reads: ReadsFields | undefined, schema: KindsDecl
 function everyComputedUnread(reads: ReadsFields | undefined, schema: KindsDeclared, says: ComputedSays | undefined, asked: string): Map<string, Set<string>> {
   const fields = (reads?.fields ?? {}) as Readonly<Record<string, unknown>>;
   const kinds = isPlainObject(fields) ? Object.keys(fields) : [];
-  // The kind asked of too, where it lists nothing for it: its values are judged against the kinds it lists.
-  const judged = kinds.includes(asked) ? kinds : [...kinds, asked];
+  // The kind asked of too, where it lists nothing for it, and every other kind: their values are judged against the kinds it lists, so one worked out from another kind's value left out is left out too.
+  const every = (schema.definitions ?? []).flatMap((definition) => (typeof definition.kind === "string" ? [definition.kind] : []));
+  const judged = [...new Set([...kinds, asked, ...every])];
   const declared = new Map<string, { readonly stored: ReadonlySet<string>; readonly computed: ReadonlySet<string> }>();
   for (const kind of judged) {
     const definition = schema.tryDefinition(kind as never) as { readonly fields?: { readonly shape?: object }; readonly computed?: object } | undefined;
@@ -150,14 +153,15 @@ function everyComputedUnread(reads: ReadsFields | undefined, schema: KindsDeclar
     declared.set(kind, { stored: new Set([...Object.keys(definition?.fields?.shape ?? {}), ...TOUCHED_FIELDS]), computed: new Set(Object.keys(definition?.computed ?? {})) });
   }
   const cut = new Map<string, Set<string>>(judged.map((kind) => [kind, new Set<string>()]));
-  // A name some listed kind holds as a field or a value, which the view does not read of it, or reads as a value left out.
+  // A name some listed kind holds as a field or a value, which the view does not read of it, or reads as a value left out; or a value of any kind left out.
   const unreadName = (name: string): boolean =>
     !ALWAYS.has(name) &&
-    kinds.some((kind) => {
+    (kinds.some((kind) => {
       const shape = declared.get(kind)!;
       if (!shape.stored.has(name) && !shape.computed.has(name)) return false;
       return !readsField(reads, kind, name) || cut.get(kind)!.has(name);
-    });
+    }) ||
+      judged.some((kind) => !kinds.includes(kind) && cut.get(kind)!.has(name)));
   for (let changed = true; changed; ) {
     changed = false;
     for (const kind of judged) {
