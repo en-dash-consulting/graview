@@ -32,8 +32,7 @@ const feature = defineNode("feature", {
   }),
   computed: { requestsBehind: { expr: "count(in('dependsOn'))", label: "Requests behind it" }, docketOrder: { expr: "0", label: "Docket order" } },
   edges: { dependsOn: { to: ["feature"], description: "what has to ship first" } },
-  labels: { waitingFor: "Waiting on a human for", publicId: "Public id" },
-  display: { page: { lead: ["waitingFor"], groups: [{ title: "Details", fields: ["priority"] }] } },
+  display: { labels: { waitingFor: "Waiting on a human for", publicId: "Public id" }, page: { lead: ["waitingFor"], groups: [{ title: "Details", fields: ["priority"] }] } },
   label: (node) => node.name,
   plural: "Features",
 });
@@ -191,7 +190,7 @@ describe("the fold, as someone fills it in", () => {
   });
 
   it("gives the keyboard to the facts, never <body>, when the last empty field is filled and the fold put away", async () => {
-    const store = storeWith([{ ...NODES[0], target: "0.5" }, NODES[1]], [{ kind: "dependsOn", from: "f-wait", to: "f-done" }]);
+    const store = storeWith([{ ...NODES[0]!, target: "0.5" }, NODES[1]!], [{ kind: "dependsOn", from: "f-wait", to: "f-done" }]);
     const { host, done } = await opened(MAKER, "/features/f-wait", store);
     expect(fold(host)!.textContent).toBe("More fields (1 empty)");
     await act(async () => fold(host)!.click());
