@@ -228,6 +228,8 @@ try {
           await attempt(seen.layout, base, path, async (page) => ({
             app,
             where,
+            // The empty fields too, behind their fold (Graview HQ feature:f-record-page-leads-with-what-it-asks): laid out as the rest are.
+            ...(await openFold(page)),
             ...(await page.evaluate(() => {
               const rows = [...document.querySelectorAll("[data-graview-sheet] > div")].map((row) => {
                 const label = row.querySelector(":scope > dt")?.getBoundingClientRect();
