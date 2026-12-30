@@ -154,6 +154,17 @@ export function portSearchReader(access: FindAccess, budget: { read(): boolean; 
     }
   }
   const intersect = (a: Set<string> | undefined, b: Set<string>): Set<string> => (a === undefined ? b : new Set([...a].filter((id) => b.has(id))));
+  // Whether the seat is served a record, judged once a find: an id it is not served is dropped before anything turns on it.
+  const shown = new Map<string, boolean>();
+  const isShown = (id: string): boolean => {
+    let one = shown.get(id);
+    if (one === undefined) {
+      const record = access.load([id])[0];
+      shown.set(id, (one = record !== undefined && access.served(record) !== undefined));
+    }
+    return one;
+  };
+  const shownOf = (ids: Set<string>): Set<string> => new Set([...ids].filter(isShown));
   return {
     schema: access.schema,
     keeps: access.keeps,
@@ -197,11 +208,11 @@ export function portSearchReader(access: FindAccess, budget: { read(): boolean; 
     for (const word of words) {
       const found = new Set<string>();
       for (const field of fieldsOf(kind)) for (const key of spent(layout.T.postingsFrom(kind, field, word))) found.add(idOf(key));
-      ids = intersect(ids, found);
+      ids = intersect(ids, shownOf(found));
       if (ids.size === 0) break;
     }
     const whole = new Set(ids);
-    for (const key of spent(layout.T.postings(kind, WHOLE_NAME, words.join("")))) whole.add(idOf(key));
+    for (const key of spent(layout.T.postings(kind, WHOLE_NAME, words.join("")))) if (isShown(idOf(key))) whole.add(idOf(key));
     yield* recordsAmong(kind, whole, archived, true);
   }
 
@@ -218,7 +229,7 @@ export function portSearchReader(access: FindAccess, budget: { read(): boolean; 
           if (!term.startsWith(word) && nearWordOf(word, term) === undefined) continue;
           for (const posting of spent(layout.T.postings(kind, field, term))) found.add(idOf(posting));
         }
-      ids = intersect(ids, found);
+      ids = intersect(ids, shownOf(found));
       if (ids.size === 0) return;
     }
     yield* recordsAmong(kind, ids ?? [], archived, true);

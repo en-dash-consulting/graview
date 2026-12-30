@@ -1044,7 +1044,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       {
         schema,
         keeps,
-        told: toldTouches(this.judged, seated),
+        told: this.toldHere(seated),
         keptOnEveryRecord: (kind, field) => keptOnEveryRecord(this.policy, seated, kind, field),
         byWords,
         scan: (range, limit) => this.port.scan({ ...range, limit }),
@@ -1112,9 +1112,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
      * Whether a message was ever said, or a seat ever bound, is the whole log's to say, which the port does not hold:
      * where the app has talk or people, each change is judged, as a seat from whom something may be kept.
      */
-    const definitions = (this.options.app.schema as AnySchema).definitions as readonly { readonly kind: string; readonly people?: boolean }[];
-    const mayHaveKept = definitions.some((definition) => definition.people === true || definition.kind === MESSAGE_KIND);
-    if (!hidesFrom(judged, seated) && !mayHaveKept) return done(visitorsApart(seat, this.opsBetween(from, to)));
+    if (!hidesFrom(judged, seated) && !this.mayHaveKept()) return done(visitorsApart(seat, this.opsBetween(from, to)));
     /*
      * ALONG THE LOG BACK FROM NOW (`serveAlong`): each change judged where it
      * stood, so the walk reads from the page's first change to the head; and
@@ -1143,6 +1141,18 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const lens = this.historyLens(seat, seated, walked, head);
     // The page's changes judged, the walk read along the timeline behind them.
     return done(visitorsApart(seat, redact(walked.slice(from - walkFrom, to - walkFrom), lens)));
+  }
+
+  /** Whether the app has talk or people: then whether anything was ever kept from a seat is the whole log's to say, which the port does not hold. */
+  private mayHaveKept(): boolean {
+    const definitions = (this.options.app.schema as AnySchema).definitions as readonly { readonly kind: string; readonly people?: boolean }[];
+    return definitions.some((definition) => definition.people === true || definition.kind === MESSAGE_KIND);
+  }
+
+  /** Whether a seat is told when each record was made and last touched, and by whom (`toldTouches`): where the log may have kept something from it, only a seat that sees every record is. */
+  private toldHere(seated: Principal): boolean {
+    if (!toldTouches(this.judged, seated)) return false;
+    return isSystem(seated) || !this.mayHaveKept() || seesEveryRecord(this.judged, seated)();
   }
 
   /** The log's changes from `from` to `to`, in order. */
@@ -1201,7 +1211,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const servedAt = (node: AnyGraphNode, writer: (field: string) => string | undefined): AnyGraphNode | undefined => (sees(node.id) ? this.served(seat, node, undefined, undefined, { writer, fieldsKept: false }) : undefined);
     const shownAt = new Map<string, boolean>();
     const actor = isSystem(seat) || isBounded(seat) || isSharedSeat(seat) ? undefined : actingAs(seat).id;
-    const told = toldTouches(this.judged, seated);
+    const told = this.toldHere(seated);
     const keepsSeat = seatsKept(seated);
     const base: SeatLens = {
       sees,
