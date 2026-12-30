@@ -21,13 +21,13 @@ const THE_HELPER = new Set(["packages/core/src/permissions/policy.ts:seatsDown"]
 
 type Node = import("typescript").Node;
 
-const steps = (node: Node | undefined): boolean => {
+const steps = (node: Node | undefined, property = "onBehalfOf"): boolean => {
   if (!node) return false;
   let found = false;
   const look = (at: Node) => {
     if (found) return;
-    if (ts.isPropertyAccessExpression(at) && at.name.text === "onBehalfOf") found = true;
-    else if (ts.isElementAccessExpression(at) && ts.isStringLiteralLike(at.argumentExpression) && at.argumentExpression.text === "onBehalfOf") found = true;
+    if (ts.isPropertyAccessExpression(at) && at.name.text === property) found = true;
+    else if (ts.isElementAccessExpression(at) && ts.isStringLiteralLike(at.argumentExpression) && at.argumentExpression.text === property) found = true;
     else ts.forEachChild(at, look);
   };
   look(node);
@@ -53,14 +53,14 @@ function enclosing(node: Node): import("typescript").FunctionLikeDeclaration | u
 }
 
 /** Whether a name is a variable of this function set from what a seat acts for (`const below = seat.onBehalfOf`). */
-function setFromBehalf(fn: Node, name: string): boolean {
+function setFromBehalf(fn: Node, name: string, property = "onBehalfOf"): boolean {
   let found = false;
   const look = (at: Node) => {
     if (found) return;
-    if (ts.isVariableDeclaration(at) && ts.isIdentifier(at.name) && at.name.text === name && steps(at.initializer)) found = true;
+    if (ts.isVariableDeclaration(at) && ts.isIdentifier(at.name) && at.name.text === name && steps(at.initializer, property)) found = true;
     // Taken apart: `const { onBehalfOf, ...itself } = author`, or `{ onBehalfOf: below }`.
-    else if (ts.isBindingElement(at) && ts.isIdentifier(at.name) && at.name.text === name && ((at.propertyName ? at.propertyName.getText() : name) === "onBehalfOf")) found = true;
-    else if (ts.isBinaryExpression(at) && at.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isIdentifier(at.left) && at.left.text === name && steps(at.right)) found = true;
+    else if (ts.isBindingElement(at) && ts.isIdentifier(at.name) && at.name.text === name && ((at.propertyName ? at.propertyName.getText() : name) === property)) found = true;
+    else if (ts.isBinaryExpression(at) && at.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isIdentifier(at.left) && at.left.text === name && steps(at.right, property)) found = true;
     else ts.forEachChild(at, look);
   };
   look(fn);
@@ -99,6 +99,34 @@ function chainWalksIn(text: string, path = "source.ts"): { readonly function: st
       }
     }
     ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
+
+/** The one walk down a seat's bounds: the helper's own, by file and function. */
+/* And the seat seated in the graph, which seats its bounds `MOST_BOUNDS` deep and no deeper (its `depth`). */
+const THE_BOUNDS_HELPER = new Set(["packages/core/src/permissions/policy.ts:made", "packages/core/src/permissions/policy.ts:seatedIn"]);
+
+/** Each function in one source that calls itself with a seat's bound (`boundBy`), read there or set from it: a walk down bounds of its own. */
+function boundWalksIn(text: string, path = "source.ts"): { readonly function: string; readonly line: number }[] {
+  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, path.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const found: { function: string; line: number }[] = [];
+  const visit = (node: Node) => {
+    const callee = ts.isCallExpression(node) && ts.isIdentifier(node.expression) ? node.expression.text : undefined;
+    if (ts.isCallExpression(node) && callee !== undefined) {
+      for (let fn = enclosing(node); fn; fn = enclosing(fn)) {
+        if (nameOfFunction(fn) !== callee) continue;
+        if (node.arguments.some((arg) => steps(arg, "boundBy") || (ts.isIdentifier(arg) && (setFromBehalf(fn!, arg.text, "boundBy") || enclosingSets(node, arg.text))))) found.push({ function: callee, line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1 });
+        break;
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  /* A name set from a bound in any function between the call and the one it calls. */
+  const enclosingSets = (node: Node, name: string): boolean => {
+    for (let fn = enclosing(node); fn; fn = enclosing(fn)) if (setFromBehalf(fn, name, "boundBy")) return true;
+    return false;
   };
   visit(source);
   return found;
@@ -149,5 +177,31 @@ describe("a walk down a chain of agents", () => {
         for (const one of chainWalksIn(readFileSync(file, "utf8"), file)) if (!THE_HELPER.has(`${path}:${one.function}`)) walks.push(`${path}:${one.line} ${one.function} (${one.walk})`);
       }
     expect(walks, "walk a chain of agents with chainOf, personOf, anyInChain or chainMade (@graview/core), which read at most MOST_AGENTS seats").toEqual([]);
+  }, 60_000);
+});
+
+describe("a walk down a seat's bounds", () => {
+  it("is found however it is written: a function calling itself with a bound, read there or set from it", () => {
+    const source = `
+      function a(p) { return p.boundBy ? a(p.boundBy) : p; }
+      const b = (p) => { const within = p.boundBy; return within ? { ...p, boundBy: b(within) } : p; };
+      function c(p) { const { boundBy } = p; return boundBy ? c(boundBy) : p; }
+      const d = (p) => chainMade(p, (one) => { const within = one.boundBy; return within ? d(within) : one; });
+      // Not one: a call to another, one step read.
+      function f(p) { return seatsOf(p.boundBy); }
+      const g = (p) => p.boundBy ?? p;
+    `;
+    expect(boundWalksIn(source).map((one) => one.function)).toEqual(["a", "b", "c", "d"]);
+  });
+
+  it("is the helper's alone, in every package's source", () => {
+    const packages = readdirSync(join(root, "packages")).filter((name) => statSync(join(root, "packages", name, "src"), { throwIfNoEntry: false })?.isDirectory());
+    const walks: string[] = [];
+    for (const pkg of packages)
+      for (const file of sourcesOf(join(root, "packages", pkg, "src"))) {
+        const path = relative(root, file).split("\\").join("/");
+        for (const one of boundWalksIn(readFileSync(file, "utf8"), file)) if (!THE_BOUNDS_HELPER.has(`${path}:${one.function}`)) walks.push(`${path}:${one.line} ${one.function}`);
+      }
+    expect(walks, "make a seat again with its bounds through boundsMade (@graview/core), which makes at most MOST_BOUNDS of them").toEqual([]);
   }, 60_000);
 });

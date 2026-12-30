@@ -6,7 +6,18 @@ import { MOST_WALKED, type LinkedRead, type LinkedReader, type LinkedRecord, typ
  * `linkedRecords`: small, and nothing of zod or of the record's words.
  */
 
-const viewerKey = (viewer: LinkedViewer): string => `${viewer.kind}\u0000${viewer.id ?? ""}${viewer.shared ? "\u0000shared" : ""}${viewer.linkVisitor ? "\u0000link" : ""}${viewer.boundBy ? `\u0000within\u0000${viewerKey(viewer.boundBy)}` : ""}`;
+/** The most seats a bounded seat is judged as (`MOST_BOUNDS`, `permissions/policy.ts`), said here: this module carries nothing of the policy's. */
+const MOST_BOUNDS = 8;
+const oneKey = (viewer: LinkedViewer): string => `${viewer.kind}\u0000${viewer.id ?? ""}${viewer.shared ? "\u0000shared" : ""}${viewer.linkVisitor ? "\u0000link" : ""}`;
+/** A viewer and the seats it is bounded by, `MOST_BOUNDS` of them at most: one bounded deeper is keyed as no seat it could be read as. */
+const viewerKey = (viewer: LinkedViewer): string => {
+  const keys: string[] = [];
+  for (let at: LinkedViewer | undefined = viewer; at !== undefined && at !== null && typeof at === "object"; at = at.boundBy) {
+    if (keys.length > MOST_BOUNDS) return `${keys.join("\u0000within\u0000")}\u0000within\u0000past`;
+    keys.push(oneKey(at));
+  }
+  return keys.join("\u0000within\u0000");
+};
 const keyOf = (ref: LinkedRecordRef, viewer: LinkedViewer) => `${viewerKey(viewer)}\u0000${ref.address}\u0000${ref.kind}\u0000${ref.id}`;
 const walkKeyOf = (walk: LinkedWalk, viewer: LinkedViewer) => `${keyOf(walk.from, viewer)}\u0000${walk.direction}\u0000${walk.relation}`;
 

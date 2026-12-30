@@ -41,7 +41,7 @@ import { linkedRelations, linkedRefsOf, linkedValue, MOST_WALKED, type LinkedWal
 import type { AnySchema } from "./schema/schema.js";
 import type { AnyNodeDefinition } from "./schema/types.js";
 import type { Principal } from "./permissions/types.js";
-import { chainMade, personOf } from "./permissions/policy.js";
+import { boundsMade, personOf } from "./permissions/policy.js";
 import type { Operation } from "./ops/types.js";
 import { isAnyRecordRelation, isHostRef, isHostRelation, linkedKeyOf, linksInto, parseLinkedKey } from "./schema/linked.js";
 import { refuseHostLinksJudgedElsewhere } from "./host-links-judged.js";
@@ -65,14 +65,14 @@ export interface LinkedHome {
 
 // Who it acts for goes with it, so the far store's sight reads the delegation through as the near one's does.
 const asPrincipal = (viewer: LinkedViewer): Principal =>
-  chainMade(viewer, (one, below) =>
+  boundsMade(viewer, (one, below, bound) =>
     ({
       kind: one.kind,
       ...(one.id === undefined ? {} : { id: one.id }),
       ...(one.roles ? { roles: one.roles } : {}),
       ...(below ? { onBehalfOf: below } : {}),
       // Bounded by another seat's sight there too (Graview HQ feature:f-seat-bounded-by-another-seat).
-      ...(one.boundBy ? { boundBy: asPrincipal(one.boundBy) } : {}),
+      ...(bound ? { boundBy: bound } : {}),
       // And the record the request was let in by (Graview HQ feature:f-principal-names-its-grant).
       ...(typeof one.credential === "string" ? { credential: one.credential } : {}),
       // A signed-out visitor, or one on a link, is one there too.

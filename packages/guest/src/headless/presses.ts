@@ -233,7 +233,8 @@ export async function checkPresses<S extends AnySchema>(context: PressCheckConte
     } catch (error) {
       if (error instanceof PermissionDeniedError) return { ok: false, message: `this seat may not: ${error.refusal.message}`, missing: false };
       if (error instanceof InvalidArguments) return { ok: false, message: argumentsSaid(error), missing: error.issues.some((issue) => /required|received undefined/i.test(issue.message)) };
-      return { ok: false, message: `the act threw: ${error instanceof Error ? error.message.slice(0, 200) : String(error)}`, missing: false };
+      /* An act's own error can name what it read: said as a view's host says it to the view (`session.ts`). */
+      return { ok: false, message: "the act could not be applied", missing: false };
     }
   };
   /* A press as the host reads it, typed where `typed` says. */
