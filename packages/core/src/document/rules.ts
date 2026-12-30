@@ -7,6 +7,7 @@ import { readTouched, TOUCHED_FIELDS } from "../graph/touched.js";
 import { defineInvariant, RuleBudgetError, type AnyGraphNode, type AnySchema, type GraphReader, type InvariantDefinition, type Violation } from "../index.js";
 
 import { citedFieldsOf } from "../schema/cites.js";
+import { checksMoment } from "../moment-from-before.js";
 import { evaluateExpr, ExprBudgetError, ExprEvalError, GRAPH_FACTS, unreadSaid, type KindShape, type UnreadLink } from "./expr/evaluate.js";
 import { parseExpr } from "./expr/parse.js";
 import { renderTemplate } from "./template.js";
@@ -34,12 +35,15 @@ export function shapesOfSchema(schema: AnySchema): Map<string, KindShape> {
     const linked = linkedRelations(definition);
     // What cites each cited field (Roadmap f-field-cites-marker), which `uncited(…)` reads.
     const cites = new Map(Object.entries(citedFieldsOf(schema, kind)));
+    // Its date and time fields, which read as none where they hold no moment (`moment-from-before.ts`).
+    const moments = new Set(Object.entries(definition?.fields?.shape ?? {}).flatMap(([name, field]) => (checksMoment(field) ? [name] : [])));
     shapes.set(kind, {
       fields: new Set([...Object.keys(definition?.fields?.shape ?? {}), ...TOUCHED_FIELDS]),
       edges: new Map(Object.entries(definition?.edges ?? {}).map(([name, edge]) => [name, edge.cardinality ?? "many"])),
       ...(computed ? { computed } : {}),
       ...(linked.size > 0 ? { linked } : {}),
       ...(cites.size > 0 ? { cites } : {}),
+      ...(moments.size > 0 ? { moments } : {}),
     });
   }
   // And the whole graph's facts, which `fact('<name>')` reads: no record is of this shape.

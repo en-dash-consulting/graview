@@ -9,6 +9,7 @@ import { sharedValues } from "./unique.js";
 import { keepsLinked, outOfStep } from "./keep-linked.js";
 import type { AnySchema } from "./schema/schema.js";
 import { own } from "./own.js";
+import { checksMoment, momentFromBefore } from "./moment-from-before.js";
 
 /**
  * STORED DATA, CHECKED AGAINST ITS DECLARATION (FR-21).
@@ -31,6 +32,7 @@ import { own } from "./own.js";
  *   derived-out-of-step  a record that follows another (`derives`) says other than its source works out
  *   person-seat-shared  two people are bound to one account, so neither is its record (Roadmap f-invite-binds-existing-person)
  *   unique-shared    records of a kind share a value the kind holds `unique`, near duplicates included (`unique.ts`)
+ *   moment-from-before  a date and time an earlier version took and this one reads as none: kept as stored, not a misfit (`moment-from-before.ts`)
  */
 export type GraphFindingCode =
   | "node-shape"
@@ -41,7 +43,8 @@ export type GraphFindingCode =
   | "rule-budget"
   | "derived-out-of-step"
   | "person-seat-shared"
-  | "unique-shared";
+  | "unique-shared"
+  | "moment-from-before";
 
 /** Every code, in the order findings are reported. */
 export const GRAPH_FINDING_CODES: readonly GraphFindingCode[] = [
@@ -54,6 +57,7 @@ export const GRAPH_FINDING_CODES: readonly GraphFindingCode[] = [
   "derived-out-of-step",
   "person-seat-shared",
   "unique-shared",
+  "moment-from-before",
 ];
 
 /**
@@ -79,7 +83,7 @@ export interface GraphFinding {
   readonly detail?: string;
   /** The finding in words, for a person. */
   readonly message: string;
-  /** Absent for a rule finding: a rule that cannot judge is the declaration's to fix. */
+  /** Absent for a rule finding: a rule that cannot judge is the declaration's to fix. Absent too for a required date and time an earlier version took (`moment-from-before`): it is kept, and a person sets it again. */
   readonly repair?: FindingRepair;
 }
 
@@ -163,16 +167,34 @@ export function validateGraph<S extends AnySchema>(
       });
       continue;
     }
+    /*
+     * A DATE AND TIME AN EARLIER VERSION TOOK (`moment-from-before.ts`):
+     * kept as stored and read as none, so it is said apart from what does
+     * not fit, and the rest of its record is judged without it.
+     */
+    const before = (one: AnyGraphNode, field: string): boolean => Object.hasOwn(one, field) && momentFromBefore(one[field]) && checksMoment(fieldSchema(schema, one.kind, field));
     const failingOf = (one: AnyGraphNode): string[] | undefined => {
       const all = failingFields(schema, one);
       const lacking = options.mayLack;
-      if (all === undefined || !lacking || all.length === 0) return all;
-      const rest = all.filter((field) => Object.hasOwn(one, field) || !lacking(one.kind, field));
+      if (all === undefined || all.length === 0) return all;
+      const rest = all.filter((field) => !before(one, field) && (!lacking || Object.hasOwn(one, field) || !lacking(one.kind, field)));
       return rest.length === 0 ? undefined : rest;
     };
+    const name = named(schema, node);
+    for (const field of failingFields(schema, node) ?? []) {
+      if (!before(node, field)) continue;
+      const declared = fieldSchema(schema, node.kind, field);
+      const optional = declared?.safeParse(undefined).success === true;
+      findings.push({
+        code: "moment-from-before",
+        id: node.id,
+        detail: field,
+        message: `${name}: ${humanizeField(field)} holds a date and time as an earlier version took it, which this one does not take: set it again as a date and time`,
+        ...(optional ? { repair: { action: "clear" as const, primitives: [{ op: "patch-node" as const, id: node.id, before: { [field]: node[field] }, after: { [field]: UNSET } }] } } : {}),
+      });
+    }
     const failing = failingOf(node);
     if (failing === undefined) continue;
-    const name = named(schema, node);
     /*
      * THE SMALLEST FIX, PER FIELD: an optional field is cleared, a required
      * one with a default takes it, and otherwise the record cannot be made to

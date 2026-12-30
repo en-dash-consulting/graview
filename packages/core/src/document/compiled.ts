@@ -480,6 +480,8 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
     const choices = new Map(Object.entries(spec.fields).flatMap(([name, f]) => (f.type === "enum" ? [[name, f.optionLabels ?? {}] as const] : [])));
     // What cites each cited field (Roadmap f-field-cites-marker), which `uncited(…)` reads.
     const cites = new Map(Object.entries(spec.fields).flatMap(([name, f]) => (f.cites ? [[name, f.cites] as const] : [])));
+    // Its date and time fields, which read as none where they hold no moment (`moment-from-before.ts`).
+    const moments = new Set(Object.entries(spec.fields).flatMap(([name, f]) => (f.type === "datetime" ? [name] : [])));
     shapes.set(kind, {
       fields: new Set([...Object.keys(spec.fields), ...linked.keys(), ...TOUCHED_FIELDS]),
       edges: new Map(Object.entries(localEdges(spec.edges, hosted, kind)).map(([name, e]) => [name, e.cardinality ?? "many"])),
@@ -487,6 +489,7 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
       ...(linked.size > 0 ? { linked } : {}),
       ...(choices.size > 0 ? { choices } : {}),
       ...(cites.size > 0 ? { cites } : {}),
+      ...(moments.size > 0 ? { moments } : {}),
     });
   }
   // No record is of the whole graph's shape: it is its facts alone.

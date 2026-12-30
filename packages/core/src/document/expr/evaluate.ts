@@ -2,6 +2,7 @@ import { isArchived, type Archived } from "../../graph/archived.js";
 import { withArticle } from "../../schema/define-node.js";
 import { daySpanOf, ISO_MOMENT, isoToday, PARTIAL_DAY } from "../../days.js";
 import { dateOn } from "../../repeat.js";
+import { momentOrNone } from "../../moment-from-before.js";
 import type { AnyGraphNode, GraphReader } from "../../graph/types.js";
 import type { Expr } from "./parse.js";
 import { ARG_NAME, SUBJECT_NAME } from "./subject.js";
@@ -52,6 +53,8 @@ export interface KindShape {
   readonly choices?: ReadonlyMap<string, Readonly<Record<string, string>>>;
   /** What cites each cited field, by field (Roadmap f-field-cites-marker): a field or a relation of the kind, which `uncited(…)` reads. */
   readonly cites?: ReadonlyMap<string, string>;
+  /** Its date and time fields, each read as no value where it holds no moment: a value an earlier version took (`moment-from-before.ts`). */
+  readonly moments?: ReadonlySet<string>;
 }
 
 /** A link an expression walked and could not read: the viewer may not open the far app, or its record is not read (yet, or at all). */
@@ -284,7 +287,7 @@ export function evaluateExpr(expr: Expr, ctx: EvalContext): Value {
       // Who made or touched it, as `$me` says a person: the record the seat is bound to, never the account (`touched.ts`).
       const who = typeof read === "string" && (name === "createdBy" || name === "updatedBy") ? ((ctx.graph as { personSaidFor?(seat: string): string | undefined }).personSaidFor?.(read) ?? (ctx.graph as { personBoundTo?(seat: string): string | undefined }).personBoundTo?.(read) ?? read) : undefined;
       if (who !== undefined) ctx.onWho?.(who);
-      const v = who === undefined ? read : who;
+      const v = who === undefined ? (shape?.moments?.has(name) ? momentOrNone(read) : read) : who;
       return v === undefined ? null : (v as Value);
     }
     const card = shape?.edges.get(name);

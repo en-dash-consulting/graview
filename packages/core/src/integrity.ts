@@ -5,6 +5,7 @@ import { inverseOf } from "./ops/inverse.js";
 import type { Operation } from "./ops/types.js";
 import type { AnySchema, NodeOfSchema } from "./schema/schema.js";
 import { sha256Hex } from "./sha256.js";
+import { applyHoldingMomentsFromBefore } from "./graph/hold-from-before.js";
 
 /**
  * A FOLD HAS A FINGERPRINT (FR-20).
@@ -191,10 +192,17 @@ export function verifyFold<S extends AnySchema>(
   // A fold is judged by the hash of what it holds.
   const hashOf = graphHash;
 
+  /*
+   * An op refused as a write is a log that does not fold — but for a date
+   * and time an earlier version took (`moment-from-before.ts`), which the
+   * store holds as written: an op whose only refusal is one folds as
+   * written, and an op refused for anything else still does not.
+   */
+  const apply = (graph: Graph<S>, primitives: Operation["primitives"]): void => void (validate ? applyHoldingMomentsFromBefore(graph, primitives) : graph.applyPrimitives(primitives));
   const folded = Graph.from(schema, base, { validate });
   for (const [index, op] of ops.entries()) {
     try {
-      folded.applyPrimitives(op.primitives);
+      apply(folded, op.primitives);
     } catch (error) {
       const previous = ops[index - 1];
       return {
@@ -211,13 +219,13 @@ export function verifyFold<S extends AnySchema>(
 
   const forwardAt = (k: number): string => {
     const graph = Graph.from(schema, base, { validate });
-    for (let i = 0; i <= k; i++) graph.applyPrimitives(ops[i]!.primitives);
+    for (let i = 0; i <= k; i++) apply(graph, ops[i]!.primitives);
     return hashOf(graph);
   };
   const backwardAt = (k: number): string | undefined => {
     try {
       const graph = Graph.from(schema, current as GraphSnapshot<NodeOfSchema<S>>, { validate });
-      for (let i = ops.length - 1; i > k; i--) graph.applyPrimitives(inverseOf(ops[i]!));
+      for (let i = ops.length - 1; i > k; i--) apply(graph, inverseOf(ops[i]!));
       return hashOf(graph);
     } catch {
       return undefined;

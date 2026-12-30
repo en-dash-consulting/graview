@@ -1,4 +1,5 @@
 import { everBound, hidesFrom, readingOf, seatLens, seenBy } from "../seen.js";
+import { applyHoldingMomentsFromBefore } from "../graph/hold-from-before.js";
 import { edgeId, type GraphEdge } from "../graph/types.js";
 import type { Primitive } from "../graph/primitives.js";
 import type { InvariantContext } from "../invariants/types.js";
@@ -47,6 +48,7 @@ export const UNDO_METHODS = {
         writes: [...writes],
         intent: `Undo: ${check.ops.map((op) => op.intent).join("; ")}`,
         restoring: check.ops.every(putsBack),
+        holdsMomentsFromBefore: true,
         ...(context === undefined ? {} : { context }),
       }),
     };
@@ -144,7 +146,9 @@ export const UNDO_METHODS = {
           ...given("undoneLineage", target.lineage),
         };
         this.refuseUnseenLinkIds(op.primitives, author as Principal);
-        this.graph.applyPrimitives(op.primitives, { restoring: putsBack(target) });
+        // What it puts back is judged as a write, but for a date and time an earlier version took, which it puts back as the graph held it.
+        if (putsBack(target)) this.graph.applyPrimitives(op.primitives, { restoring: true });
+        else applyHoldingMomentsFromBefore(this.graph as never, op.primitives);
         this.log.append(op);
         // An undo touches what it puts back: now, by whoever took it back.
         this.stamped(op);

@@ -1902,6 +1902,8 @@ export interface Store<S extends AnySchema> {
       context?: InvariantContext;
       /** An undo: what it puts back is held as it was (FR-28). */
       restoring?: boolean;
+      /** An undo of an act: a date and time an earlier version took that it puts back is held as it was (`graph/hold-from-before.ts`). */
+      holdsMomentsFromBefore?: boolean;
       /** Only whether it goes through: no rule judged (`preview`'s `judged`). */
       judged?: false;
     }): Preview<S>;
