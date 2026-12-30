@@ -23,6 +23,7 @@ import { SERVE_KEY } from "./seat-headers.js";
 import type { GraphSnapshot } from "./snapshot.js";
 import { sayStep } from "./steps.js";
 import { keyedAddress, LOOPBACK, OPENING_SCREEN_PATH, previewPrincipal, servePreview, type SplashPageRenderer, type SplashRenderer } from "./serve-preview.js";
+import { servePortPreview } from "./serve-port-preview.js";
 import { findPlaywright, NO_PLAYWRIGHT, shoot, shootOpeningScreen, shotsOf } from "./shots.js";
 import { bundleAppForPage } from "./preview-app.js";
 import { applySteps, sayRefusals, seedRefusals, seedSteps } from "./sync-seed.js";
@@ -107,8 +108,8 @@ export const SERVE_USAGE = `  graview serve <entry> [--data <dir>] [--port <n>] 
       deleting the store.
 
   graview preview <document.json | app module> [--seed <file>] [--port <n>] [--host <address>]
-                  [--data <dir> | --sqlite <file>] [--as <id>] [--roles a,b] [--no-sync]
-                  [--view <view.js> --manifest <manifest.json>]
+                  [--data <dir> | --sqlite <file> | --port-store <file.sqlite | memory>]
+                  [--as <id>] [--roles a,b] [--no-sync] [--view <view.js> --manifest <manifest.json>]
       Serves the store and Graview's one face over it — each place's page
       over the app's city, with the bar (?graview-one-face=0 on the address
       draws the routed face) — so a document and a snapshot can be looked at
@@ -130,7 +131,10 @@ export const SERVE_USAGE = `  graview serve <entry> [--data <dir>] [--port <n>] 
       page with no --as or --roles; seated as anyone else, the far app is
       not open to the page. graview view push puts a frame view on it, its
       home included: checked whole, drawn when the page is loaded again, and
-      kept beside the data where there is some.
+      kept beside the data where there is some. --port-store keeps the app
+      in that SQLite file (or in memory) and opens it through its storage
+      port, never whole: a page reaches it over the live socket a window at
+      a time, each judged for its seat, as a very large app is served.
 
   graview shots <document.json | app module> [--seed <file>] [--places a,b] [--out <dir>]
                 [--scheme light|dark|both] [--width <px>[,<px>]] [--faces pages,scene]
@@ -777,6 +781,7 @@ async function said<T>(command: string, step: () => Promise<T>): Promise<T | und
 export async function preview(argv: readonly string[], { page, splash, splashPage, universe, linkRefusalFor, frameViewCheck }: PreviewPage): Promise<number> {
   const input = await previewInput(argv, "preview");
   if (typeof input === "number") return input;
+  if (argv.includes("--port-store")) return portPreview(argv, input, page);
   const draft = draftOf(argv, "preview");
   if (typeof draft === "number") return draft;
   const host = flag(argv, "--host") ?? "127.0.0.1";
@@ -861,6 +866,66 @@ export async function preview(argv: readonly string[], { page, splash, splashPag
       `  data: ${keeps ? `${backend.where}  (${backend.adapter.name}), held by this preview: other writers are refused until it stops` : "in memory, gone when the preview stops"}\n` +
       `  sits as ${principal.name ?? principal.id}${principal.roles?.length ? `, holding ${principal.roles.join(", ")}` : ""}\n` +
       `  ${served.store.graph.allNodes().length} nodes. Ctrl-C stops it.\n`,
+  );
+  return 0;
+}
+
+/**
+ * `graview preview --port-store` — the app kept in SQLite and opened
+ * through its storage port, served to a page on windows
+ * (`./serve-port-preview.ts`): how a very large app is opened on this
+ * machine, and how a harness reaches one.
+ */
+async function portPreview(argv: readonly string[], input: { readonly document?: unknown; readonly code?: { readonly app: GraviewApp; readonly bundle: string } }, page: string): Promise<number> {
+  const said = flag(argv, "--port-store");
+  if (said === undefined || said.startsWith("--")) {
+    process.stderr.write("graview preview: --port-store names where the app is kept: a SQLite file, or memory\n");
+    return 2;
+  }
+  if (flag(argv, "--data") !== undefined || flag(argv, "--sqlite") !== undefined) {
+    process.stderr.write("graview preview: --port-store keeps the app itself; leave out --data and --sqlite\n");
+    return 2;
+  }
+  const host = flag(argv, "--host") ?? "127.0.0.1";
+  const trust = seatTrust(host, argv.includes("--trust-seat-headers"));
+  if ("refuse" in trust) {
+    process.stderr.write(trust.refuse.replaceAll("graview serve", "graview preview"));
+    return 1;
+  }
+  const seed = flag(argv, "--seed");
+  let snapshot: GraphSnapshot | undefined;
+  try {
+    snapshot = seed === undefined ? undefined : readSeed(resolve(process.cwd(), seed));
+  } catch (error) {
+    process.stderr.write(`graview preview: cannot read the seed: ${error instanceof Error ? error.message : String(error)}\n`);
+    return 1;
+  }
+  const roles = flag(argv, "--roles");
+  const as = flag(argv, "--as");
+  let opened;
+  try {
+    opened = await servePortPreview({
+      ...previewed(input),
+      page,
+      ...(snapshot ? { seed: snapshot } : {}),
+      ...(said === "memory" ? {} : { sqlite: resolve(process.cwd(), said) }),
+      port: Number(flag(argv, "--port") ?? 0),
+      host,
+      trustSeatHeaders: trust.trust,
+      ...(trust.keyed ? { key: serveKey() } : {}),
+      principal: previewPrincipal(input.code?.app ?? input.document, { ...(as ? { as } : {}), ...(roles !== undefined ? { roles: listOf(roles) } : {}) }),
+    });
+  } catch (error) {
+    process.stderr.write(`graview preview: ${error instanceof Error ? error.message : String(error)}\n`);
+    return 1;
+  }
+  stopOnSignal("preview", () => opened.close(), undefined);
+  process.stdout.write(
+    `graview preview: ${opened.app.name} on ${opened.url}, through its storage port, on windows\n` +
+      `  Pages: ${opened.address}\n` +
+      `  data: ${opened.where}\n` +
+      `  sits as ${opened.principal.name ?? opened.principal.id}${opened.principal.roles?.length ? `, holding ${opened.principal.roles.join(", ")}` : ""}\n` +
+      `  ${opened.store.head} ops in its log. Ctrl-C stops it.\n`,
   );
   return 0;
 }
