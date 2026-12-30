@@ -1,5 +1,29 @@
 # @graview/guest
 
+## 0.4.15
+
+### Patch Changes
+
+- 3357b17: Security and reliability fixes to what a view is handed and told. A view that lists the fields it reads of a kind (`reads.fields`) is handed each of its records named from those fields alone, by the kind's own label, as a seat is named a record from the fields it is served: in its props, a page of its kind, a frame's push, the records a select is filled with and who is looking. A frame view whose kind is named from a field it does not list is warned so (`frame-reads-label-unread`). A computed value a view lists is judged by the fields of the kinds it can read, so one of the same name on a kind it never reads no longer keeps it back. The press check says an act that could not be applied as the host tells a view.
+  
+  Compatibility: a view that lists a kind's fields is handed that kind's records under a name worked out from those fields, which differs from the app's own pages where the label reads a field it does not list; list it in `reads.fields` to be handed the same name. Such a view may no longer put in order by `label` where the kind keeps a field called `label` it does not list. Additive otherwise: new `boundsMade` on `@graview/core`, which makes a seat again with its bounds, at most `MOST_BOUNDS` of them, and a new frame view warning code, `frame-reads-label-unread`.
+- 3357b17: Security and reliability fixes to how a seat that acts through agents is read and counted, and to what a view is handed and told.
+  
+  Compatibility: additive. New on `@graview/core`: `chainMade`, which makes a chain of agents again seat by seat, and `personKeyOf`, the person at the end of a chain as a key. A view that lists the fields it reads (`reads.fields`) may be told an act's title where it was told its sentence, and handed fewer computed values. A view is told a refusal, and a change over the app's limits, in the sentence the wire tells the seat (`sentenceToSeat`). `pressedHere` (`@graview/guest/headless/pressed-here`) takes an optional `run`.
+- Updated dependencies [3357b17]
+- Updated dependencies [3357b17]
+- Updated dependencies [3357b17]
+- Updated dependencies [3357b17]
+- Updated dependencies [3357b17]
+- Updated dependencies [3357b17]
+- Updated dependencies [1c2f5e4]
+- Updated dependencies [3357b17]
+- Updated dependencies [3357b17]
+- Updated dependencies [3357b17]
+- Updated dependencies [3357b17]
+  - @graview/core@0.4.15
+  - @graview/react@0.4.15
+
 ## 0.4.14
 
 ### Patch Changes
