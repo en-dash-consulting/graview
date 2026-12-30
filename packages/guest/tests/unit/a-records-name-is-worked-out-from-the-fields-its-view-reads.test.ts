@@ -148,6 +148,16 @@ describe("a record a computed value names, handed to a view that lists the field
   });
 });
 
+describe("a stored value shaped like a named record", () => {
+  it("is handed as the record holds it, never named again by the host", () => {
+    const note = defineNode("note", { fields: z.object({ title: z.string(), held: z.unknown().optional() }), label: (node) => (node as { title: string }).title });
+    const stored = { id: "note:b", kind: "note", label: "Whatever was written" };
+    const store = new Store<AnySchema>({ schema: createSchema([note]) as unknown as AnySchema, snapshot: { nodes: [{ id: "note:a", kind: "note", title: "A", held: stored }, { id: "note:b", kind: "note", title: "B" }] as never, edges: [] } });
+    const handed = workerViewProps(store as never, coach, { manifest: { name: "notes", attach: "home", cardinality: "many", reads: { kinds: ["note"], fields: { note: ["title", "held"] } } } }).nodes!;
+    expect(handed.find((one) => one.id === "note:a")).toMatchObject({ held: stored });
+  });
+});
+
 describe("a label written in code that reads a field the view does not list", () => {
   it("names the record by its id where it cannot name it without that field, and hands the rest as before", () => {
     const task = defineNode("task", { fields: z.object({ title: z.string(), status: z.string() }), label: (node) => (node as { title: string }).title.slice(0, 60) });

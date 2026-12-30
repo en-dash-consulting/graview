@@ -668,27 +668,30 @@ export function labelAsRead<S extends AnySchema>(store: Store<S>, reads: ReadsFi
 const isNamedRecord = (value: unknown): value is { readonly id: string; readonly kind: string; readonly label: string } =>
   typeof value === "object" && value !== null && !Array.isArray(value) && Object.keys(value).length === 3 && typeof (value as { id?: unknown }).id === "string" && typeof (value as { kind?: unknown }).kind === "string" && typeof (value as { label?: unknown }).label === "string";
 
-/**
- * A record as a view that lists its kind's fields is handed it: cut to them
- * (`cutToFieldsRead`), and named from them (`labelAsRead`); and each record
- * a computed value it is handed names, of a kind whose fields it lists,
- * named from those fields too, read as the seat is served it (`graph`), or
- * by its id where the seat is not served it.
- */
-export function handedAsRead<S extends AnySchema>(store: Store<S>, reads: ReadsFields | undefined, node: unknown, handed: GuestNode, graph?: { getNode(id: string): unknown }): GuestNode {
+/** A record as a view that lists its kind's fields is handed it: cut to them (`cutToFieldsRead`), and named from them (`labelAsRead`). */
+export function handedAsRead<S extends AnySchema>(store: Store<S>, reads: ReadsFields | undefined, node: unknown, handed: GuestNode): GuestNode {
   const cut = cutToFieldsRead(reads, handed);
-  if (!listsFields(reads)) return cut;
+  if (!listsFields(reads) || fieldsListed(reads, String(handed.kind)) === undefined) return cut;
+  return { ...cut, label: labelAsRead(store, reads, node, handed) };
+}
+
+/**
+ * A RECORD'S COMPUTED VALUES AS A VIEW THAT LISTS FIELDS IS HANDED THEM:
+ * each record a value names, of a kind whose fields the view lists, named
+ * from those fields (`labelAsRead`), read as the seat is served it
+ * (`graph`), or by its id where the seat is not served it. Only computed
+ * values: what a record stores is handed as it holds it.
+ */
+export function computedNamedAsRead<S extends AnySchema, V extends Readonly<Record<string, unknown>>>(store: Store<S>, reads: ReadsFields | undefined, graph: { getNode(id: string): unknown }, values: V): V {
+  if (!listsFields(reads)) return values;
   let touches: ReturnType<typeof touchesSaid> | undefined;
   const renamed = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.some((one) => isNamedRecord(one) || Array.isArray(one)) ? value.map(renamed) : value;
     if (!isNamedRecord(value) || fieldsListed(reads, value.kind) === undefined) return value;
-    const held = graph?.getNode(value.id);
+    const held = graph.getNode(value.id);
     return { id: value.id, kind: value.kind, label: held ? (labelAsRead(store, reads, held, (touches ??= touchesSaid(store))(plainNode(store, held))) ?? value.id) : value.id };
   };
-  const out: Record<string, unknown> = { ...cut };
-  for (const [key, value] of Object.entries(cut)) if (key !== "id" && key !== "kind" && key !== "label") out[key] = renamed(value);
-  if (fieldsListed(reads, String(handed.kind)) !== undefined) out["label"] = labelAsRead(store, reads, node, handed);
-  return out as GuestNode;
+  return Object.fromEntries(Object.entries(values).map(([name, value]) => [name, renamed(value)])) as V;
 }
 
 /** How many heights in a row may track the one last given, after the first that set the pattern, before a guest is held. */
@@ -924,7 +927,7 @@ export function createGuestHost<S extends AnySchema>(given: GuestHostOptions<S>)
     const plain = (one: unknown): GuestNode => {
       const node = touches(plainNode(options.store, one));
       // Of a kind whose fields the manifest lists, only those (Graview HQ feature:f-view-declares-what-it-reads).
-      return handedAsRead(options.store, options.reads, one, { ...node, ...(computed ? computedRead(options.reads, options.store.schema, computed.says, String(node.kind), values(computed(graph, one, reader ?? NOT_READ))) : {}), ...made(node) }, graph as { getNode(id: string): unknown });
+      return handedAsRead(options.store, options.reads, one, { ...node, ...(computed ? computedNamedAsRead(options.store, options.reads, graph, computedRead(options.reads, options.store.schema, computed.says, String(node.kind), values(computed(graph, one, reader ?? NOT_READ)))) : {}), ...made(node) });
     };
     const visible = (ids: readonly string[] | undefined) => ids?.filter((id) => graph.has(id));
     // Who is looking, as a worker view is handed them (`whoIsLooking`): no seat or account id.
