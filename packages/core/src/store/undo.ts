@@ -48,6 +48,7 @@ export const UNDO_METHODS = {
         writes: [...writes],
         intent: `Undo: ${check.ops.map((op) => op.intent).join("; ")}`,
         restoring: check.ops.every(putsBack),
+        holdsMomentsFromBefore: true,
         ...(context === undefined ? {} : { context }),
       }),
     };

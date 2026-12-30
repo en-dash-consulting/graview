@@ -198,7 +198,7 @@ export function verifyFold<S extends AnySchema>(
    * store holds as written: an op whose only refusal is one folds as
    * written, and an op refused for anything else still does not.
    */
-  const apply = (graph: Graph<S>, primitives: Operation["primitives"]): void => (validate ? applyHoldingMomentsFromBefore(graph, primitives) : void graph.applyPrimitives(primitives));
+  const apply = (graph: Graph<S>, primitives: Operation["primitives"]): void => void (validate ? applyHoldingMomentsFromBefore(graph, primitives) : graph.applyPrimitives(primitives));
   const folded = Graph.from(schema, base, { validate });
   for (const [index, op] of ops.entries()) {
     try {

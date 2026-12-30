@@ -147,6 +147,7 @@ describe("a write", () => {
     const held = store();
     const set = held.apply({ name: "set-through", args: { id: "job-run:old", through: "2026-02-02T00:00:00Z" } });
     expect(held.graph.getNode("job-run:old")?.["through"]).toBe("2026-02-02T00:00:00Z");
+    expect(held.previewUndo(set.batch)).toMatchObject({ ok: true });
     held.undo(set.batch);
     expect(held.graph.getNode("job-run:old")?.["through"]).toBe(OLD);
     expect(held.verify()).toMatchObject({ ok: true });
