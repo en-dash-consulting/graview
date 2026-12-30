@@ -1,6 +1,6 @@
 import { compareKeys, decodeKey, decodeNumber, encodeKey, encodeNumber, EVERY_KEY, type Bytes, type Key, type KeyPart } from "./key.js";
 import { formatKey, HEAD_KEY, type StoragePort, type Write } from "./port.js";
-import { actsDownALongChain, actsOnASeenRecord, actsOnItsOwnWords, DISTANT, distanceStores, findsAndPagesAsInMemory, holdsASeenRecordToItsSeq, refusesAnUnseenRecord } from "./conformance-acts.js";
+import { actsDownALongChain, actsOnASeenRecord, actsOnItsOwnWords, DISTANT, distanceStores, findsAndPagesAsInMemory, fingerprintsAsInMemory, holdsASeenRecordToItsSeq, pagesHistoryAtAnyDepth, trimsHistoryWithTheLog, refusesAnUnseenRecord } from "./conformance-acts.js";
 
 /**
  * THE PORT'S CONFORMANCE SUITE (docs/larger-apps.md, D2): the claims a
@@ -403,6 +403,27 @@ export const PORT_CLAIMS: readonly PortClaim[] = [
     claim: "core over the port finds a seat's words by the words index as the store in memory finds them, never a record or a field the seat may not see, and pages its history as the store in memory serves the seat its log",
     run(make) {
       const differs = findsAndPagesAsInMemory(make);
+      hold(differs === undefined, differs ?? "");
+    },
+  },
+  {
+    claim: "core over the port pages a seat's history at any depth, back from the head and forward from the first change, as the store in memory serves the seat its log, reading a page of the first changes in fewer rows than the changes between it and the head",
+    run(make) {
+      const differs = pagesHistoryAtAnyDepth(make);
+      hold(differs === undefined, differs ?? "");
+    },
+  },
+  {
+    claim: "a trim takes the history's moments with the log, keeping nothing of the changes behind the horizon, and the history in front of it is paged as the store in memory serves the seat its log",
+    run(make) {
+      const differs = trimsHistoryWithTheLog(make);
+      hold(differs === undefined, differs ?? "");
+    },
+  },
+  {
+    claim: "core over the port takes the app's fingerprint in steps of any size as core's snapshotHash of the same graph, and another once a record differs",
+    run(make) {
+      const differs = fingerprintsAsInMemory(make);
       hold(differs === undefined, differs ?? "");
     },
   },

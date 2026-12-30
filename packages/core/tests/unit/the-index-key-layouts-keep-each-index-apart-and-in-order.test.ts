@@ -52,6 +52,16 @@ describe("the index key layouts", () => {
     N: layout.N.kind("task"),
     job: layout.job.entry("migration:v2", "change"),
     meta: layout.head(),
+    H: layout.H.moment("t1", 12),
+    Hr: layout.H.removed("t1", 12),
+    Hl: layout.H.link("t1", 12, "owner t1 p1"),
+    Hn: layout.H.named("t1", "p1"),
+    Hs: layout.H.spliced("t1"),
+    Hq: layout.H.op("op7"),
+    Hx: layout.H.trail(7),
+    Hc: layout.H.copy("t1", 7),
+    Hk: layout.H.since("t1"),
+    Z: layout.Z.record("t1"),
   };
 
   it("begins every index's keys with a name of its own, and every one lies in the key space", () => {
@@ -78,8 +88,10 @@ describe("the index key layouts", () => {
       V: layout.V.all(),
       S: layout.S.all(),
       N: [layout.N.all()],
+      H: layout.H.all(),
+      Z: [layout.Z.all()],
     };
-    const OWNS: Record<string, readonly string[]> = { records: ["records"], log: ["log"], K: ["K", "Ka"], E: ["E", "E#", "Ek", "Ek#", "Ekr#", "El"], EP: ["EP"], F: ["F", "F#", "Fa"], C: ["C", "C#", "Ca"], T: ["Td", "Tp", "Tg"], R: ["Rr", "Ru"], X: ["X"], V: ["V", "Vr", "Vs"], S: ["S", "Sk", "Ss", "Sq", "Sd", "Sr", "Sn", "Sp"], N: ["N"] };
+    const OWNS: Record<string, readonly string[]> = { records: ["records"], log: ["log"], K: ["K", "Ka"], E: ["E", "E#", "Ek", "Ek#", "Ekr#", "El"], EP: ["EP"], F: ["F", "F#", "Fa"], C: ["C", "C#", "Ca"], T: ["Td", "Tp", "Tg"], R: ["Rr", "Ru"], X: ["X"], V: ["V", "Vr", "Vs"], S: ["S", "Sk", "Ss", "Sq", "Sd", "Sr", "Sn", "Sp"], N: ["N"], H: ["H", "Hr", "Hl", "Hn", "Hs", "Hq", "Hx", "Hc", "Hk"], Z: ["Z"] };
     expect(Object.keys(ranges).sort()).toEqual(Object.keys(INDEX_FORMATS).sort());
     for (const [index, own] of Object.entries(ranges)) {
       const port = memoryPort();

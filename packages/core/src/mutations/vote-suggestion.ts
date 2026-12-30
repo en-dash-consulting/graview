@@ -1,6 +1,7 @@
 import * as z from "../schema/zod.js";
 import type { Lineage } from "../ops/lineage.js";
 import type { Operation } from "../ops/types.js";
+import { anyInChain, chainOf } from "../permissions/policy.js";
 import type { Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
 import type { AnyMutationDefinition, MutationCall } from "./types.js";
@@ -48,9 +49,8 @@ export const SIGN_IN_TO_VOTE = "Sign in to vote on this suggestion.";
  * `visitor` — or an agent acting for one of those.
  */
 export function signedOutSeat(principal: Principal | undefined): boolean {
-  if (!principal) return false;
-  if (principal.shared === true || principal.kind === "visitor") return true;
-  return signedOutSeat(principal.onBehalfOf);
+  // A chain deeper than `MOST_AGENTS` is read as nobody in particular too.
+  return anyInChain(principal, (one) => one.shared === true || one.kind === "visitor");
 }
 
 /**
@@ -61,8 +61,10 @@ export function signedOutSeat(principal: Principal | undefined): boolean {
  */
 export function advisoryVoterOf(principal: Principal | undefined): string | undefined {
   if (!principal) return undefined;
-  if (principal.shared !== true && principal.kind !== "visitor") return advisoryVoterOf(principal.onBehalfOf);
-  const key = principal.visitorKey ?? (principal.shared === true ? undefined : principal.id);
+  // The first seat down the chain that is nobody in particular; a chain deeper than `MOST_AGENTS` names nobody.
+  const seat = chainOf(principal)?.find((one) => one.shared === true || one.kind === "visitor");
+  if (!seat) return undefined;
+  const key = seat.visitorKey ?? (seat.shared === true ? undefined : seat.id);
   return key ? key : undefined;
 }
 

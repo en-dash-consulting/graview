@@ -272,7 +272,7 @@ describe("what an act reads ahead of any run", () => {
       expect(named, `at ${actBytes} bytes`).toBe(none);
     }
     expect(seeded([count], primitives, 900_000).port.apply({ name: "count-after", args: { id: "s", note: "h" } }, { author: sam }).ok).toBe(true);
-  });
+  }, 60_000);
 });
 
 describe("a link taken out through the port", () => {

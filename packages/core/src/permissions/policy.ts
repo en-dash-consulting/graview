@@ -67,7 +67,10 @@ export function actingAs(principal: Principal): Principal {
 }
 
 /** The person a seat acts as: itself, or the seat at the end of the chain of agents it acts for; undefined past `MOST_AGENTS`. */
-export const personOf = (principal: Principal): Principal | undefined => chainOf(principal)?.at(-1);
+export const personOf = (principal: Principal): Principal | undefined => (actsAlone(principal) ? principal : chainOf(principal)?.at(-1));
+
+/** A seat that acts for nobody: read without walking. */
+const actsAlone = (principal: Principal): boolean => typeof principal === "object" && principal !== null && (typeof principal.onBehalfOf !== "object" || principal.onBehalfOf === null);
 
 /** The most seats a chain of agents is read through, the seat itself and those it acts for together: one deeper is read as one that came by the link (`anyInChain`) and holds no role (`actingAs`). */
 export const MOST_AGENTS = 16;
@@ -79,12 +82,42 @@ export const MOST_AGENTS = 16;
  * check reads as the least it could be. `onBehalfOf: null` acts for nobody.
  */
 export function chainOf(principal: Principal): readonly Principal[] | undefined {
+  const down = seatsDown(principal);
+  return down.deeper ? undefined : down.seats;
+}
+
+/** The one walk down a chain of agents: the first `MOST_AGENTS` seats, and whether it goes deeper (or comes back to a seat in it). */
+function seatsDown(principal: Principal): { readonly seats: readonly Principal[]; readonly deeper: boolean } {
   const seats: Principal[] = [];
-  for (let at: Principal | undefined | null = principal; at !== undefined && at !== null; at = at.onBehalfOf as Principal | undefined | null) {
-    if (seats.length >= MOST_AGENTS) return undefined;
+  // A seat is an object: anything else down the chain (`null`, `false`, a string) acts for nobody.
+  for (let at: Principal | undefined | null = principal; typeof at === "object" && at !== null; at = at.onBehalfOf as Principal | undefined | null) {
+    if (seats.length >= MOST_AGENTS) return { seats, deeper: true };
     seats.push(at);
   }
-  return seats;
+  return { seats, deeper: false };
+}
+
+/**
+ * A CHAIN OF AGENTS MADE AGAIN, seat by seat from its end up: `each` is
+ * handed a seat and what it acts for, made again already (the seat's own
+ * `onBehalfOf` at the end: null, else absent). A chain deeper than
+ * `MOST_AGENTS` is made again as far as it is read and ends in a seat
+ * like `NO_SEAT` (as `each` makes it), so what is made is still too deep, and every check
+ * reads it as the least it could be.
+ */
+export function chainMade<A extends { readonly onBehalfOf?: unknown }>(author: A, each: (seat: A, below: A | null | undefined) => A): A {
+  const { seats, deeper } = seatsDown(author as unknown as Principal);
+  // At the end, what the person acts for as it is said: null kept, anything else that is no seat dropped.
+  const end = (seats[seats.length - 1] as unknown as A).onBehalfOf;
+  let below = deeper ? each({ kind: "human", roles: [] } as unknown as A, undefined) : end === null ? null : (undefined as A | undefined);
+  for (let at = seats.length - 1; at >= 0; at -= 1) below = each(seats[at] as unknown as A, below);
+  return below as A;
+}
+
+/** The person at the end of a chain of agents as a key, `kind:id` (`kind:?` for one with no id): one person, however many agents stand between; undefined past `MOST_AGENTS`, which is nobody's. */
+export function personKeyOf(author: Author): string | undefined {
+  const person = personOf(author as Principal);
+  return person === undefined ? undefined : `${person.kind}:${person.id ?? "?"}`;
 }
 
 /** Roles as names: none where they are said as anything but a list, and only the names among them. */
@@ -153,15 +186,12 @@ export function seatsOf(principal: Principal): readonly Principal[] {
 
 /** A seat without its bound, nor any bounding a seat down the chain it acts for: what it alone would be served. A chain deeper than `MOST_AGENTS` is `NO_SEAT`. */
 export function unbounded(principal: Principal): Principal {
-  return unboundedAt(principal, 0);
-}
-
-function unboundedAt(principal: Principal, depth: number): Principal {
-  if (depth >= MOST_AGENTS) return NO_SEAT;
-  const { boundBy: _bound, ...seat } = principal;
-  const person = seat.onBehalfOf as Principal | undefined | null;
-  if (person === undefined || person === null || !isBounded(person)) return seat;
-  return { ...seat, onBehalfOf: unboundedAt(person, depth + 1) };
+  if (!chainOf(principal)) return NO_SEAT;
+  return chainMade(principal, (one, person) => {
+    if (one !== principal && one.boundBy === undefined && person === one.onBehalfOf) return one;
+    const { boundBy: _bound, ...seat } = one;
+    return person === seat.onBehalfOf ? seat : { ...seat, onBehalfOf: person as Principal };
+  });
 }
 
 /** What every act of a bounded seat is answered with: nothing is changed by it, and a face draws nothing of the act (`Refusal.readOnly`). */
@@ -311,6 +341,7 @@ export const isSharedSeat = (principal: Author | undefined): boolean => anyInCha
 /** Whether this seat, or anybody it acts for however many agents deep, says so. */
 export function anyInChain(principal: Principal | undefined, says: (one: Principal) => boolean): boolean {
   if (principal === undefined || principal === null) return false;
+  if (actsAlone(principal)) return says(principal);
   const chain = chainOf(principal);
   // A chain deeper than any host builds is read as one that came by the link, and bounded.
   return chain === undefined || chain.some(says);
@@ -392,11 +423,12 @@ export function profileOf(principal: Author): SeatProfile | undefined {
  * What is kept on an op. The seat itself when there is nothing to change.
  */
 export function withValidProfile<A extends Author>(seat: A): A {
-  const person = seat.onBehalfOf && withValidProfile(seat.onBehalfOf);
-  if (!seat.profile && person === seat.onBehalfOf) return seat;
-  const { profile: _given, ...rest } = seat;
-  const own = person ? undefined : profileOf(seat);
-  return { ...rest, ...(person ? { onBehalfOf: person } : {}), ...(own ? { profile: own } : {}) } as unknown as A;
+  return chainMade(seat, (one, person) => {
+    if (!one.profile && person === one.onBehalfOf) return one;
+    const { profile: _given, ...rest } = one;
+    const own = person ? undefined : profileOf(one);
+    return { ...rest, ...(person ? { onBehalfOf: person } : {}), ...(own ? { profile: own } : {}) } as unknown as A;
+  });
 }
 
 /**

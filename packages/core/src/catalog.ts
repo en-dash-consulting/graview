@@ -32,7 +32,7 @@ import type { AnyMutationDefinition, MutationCall } from "./mutations/types.js";
 import { ASKS_ROOM, DESIGN_ROOM, KEEP_AI_TURN, MESSAGE_KIND, SETTLE_AI_TURN } from "./rooms/shape.js";
 import { authorKindOf, type Author, type AuthorKind, type Batch } from "./ops/types.js";
 import { isWithheld } from "./ops/withheld.js";
-import { accountAsker, actingAs, isSharedSeat, personOf, isSystem, profileOf, seatPersonOf, servedAsker, visitorAskerOf } from "./permissions/policy.js";
+import { accountAsker, actingAs, chainOf, isSharedSeat, personOf, isSystem, profileOf, seatPersonOf, servedAsker, visitorAskerOf } from "./permissions/policy.js";
 import { editorRolesOf } from "./rooms/kind.js";
 import { mayReadAiTurn, mayReadShared } from "./rooms/read.js";
 import { everBound, namedAuthors, seatLens, touchesSaid } from "./seen.js";
@@ -789,11 +789,18 @@ export function aiContextOf<S extends AnySchema>(given: Store<S>, target: AiTarg
     return record(author.id) ?? bound(seatPersonOf(author)) ?? (profileOf(author) !== undefined ? bound(actingAs(author as Principal).id) : undefined);
   };
   const saidBy = (author: Author): string => {
-    // An agent, a rule, the app itself: by the name it gave, else by what it is, never by an id — and for whom, as the log says it ("Claude, for Bud").
+    // An agent, a rule, the app itself: by the name it gave, else by what it is, never by an id — and for whom, as the log says it ("Claude, for Bud"), down the chain to a person; past `MOST_AGENTS`, for someone.
     if (author.kind !== "human") {
-      const itself = author.name ?? AUTHOR_WORDS[authorKindOf(author)];
-      return author.onBehalfOf ? `${itself}, for ${saidBy(author.onBehalfOf)}` : itself;
+      const itself = (one: Author) => one.name ?? AUTHOR_WORDS[authorKindOf(one)];
+      const chain = chainOf(author as Principal);
+      if (!chain) return `${itself(author)}, for somebody`;
+      const at = chain.findIndex((one) => one.kind === "human");
+      const agents = (at < 0 ? chain : chain.slice(0, at)).map(itself).join(", for ");
+      return at < 0 ? agents : `${agents}, for ${personSaid(chain[at]!)}`;
     }
+    return personSaid(author);
+  };
+  const personSaid = (author: Author): string => {
     const person = personSeen(author);
     if (!person) return "someone";
     const words = nameOfAuthor(author, { graph: seen.graph as never, schema });

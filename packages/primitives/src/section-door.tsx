@@ -2,7 +2,7 @@ import { aiChunk } from "./ai-chunks.js";
 import type { AnySchema } from "@graview/core";
 import { alsoWhenSectionsArrive, MenuSections } from "@graview/react/drawing";
 import { useGraview, type MenuSectionSource, type MenuTarget } from "@graview/react/provider";
-import { inlineAiOn } from "@graview/tools/frame";
+import { betterUiOf, betterUiOn } from "@graview/tools/frame";
 import { useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
 
 /**
@@ -52,7 +52,8 @@ export function useSectionBetterSection(): MenuSectionSource | null {
   const held = useRef(here);
   held.current = here;
   const pages = (onProposeChange !== undefined && composeChange !== undefined) || typeof keptViews?.fork === "function";
-  const on = inlineAiOn(ai) && (typeof keptViews?.revise === "function" || pages);
+  // Better UI, where the host did not turn it off: its agent where a model is given, or a prompt to copy, which needs none (`HostAi.betterUi`).
+  const on = betterUiOn(ai) && (typeof keptViews?.revise === "function" || pages);
   if (on) alsoWhenSectionsArrive(load);
   /*
    * In the scene, a right-click on a place or a record offers Better UI for
@@ -125,14 +126,17 @@ export function SectionBetterSections({ children }: { readonly children: ReactNo
 
 /** Where the outline and the card are drawn, once the first right-click inside a view has fetched them. */
 export function SectionBetterDoor() {
+  const { ai } = useGraview<AnySchema>();
+  const off = betterUiOf(ai) === "off";
   const Door = useSyncExternalStore(hear, () => menu?.SectionDoor, () => undefined);
-  // A Better UI asked in the scene, carried to the pages: what opens it is fetched at once.
+  // A Better UI asked in the scene, carried to the pages: what opens it is fetched at once — never where the host turned Better UI off.
   useEffect(() => {
+    if (off) return;
     try {
       if (sessionStorage.getItem("graview.better.from-scene")) void load();
     } catch {
       // No session to carry it in: nothing was carried.
     }
-  }, []);
+  }, [off]);
   return Door ? <Door /> : null;
 }

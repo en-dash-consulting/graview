@@ -1,5 +1,5 @@
 import "@graview/core"; // A door: tied to what the page drew first (TIED DOORS, packages/primitives/src/frame.ts).
-import type { HostForms, AnySchema, Author, Operation, VisitorFormAnswer } from "@graview/core";
+import { chainOf, type HostForms, type AnySchema, type Author, type Operation, type Principal, type VisitorFormAnswer } from "@graview/core";
 import type { GuestAskRefusal, GuestFileHanded, GuestFormSent, GuestNotDone, GuestOpened } from "../protocol.js";
 import type { SaidFirst } from "./confirm-act.js";
 import type { Pressed } from "./frame-press.js";
@@ -89,8 +89,10 @@ const isName = (value: unknown): value is string => typeof value === "string" &&
 /** Whether an author is known to be a person of the app's, and no visitor, and neither the viewer nor anyone who acts for them or whom they act for. */
 function isAnother(author: Author, viewer: Author | undefined, personOf: (seat: string) => string | undefined = () => undefined): boolean {
   const names = (one: Author) => [one.id, one.profile && `${one.id}~${one.profile.id}`].flatMap((id) => (id ? [id, personOf(id) ?? id] : []));
-  const all = (one: Author | undefined): Author[] => (one ? [one, ...all(one.onBehalfOf)] : []);
+  // Down each chain of agents; one deeper than `MOST_AGENTS` is not known to be anybody.
+  const all = (one: Author | undefined): readonly Author[] | undefined => (one ? chainOf(one as Principal) : []);
   const [theirs, ours] = [all(author), all(viewer)];
+  if (!theirs || !ours) return false;
   const person = theirs.at(-1)!;
   return ours.length > 0 && !author.automated && person.kind === "human" && [...theirs, ...ours].every((one) => Boolean(one.id) && one.id !== "someone") && !theirs.flatMap(names).some((one) => ours.flatMap(names).includes(one));
 }

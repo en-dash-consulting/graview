@@ -15,7 +15,7 @@
   "oracleTest": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts",
   "counts": {
     "design": 88,
-    "census": 408,
+    "census": 407,
     "heldByTheOracle": 9
   },
   "rows": [
@@ -2042,9 +2042,9 @@
       "status": "open"
     },
     {
-      "id": "census:packages/core/src/integrity.ts#hashOf",
+      "id": "census:packages/core/src/integrity.ts#graphHash",
       "file": "packages/core/src/integrity.ts",
-      "function": "hashOf",
+      "function": "graphHash",
       "package": "core",
       "reads": {
         ".snapshot()": 1
@@ -3812,19 +3812,6 @@
       "package": "guest",
       "reads": {
         ".snapshot()": 1
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
-      "id": "census:packages/guest/src/headless/pressed-here.ts#landings",
-      "file": "packages/guest/src/headless/pressed-here.ts",
-      "function": "landings",
-      "package": "guest",
-      "reads": {
-        "allNodes(": 1
       },
       "design": null,
       "oracle": null,

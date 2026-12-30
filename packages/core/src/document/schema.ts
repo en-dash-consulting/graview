@@ -283,13 +283,15 @@ function build() {
     /** What a glance at one says — a card, a row, a hit in Find — first, in this order: the definition's `display.glance` (FR-39). */
     glance: z.optional(some(fieldName, 1, 20)),
     /**
-     * How a record's page orders and groups its facts (FR-148): `fields`
-     * first, in this order, then each group under its title; the rest follow
-     * in declared order, under "Details" when there are groups. The
-     * definition's `display.page`.
+     * How a record's page orders and groups its facts (FR-148): `lead`
+     * first where each is set, and not said where it is not; then `fields`,
+     * in this order, then each group under its title; the rest follow in
+     * declared order, under "Details" when there are groups (in the group
+     * called "Details" when there is one). The definition's `display.page`.
      */
     page: z.optional(
       z.strictObject({
+        lead: z.optional(some(fieldName, 1, 12)),
         fields: z.optional(some(fieldName, 1, 40)),
         groups: z.optional(some(z.strictObject({ title: str(1, 60), fields: some(fieldName, 1, 40) }), 1, 12)),
       }),

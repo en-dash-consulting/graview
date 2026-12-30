@@ -1,5 +1,6 @@
 import { layer } from "@graview/core";
 import { useEffect, useRef } from "react";
+import "./frame.js"; // A door: tied to what the page drew first (TIED DOORS, packages/primitives/src/frame.ts).
 
 /*
  * THE OUTLINE OVER A SECTION (Roadmap f-make-this-section-better): dashed,

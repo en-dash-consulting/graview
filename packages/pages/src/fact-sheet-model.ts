@@ -1,3 +1,4 @@
+import { arrivingWords } from "@graview/core/words";
 import { fieldsWrittenBy, humanizeField, type AnySchema, type EdgeDeclaration, type Principal, type Store } from "@graview/core";
 import type { Affordance, AffordanceSet } from "@graview/tools";
 import { editableFields } from "@graview/tools/edit";
@@ -107,7 +108,7 @@ function relationWords<S extends AnySchema>(store: Store<S>, kind: string, relat
   if (direction === "out") return (store.schema.tryDefinition(kind)?.edges as Record<string, EdgeDeclaration> | undefined)?.[relation]?.description;
   for (const far of farKinds) {
     const declared = (store.schema.tryDefinition(far)?.edges as Record<string, EdgeDeclaration> | undefined)?.[relation];
-    if (declared) return declared.inverse ?? declared.description;
+    if (declared) return arrivingWords(store.schema, far, relation, declared);
   }
   return undefined;
 }

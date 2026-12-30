@@ -1,4 +1,4 @@
-import { nameOfAuthor, type AnySchema, type Author, type Principal, type SearchResult, type Store } from "@graview/core";
+import { chainOf, nameOfAuthor, type AnySchema, type Author, type Principal, type SearchResult, type Store } from "@graview/core";
 import { describeArg } from "@graview/core/words";
 
 /**
@@ -37,18 +37,23 @@ export interface Authorship {
   say(author: Author): string;
 }
 
-/** The named seats a principal speaks as: itself and whoever it acts for. */
-function seats(principal: Author | undefined): Set<string> {
+/** The named seats a principal speaks as: itself and whoever it acts for; undefined for a chain deeper than `MOST_AGENTS`, which is nobody's. */
+function seats(principal: Author | undefined): Set<string> | undefined {
   const out = new Set<string>();
-  for (let at = principal; at; at = at.onBehalfOf) if (at.id !== undefined) out.add(`${at.kind}:${at.id}`);
+  if (!principal) return out;
+  const chain = chainOf(principal as Principal);
+  if (!chain) return undefined;
+  for (const at of chain) if (at.id !== undefined) out.add(`${at.kind}:${at.id}`);
   return out;
 }
 
 export function authorship<S extends AnySchema>(store: Store<S>, caller: Principal): Authorship {
-  const mine = seats(caller);
+  const mine = seats(caller) ?? new Set<string>();
   const foreign = (author: Author): boolean => {
     if (author.kind === "rule") return false;
     const theirs = seats(author);
+    // A chain too deep to read is somebody else's.
+    if (theirs === undefined) return true;
     if (theirs.size === 0) return false;
     for (const seat of theirs) if (mine.has(seat)) return false;
     return true;

@@ -227,7 +227,24 @@ export interface HostAi {
    * Never shown to a reader; a throw here is ignored.
    */
   readonly onPickOutcome?: (outcome: PickOutcome) => void;
+  /**
+   * WHAT BETTER UI DOES (Graview HQ feature:f-menu-quiet-outline-and-copy-prompt):
+   * `"inline"`, its panel's agent redesigning the part with the host's
+   * model, as it always did; `"prompt"`, its panel a short prompt in the
+   * person's words, naming the page and the part they opened it on, to
+   * copy into their own AI — no model asked, no agent fetched, and offered
+   * with no model given; `"off"`, no Better UI button at all, nothing of it
+   * fetched or drawn. Offered either way only to a seat that may change
+   * the part. Unsaid, `"inline"`.
+   */
+  readonly betterUi?: BetterUi;
 }
+
+/** What Better UI does, as the host decided it (`HostAi.betterUi`). */
+export type BetterUi = "inline" | "prompt" | "off";
+
+/** What Better UI does here: `"inline"` unless the host said `"prompt"` or `"off"`. */
+export const betterUiOf = (ai: HostAi | undefined): BetterUi => (ai?.betterUi === "prompt" || ai?.betterUi === "off" ? ai.betterUi : "inline");
 
 /** One pick a menu showed, and how it ended (`HostAi.onPickOutcome`). */
 export interface PickOutcome {
@@ -401,6 +418,12 @@ export const aiOff = (ai: HostAi | undefined): boolean => ai?.off === true;
 /** Whether the inline AI is drawn: AI is not off, and a fast or thinking model (or the `decide`, `complete` or `turn` that serve them) was given. */
 export const inlineAiOn = (ai: HostAi | undefined): boolean =>
   ai !== undefined && !aiOff(ai) && (ai.fast !== undefined || ai.thinking !== undefined || ai.answer !== undefined || ai.decide !== undefined || ai.complete !== undefined || ai.turn !== undefined);
+
+/** Whether Better UI may be offered at all: AI not off, and the inline AI drawn — or, as a prompt to copy, no model needed. */
+export const betterUiOn = (ai: HostAi | undefined): boolean => {
+  const does = betterUiOf(ai);
+  return does === "prompt" ? !aiOff(ai) : does === "inline" && inlineAiOn(ai);
+};
 
 /** Whether a Fast slot is given (or the `decide` behind it) and AI is not off. */
 export const fastGiven = (ai: HostAi | undefined): boolean => ai !== undefined && !aiOff(ai) && (ai.fast !== undefined || ai.decide !== undefined);

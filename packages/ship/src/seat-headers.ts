@@ -5,6 +5,8 @@
  * reach the server can make, so a store open to a network asks its own
  * `seatOf` instead (FR-06).
  */
+import { chainOf, type Principal } from "@graview/core";
+
 export const SEAT_HEADERS = {
   seat: "x-graview-seat",
   roles: "x-graview-roles",
@@ -92,7 +94,16 @@ interface SeatParts {
 const BOUND_DEPTH = 8;
 
 function partsOf(seat: SeatParts, depth: number): SaidSeat {
-  if (depth >= BOUND_DEPTH) throw new Error("A seat bounded past eight seats deep is not said in headers.");
+  // Down the chain of agents it acts for, eight seats deep at most with its bounds.
+  const chain = chainOf(seat as Principal) as readonly SeatParts[] | undefined;
+  if (!chain || depth + chain.length > BOUND_DEPTH) throw new Error("A seat bounded past eight seats deep is not said in headers.");
+  let below: SaidSeat | undefined;
+  for (let at = chain.length - 1; at >= 0; at -= 1) below = oneSaid(chain[at]!, depth + at, below);
+  return below!;
+}
+
+/** One seat as a bound says it, with whom it acts for said already (`below`). */
+function oneSaid(seat: SeatParts, depth: number, below: SaidSeat | undefined): SaidSeat {
   return {
     kind: seat.kind,
     ...(seat.id !== undefined ? { id: seat.id } : {}),
@@ -102,7 +113,7 @@ function partsOf(seat: SeatParts, depth: number): SaidSeat {
     ...(seat.linkVisitor ? { linkVisitor: true as const } : {}),
     ...(seat.visitorKey !== undefined ? { visitorKey: seat.visitorKey } : {}),
     ...(seat.credential !== undefined ? { credential: seat.credential } : {}),
-    ...(seat.onBehalfOf ? { onBehalfOf: partsOf(seat.onBehalfOf, depth + 1) } : {}),
+    ...(below ? { onBehalfOf: below } : {}),
     ...(seat.boundBy ? { boundBy: partsOf(seat.boundBy, depth + 1) } : {}),
   };
 }
