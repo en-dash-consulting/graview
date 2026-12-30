@@ -54,15 +54,31 @@ export interface FactSheetProps<S extends AnySchema> {
   readonly emptyFiles?: readonly string[];
   /** Draws the given file fields, each as the way to put a file there. */
   readonly files?: (keys: readonly string[]) => ReactNode;
+  /**
+   * The fold's state, where the page around the sheet asks what it holds
+   * (`useFactFold`): the page's acts offer what a relation behind the closed
+   * fold would add. Unsaid, the sheet keeps its own.
+   */
+  readonly fold?: FactFold;
 }
 
-export function FactSheet<S extends AnySchema>({ context, id, facts, fields, relations, inPlace, heading, className, style, emptyFiles = [], files }: FactSheetProps<S>) {
-  const { store } = context;
+/**
+ * WHAT THE FACTS' FOLD HOLDS, for one record: what was put behind it when it
+ * was opened (`held`, none while it is closed), and what the sheet has drawn
+ * where it stands, which never slips into the fold. Kept by the page that
+ * draws the sheet where the page asks what is out of sight
+ * (`relationsOutOfSight`), else by the sheet.
+ */
+export interface FactFold {
+  readonly held: ReadonlySet<string> | null;
+  readonly drawn: Set<string>;
+  readonly open: (keys: ReadonlySet<string>) => void;
+  readonly close: () => void;
+}
+
+export function useFactFold(id: string): FactFold {
   /** What the fold held when it was opened, for which record: kept in it while it is open, so a field filled there stays under the keyboard. */
   const [opened, setOpened] = useState<{ readonly id: string; readonly keys: ReadonlySet<string> } | null>(null);
-  const held = opened?.id === id ? opened.keys : null;
-  const panel = useId();
-  const sheetRef = useRef<HTMLElement | null>(null);
   /*
    * What this record's sheet has drawn where it stands: a value emptied
    * there, a relation's last record or a field's last file taken off, stays
@@ -71,6 +87,38 @@ export function FactSheet<S extends AnySchema>({ context, id, facts, fields, rel
    */
   const drawn = useRef<{ id: string; keys: Set<string> }>({ id, keys: new Set() });
   if (drawn.current.id !== id) drawn.current = { id, keys: new Set() };
+  return {
+    held: opened?.id === id ? opened.keys : null,
+    drawn: drawn.current.keys,
+    open: (keys) => setOpened({ id, keys }),
+    close: () => setOpened(null),
+  };
+}
+
+/** Whether a relation waits behind the fold while it is closed: none yet, and this seat may add one where values change in place. */
+function foldsAway(fold: FactFold, relation: RelationFact, inPlace: boolean): boolean {
+  return relation.targets.length === 0 && inPlace && relation.set !== undefined && !fold.drawn.has(relation.key);
+}
+
+/**
+ * THE RELATIONS THE CLOSED FOLD KEEPS OUT OF SIGHT, by key. The act that
+ * ties one ("This has to happen first") is done from its row where the row
+ * is drawn; while the row is behind "More fields" the page offers the act
+ * among its own, so tying a record to another is never a press on a fold a
+ * person had no reason to open. Open, the fold draws every row it holds.
+ */
+export function relationsOutOfSight(fold: FactFold, relations: readonly RelationFact[], inPlace: boolean): ReadonlySet<string> {
+  if (fold.held) return new Set();
+  return new Set(relations.filter((relation) => foldsAway(fold, relation, inPlace)).map((relation) => relation.key));
+}
+
+export function FactSheet<S extends AnySchema>({ context, id, facts, fields, relations, inPlace, heading, className, style, emptyFiles = [], files, fold: given }: FactSheetProps<S>) {
+  const { store } = context;
+  const own = useFactFold(id);
+  const fold = given ?? own;
+  const held = fold.held;
+  const panel = useId();
+  const sheetRef = useRef<HTMLElement | null>(null);
   const node = store.graph.getNode(id) as Record<string, unknown> | undefined;
   const definition = store.schema.tryDefinition(facts.kind);
   const shape = (definition?.fields as { shape?: Record<string, unknown> } | undefined)?.shape ?? {};
@@ -90,9 +138,9 @@ export function FactSheet<S extends AnySchema>({ context, id, facts, fields, rel
   const fileKeys = inPlace && files ? emptyFiles : [];
   const empty = [
     ...fields.filter((field) => field.blank === true && !required(field)).map((field) => field.key),
-    ...relations.filter((relation) => emptyRelation(relation) && inPlace && relation.set).map((relation) => relation.key),
+    ...relations.filter((relation) => foldsAway(fold, relation, inPlace)).map((relation) => relation.key),
     ...fileKeys,
-  ].filter((key) => !drawn.current.keys.has(key));
+  ].filter((key) => !fold.drawn.has(key));
   const folded = (key: string) => (held ? held.has(key) : empty.includes(key));
   const sheet = fields.filter((field) => !folded(field.key));
   const rows = relations.filter((relation) => !folded(relation.key) && (!emptyRelation(relation) || (inPlace && relation.set)));
@@ -100,10 +148,10 @@ export function FactSheet<S extends AnySchema>({ context, id, facts, fields, rel
   const behind = { fields: fields.filter((field) => folded(field.key)), relations: relations.filter((relation) => folded(relation.key)), files: fileKeys.filter((key) => folded(key)) };
   const count = empty.length;
   if (sheet.length === 0 && rows.length === 0 && inlineFiles.length === 0 && count === 0 && !held) return null;
-  for (const key of [...sheet.map((field) => field.key), ...rows.map((relation) => relation.key), ...inlineFiles]) drawn.current.keys.add(key);
+  for (const key of [...sheet.map((field) => field.key), ...rows.map((relation) => relation.key), ...inlineFiles]) fold.drawn.add(key);
   const toggle = () => {
-    if (!held) return setOpened({ id, keys: new Set(empty) });
-    setOpened(null);
+    if (!held) return fold.open(new Set(empty));
+    fold.close();
     // Nothing left to fill, the press goes with the fold: the keyboard goes to the facts, never <body>.
     if (count === 0) requestAnimationFrame(() => sheetRef.current?.focus());
   };

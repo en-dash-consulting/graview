@@ -15,7 +15,7 @@ import { recordPath } from "./registry.js";
 import { SceneLink, type PageContext, useStoreTick } from "./page-context.js";
 import { pathOfPlace, placeKey, placesOf } from "./page-places.js";
 import { ProblemSaid, Repairs } from "./page-problems.js";
-import { FactSheet, LeadFacts, LABEL, QUIET_PRESS, ACT } from "./fact-sheet.js";
+import { FactSheet, LeadFacts, LABEL, QUIET_PRESS, ACT, relationsOutOfSight, useFactFold } from "./fact-sheet.js";
 import { editableFields } from "@graview/tools/edit";
 import { actsBeyondFacts, relationFacts, titleFieldOf } from "./fact-sheet-model.js";
 import {
@@ -73,6 +73,8 @@ export function DefaultRecordPage<S extends AnySchema>({ context }: { context: P
   /** The fields that lead this record's page (`display.page.lead`), as they were set when it was opened. */
   const leads = useRef<{ id: string; keys: ReadonlySet<string> }>({ id: "", keys: new Set() });
   const actForm = useRef<HTMLDivElement | null>(null);
+  /** What the facts' "More fields" holds for this record: kept here, so the acts below know which relation rows are out of sight. */
+  const fold = useFactFold(id);
   /*
    * THE ACTS ARE ONE STOP FOR TAB (`useRoving`), as a chosen card's are on
    * the scene: the arrows go along them and a letter to the next that
@@ -83,7 +85,8 @@ export function DefaultRecordPage<S extends AnySchema>({ context }: { context: P
   /** The act that opened the form, given the keyboard back. */
   const backTo = (asked: string) => {
     const opener = actsHeading.current?.parentElement?.querySelector<HTMLElement>(`[data-affordance="${asked.replace(/["\\]/g, "\\$&")}"]`);
-    (opener ?? actsHeading.current)?.focus();
+    // An act a fact's row now does (a tie made from here) leaves no opener, and maybe no acts: the keyboard goes to the facts, never <body>.
+    (opener ?? actsHeading.current ?? document.querySelector<HTMLElement>('[data-testid="record-fields"]'))?.focus();
   };
   if (!facts) {
     return (
@@ -173,8 +176,12 @@ export function DefaultRecordPage<S extends AnySchema>({ context }: { context: P
    * face changes values in place; a face that only reads them offers every
    * act here.
    */
-  const beyond = !inPlace ? facts.actions : actsBeyondFacts(store, id, facts.actions, { fields: [...drawnFields.map((field) => field.key), ...(titleField ? [titleField] : [])], relations, ...(principal ? { principal } : {}) });
+  // A relation's row behind the closed fold does not do its act: the act is offered here, so tying this record to another takes no press on "More fields".
+  const outOfSight = relationsOutOfSight(fold, relations, inPlace);
+  const beyond = !inPlace ? facts.actions : actsBeyondFacts(store, id, facts.actions, { fields: [...drawnFields.map((field) => field.key), ...(titleField ? [titleField] : [])], relations: relations.filter((relation) => !outOfSight.has(relation.key)), ...(principal ? { principal } : {}) });
   const offered = [...beyond.affordances.filter((affordance) => affordance.provider !== "invariant"), ...proposable];
+  // An act's form open here whose act the facts now do (its row drawn as "More fields" opens) closes, and does not come back open with the act.
+  if (open !== null && !offered.some((affordance) => affordance.id === open)) setOpen(null);
   /*
    * WHAT TAKES A RECORD AWAY WAITS ONE PRESS BEHIND THE REST (FR-173):
    * archive, merge and remove, the tail of the ranked list, behind "Show N
@@ -340,7 +347,7 @@ export function DefaultRecordPage<S extends AnySchema>({ context }: { context: P
         * the ones an act here could give it.
         */}
       {!whole && (fields.length > 0 || unfilled || relations.length > 0) ? (
-        <FactSheet<S> context={context} id={id} facts={facts} fields={fields} relations={relations} inPlace={inPlace} style={rule} emptyFiles={emptyFiles} files={(keys) => <Files as="unfilled" nodeId={id} skip={fileFields.filter((key) => !keys.includes(key))} labelStyle={LABEL} style={{ gap: 4 }} />} />
+        <FactSheet<S> context={context} id={id} facts={facts} fields={fields} relations={relations} inPlace={inPlace} style={rule} fold={fold} emptyFiles={emptyFiles} files={(keys) => <Files as="unfilled" nodeId={id} skip={fileFields.filter((key) => !keys.includes(key))} labelStyle={LABEL} style={{ gap: 4 }} />} />
       ) : null}
 
       {!whole && (offered.length > 0 || facts.actions.withheld.length > 0) ? (
