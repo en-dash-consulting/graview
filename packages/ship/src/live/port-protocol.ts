@@ -751,6 +751,7 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
             version: options.version ?? 1,
             ...(build ? { build } : {}),
             ...(typeof holding === "string" && holding.length > 0 ? { held: holding } : {}),
+            seat: digestOf(keyOf(seat, held)),
             limits: { windowsPerSocket: door.limits.windowsPerSocket, windowPage: door.limits.windowPage, recordNeighbors: door.limits.recordNeighbors, windowOpensPerSecond: door.limits.windowOpensPerSecond, asksPerSecond: door.limits.asksPerSecond },
           });
           return {};

@@ -499,7 +499,6 @@ export class ReadsPastItsWorkingSet extends Error {
   }
 }
 
-/** An act that said `ifUnchangedSince` named a record changed after that seq (D4). */
 /** A gesture that names a batch the port will not land it in: one made already, or a name it does not keep. Nothing landed. */
 export class BatchNamedRefused extends Error {
   readonly reason = "invalid" as const;
@@ -509,6 +508,7 @@ export class BatchNamedRefused extends Error {
   }
 }
 
+/** An act that said `ifUnchangedSince` named a record changed after that seq (D4). */
 export class ChangedSince extends Error {
   constructor(
     readonly id: string,

@@ -336,6 +336,9 @@ export function openWindowed(options: WindowedOptions): WindowedRemote {
         holding = message.held;
         for (const listener of [...heldListeners]) listener(holding);
         become("online");
+        // Welcomed as another seat than the windows were held for (a new sign-in on a new socket): everything let go of first.
+        if (message.seat !== undefined && seatSaid !== undefined && message.seat !== seatSaid) resetHeld(RESET);
+        if (message.seat !== undefined) seatSaid = message.seat;
         // Every window asked again as it was held, then every act and question not yet answered, in order.
         queued.length = 0;
         cache.reopenAll();
@@ -352,14 +355,8 @@ export function openWindowed(options: WindowedOptions): WindowedRemote {
         cache.reopenAll();
         return;
       case "reset": {
-        queued.length = 0;
-        // What was sent as the seat before is not made as the seat after.
-        for (const [cid, waiting] of calls) {
-          calls.delete(cid);
-          waiting.reject(new WindowedRefusal(RESET, "unavailable"));
-        }
-        cache.reset();
-        for (const listener of [...resetListeners]) listener(message.sentence);
+        seatSaid = undefined;
+        resetHeld(message.sentence);
         for (const [cid, waiting] of questions) enqueue(asks, waiting.message, `q\u0000${cid}`);
         return;
       }
@@ -422,6 +419,18 @@ export function openWindowed(options: WindowedOptions): WindowedRemote {
 
   /** The socket closed with the seat lost: the next welcome opens every window afresh. */
   let seatLost = false;
+  /** Who the server last welcomed this page as, as its digest. */
+  let seatSaid: string | undefined;
+  /** Everything held let go of, and what was sent as the seat before not made as the seat after. */
+  function resetHeld(sentence: string): void {
+    queued.length = 0;
+    for (const [cid, waiting] of calls) {
+      calls.delete(cid);
+      waiting.reject(new WindowedRefusal(RESET, "unavailable"));
+    }
+    cache.reset();
+    for (const listener of [...resetListeners]) listener(sentence);
+  }
 
   const address = (): string => {
     const base = options.url.replace(/^http/, "ws").replace(/\/$/, "");
@@ -476,12 +485,8 @@ export function openWindowed(options: WindowedOptions): WindowedRemote {
       if (closed) return;
       if (event?.code === SEAT_LOST_CODE || seatLost) {
         seatLost = false;
-        for (const [cid, waiting] of calls) {
-          calls.delete(cid);
-          waiting.reject(new WindowedRefusal(RESET, "unavailable"));
-        }
-        cache.reset();
-        for (const listener of [...resetListeners]) listener(RESET);
+        seatSaid = undefined;
+        resetHeld(RESET);
       } else cache.waiting();
       if (wasUp) become("offline");
       if (event?.code === BUSY_CODE) attempts = Math.max(attempts, 3);

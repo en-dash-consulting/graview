@@ -126,14 +126,16 @@ export async function servePortPreview(options: PortPreviewOptions): Promise<Por
    * socket's life: nothing a message says names a seat.
    */
   const seatOf = (request: Request): Principal => {
+    // A seat the request's headers name is read from them alone; else the address's, whole, as the store's own routes read it (`seatRequest`).
+    if (request.headers.has(SEAT_HEADERS.seat)) return seatFromHeaders(request);
     const query = new URL(request.url, "http://localhost").searchParams;
-    const headers = new Headers(request.headers);
+    if (query.get(SEAT_HEADERS.seat) === null) return principal;
+    const headers = new Headers();
     for (const name of Object.values(SEAT_HEADERS)) {
       const value = query.get(name);
-      if (value !== null && !headers.has(name)) headers.set(name, value);
+      if (value !== null) headers.set(name, value);
     }
-    const asked = new Request(request.url, { headers });
-    return asked.headers.has(SEAT_HEADERS.seat) ? seatFromHeaders(asked) : principal;
+    return seatFromHeaders(new Request(request.url, { headers }));
   };
   const peers = new Set<PortPeer>();
   const live = (request: Request, socket: LiveSocket): LiveConnection => {
@@ -166,7 +168,7 @@ export async function servePortPreview(options: PortPreviewOptions): Promise<Por
     } catch {
       return json(400, { error: "That address does not read." });
     }
-    if (path === "/graview/health") return json(200, { ok: true, windowed: true, head: store.head });
+    if (path === "/graview/health") return json(200, { ok: true, windowed: true });
     if (request.method !== "GET" && request.method !== "HEAD") return json(405, { error: ON_WINDOWS, reason: "invalid" });
     if (path === "/graview/document") return new Response(handed, { headers: { "content-type": "application/json", "cache-control": "no-store" } });
     if (code && path === "/graview/app.js") return new Response(code.bundle, { headers: { "content-type": TYPES[".js"]!, "cache-control": "no-store" } });

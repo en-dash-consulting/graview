@@ -315,6 +315,25 @@ describe.each(PORTS)("a windowed page, through %s", (_, makePort) => {
     page.close();
   });
 
+  it("lets go of everything when it is welcomed back as another seat on a new socket, as a new sign-in would", async () => {
+    const host = new Host(ledger(makePort()));
+    const page = host.page("tab", keeper);
+    const atReset: string[][] = [];
+    page.onReset(() => atReset.push(page.cache.ids()));
+    const secrets = page.open({ window: "list", kind: "secret", limit: 10 });
+    await until(answered(secrets));
+    expect(secrets.state().items).toHaveLength(2);
+    // Signed in again as someone else while the socket was down: the new socket's seat is the reader's.
+    host.seats.set("tab", reader);
+    for (const peer of [...host.peers]) peer.close?.(1006);
+    await until(() => atReset.length > 0);
+    expect(atReset).toEqual([[]]);
+    await until(() => answered(secrets)() && page.status() === "online");
+    expect(secrets.state()).toMatchObject({ items: [], count: { count: 0 } });
+    expect(page.cache.ids().some((id) => id.startsWith("secret-"))).toBe(false);
+    page.close();
+  });
+
   it("opens every window again when the host wakes knowing none, catching up on what changed while it slept", async () => {
     const store = ledger(makePort());
     const host = new Host(store);

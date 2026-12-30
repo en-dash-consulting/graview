@@ -153,6 +153,8 @@ export type WindowedServerMessage =
       readonly build?: string;
       /** The host holds the app and takes no changes for now, in its own words (FR-66). */
       readonly held?: string;
+      /** Who this socket is answered as, as a short digest and nothing a page can read: a page that held windows for another seat lets go of everything before it opens them again. */
+      readonly seat?: string;
       /** The limits a page keeps to, so it closes its least recently drawn window before asking past them. */
       readonly limits: { readonly windowsPerSocket: number; readonly windowPage: number; readonly recordNeighbors: number; readonly windowOpensPerSecond: number; readonly asksPerSecond: number };
     }
