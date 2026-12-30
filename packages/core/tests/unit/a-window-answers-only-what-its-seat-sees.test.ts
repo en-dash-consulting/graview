@@ -7,8 +7,9 @@ import { memoryPort } from "../../src/storage/memory.js";
 import { openPortStore, type PortStore } from "../../src/storage/port-store.js";
 import { sqlitePort } from "../../src/storage/sqlite-port.js";
 import { windowAskOf, type WindowAskOptions, type WindowOpened, type WindowSocket, type WindowTold } from "../../src/storage/window-ask.js";
-import { cursorAfter, type Cursor } from "../../src/storage/windows.js";
+import { cursorAfter, type Cursor } from "../../src/storage/seams.js";
 import type { StoragePort } from "../../src/storage/port.js";
+import { portWindows } from "../../src/storage/windows.js";
 
 /*
  * A WINDOW ANSWERS ONLY WHAT ITS SEAT SEES (Graview HQ
@@ -590,15 +591,15 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
   it("opens one window on the store for a seat's windows asked alike, however many sockets ask", () => {
     const { store } = ledger(makePort());
     const door = windowAskOf(store, { limits: { windowOpensPerSecond: 100_000 } });
-    const before = store.openWindows;
+    const before = portWindows(store).openWindows;
     const sockets = Array.from({ length: 20 }, () => door.connect(reader));
     for (const socket of sockets) for (let at = 0; at < 48; at++) expect(socket.open({ kind: "task", limit: 5 }).ok).toBe(true);
     expect(door.windows).toBe(960);
     expect(door.storeWindows).toBe(1);
-    expect(store.openWindows - before).toBe(1);
+    expect(portWindows(store).openWindows - before).toBe(1);
     // Each socket's windows are told, from the one on the store.
     for (const socket of sockets) socket.end();
-    expect(store.openWindows - before).toBe(0);
+    expect(portWindows(store).openWindows - before).toBe(0);
   });
 
   it("holds every signed-out visitor together to their own share of the app's windows, leaving the rest to its members", () => {
@@ -1139,7 +1140,7 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
         clock.at = start + minute * 60_000;
         for (let twice = 0; twice < 2; twice++) {
           const before = store.rows.read;
-          store.followClock();
+          portWindows(store).followClock();
           trace.push(store.rows.read - before);
         }
       }
@@ -1241,8 +1242,8 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
           const answer = opened(socket.open({ kind: "slot", limit: 20 }));
           socket.end();
           // The store's own window, opened at the instant too.
-          const window = store.openWindow(reader, { kind: "slot", limit: 20 });
-          store.closeWindow(window.id);
+          const window = portWindows(store).openWindow(reader, { kind: "slot", limit: 20 });
+          portWindows(store).closeWindow(window.id);
           trace.push(store.rows.read - before, answer.items.length);
         }
       }

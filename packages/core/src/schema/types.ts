@@ -362,6 +362,13 @@ export type ComputedField =
  * follows in declared order, under "Details" when there are groups.
  */
 export interface PageFields {
+  /**
+   * What leads the page only where it is set (Graview HQ
+   * feature:f-record-page-leads-with-what-it-asks): what a record asks of
+   * its reader — a feature's "Waiting on a human for" — first, above the
+   * kind's own page view, where it holds a value; unsaid where it holds none.
+   */
+  readonly lead?: readonly string[];
   readonly fields?: readonly string[];
   readonly groups?: readonly { readonly title: string; readonly fields: readonly string[] }[];
 }

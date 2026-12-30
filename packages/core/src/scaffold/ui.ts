@@ -170,8 +170,10 @@ import {
   pageStyles,
   recordFacts,
   relationFacts,
+  relationsOutOfSight,
   Repairs,
   titleFieldOf,
+  useFactFold,
   useStoreTick,
   type PageComponent,
   type PageContext,
@@ -198,6 +200,8 @@ function ${ids.KindPascal}Page({ context }: { context: PageContext<S> }) {
   // Under the provider the face draws with its views, the name is changed where it is read.
   const inPlace = useGraviewIfAny<S>() !== null;
   const id = decodeURIComponent(useParams()["id"] ?? "");
+  // What the facts' "More fields" holds: kept here, so the acts below offer what a relation behind it would add.
+  const fold = useFactFold(id);
   const facts = recordFacts(store, id, {
     ...(principal ? { principal } : {}),
     ...(invariantContext ? { context: invariantContext } : {}),
@@ -247,7 +251,9 @@ function ${ids.KindPascal}Page({ context }: { context: PageContext<S> }) {
    * or one relation drawn above — a switch, a date, the heading, a chip —
    * is done there (\`actsBeyondFacts\`), where values are changed in place.
    */
-  const beyond = inPlace ? actsBeyondFacts(store, id, facts.actions, { fields: [...fields.map((field) => field.key), ...(titleField ? [titleField] : [])], relations, ...(principal ? { principal } : {}) }) : facts.actions;
+  // A relation still behind the closed fold does not do its act: the act is offered here instead.
+  const outOfSight = relationsOutOfSight(fold, relations, inPlace);
+  const beyond = inPlace ? actsBeyondFacts(store, id, facts.actions, { fields: [...fields.map((field) => field.key), ...(titleField ? [titleField] : [])], relations: relations.filter((relation) => !outOfSight.has(relation.key)), ...(principal ? { principal } : {}) }) : facts.actions;
   const offered = beyond.affordances.filter((affordance) => affordance.provider !== "invariant").sort((a, b) => away(a) - away(b));
 
   return (
@@ -299,7 +305,7 @@ function ${ids.KindPascal}Page({ context }: { context: PageContext<S> }) {
         * options, a relation's chip opens its record and its picker changes
         * it — each through the act the declaration says does it.
         */}
-      <FactSheet<S> context={context} id={id} facts={facts} fields={fields} relations={relations} inPlace={inPlace} style={pageStyles.rule} />
+      <FactSheet<S> context={context} id={id} facts={facts} fields={fields} relations={relations} inPlace={inPlace} style={pageStyles.rule} fold={fold} />
       {/*
         * WITHHELD, NOT HIDDEN. The affordances above are what this seat may
         * do; an act the policy refuses is in withheld, carrying the policy's

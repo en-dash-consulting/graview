@@ -87,7 +87,9 @@ day and how far off, a choice's options, a relation's chips with a picker
 them. A blank the seat's act writes says how to fill it ("Pick a day");
 one nothing writes stays unsaid. An act whose whole effect is one drawn
 fact is done there, not under What can be done (`actsBeyondFacts`; draw
-`FactSheet` on yours).
+`FactSheet` on yours, handed the `fold` that `useFactFold(id)` keeps,
+and leave out of `actsBeyondFacts` the relations `relationsOutOfSight`
+names, so a tie whose row waits behind "More fields" is still offered).
 
 **Typed together.** Over a served store, hand the face `typing`
 (`openRemote`'s `remote.typing`; an embed passes it) and prose is edited

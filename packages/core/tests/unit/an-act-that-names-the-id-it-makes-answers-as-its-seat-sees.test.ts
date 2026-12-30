@@ -9,6 +9,7 @@ import { memoryPort } from "../../src/storage/memory.js";
 import { ChangedSince, openPortStore, ReadsPastItsWorkingSet, type PortStore } from "../../src/storage/port-store.js";
 import { sqlitePort } from "../../src/storage/sqlite-port.js";
 import type { StoragePort } from "../../src/storage/port.js";
+import { mayRun as mayRunThroughPort, preview } from "../../src/storage/preview.js";
 
 /*
  * AN ACT THAT NAMES THE ID OF THE RECORD IT MAKES ANSWERS AS ITS SEAT SEES
@@ -199,11 +200,11 @@ function throughPort(makePort: () => StoragePort): () => Kept {
         return done.ok ? "ran" : said(done.error);
       },
       preview: (name, args, author) => {
-        const done = port.preview([{ name, args }], { author });
+        const done = preview(port, [{ name, args }], { author });
         return done.ok ? "ran" : said(done.error);
       },
-      may: (name, args, author) => JSON.stringify(port.mayRun(author, [{ act: name, args }]).answers[0]),
-      has: (id) => port.mayRun(keeper, [{ act: "close-task", record: id }]).answers[0]!.answer !== "refused",
+      may: (name, args, author) => JSON.stringify(mayRunThroughPort(port, author, [{ act: name, args }]).answers[0]),
+      has: (id) => mayRunThroughPort(port, keeper, [{ act: "close-task", record: id }]).answers[0]!.answer !== "refused",
       port,
       keep: (name, args) => port.commitOps(memory.apply({ name, args }, { author: keeper }).ops as Operation[]),
     });
@@ -306,18 +307,31 @@ describe.each(KEPT)("an act that names the id it makes, in %s, answers as its se
 });
 
 describe.each(KEPT.slice(1))("what the reader is told of a refusal through %s", (_, open) => {
-  it("holds an act on a record whose field it may not see as a change since, and says nothing of the change", () => {
+  it("judges an act asked with an answer by the record as its seat is served it, and holds one whose record changed in the one sentence", () => {
     const kept = open();
     const store = kept.port!;
+    kept.keep("add-task", { id: "task-a2", label: "Mop the stairs", team: "a" });
     const asOf = store.head;
     kept.keep("set-cost", { id: "task-a1", cost: 99 });
-    const pressed = store.apply({ name: "close-task", args: { id: "task-a1" }, ifUnchangedSince: asOf }, { author: reader });
-    expect(pressed.ok).toBe(false);
-    const error = (pressed as { readonly error: Error }).error;
+    kept.keep("set-cost", { id: "task-a2", cost: 5 });
+    kept.keep("close-task", { id: "task-a2" });
+    expect(store.apply({ name: "close-task", args: { id: "task-a1" }, ifUnchangedSince: asOf }, { author: reader }).ok).toBe(true);
+    const held = store.apply({ name: "close-task", args: { id: "task-a2" }, ifUnchangedSince: asOf }, { author: reader });
+    expect(held.ok).toBe(false);
+    const error = (held as { readonly error: Error }).error;
     expect(error).toBeInstanceOf(ChangedSince);
     const told = JSON.stringify(refusalOf(error));
     expect(told).toBe(JSON.stringify({ reason: "invalid", sentence: "Somebody changed this since it was read, so nothing changed. Look at it again and try once more." }));
     expect(told).not.toMatch(/\d|cost/);
+  });
+
+  it("asks an act whose answer is more than a thousand changes old to look again", () => {
+    const kept = open();
+    const store = kept.port!;
+    const asOf = store.head;
+    for (let at = 0; at < 1_001; at++) kept.keep("set-cost", { id: "task-b1", cost: at });
+    const pressed = store.apply({ name: "close-task", args: { id: "task-a1" }, ifUnchangedSince: asOf }, { author: reader });
+    expect((pressed as { readonly error?: Error }).error).toBeInstanceOf(ChangedSince);
   });
 });
 

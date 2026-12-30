@@ -473,10 +473,11 @@ function buildShapes(): Record<EditOp, z.ZodMiniType> {
     // A view the host keeps, by its name (`view:<name>` or bare), and what it is called now (Roadmap f-rename-view).
     "rename-view": z.strictObject({ op: z.literal("rename-view"), view: z.string().check(z.minLength(1), z.maxLength(80)), to: z.string().check(z.minLength(1), z.maxLength(80)) }),
     "set-glance": z.strictObject({ op: z.literal("set-glance"), kind: kindName, fields: z.array(fieldName).check(z.maxLength(20)) }),
-    // How a record's page orders and groups its facts (FR-148): these first, then each group under its title; none of either takes the choice away.
+    // How a record's page orders and groups its facts (FR-148): what leads it where set (`lead`), these first, then each group under its title; none of any takes the choice away.
     "set-page-fields": z.strictObject({
         op: z.literal("set-page-fields"),
         kind: kindName,
+        lead: z.optional(z.union([z.array(fieldName).check(z.maxLength(12)), z.null()])),
         fields: z.array(fieldName).check(z.maxLength(40)),
         groups: z.optional(z.union([z.array(z.strictObject({ title: z.string().check(z.minLength(1), z.maxLength(60)), fields: z.array(fieldName).check(z.minLength(1), z.maxLength(40)) })).check(z.maxLength(12)), z.null()])),
       }),
@@ -1957,21 +1958,24 @@ class Editor {
   private setPageFields(i: number, e: Doc) {
     const spec = this.kind(i, e.kind);
     if (!spec) return;
+    // Left out, the lead already set is kept: a reordering of the page (Make this better's) never drops what leads it; `null` or `[]` takes it away.
+    const lead: string[] = e.lead === undefined ? [...(spec.page?.lead ?? [])] : (e.lead ?? []);
     const fields: string[] = e.fields;
     const groups: { title: string; fields: string[] }[] = e.groups ?? [];
     const noun: string = spec.noun ?? words(e.kind);
     const a = /^[aeiou]/i.test(noun) ? "An" : "A";
-    if (fields.length === 0 && groups.length === 0) {
+    if (lead.length === 0 && fields.length === 0 && groups.length === 0) {
       delete spec.page;
       this.said.push(`${a} ${noun}'s page shows its facts in the order the kind declares them.`);
       return;
     }
-    const page = { ...(fields.length > 0 ? { fields: [...fields] } : {}), ...(groups.length > 0 ? { groups: groups.map((group) => ({ title: group.title, fields: [...group.fields] })) } : {}) };
+    const page = { ...(lead.length > 0 ? { lead: [...lead] } : {}), ...(fields.length > 0 ? { fields: [...fields] } : {}), ...(groups.length > 0 ? { groups: groups.map((group) => ({ title: group.title, fields: [...group.fields] })) } : {}) };
     const wrong = pageFieldFindings(e.kind, { ...spec, page }, "")[0];
     if (wrong) return this.fail(i, wrong.path.replace(/^\./, ""), wrong.message, wrong.fix);
     spec.page = page;
     const shown = [...(fields.length > 0 ? [`${listOf(fields)} first`] : []), ...groups.map((group) => `${listOf(group.fields)} under "${group.title}"`)];
-    this.said.push(`${a} ${noun}'s page shows ${listOf(shown)}, and the rest ${groups.length > 0 ? 'under "Details"' : "after them"}.`);
+    const leads = lead.length > 0 ? `leads with ${listOf(lead)} where ${lead.length > 1 ? "they are" : "it is"} set, ` : "";
+    this.said.push(shown.length > 0 ? `${a} ${noun}'s page ${leads}shows ${listOf(shown)}, and the rest ${groups.length > 0 ? 'under "Details"' : "after them"}.` : `${a} ${noun}'s page ${leads}and shows the rest in the order the kind declares them.`);
   }
 
   // ── views, the front page, lenses, the arrangement, what is worked out (FR-84) ──

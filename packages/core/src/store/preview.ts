@@ -1,4 +1,5 @@
 import { servedLike } from "../served-touches.js";
+import { applyHoldingMomentsFromBefore } from "../graph/hold-from-before.js";
 import { Graph, GraphError } from "../graph/graph.js";
 import { type Primitive, normalize } from "../graph/primitives.js";
 import { keepLinked, keepsLinked } from "../keep-linked.js";
@@ -289,6 +290,8 @@ export const PREVIEW_METHODS = {
       context?: InvariantContext;
       /** An undo: what it puts back is held as it was (FR-28). */
       restoring?: boolean;
+      /** An undo of an act: a date and time an earlier version took that it puts back is held as it was (`graph/hold-from-before.ts`). */
+      holdsMomentsFromBefore?: boolean;
       /** Only whether it goes through: no rule judged (`preview`'s `judged`). */
       judged?: false;
     }): Preview<S> {
@@ -309,7 +312,7 @@ export const PREVIEW_METHODS = {
     let again: readonly string[] | undefined;
     let beyond = 0;
     try {
-      diff = this.graph.applyPrimitives(primitives, { restoring: meta.restoring === true });
+      diff = meta.holdsMomentsFromBefore && meta.restoring !== true ? applyHoldingMomentsFromBefore(this.graph, primitives) : this.graph.applyPrimitives(primitives, { restoring: meta.restoring === true });
       if (kept) {
         const reached = kept.judgment.rejudge(trial.written(), this.fanOut, false);
         again = reached.keys;

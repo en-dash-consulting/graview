@@ -272,12 +272,15 @@ export function kindShapes(document: GraviewDocument): Map<string, KindShape> {
     const linked = linkedEdges(spec.edges, hosted, kind);
     // What cites each cited field (Roadmap f-field-cites-marker), which `uncited(…)` reads.
     const cites = new Map(Object.entries(spec.fields).flatMap(([name, field]) => (field.cites ? [[name, field.cites] as const] : [])));
+    // Its date and time fields, which read as none where they hold no moment (`moment-from-before.ts`).
+    const moments = new Set(Object.entries(spec.fields).flatMap(([name, field]) => (field.type === "datetime" ? [name] : [])));
     shapes.set(kind, {
       fields: new Set([...Object.keys(spec.fields), ...linked.keys(), ...TOUCHED_FIELDS]),
       edges: new Map(Object.entries(localEdges(spec.edges, hosted, kind)).map(([name, e]) => [name, e.cardinality ?? "many"])),
       ...(computed ? { computed } : {}),
       ...(linked.size > 0 ? { linked } : {}),
       ...(cites.size > 0 ? { cites } : {}),
+      ...(moments.size > 0 ? { moments } : {}),
     });
   }
   const facts = parsedComputed(document);

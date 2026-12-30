@@ -173,9 +173,10 @@ function carried(
     if (hide && hide.length > 0) lines.push(`    hide: [${hide.map(q).join(", ")}],`);
     if (glance && glance.length > 0) lines.push(`    glance: [${glance.map(q).join(", ")}],`);
     if (page) {
+      const leadLine = page.lead ? `lead: [${page.lead.map(q).join(", ")}]` : undefined;
       const fieldsLine = page.fields ? `fields: [${page.fields.map(q).join(", ")}]` : undefined;
       const groupsLine = page.groups ? `groups: [${page.groups.map((group) => `{ title: ${q(group.title)}, fields: [${group.fields.map(q).join(", ")}] }`).join(", ")}]` : undefined;
-      lines.push(`    page: { ${[fieldsLine, groupsLine].filter(Boolean).join(", ")} },`);
+      lines.push(`    page: { ${[leadLine, fieldsLine, groupsLine].filter(Boolean).join(", ")} },`);
     }
     if (formatted.length > 0) {
       lines.push(

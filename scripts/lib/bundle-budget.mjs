@@ -107,6 +107,33 @@ export const OFFLINE_LEAVES_OUT = [
   "guest/src/headless/runtime.generated.ts",
 ];
 
+/**
+ * THE PARTS OF THE STORAGE PORT A HOST IMPORTS APART (Graview HQ
+ * feature:f-port-store-smaller-for-hosts), by module, each behind an entry
+ * of its own: `@graview/core/storage/windows` (the windows and the live
+ * protocol's server end), `/history` (finds and history), `/preview`
+ * (offers and previews), `/suggestions`, `/fill`, `/trim`, `/migrate` and
+ * `/rebuild`. A host that serves through `@graview/core/storage` alone
+ * carries none of them.
+ */
+export const STORAGE_PARTS = [
+  "core/src/storage/port-windows.ts",
+  "core/src/storage/window-ask.ts",
+  "core/src/storage/window-cursor.ts",
+  "core/src/storage/port-history.ts",
+  "core/src/storage/port-find.ts",
+  "core/src/storage/port-offer.ts",
+  "core/src/storage/port-preview.ts",
+  "core/src/storage/port-suggestions.ts",
+  "core/src/storage/port-fill.ts",
+  "core/src/storage/from-checkpoint.ts",
+  "core/src/storage/port-trim.ts",
+  "core/src/storage/log-horizon.ts",
+  "core/src/storage/migration.ts",
+  "core/src/storage/rebuild-field-index.ts",
+  "core/src/storage/rebuild-far-ends.ts",
+];
+
 /** Bytes, minified and gzipped: each entry's base, before the raises in `scripts/budget-raises/`. */
 export const BASES = [
   {
@@ -1094,6 +1121,28 @@ export const BASES = [
     gzipped: 37_800,
     load: "all",
     lacks: ["zod", "@graview/pages", "@graview/render", "@graview/ship", "@graview/studio", "@graview/guest"],
+  },
+  {
+    name: "a host serving through its storage port",
+    /*
+     * What a host that opens an app through its storage port, and pages,
+     * counts and acts on it, loads (Graview HQ
+     * feature:f-port-store-smaller-for-hosts): `openPortStore` and the store
+     * it opens, the key codec and core's layouts, and the memory store an
+     * act runs on. Bundled as a page's bundler would, though it runs on a
+     * server, so its bytes say what a Worker's cold start parses. None of
+     * the parts a host imports apart: the windows and the live protocol's
+     * server end, finds and history, offers and previews, suggestions
+     * answered, a fill from a checkpoint, a trim, a migration and the
+     * rebuilds (`STORAGE_PARTS`). Measured at 521_949 / 182_380, against
+     * 569_100 / 198_800 when the store carried every part (155.8 KiB of
+     * the storage modules, now 104.7).
+     */
+    entry: `import { openPortStore } from "@graview/core/storage"; globalThis.open = openPortStore;`,
+    minified: 530_000,
+    gzipped: 185_000,
+    load: "all",
+    lacksModules: STORAGE_PARTS,
   },
 ];
 

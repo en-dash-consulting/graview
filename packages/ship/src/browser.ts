@@ -60,6 +60,14 @@ export type { RemoteTyping } from "./remote-typing.js";
 export { conflictSentence, LIVE_PATH, LIVE_SUBPROTOCOL, LIVE_WIRE, REFUSAL_REASONS } from "./live.js";
 export { cursorAt, seqAt, type Cursor } from "./cursor.js";
 export type { LiveClientMessage, LiveServerMessage, RefusalReason, WireRefusal } from "./live.js";
+// What a page that holds windows says and is told over the live wire (Graview HQ feature:f-page-opens-on-windows): types and constants alone.
+export { MOST_WID, WINDOWS_WIRE } from "./live/windows-wire.js";
+export type { WindowAsked, WindowClosedReason, WindowedClientMessage, WindowedServerMessage, WindowHeld, WindowQuestion, WindowSaid } from "./live/windows-wire.js";
+// A page that opens a very large app a piece at a time, on windows (Graview HQ feature:f-page-opens-on-windows): the socket and the cache a page reads.
+export { openWindowed, WindowedAskRefused, WindowedRefusal } from "./windowed/open-windowed.js";
+export type { WindowedAcked, WindowedAnswer, WindowedCall, WindowedLimits, WindowedOptions, WindowedRemote, WindowedStatus } from "./windowed/open-windowed.js";
+export { WindowCache, windowKeyOf } from "./windowed/cache.js";
+export type { CacheChange, WindowCacheOptions, WindowHandle, WindowLink, WindowState } from "./windowed/cache.js";
 export {
   assertPhotoFits,
   photosUsed,

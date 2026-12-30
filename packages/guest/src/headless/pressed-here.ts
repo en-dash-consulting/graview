@@ -27,7 +27,10 @@ import type { TreeElement } from "./tree.js";
 /** The most acts applied and drawn again, each in a copy of its own. */
 const MOST_LANDINGS = 6;
 
-type Options<S extends AnySchema> = Omit<RunWorkerViewHeadlessOptions<S>, "run" | "presses">;
+type Options<S extends AnySchema> = Omit<RunWorkerViewHeadlessOptions<S>, "run" | "presses"> & {
+  /** Where the draft runs: a worker of the page's own unless said (a test's isolate). */
+  readonly run?: RunWorkerViewHeadlessOptions<S>["run"];
+};
 
 const elementsBelow = function* (element: TreeElement): Generator<TreeElement> {
   for (const child of element.childNodes) {
@@ -74,19 +77,21 @@ const stateOf = (node: Record<string, unknown> | undefined) =>
   JSON.stringify(Object.entries(node ?? {}).filter(([, value]) => typeof value === "boolean").sort(([a], [b]) => a.localeCompare(b)));
 
 export async function pressedHere<S extends AnySchema>(options: Options<S>): Promise<HeadlessResult> {
-  const run = browserIsolate();
+  const run = options.run ?? browserIsolate();
   const ran = await runWorkerViewHeadless({ ...options, run, presses: checkPresses, audit: true, drawing: true });
   if (!ran.ok || !ran.presses || !ran.drawing) return ran;
-  const landed = await landings(options, ran.presses, ran.drawing.root, run);
+  // The records the view was shown, as the seat is served them.
+  const shown = new Set([...(ran.props.node ? [ran.props.node.id] : []), ...(ran.props.nodes ?? []).map((node) => node.id)]);
+  const landed = await landings(options, ran.presses, ran.drawing.root, run, shown);
   if (landed.length === 0) return ran;
   const problems = [...ran.presses.problems, ...landed];
   return { ...ran, presses: { ...ran.presses, ok: false, controls: [...ran.presses.controls, ...landed], problems, text: `${ran.presses.text}${landed.map((one) => `  FAILS ${one.says}\n`).join("")}` } satisfies PressCheck };
 }
 
 /** Each act the draft binds, applied in a copy for each state its records are in, and the draft drawn again: what did not show it landed. */
-async function landings<S extends AnySchema>(options: Options<S>, presses: PressCheck, before: TreeElement, run: ReturnType<typeof browserIsolate>): Promise<PressFinding[]> {
+async function landings<S extends AnySchema>(options: Options<S>, presses: PressCheck, before: TreeElement, run: NonNullable<Options<S>["run"]>, shown: ReadonlySet<string>): Promise<PressFinding[]> {
   const { store, principal, manifest } = options;
-  const shown = new Set(store.graph.allNodes().map((node) => node.id));
+  const served = store.seenBy(principal).graph;
   const tried = new Set<string>();
   const found: PressFinding[] = [];
   for (const control of presses.controls) {
@@ -95,7 +100,7 @@ async function landings<S extends AnySchema>(options: Options<S>, presses: Press
     const as = attribute(control.element, "data-act");
     const record = attribute(control.element, "data-record");
     if (!as || !record) continue;
-    const node = store.graph.getNode(record) as (Record<string, unknown> & { id: string; kind: string }) | undefined;
+    const node = (shown.has(record) ? served.getNode(record) : undefined) as (Record<string, unknown> & { id: string; kind: string }) | undefined;
     const key = `${as}|${stateOf(node)}`;
     if (tried.has(key)) continue;
     tried.add(key);

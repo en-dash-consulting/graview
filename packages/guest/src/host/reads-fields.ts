@@ -1,4 +1,4 @@
-import { TOUCHED_FIELDS } from "@graview/core";
+import { linkedRelations, TOUCHED_FIELDS } from "@graview/core";
 import type { GuestNode } from "../protocol.js";
 
 /*
@@ -104,6 +104,8 @@ export type ComputedSays = (kind: string, name: string) => ReadonlySet<string> |
 /** The kinds as a view's reads are judged against: each kind's stored fields and computed values. */
 interface KindsDeclared {
   tryDefinition(kind: never): unknown;
+  /** Every kind, so a value worked out from one the view is handed nothing of is judged too; without them, those listed and the one asked. */
+  readonly definitions?: readonly { readonly kind?: unknown }[];
 }
 
 const NONE: ReadonlySet<string> = new Set();
@@ -141,8 +143,9 @@ export function computedUnread(reads: ReadsFields | undefined, schema: KindsDecl
 function everyComputedUnread(reads: ReadsFields | undefined, schema: KindsDeclared, says: ComputedSays | undefined, asked: string): Map<string, Set<string>> {
   const fields = (reads?.fields ?? {}) as Readonly<Record<string, unknown>>;
   const kinds = isPlainObject(fields) ? Object.keys(fields) : [];
-  // The kind asked of too, where it lists nothing for it: its values are judged against the kinds it lists.
-  const judged = kinds.includes(asked) ? kinds : [...kinds, asked];
+  // The kind asked of too, where it lists nothing for it, and every other kind: their values are judged against the kinds it lists, so one worked out from another kind's value left out is left out too.
+  const every = (schema.definitions ?? []).flatMap((definition) => (typeof definition.kind === "string" ? [definition.kind] : []));
+  const judged = [...new Set([...kinds, asked, ...every])];
   const declared = new Map<string, { readonly stored: ReadonlySet<string>; readonly computed: ReadonlySet<string> }>();
   for (const kind of judged) {
     const definition = schema.tryDefinition(kind as never) as { readonly fields?: { readonly shape?: object }; readonly computed?: object } | undefined;
@@ -150,14 +153,17 @@ function everyComputedUnread(reads: ReadsFields | undefined, schema: KindsDeclar
     declared.set(kind, { stored: new Set([...Object.keys(definition?.fields?.shape ?? {}), ...TOUCHED_FIELDS]), computed: new Set(Object.keys(definition?.computed ?? {})) });
   }
   const cut = new Map<string, Set<string>>(judged.map((kind) => [kind, new Set<string>()]));
-  // A name some listed kind holds as a field or a value, which the view does not read of it, or reads as a value left out.
-  const unreadName = (name: string): boolean =>
+  const reachOf = kindsReached(schema, judged);
+  // A name, by kind: one a kind the value may read holds as a field or a value, which the view does not read of it, or reads as a value left out; or a value left out of a kind it may read.
+  const unreadName = (name: string, reached: ReadonlySet<string>): boolean =>
     !ALWAYS.has(name) &&
-    kinds.some((kind) => {
+    (kinds.some((kind) => {
+      if (!reached.has(kind)) return false;
       const shape = declared.get(kind)!;
       if (!shape.stored.has(name) && !shape.computed.has(name)) return false;
       return !readsField(reads, kind, name) || cut.get(kind)!.has(name);
-    });
+    }) ||
+      judged.some((kind) => reached.has(kind) && !kinds.includes(kind) && cut.get(kind)!.has(name)));
   for (let changed = true; changed; ) {
     changed = false;
     for (const kind of judged) {
@@ -166,7 +172,7 @@ function everyComputedUnread(reads: ReadsFields | undefined, schema: KindsDeclar
       for (const name of listed) {
         if (!declared.get(kind)!.computed.has(name) || cut.get(kind)!.has(name)) continue;
         const named = says?.(kind, name);
-        if (named === undefined || [...named].some((one) => one !== name && unreadName(one))) {
+        if (named === undefined || [...named].some((one) => one !== name && unreadName(one, reachOf(kind, named)))) {
           cut.get(kind)!.add(name);
           changed = true;
         }
@@ -176,9 +182,88 @@ function everyComputedUnread(reads: ReadsFields | undefined, schema: KindsDeclar
   return cut;
 }
 
+/**
+ * THE KINDS ONE COMPUTED VALUE MAY READ, from the names it says: its own
+ * kind, each kind at either end of a relation it names, each kind it names,
+ * and the people kinds (who made or touched a record is said as a person).
+ * Every kind where a relation it could name goes to any kind, or the kinds
+ * cannot be read.
+ */
+function kindsReached(schema: KindsDeclared, judged: readonly string[]): (kind: string, named: ReadonlySet<string>) => ReadonlySet<string> {
+  const every = new Set(judged);
+  const ends = new Map<string, Set<string>>();
+  const people: string[] = [];
+  let anywhere = false;
+  for (const kind of judged) {
+    const definition = schema.tryDefinition(kind as never) as { readonly people?: unknown; readonly edges?: Readonly<Record<string, { readonly to?: unknown }>> } | undefined;
+    if (definition?.people === true) people.push(kind);
+    // A relation kept as a field — to another app's records, or the host's — is walked as no declared relation is: every kind is judged.
+    if (linkedRelations(definition as never).size > 0) anywhere = true;
+    for (const [relation, edge] of Object.entries(definition?.edges ?? {})) {
+      const to = edge?.to;
+      if (!Array.isArray(to)) anywhere = true;
+      const both = ends.get(relation) ?? new Set<string>();
+      both.add(kind);
+      for (const one of Array.isArray(to) ? to : []) if (typeof one === "string") both.add(one);
+      ends.set(relation, both);
+    }
+  }
+  // Without every kind to read, or with a relation to any kind, a name is judged against every kind, as it always was.
+  if (anywhere || !schema.definitions) return () => every;
+  return (kind, named) => {
+    const reached = new Set<string>([kind, ...people]);
+    for (const name of named) {
+      for (const one of ends.get(name) ?? []) reached.add(one);
+      if (every.has(name)) reached.add(name);
+    }
+    return reached;
+  };
+}
+
 /** A record's computed values as a view that lists its kind's fields is handed them: those it lists and may be handed (`computedUnread`). */
 export function computedRead<V extends Readonly<Record<string, unknown>>>(reads: ReadsFields | undefined, schema: KindsDeclared, says: ComputedSays | undefined, kind: string, values: V): V {
   const unread = computedUnread(reads, schema, says, kind);
   if (unread.size === 0) return values;
   return Object.fromEntries(Object.entries(values).filter(([name]) => !unread.has(name))) as V;
+}
+
+/**
+ * THE FIELDS A KIND'S NAME IS WORKED OUT FROM, as its own label reads them
+ * (each field it asks of a record that holds a word in every one); `undefined`
+ * where the kind has no label of its own, or it cannot be told.
+ */
+export function labelReads(definition: unknown, kind: string): ReadonlySet<string> | undefined {
+  const label = (definition as { readonly label?: unknown } | undefined)?.label;
+  if (typeof label !== "function") return undefined;
+  const read = new Set<string>();
+  // Asked twice: of a record holding a word in every field, and of one holding none, so a fallback (`nickname ?? name`) is read both ways.
+  let told = 0;
+  for (const word of ["x", undefined]) {
+    const own = { id: `${kind}:x`, kind } as Record<string, unknown>;
+    const asked = (field: string | symbol): unknown => {
+      if (typeof field !== "string") return undefined;
+      if (Object.hasOwn(own, field)) return own[field];
+      read.add(field);
+      return word;
+    };
+    const record = new Proxy(own, {
+      get: (_target, field) => asked(field),
+      has: (_target, field) => typeof field === "string",
+      getOwnPropertyDescriptor: (_target, field) => (typeof field === "string" ? { value: asked(field), writable: false, enumerable: true, configurable: true } : undefined),
+    });
+    try {
+      (label as (node: unknown) => unknown)(record);
+      told += 1;
+    } catch {
+      // A label that cannot be asked so is read by the other.
+    }
+  }
+  return told > 0 ? read : undefined;
+}
+
+/** The fields a kind's name is worked out from that a view listing the kind's fields does not list: its records are handed a name worked out without them. Empty where it lists none of the kind's. */
+export function labelUnread(reads: ReadsFields | undefined, definition: unknown, kind: string): readonly string[] {
+  const listed = fieldsListed(reads, kind);
+  if (listed === undefined) return [];
+  return [...(labelReads(definition, kind) ?? [])].filter((field) => !listed.has(field));
 }

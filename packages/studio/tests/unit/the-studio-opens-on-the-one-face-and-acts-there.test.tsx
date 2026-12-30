@@ -95,6 +95,8 @@ describe("the studio, opened from Edit this app", () => {
     await settled(() => expect([...face.querySelectorAll('[data-testid="records"] a')].map((one) => one.textContent)).toEqual(expect.arrayContaining([expect.stringContaining("note")])));
     await click([...face.querySelectorAll('[data-testid="records"] a')].find((one) => one.textContent?.includes("note")) ?? null);
     await settled(() => expect(face.querySelector("[data-graview-page-title]")?.textContent).toContain("note"));
+    // The empty fields wait behind the facts' one fold (Graview HQ feature:f-record-page-leads-with-what-it-asks).
+    await click(face.querySelector('[data-testid="record-empty-fields"]'));
     const slot = face.querySelector<HTMLButtonElement>('[data-graview-blank-fact="noun"] button[data-graview-blank]');
     await click(slot);
     const box = face.querySelector<HTMLInputElement>('[data-graview-blank-fact="noun"] input')!;

@@ -8,6 +8,7 @@ import { layout } from "../../src/storage/layouts.js";
 import { memoryPort } from "../../src/storage/memory.js";
 import { openPortStore, type PortActResult, type PortStore } from "../../src/storage/port-store.js";
 import type { StoragePort } from "../../src/storage/port.js";
+import { acceptSuggestion as acceptSuggestionThroughPort, declineSuggestion as declineSuggestionThroughPort, propose as proposeThroughPort, voteSuggestion as voteSuggestionThroughPort, withdrawSuggestion as withdrawSuggestionThroughPort } from "../../src/storage/suggestions.js";
 
 /*
  * VOTES AND SUGGESTIONS THROUGH THE PORT ARE JUDGED AS THE MEMORY STORE
@@ -228,17 +229,17 @@ function planted(options: Parameters<typeof both>[0] = {}) {
 const vote = (stores: Both, id: string, how: "for" | "against" | null, author: Principal) =>
   stores.answer(
     () => voteSuggestion(stores.memory, id, how, { author }),
-    () => stores.port.voteSuggestion(id, how, { author }),
+    () => voteSuggestionThroughPort(stores.port, id, how, { author }),
   );
 const accept = (stores: Both, id: string, author: Principal, items?: readonly number[]) =>
   stores.answer(
     () => acceptSuggestion(stores.memory, id, { author, ...(items ? { items } : {}) }),
-    () => stores.port.acceptSuggestion(id, { author, ...(items ? { items } : {}) }),
+    () => acceptSuggestionThroughPort(stores.port, id, { author, ...(items ? { items } : {}) }),
   );
 const decline = (stores: Both, id: string, author: Principal) =>
   stores.answer(
     () => declineSuggestion(stores.memory, id, { author }),
-    () => stores.port.declineSuggestion(id, { author }),
+    () => declineSuggestionThroughPort(stores.port, id, { author }),
   );
 const ops = (answered: { readonly port: unknown }): readonly Operation[] => (answered.port as { ops?: Operation[] }).ops ?? [];
 
@@ -289,7 +290,7 @@ describe("a vote through the port", () => {
     expect(vote(stores, stores.link.id, "for", ria).port).toHaveProperty("ops");
     let refused: unknown;
     for (let round = 0; round < 60 && refused === undefined; round++) {
-      const answered = stores.port.voteSuggestion(stores.link.id, round % 2 === 0 ? null : "for", { author: ria });
+      const answered = voteSuggestionThroughPort(stores.port, stores.link.id, round % 2 === 0 ? null : "for", { author: ria });
       if (!answered.ok) refused = answered.error.message;
     }
     expect(refused).toMatch(/reads more of the app than the .* one act may read; it was refused and nothing changed/);
@@ -540,7 +541,7 @@ describe("a suggestion kept in one gesture with other changes", () => {
       else for (const op of gesture.ops) stores.hand([op]);
       for (let at = 0; at < 4; at++) stores.act("add-vendor", { label: `Vendor ${at}`, shared: true }, kay);
       const proposal = gesture.ops.find((op) => op.suggests)!;
-      const refused = stores.port.declineSuggestion(proposal.id, { author: kay });
+      const refused = declineSuggestionThroughPort(stores.port, proposal.id, { author: kay });
       expect(!refused.ok && refused.error.message, handed).toMatch(/is not after the undo horizon/);
       const voted = vote(stores, proposal.id, "for", ria);
       expect(voted.port).toEqual(voted.memory);
@@ -615,7 +616,7 @@ describe("a port written before it kept suggestions by key", () => {
     const stores = planted();
     const raw = (stores.port as unknown as { port: StoragePort }).port;
     raw.batch([{ delete: layout.format("S") }, ...layout.S.all().map((range) => ({ deleteRange: range }))], { head: stores.port.head });
-    const answered = stores.port.voteSuggestion(stores.link.id, "for", { author: ria });
+    const answered = voteSuggestionThroughPort(stores.port, stores.link.id, "for", { author: ria });
     expect(answered.ok).toBe(false);
     expect(!answered.ok && answered.error.message).toMatch(/Build the port again from the app's log/);
   });
@@ -692,7 +693,7 @@ describe("a proposal made through the port", () => {
     const calls = [{ name: "add-vendor", args: { label: "Ink & Co", shared: true } }];
     const both = () => {
       const memory = propose(stores.memory, mo, calls);
-      const port = stores.port.propose(calls, { author: mo });
+      const port = proposeThroughPort(stores.port, calls, { author: mo });
       if (!port.ok) throw port.error;
       expect(strip(port.op)).toEqual(strip(memory));
       return port;
@@ -705,7 +706,7 @@ describe("a proposal made through the port", () => {
     expect(stores.port.head).toBe(stores.memory.log.length);
     // Another's proposal of the same change is theirs, and a declined one waits no longer: each made again, as on the memory store.
     const theirs = { ...mo, id: "user:moe", name: "Moe" };
-    const other = stores.port.propose(calls, { author: theirs });
+    const other = proposeThroughPort(stores.port, calls, { author: theirs });
     const otherMemory = propose(stores.memory, theirs, calls);
     expect(other.ok && strip(other.op)).toEqual(strip(otherMemory));
     const declined = decline(stores, first.op!.id, kay);
@@ -719,7 +720,7 @@ describe("a proposal made through the port", () => {
     const calls = [{ name: "add-event", args: { label: "Picnic", shared: true } }];
     const answered = stores.answer(
       () => ({ ops: [propose(stores.memory, mo, calls)!] }),
-      () => stores.port.propose(calls, { author: mo }),
+      () => proposeThroughPort(stores.port, calls, { author: mo }),
     );
     expect(answered.port).toEqual(answered.memory);
     expect(answered.port).toHaveProperty("refused");
@@ -732,7 +733,7 @@ describe("an answer through the port", () => {
     const said = { intent: "Kay settles the vendors", via: "mcp:desk" } as const;
     const taken = stores.answer(
       () => acceptSuggestion(stores.memory, stores.link.id, { author: kay, ...said }),
-      () => stores.port.acceptSuggestion(stores.link.id, { author: kay, ...said }),
+      () => acceptSuggestionThroughPort(stores.port, stores.link.id, { author: kay, ...said }),
     );
     expect(taken.port).toEqual(taken.memory);
     expect(ops(taken)[0]).toMatchObject({ batchIntent: said.intent, via: said.via });
@@ -740,20 +741,20 @@ describe("an answer through the port", () => {
     const other = stores.suggest([{ name: "note-event", args: { id: stores.gala, note: "Bring chairs" } }]);
     const joined = stores.answer(
       () => acceptSuggestion(stores.memory, other.id, { author: kay, batch }),
-      () => stores.port.acceptSuggestion(other.id, { author: kay, batch }),
+      () => acceptSuggestionThroughPort(stores.port, other.id, { author: kay, batch }),
     );
     expect(joined.port).toEqual(joined.memory);
     expect(ops(joined)[0]!.batch).toBe(batch);
     const third = stores.suggest([{ name: "supply", args: { id: stores.vendorId, event: stores.dinner } }]);
     const declined = stores.answer(
       () => declineSuggestion(stores.memory, third.id, { author: kay, intent: "Not this one", via: "web" }),
-      () => stores.port.declineSuggestion(third.id, { author: kay, intent: "Not this one", via: "web" }),
+      () => declineSuggestionThroughPort(stores.port, third.id, { author: kay, intent: "Not this one", via: "web" }),
     );
     expect(declined.port).toEqual(declined.memory);
     expect(ops(declined)[0]).toMatchObject({ via: "web" });
     const voted = stores.answer(
       () => voteSuggestion(stores.memory, third.id, "for", { author: ria, via: "web" }),
-      () => stores.port.voteSuggestion(third.id, "for", { author: ria, via: "web" }),
+      () => voteSuggestionThroughPort(stores.port, third.id, "for", { author: ria, via: "web" }),
     );
     expect(voted.port).toEqual(voted.memory);
   });
@@ -763,7 +764,7 @@ describe("an answer through the port", () => {
     const other = stores.suggest([{ name: "note-event", args: { id: stores.gala, note: "Bring chairs" } }]);
     const joined = stores.answer(
       () => acceptSuggestion(stores.memory, other.id, { author: kay, batch: stores.link.batch }),
-      () => stores.port.acceptSuggestion(other.id, { author: kay, batch: stores.link.batch }),
+      () => acceptSuggestionThroughPort(stores.port, other.id, { author: kay, batch: stores.link.batch }),
     );
     expect(joined.port).toEqual(joined.memory);
     expect(joined.port).toEqual({ refused: expect.stringContaining("suggestion's") });
@@ -776,13 +777,13 @@ describe("an answer through the port", () => {
     const proposal = made.ops[0]!;
     const refused = stores.answer(
       () => withdrawSuggestion(stores.memory, proposal.id, { author: kay }),
-      () => stores.port.withdrawSuggestion(proposal.id, { author: kay }),
+      () => withdrawSuggestionThroughPort(stores.port, proposal.id, { author: kay }),
     );
     expect(refused.port).toEqual(refused.memory);
     expect(refused.port).toEqual({ refused: expect.stringContaining("Only who made a suggestion withdraws it") });
     const withdrawn = stores.answer(
       () => withdrawSuggestion(stores.memory, proposal.id, { author: mo, intent: "Never mind", via: "web" }),
-      () => stores.port.withdrawSuggestion(proposal.id, { author: mo, intent: "Never mind", via: "web" }),
+      () => withdrawSuggestionThroughPort(stores.port, proposal.id, { author: mo, intent: "Never mind", via: "web" }),
     );
     expect(withdrawn.port).toEqual(withdrawn.memory);
     expect(ops(withdrawn)).toHaveLength(1);
@@ -806,7 +807,7 @@ describe("an answer through the port", () => {
     const withdraw = (author: Principal) =>
       stores.answer(
         () => withdrawSuggestion(stores.memory, proposal.id, { author }),
-        () => stores.port.withdrawSuggestion(proposal.id, { author }),
+        () => withdrawSuggestionThroughPort(stores.port, proposal.id, { author }),
       );
     for (const answered of [decline(stores, proposal.id, bounded), accept(stores, proposal.id, bounded), decline(stores, stores.link.id, bounded), vote(stores, stores.link.id, "for", bounded), withdraw({ ...mo, boundBy: ria })]) {
       expect(answered.port).toEqual(answered.memory);
@@ -848,9 +849,9 @@ describe("a port's first op", () => {
   it("may be a proposal, and the port answers as the memory store does after it", () => {
     const stores = both();
     const calls = [{ name: "add-vendor", args: { label: "Ink & Co", shared: true } }];
-    const first = stores.port.propose(calls, { author: mo });
+    const first = proposeThroughPort(stores.port, calls, { author: mo });
     expect(first.ok && strip(first.op)).toEqual(strip(propose(stores.memory, mo, calls)));
-    const again = stores.port.propose(calls, { author: mo });
+    const again = proposeThroughPort(stores.port, calls, { author: mo });
     expect(again.ok && strip(again.op)).toEqual(strip(propose(stores.memory, mo, calls)));
     const made = actOnBoth(stores, "add-event", { label: "Gala", shared: true }, helper);
     expect(made.port).toEqual(made.memory);

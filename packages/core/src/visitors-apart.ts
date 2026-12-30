@@ -20,7 +20,7 @@ import type { Author, Operation } from "./ops/types.js";
 import type { Graph } from "./graph/graph.js";
 import type { Primitive } from "./graph/primitives.js";
 import type { AnySchema } from "./schema/schema.js";
-import { askersServed, isSystem, servedAsker, visitorAskerOf } from "./permissions/policy.js";
+import { anyInChain, askersServed, chainMade, isSystem, servedAsker, visitorAskerOf } from "./permissions/policy.js";
 import type { Principal } from "./permissions/types.js";
 import { MESSAGE_KIND } from "./rooms/shape.js";
 import { sha256Hex } from "./sha256.js";
@@ -77,13 +77,14 @@ const keyedVoter = (op: Operation): string | undefined => {
 };
 
 /** Whether an op's author, or whom it acts for, carries the key its host names a visitor by. */
-const keyed = (author: Author): boolean => (author as { readonly visitorKey?: unknown }).visitorKey !== undefined || (author.onBehalfOf !== undefined && keyed(author.onBehalfOf));
+const keyed = (author: Author): boolean => anyInChain(author as Principal, (one) => one.visitorKey !== undefined);
 
 /** Who an author is, without the key its host names a signed-out visitor by. */
 function keyless(author: Author): Author {
-  const { visitorKey: _key, ...rest } = author as Author & { readonly visitorKey?: string };
-  const person = rest.onBehalfOf && keyless(rest.onBehalfOf);
-  return (person === rest.onBehalfOf ? rest : { ...rest, onBehalfOf: person }) as Author;
+  return chainMade(author, (one, person) => {
+    const { visitorKey: _key, ...rest } = one as Author & { readonly visitorKey?: string };
+    return (person === rest.onBehalfOf ? rest : { ...rest, onBehalfOf: person }) as Author;
+  });
 }
 
 /** A record a primitive adds or takes away, as it is served: a message's asker as `servedAsker` says. */

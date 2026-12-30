@@ -8,6 +8,9 @@ import { memoryPort } from "../../src/storage/memory.js";
 import { formatKey, type StoragePort, type Write } from "../../src/storage/port.js";
 import { openPortStore, type PortStore } from "../../src/storage/port-store.js";
 import { sqlitePort } from "../../src/storage/sqlite-port.js";
+import { trimLog } from "../../src/storage/trim.js";
+import { acceptSuggestion } from "../../src/storage/suggestions.js";
+import { portWindows } from "../../src/storage/windows.js";
 
 /*
  * THE PORT'S LOG TRIMMED BELOW A HORIZON (Graview HQ
@@ -171,8 +174,10 @@ function recorded(port: StoragePort, failing: ReadonlySet<number> = new Set()): 
 const logDeleted = (writes: readonly Write[]): number =>
   writes.reduce((sum, write) => {
     if (!("deleteRange" in write)) return sum;
-    const [from, to] = [decodeKey(write.deleteRange.from), decodeKey(write.deleteRange.to)];
-    return from[0] === "log" ? sum + ((to[1] as number) - (from[1] as number)) : sum;
+    // Only the log's: a range of another index may end past every key it writes (the moments a trim takes with the log).
+    const from = decodeKey(write.deleteRange.from);
+    if (from[0] !== "log") return sum;
+    return sum + ((decodeKey(write.deleteRange.to)[1] as number) - (from[1] as number));
   }, 0);
 
 const PORTS: readonly [string, () => StoragePort][] = [
@@ -186,7 +191,7 @@ describe.each(PORTS)("a log trimmed below a horizon, through %s", (_name, make) 
     const { store } = portOf(make, made);
     expect(store.horizon).toBe(0);
     expect(store.logPage({ reason: "test", from: 0, limit: 5 }).horizon).toBe(0);
-    const trimmed = store.trimLog({ below: made.before, archived: made.before });
+    const trimmed = trimLog(store, { below: made.before, archived: made.before });
     expect(trimmed).toMatchObject({ horizon: made.before, to: made.before, heldBy: "asked", done: true });
     expect(store.horizon).toBe(made.before);
     made.memory.compact(made.memory.checkpoint({ seq: made.before })!);
@@ -200,13 +205,13 @@ describe.each(PORTS)("a log trimmed below a horizon, through %s", (_name, make) 
   it("goes no further than the archive, a pin or core's undo horizon, nor into a gesture, and says what held it", () => {
     const made = history();
     const head = made.ops.length;
-    expect(portOf(make, made).store.trimLog({ below: head, archived: 12 })).toMatchObject({ horizon: 12, heldBy: "archived" });
-    expect(portOf(make, made).store.trimLog({ below: head, archived: head, pins: [20, 9] })).toMatchObject({ horizon: 9, heldBy: "pin" });
-    expect(portOf(make, made).store.trimLog({ below: head, archived: head })).toMatchObject({ horizon: head - UNDO_HORIZON.keepOps, heldBy: "undo" });
+    expect(trimLog(portOf(make, made).store, { below: head, archived: 12 })).toMatchObject({ horizon: 12, heldBy: "archived" });
+    expect(trimLog(portOf(make, made).store, { below: head, archived: head, pins: [20, 9] })).toMatchObject({ horizon: 9, heldBy: "pin" });
+    expect(trimLog(portOf(make, made).store, { below: head, archived: head })).toMatchObject({ horizon: head - UNDO_HORIZON.keepOps, heldBy: "undo" });
     // A suggestion's decline is one gesture of two ops: a trim between them stops before both.
     const decline = made.ops.filter((op) => op.batch === made.ops.find((one) => one.undoes === made.declined.id)!.batch);
-    if (decline.length > 1) expect(portOf(make, made).store.trimLog({ below: decline[1]!.seq, archived: head }).horizon).toBe(decline[0]!.seq);
-    expect(() => portOf(make, made).store.trimLog({ below: -1, archived: head })).toThrow(/whole number/);
+    if (decline.length > 1) expect(trimLog(portOf(make, made).store, { below: decline[1]!.seq, archived: head }).horizon).toBe(decline[0]!.seq);
+    expect(() => trimLog(portOf(make, made).store, { below: -1, archived: head })).toThrow(/whole number/);
   });
 
   it("refuses an undo behind the horizon in the words a compacted store uses, and takes back one after it alike", () => {
@@ -214,7 +219,7 @@ describe.each(PORTS)("a log trimmed below a horizon, through %s", (_name, make) 
     const trimmed = portOf(make, made).store;
     const whole = portOf(make, made).store;
     const before = answered(whole.undo(made.early, { author: may }));
-    trimmed.trimLog({ below: made.before, archived: made.before });
+    trimLog(trimmed, { below: made.before, archived: made.before });
     expect(answered(trimmed.undo(made.early, { author: may }))).toEqual(before);
     expect(JSON.stringify(before)).toContain(`undo horizon at op ${made.ops.length - UNDO_HORIZON.keepOps}`);
     made.memory.compact(made.memory.checkpoint({ seq: made.ops.length - UNDO_HORIZON.keepOps })!);
@@ -234,7 +239,7 @@ describe.each(PORTS)("a log trimmed below a horizon, through %s", (_name, make) 
     const made = history();
     const trimmed = portOf(make, made);
     const whole = portOf(make, made).store;
-    const result = trimmed.store.trimLog({ below: made.before, archived: made.before });
+    const result = trimLog(trimmed.store, { below: made.before, archived: made.before });
     expect(result.kept).toBeGreaterThan(0);
     // What the app's own actor and an agent are held to: the suggestion a person declined, and the link a person broke, both behind the horizon.
     for (const [name, args, author] of [
@@ -247,8 +252,8 @@ describe.each(PORTS)("a log trimmed below a horizon, through %s", (_name, make) 
       expect(answered(trimmed.store.apply({ name, args }, { author }))).toEqual(was);
     }
     // The suggestion still waiting, made behind the horizon, is accepted alike.
-    const accepted = answered(trimmed.store.acceptSuggestion(made.waiting.id, { author: kay }));
-    expect(accepted).toEqual(answered(whole.acceptSuggestion(made.waiting.id, { author: kay })));
+    const accepted = answered(acceptSuggestion(trimmed.store, made.waiting.id, { author: kay }));
+    expect(accepted).toEqual(answered(acceptSuggestion(whole, made.waiting.id, { author: kay })));
     expect(accepted).toHaveProperty("ops");
     // Nothing of what S names was let go; the rest behind the horizon was.
     const left = [...trimmed.port.scan({ ...layout.log.between(0, made.before), limit: Number.MAX_SAFE_INTEGER })].map(([key]) => decodeKey(key)[1] as number);
@@ -265,7 +270,7 @@ describe.each(PORTS)("a log trimmed below a horizon, through %s", (_name, make) 
     const served = (seat: Principal) => strip(nodes.map((id) => (store.node(id) ? store.served(seat, store.node(id)!, store.recordOf(id)?.wrote) ?? null : null)));
     const wasServed = SEATS.map(served);
     const wasMade = nodes.map((id) => store.makerOf(id));
-    store.trimLog({ below: made.before, archived: made.before });
+    trimLog(store, { below: made.before, archived: made.before });
     expect(SEATS.map((seat) => seen(store, seat))).toEqual(was);
     expect(SEATS.map(served)).toEqual(wasServed);
     expect(nodes.map((id) => store.makerOf(id))).toEqual(wasMade);
@@ -279,12 +284,12 @@ describe.each(PORTS)("a log trimmed below a horizon, through %s", (_name, make) 
     const made = history();
     const trimmed = portOf(make, made).store;
     const whole = portOf(make, made).store;
-    trimmed.trimLog({ below: made.before, archived: made.before });
+    trimLog(trimmed, { below: made.before, archived: made.before });
     const ask = { kind: "event", limit: 100 };
     const held = whole.listPage(mo, ask).items.map((node) => node.id);
-    const from = (store: PortStore<AnySchema>, seq: number) => strip(store.catchUp(mo, ask, { from: seq, held }));
+    const from = (store: PortStore<AnySchema>, seq: number) => strip(portWindows(store).catchUp(mo, ask, { from: seq, held }));
     expect(from(trimmed, made.before)).toEqual(from(whole, made.before));
-    const behind = trimmed.catchUp(mo, ask, { from: 2, held });
+    const behind = portWindows(trimmed).catchUp(mo, ask, { from: 2, held });
     expect(behind.changed.map((node) => node.id).sort()).toEqual([...held].sort());
     expect(behind.left).toEqual([]);
   });
@@ -292,14 +297,14 @@ describe.each(PORTS)("a log trimmed below a horizon, through %s", (_name, make) 
   it("deletes in steps of the size asked, each its own batch, and goes on from where a call stopped", () => {
     const made = history();
     const once = portOf(make, made);
-    once.store.trimLog({ below: made.before, archived: made.before });
+    trimLog(once.store, { below: made.before, archived: made.before });
     const stepped = recorded(make(), new Set([4]));
     const store = portOf(() => stepped.port, made).store;
-    const first = store.trimLog({ below: made.before, archived: made.before, step: 4, steps: 2 });
+    const first = trimLog(store, { below: made.before, archived: made.before, step: 4, steps: 2 });
     expect(first.done).toBe(false);
     expect(first.horizon).toBeLessThanOrEqual(8);
-    expect(() => store.trimLog({ below: made.before, archived: made.before, step: 4 })).toThrow(/disk is full/);
-    const last = store.trimLog({ below: made.before, archived: made.before, step: 4 });
+    expect(() => trimLog(store, { below: made.before, archived: made.before, step: 4 })).toThrow(/disk is full/);
+    const last = trimLog(store, { below: made.before, archived: made.before, step: 4 });
     expect(last).toMatchObject({ horizon: made.before, done: true });
     const trims = stepped.batches.filter((writes) => logDeleted(writes) > 0);
     expect(trims.length).toBeGreaterThan(made.before / 8);
@@ -310,25 +315,25 @@ describe.each(PORTS)("a log trimmed below a horizon, through %s", (_name, make) 
   it("starts no step past its wall-time budget, and the next call goes on from the seq kept in the port's meta", () => {
     const made = history();
     const { store, port } = portOf(make, made);
-    const first = store.trimLog({ below: made.before, archived: made.before, step: 5, budgetMs: 0 });
+    const first = trimLog(store, { below: made.before, archived: made.before, step: 5, budgetMs: 0 });
     expect(first.done).toBe(false);
     expect(first.horizon).toBeLessThanOrEqual(5);
     // Where the log begins is the port's to say, read by a store opened on it afresh.
     expect(openPortStore<AnySchema>({ port, app: { schema, mutations: mutations as never, policy } }).horizon).toBe(first.horizon);
-    expect(store.trimLog({ below: made.before, archived: made.before, step: 5, steps: 100 })).toMatchObject({ horizon: made.before, done: true });
+    expect(trimLog(store, { below: made.before, archived: made.before, step: 5, steps: 100 })).toMatchObject({ horizon: made.before, done: true });
   });
 
   it("pins what a port written before S kept its seqs apart names, in steps, before it trims", () => {
     const made = history();
     const once = portOf(make, made);
-    once.store.trimLog({ below: made.before, archived: made.before });
+    trimLog(once.store, { below: made.before, archived: made.before });
     const old = portOf(make, made);
     // As a port written before S's format 2: no seq kept apart, and S in format 1.
     const pins: Key[] = [...old.port.scan({ ...layout.S.pinnedBetween(0, Number.MAX_SAFE_INTEGER), limit: Number.MAX_SAFE_INTEGER })].map(([key]) => key);
     expect(pins.length).toBeGreaterThan(0);
     old.port.batch([...pins.map((key) => ({ delete: key })), { put: formatKey("S"), value: encodeNumber(1) }]);
     const reopened = openPortStore<AnySchema>({ port: old.port, app: { schema, mutations: mutations as never, policy }, now: () => NOW, undoHorizon: UNDO_HORIZON });
-    expect(reopened.trimLog({ below: made.before, archived: made.before, step: 2, steps: 1_000 })).toMatchObject({ horizon: made.before, done: true });
+    expect(trimLog(reopened, { below: made.before, archived: made.before, step: 2, steps: 1_000 })).toMatchObject({ horizon: made.before, done: true });
     expect(reopened.formats().S).toBe(2);
     expect(everything(old.port)).toEqual(everything(once.port));
   });
@@ -338,7 +343,7 @@ describe.each(PORTS)("a log trimmed below a horizon, through %s", (_name, make) 
     const { store, port } = portOf(make, made);
     port.batch([{ delete: formatKey("S") }]);
     const was = everything(port);
-    expect(() => store.trimLog({ below: made.before, archived: made.before })).toThrow(/kept no suggestions by key/);
+    expect(() => trimLog(store, { below: made.before, archived: made.before })).toThrow(/kept no suggestions by key/);
     expect(everything(port)).toEqual(was);
   });
 
@@ -347,7 +352,7 @@ describe.each(PORTS)("a log trimmed below a horizon, through %s", (_name, make) 
     const { store, port } = portOf(make, made);
     const other = openPortStore<AnySchema>({ port, app: { schema, mutations: mutations as never, policy }, now: () => NOW, undoHorizon: UNDO_HORIZON });
     const before = answered(other.undo(made.early, { author: may }));
-    store.trimLog({ below: made.before, archived: made.before });
+    trimLog(store, { below: made.before, archived: made.before });
     expect(other.horizon).toBe(made.before);
     expect(other.logPage({ reason: "test", from: 0, limit: 100 }).items[0]!.seq).toBe(made.before);
     expect(answered(other.undo(made.early, { author: may }))).toEqual(before);
@@ -359,19 +364,19 @@ describe.each(PORTS)("a log trimmed below a horizon, through %s", (_name, make) 
     const gesture = made.ops.filter((op) => op.batch === made.gesture);
     expect(gesture).toHaveLength(3);
     // Pinned, and the first op gone, so the next step begins at seq 1.
-    expect(store.trimLog({ below: 1, archived: 1, steps: 100 }).horizon).toBe(1);
+    expect(trimLog(store, { below: 1, archived: 1, steps: 100 }).horizon).toBe(1);
     // A step that would stop inside the gesture stops before it, and the next takes the gesture whole.
     const step = gesture[1]!.seq - 1;
-    expect(store.trimLog({ below: made.before, archived: made.before, step, steps: 1 }).horizon).toBe(gesture[0]!.seq);
-    expect(store.trimLog({ below: made.before, archived: made.before, step, steps: 1 }).horizon).toBeGreaterThan(gesture[2]!.seq);
+    expect(trimLog(store, { below: made.before, archived: made.before, step, steps: 1 }).horizon).toBe(gesture[0]!.seq);
+    expect(trimLog(store, { below: made.before, archived: made.before, step, steps: 1 }).horizon).toBeGreaterThan(gesture[2]!.seq);
   });
 
   it("takes a gesture longer than a step whole in its step, so the log never begins inside one", () => {
     const made = history();
     const { store } = portOf(make, made);
     const gesture = made.ops.filter((op) => op.batch === made.gesture);
-    expect(store.trimLog({ below: gesture[0]!.seq, archived: gesture[0]!.seq, steps: 100 }).horizon).toBe(gesture[0]!.seq);
-    expect(store.trimLog({ below: made.before, archived: made.before, step: 1, steps: 1 }).horizon).toBe(gesture[2]!.seq + 1);
+    expect(trimLog(store, { below: gesture[0]!.seq, archived: gesture[0]!.seq, steps: 100 }).horizon).toBe(gesture[0]!.seq);
+    expect(trimLog(store, { below: made.before, archived: made.before, step: 1, steps: 1 }).horizon).toBe(gesture[2]!.seq + 1);
   });
 
   it("takes nothing of a gesture longer than a step where an op of it is kept for its days, as a checkpoint keeps it", () => {
@@ -401,7 +406,7 @@ describe.each(PORTS)("a log trimmed below a horizon, through %s", (_name, make) 
     const before = answered(portWith().undo(gesture, { author: kay }));
     expect(before).toHaveProperty("ops");
     const trimmed = portWith();
-    expect(trimmed.trimLog({ below: 15, archived: 15, step: 2, steps: 100 })).toMatchObject({ horizon: seq, heldBy: "undo", done: true });
+    expect(trimLog(trimmed, { below: 15, archived: 15, step: 2, steps: 100 })).toMatchObject({ horizon: seq, heldBy: "undo", done: true });
     expect(answered(trimmed.undo(gesture, { author: kay }))).toEqual(before);
   });
 
@@ -409,7 +414,7 @@ describe.each(PORTS)("a log trimmed below a horizon, through %s", (_name, make) 
     const made = history();
     const trimmed = portOf(make, made);
     const was = trimmed.store.limitsUsage().tailBytes;
-    trimmed.store.trimLog({ below: made.before, archived: made.before, steps: 100 });
+    trimLog(trimmed.store, { below: made.before, archived: made.before, steps: 100 });
     const left = [...trimmed.port.scan({ ...layout.log.between(0, made.before), limit: Number.MAX_SAFE_INTEGER })].map(([, value]) => JSON.parse(Buffer.from(value).toString()) as { inverse?: unknown; suggests?: unknown; primitives: { op: string }[] }).filter((op) => op.suggests === undefined);
     expect(left.length).toBeGreaterThan(0);
     for (const op of left) {
@@ -438,7 +443,7 @@ describe.each(PORTS)("a log trimmed below a horizon, through %s", (_name, make) 
     store.commitOps(memory.log.all());
     let pages = 0;
     const counted = openPortStore<AnySchema>({ port: { ...port, get: (keys) => port.get(keys), formats: () => port.formats(), batch: (writes, expect) => port.batch(writes, expect), scan: (range) => (decodeKey(range.from)[0] === "log" && range.reverse && pages++, port.scan(range)) }, app: { schema, mutations: mutations as never, policy }, now, undoHorizon: keep });
-    expect(counted.trimLog({ below: 40, archived: 40, steps: 100 })).toMatchObject({ horizon: seq, heldBy: "undo" });
+    expect(trimLog(counted, { below: 40, archived: 40, steps: 100 })).toMatchObject({ horizon: seq, heldBy: "undo" });
     expect(pages).toBe(0);
   });
 
@@ -468,17 +473,17 @@ describe.each(PORTS)("a log trimmed below a horizon, through %s", (_name, make) 
     // A port with the same history, trimmed, takes the same undo.
     const other = openPortStore<AnySchema>({ port: make(), app: { schema, mutations: mutations as never, policy }, now, undoHorizon: keep, ...drawn() });
     other.commitOps(ops);
-    expect(other.trimLog({ below: 20, archived: 20, steps: 100 })).toMatchObject({ horizon: seq, heldBy: "undo", done: true });
-    expect(other.trimLog({ below: 20, archived: 20, steps: 100 })).toMatchObject({ horizon: seq, done: true, deleted: 0 });
+    expect(trimLog(other, { below: 20, archived: 20, steps: 100 })).toMatchObject({ horizon: seq, heldBy: "undo", done: true });
+    expect(trimLog(other, { below: 20, archived: 20, steps: 100 })).toMatchObject({ horizon: seq, done: true, deleted: 0 });
     expect(answered(other.undo(batch, { author: kay }))).toEqual(before);
   });
 
   it("does nothing where the log already begins at the horizon asked, or is empty", () => {
     const made = history();
     const { store } = portOf(make, made);
-    store.trimLog({ below: 10, archived: 10 });
-    expect(store.trimLog({ below: 6, archived: 10 })).toMatchObject({ horizon: 10, done: true, deleted: 0 });
+    trimLog(store, { below: 10, archived: 10 });
+    expect(trimLog(store, { below: 6, archived: 10 })).toMatchObject({ horizon: 10, done: true, deleted: 0 });
     const empty = openPortStore<AnySchema>({ port: make(), app: { schema, mutations: mutations as never, policy } });
-    expect(empty.trimLog({ below: 5, archived: 5 })).toMatchObject({ horizon: 0, done: true, deleted: 0 });
+    expect(trimLog(empty, { below: 5, archived: 5 })).toMatchObject({ horizon: 0, done: true, deleted: 0 });
   });
 });

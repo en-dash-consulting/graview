@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import { createSchema, declareInstallation, defineApp, defineMutation, defineNode, Store, z, type AnySchema, type Operation, type Principal, type StoreOptions } from "../../src/index.js";
 import { memoryPort } from "../../src/storage/memory.js";
 import { MODULES_KEY } from "../../src/storage/kept.js";
-import { openPortStore, type PortStore, type PortStoreOptions, type WindowUpdate } from "../../src/storage/port-store.js";
+import { openPortStore, type PortStore, type PortStoreOptions } from "../../src/storage/port-store.js";
+import type { WindowUpdate } from "../../src/storage/port-windows.js";
 import { passedStoreOptions, STORE_OPTION_ROUTES } from "../../src/storage/port-store-options.js";
 import "../../src/publishing.js";
+import { portWindows } from "../../src/storage/windows.js";
 
 /*
  * A STORE SERVED THROUGH ITS PORT TAKES EVERY STORE OPTION (Graview HQ
@@ -168,7 +170,7 @@ describe("what a passed option does on the port", () => {
     expect(port.listPage(sam, { kind: "task", limit: 10 }).items).toHaveLength(1);
     expect(() => port.listPage(rea, { kind: "task", limit: 10 })).toThrow(/served what was published/);
     expect(() => port.countSeen(rea, "task")).toThrow(/served what was published/);
-    expect(() => port.openWindow(rea, { kind: "task", limit: 10 })).toThrow(/served what was published/);
+    expect(() => portWindows(port).openWindow(rea, { kind: "task", limit: 10 })).toThrow(/served what was published/);
     expect(() => port.seesRecord(rea, port.node(port.listPage(sam, { kind: "task", limit: 1 }).items[0]!.id)!)).toThrow(/served what was published/);
     expect(port.apply({ name: "add-task", args: { label: "A reader's task" } }, { author: rea }).ok).toBe(false);
   });
@@ -200,8 +202,8 @@ describe("what a passed option does on the port", () => {
     const made = [...memory.apply({ name: "add-van", args: { label: "Golf" } }, { author: sam }).ops, ...memory.apply({ name: "add-task", args: { label: "Mend the gate" } }, { author: sam }).ops];
     port.commitOps(made as Operation[]);
     const told: WindowUpdate[] = [];
-    port.onWindow((update) => told.push(update));
-    const window = port.openWindow(sam, { kind: "van", limit: 10 });
+    portWindows(port).onWindow((update) => told.push(update));
+    const window = portWindows(port).openWindow(sam, { kind: "van", limit: 10 });
     expect(window.page.items).toHaveLength(1);
     port.commitOps([memory.setEnabledModules(["people"])!]);
     // The window is told the van left, and counted again.

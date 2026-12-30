@@ -1,4 +1,4 @@
-import { type AnySchema, type Principal, type Store, isBounded } from "@graview/core";
+import { type AnySchema, type Principal, type Store, boundsMade, isBounded } from "@graview/core";
 import { leftOut } from "@graview/core/seat";
 import type { LiveServerMessage } from "../live.js";
 import type { LivePeer, LiveSocketState } from "./shape.js";
@@ -45,8 +45,10 @@ export const aSight = (): Sight => ({ seats: new Map(), texts: new Map(), weighs
  * handler asks a host for (`seatKey`), and the one a sight is kept under.
  */
 export function seatOfTab(seat: Principal): Principal {
-  const { session: _session, onBehalfOf, boundBy, ...rest } = seat;
-  return { ...rest, ...(onBehalfOf ? { onBehalfOf: seatOfTab(onBehalfOf) } : {}), ...(boundBy ? { boundBy: seatOfTab(boundBy) } : {}) };
+  return boundsMade(seat, (one, below, bound) => {
+    const { session: _session, onBehalfOf: _for, boundBy: _within, ...rest } = one;
+    return { ...rest, ...(below ? { onBehalfOf: below } : {}), ...(bound ? { boundBy: bound } : {}) };
+  });
 }
 
 /** Whether something a seat bounded by another's sight would see alone was left out of what it is served (`leftOut`): `{ leftOut: true }`, or nothing. */

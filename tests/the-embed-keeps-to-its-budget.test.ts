@@ -109,7 +109,8 @@ describe("the embed's bundle budget", () => {
     // 524_000 with the 0.4.11 batch (2026-12-28): a window that answers only what its seat sees (#1168), a view that reads a kind a page at a time (#1173), every date read the same everywhere (#1169, #1175, #1178), an open menu that survives the page arriving (#1179), and security and reliability fixes (#1180, #1181), measured at 522_981, 2_481 over the 520_500 line before it, raised to keep a kilobyte of room.
     // 525_700 with the 0.4.13 batch (2026-12-29): a host keying a seat's answer apart (#1196), a grant to visitors adding no role (#1195), and security and reliability fixes (#1193, #1199), measured at 524_673, 673 over the 524_000 line before it, raised to keep a kilobyte of room.
     // 528_400 with the 0.4.14 batch (2026-12-29): a policy that says what it keeps (#1210), a seat's held day read everywhere (#1204), and security and reliability fixes (#1213, #1214), measured at 527_343, raised to keep a kilobyte of room.
-    if (budgetMode() === "fail") expect(form.minified).toBeLessThan(528_400);
+    // 531_900 with the 0.4.15 batch (2026-12-30): Better UI's outline drawn only while hovered (#1217), a record page that leads with what it asks (#1218), a page on windows over the live socket (#1220, #1225), a port's history at any depth (#1221), a view's records named from what it reads (#1223), the storage port split (#1224), a stored date and time an earlier version took still loading (#1229), and security and reliability fixes (#1219), measured at 530_846, raised to keep a kilobyte of room.
+    if (budgetMode() === "fail") expect(form.minified).toBeLessThan(531_900);
     expect(form.minified).toBeLessThan(pages.minified * 0.6);
   }, 60_000);
 

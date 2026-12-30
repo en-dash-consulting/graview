@@ -1,4 +1,4 @@
-import { createSchema, defineMutation, defineNode, nodeRef, Store, z, type AnySchema, type GraviewApp, type Principal } from "@graview/core";
+import { createSchema, defineMutation, defineNode, nodeRef, Store, TOUCHED_FIELDS, z, type AnySchema, type GraviewApp, type Principal } from "@graview/core";
 import { compileDocument } from "@graview/core/check";
 import type { GraviewDocument } from "@graview/core/document";
 import { describe, expect, it } from "vitest";
@@ -122,6 +122,43 @@ describe("a computed value a view lists", () => {
   });
 });
 
+describe("a computed value worked out from another kind's value", () => {
+  const league = {
+    format: "graview-document",
+    formatVersion: 2,
+    name: "League",
+    kinds: {
+      team: { noun: "team", plural: "teams", label: "{name}", fields: { name: { type: "string", required: true } }, edges: { in: { to: ["club"] } }, computed: { clubPhone: { expr: "first(out('in')).phoneOf", label: "The club's number" }, clubName: { expr: "first(out('in')).name", label: "Club" } } },
+      club: { noun: "club", plural: "clubs", label: "{name}", fields: { name: { type: "string", required: true } }, edges: { has: { to: ["player"] } }, computed: { phoneOf: { expr: "first(out('has')).phone", label: "A number" } } },
+      player: { noun: "player", plural: "players", label: "{name}", fields: { name: { type: "string", required: true }, phone: { type: "string" } } },
+    },
+    policy: { grants: [{ roles: "*", mutations: "*" }] },
+  } as unknown as GraviewDocument;
+  const sheet = (fields: Record<string, readonly string[]>) => {
+    const compiled = compileDocument(league);
+    if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings));
+    const app = compiled.app as GraviewApp<AnySchema>;
+    const store = new Store<AnySchema>({
+      schema: app.schema,
+      mutations: app.mutations ?? [],
+      ...(app.policy ? { policy: app.policy } : {}),
+      snapshot: {
+        nodes: [{ id: "team:owls", kind: "team", name: "Owls" }, { id: "club:north", kind: "club", name: "North" }, { id: "player:ann", kind: "player", name: "Ann", phone: "555 0101" }] as never,
+        edges: [{ kind: "in", from: "team:owls", to: "club:north" }, { kind: "has", from: "club:north", to: "player:ann" }] as never,
+      },
+    });
+    return workerViewProps(store, { manifest: { name: "team", attach: "team", cardinality: "one", reads: { kinds: ["player"], edges: ["has"], fields } }, input: { node: { id: "team:owls" } } }).node!;
+  };
+
+  it("of a kind the view lists nothing for is left out with it", () => {
+    expect(sheet({ player: ["name", "phone"] })).toMatchObject({ clubPhone: "555 0101" });
+    const cut = sheet({ player: ["name"] });
+    expect(cut).not.toHaveProperty("clubPhone");
+    expect(cut).toMatchObject({ clubName: "North" });
+    expect(JSON.stringify(cut)).not.toContain("555 0101");
+  });
+});
+
 describe("what an act says it did, to a view that lists a kind's fields", () => {
   const memo = defineNode("memo", { fields: z.object({ label: z.string(), code: z.string() }), plural: "Memos" });
   const schema = createSchema([memo]);
@@ -145,7 +182,12 @@ describe("what an act says it did, to a view that lists a kind's fields", () => 
 
   it("is the act's own sentence where it lists every field, or none", () => {
     expect(said(undefined)).toMatchObject({ ok: true, intent: "Rename the memo coded 7731 to Front gate" });
-    expect(said(["label", "code"])).toMatchObject({ ok: true, intent: "Rename the memo coded 7731 to Front gate" });
+    expect(said(["label", "code", ...TOUCHED_FIELDS])).toMatchObject({ ok: true, intent: "Rename the memo coded 7731 to Front gate" });
+  });
+
+  it("is the act's title where the view lists every field it holds but who made or last changed it", () => {
+    expect(said(["label", "code"])).toEqual({ ok: true, intent: "Rename the memo" });
+    expect(said(["label", "code", "createdAt", "createdBy", "updatedAt"])).toEqual({ ok: true, intent: "Rename the memo" });
   });
 
   it("is the act's title where its sentence read a record whose fields the view lists", () => {

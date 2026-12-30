@@ -76,7 +76,7 @@ export function listCsvRows(options: ListCsvOptions): string[][] {
    * by the seat's sight, or empty everywhere — is no column.
    */
   const page = definition?.display?.page;
-  const declared = [...(page?.fields ?? []), ...(page?.groups ?? []).flatMap((one) => one.fields), ...Object.keys((definition?.fields as { shape?: object } | undefined)?.shape ?? {}), ...Object.keys((definition as { computed?: object } | undefined)?.computed ?? {})];
+  const declared = [...(page?.lead ?? []), ...(page?.fields ?? []), ...(page?.groups ?? []).flatMap((one) => one.fields), ...Object.keys((definition?.fields as { shape?: object } | undefined)?.shape ?? {}), ...Object.keys((definition as { computed?: object } | undefined)?.computed ?? {})];
   const labels = new Map<string, string>();
   for (const row of rows) for (const field of row.fields) if (!labels.has(field.key)) labels.set(field.key, field.label);
   const rank = (key: string) => {

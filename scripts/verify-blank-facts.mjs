@@ -11,13 +11,16 @@
  * sources (`scripts/fixtures/blank-facts/staffing-app.ts`). At desk width, in
  * three engines, it asks:
  *
- *   sat down as staffing, a placement's blank allocation is its label and a
+ *   sat down as staffing, the blanks wait behind one press, "More fields"
+ *   (Graview HQ feature:f-record-page-leads-with-what-it-asks): none is
+ *   drawn before it, and it is reached by Tab and opened by Enter;
+ *   behind it, a placement's blank allocation is its label and a
  *   dim "Add allocation", its blank role its options with none chosen
  *   (Roadmap f-facts-by-type); the allocation reached by Tab,
  *   opened by Enter into the same editor a value opens, and the allocation
  *   typed there is kept and said as the fact;
  *   a blank no act writes (`source`, fixed) is not said at all;
- *   sat down as a reader, the record is drawn with no slot to fill, and a
+ *   sat down as a reader, the record is drawn with no slot and no fold, and a
  *   placement's filled values are read, never controls — where staffing's
  *   are (Roadmap request:in-place-editors-ignore-grants).
  *
@@ -120,6 +123,18 @@ async function until(page, check, timeout = 10_000) {
 }
 
 const FACTS = '[data-testid="record-fields"]';
+const FOLD = '[data-testid="record-empty-fields"]';
+/** Whether the fold that holds the blanks is drawn, and open. */
+const foldOf = (page) => page.evaluate((fold) => {
+  const press = document.querySelector(fold);
+  return press ? { expanded: press.getAttribute("aria-expanded") === "true", words: press.textContent ?? "" } : null;
+}, FOLD);
+/** Open the fold, as a mouse would: a check that only reads what is behind it. */
+const openFold = async (page) => {
+  await until(page, () => page.evaluate((fold) => document.querySelector(fold) !== null, FOLD), 30_000);
+  if (!(await foldOf(page))?.expanded) await page.click(FOLD);
+  await until(page, () => page.evaluate(() => document.querySelector("[data-graview-blank-fact]") !== null), 5000);
+};
 /** Every slot on the page: its field, its label, its words, its name and its size. */
 const slotsOf = (page) =>
   page.evaluate(() =>
@@ -168,15 +183,22 @@ try {
 
     /* STAFFING: the blank allocation is a slot, reached by Tab, opened by Enter, filled. */
     await attempt(seen.slot, "as=ana", async (page) => {
-      await until(page, () => page.evaluate(() => document.querySelector("[data-graview-blank-fact]") !== null), 30_000);
-      const slots = await slotsOf(page);
-      // Tab from the top of the page until the keyboard stands on the allocation's slot.
+      await until(page, () => page.evaluate((fold) => document.querySelector(fold) !== null, FOLD), 30_000);
+      // Folded, no blank is drawn as a prompt.
+      const folded = { fold: await foldOf(page), before: (await slotsOf(page)).length };
+      // Tab from the top of the page to the fold, open it with Enter, and on until the keyboard stands on the allocation's slot.
       await takeKeyboardOff(page);
       let reached = false;
+      let foldedByKeyboard = false;
       for (let step = 0; step < 80 && !reached; step++) {
         await page.keyboard.press("Tab");
+        if (!foldedByKeyboard && (await page.evaluate((fold) => document.activeElement?.matches(fold) === true, FOLD))) {
+          await page.keyboard.press("Enter");
+          foldedByKeyboard = (await foldOf(page))?.expanded === true;
+        }
         reached = await page.evaluate(() => document.activeElement?.closest('[data-graview-blank-fact="allocation"]') !== null && document.activeElement?.hasAttribute("data-graview-blank") === true);
       }
+      const slots = await slotsOf(page);
       let opened = false;
       let said = "";
       let stillASlot = true;
@@ -197,12 +219,12 @@ try {
         name: document.querySelector('[data-graview-blank-fact="role"] [role="group"]')?.getAttribute("aria-label") ?? null,
         pressed: document.querySelectorAll('[data-graview-blank-fact="role"] [aria-pressed="true"]').length,
       }));
-      return { slots, reached, opened, said, stillASlot, roleChoice };
+      return { ...folded, foldedByKeyboard, slots, reached, opened, said, stillASlot, roleChoice };
     });
 
     /* STAFFING: a blank no act writes is not said. */
     await attempt(seen.hidden, "as=ana", async (page) => {
-      await until(page, () => page.evaluate(() => document.querySelector("[data-graview-blank-fact]") !== null), 30_000);
+      await openFold(page);
       const facts = await page.evaluate((scope) => document.querySelector(scope)?.textContent ?? "", FACTS);
       const slots = await slotsOf(page);
       return { slots: slots.map((slot) => slot.field), saysSource: /Source/.test(facts) };
@@ -213,7 +235,7 @@ try {
       await page.waitForTimeout(500);
       const title = await page.evaluate(() => document.querySelector("[data-graview-page-title]")?.textContent ?? "");
       const slots = await slotsOf(page);
-      return { title, slots: slots.map((slot) => slot.field) };
+      return { title, slots: slots.map((slot) => slot.field), fold: await foldOf(page) };
     });
     /* A FILLED VALUE IS A CONTROL ONLY FOR A SEAT AN ACT LETS CHANGE IT: staffing's are, a reader's are read. */
     const controls = (page) =>
@@ -236,6 +258,10 @@ try {
 }
 
 const all = (list, claim) => list.length === engines.length && list.every((one) => !one.error && claim(one));
+report.checks.theBlanksWaitBehindOnePressTheKeyboardReaches = {
+  seen: seen.slot,
+  ok: all(seen.slot, (one) => one.fold !== null && one.fold.expanded === false && /^More fields \(\d+ empty\)$/.test(one.fold.words) && one.before === 0 && one.foldedByKeyboard),
+};
 report.checks.aBlankFieldAnActWritesIsAnEmptySlot = {
   seen: seen.slot,
   ok: all(seen.slot, (one) => {
@@ -254,7 +280,7 @@ report.checks.aBlankFieldNoActWritesStaysHidden = {
 };
 report.checks.aReaderSeesNoEmptySlot = {
   seen: seen.reader,
-  ok: all(seen.reader, (one) => one.title.includes("Placement 4") && one.slots.length === 0),
+  ok: all(seen.reader, (one) => one.title.includes("Placement 4") && one.slots.length === 0 && one.fold === null),
 };
 report.checks.aReaderSeesNoEditableValue = {
   seen: seen.readOnly,

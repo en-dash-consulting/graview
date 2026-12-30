@@ -1,5 +1,5 @@
 import type { ViewProblem } from "./problems.js";
-import { chainOf, choiceWords, isLinkVisitor, madeByFor, citedFieldsOf, dayZoneFor, holdsValue, InvalidArguments, isRepeat, isRoomAct, isSharedSeat, isSystem, isVisitorSeat, listSeenBy, profileOf, occurrences, repeatedBy, sightMayKeep, isoToday, localeFor, offersTouches, PermissionDeniedError, roomsOpenToPrincipal, timeZoneFor, unseated, zoneFor, type AnySchema, type LinkedReader, type Policy, type Principal, type Store, touchesSaid, valuesSaid, type ViewItem, type GraphDiff } from "@graview/core";
+import { TOUCHED_FIELDS, chainOf, personOf, choiceWords, isLinkVisitor, madeByFor, citedFieldsOf, dayZoneFor, holdsValue, InvalidArguments, isRepeat, isRoomAct, isSharedSeat, isSystem, isVisitorSeat, listSeenBy, profileOf, occurrences, repeatedBy, sightMayKeep, isoToday, localeFor, offersTouches, PermissionDeniedError, roomsOpenToPrincipal, sentenceToSeat, timeZoneFor, unseated, zoneFor, type AnySchema, type LinkedReader, type Policy, type Principal, type Store, touchesSaid, valuesSaid, type ViewItem, type GraphDiff } from "@graview/core";
 import type { GuestPictureLimits } from "./pictures.js";
 import type { Arrival, Destination } from "./links.js";
 import type { Mine } from "./mine.js";
@@ -8,7 +8,7 @@ import { anyText, composed, isPlain, MOST_ACT, plainCopy } from "./plain.js";
 import { beingAsked } from "./asked.js";
 import { signedOut, sightIsTotal } from "./total.js";
 import { unseenOf } from "./unseen.js";
-import { computedRead, cutAllToFieldsRead, cutToFieldsRead, fieldsListed, listsFields, readsField, sealedReads } from "./reads-fields.js";
+import { computedRead, cutAllToFieldsRead, cutToFieldsRead, fieldsListed, listsFields, readsField, sealedReads, type ReadsFields } from "./reads-fields.js";
 /* The links' judging — a filter held to the kind's fields — fetched with the first navigate, so a frame's host carries none of it before. */
 /** What a view asks that moves where the page stands: nothing of it while the person is asked about a change. */
 const MOVES_THE_PAGE = new Set(["navigate", "full-screen", "deck", "leave"]);
@@ -580,12 +580,14 @@ export function plainNode<S extends AnySchema>(store: Store<S>, node: unknown): 
  * record, only their own name. Never an account's or a seat's id: a
  * signed-out visitor, a form's visitor and a system seat are handed none.
  */
-export function whoIsLooking<S extends AnySchema>(store: Store<S>, principal: Principal, graph: { getNode(id: string): unknown } = store.seenBy(principal).graph): GuestProps["me"] {
+export function whoIsLooking<S extends AnySchema>(store: Store<S>, principal: Principal, graph: { getNode(id: string): unknown } = store.seenBy(principal).graph, reads?: ReadsFields): GuestProps["me"] {
   if (isSharedSeat(principal) || isVisitorSeat(principal) || isSystem(principal)) return undefined;
   const profile = profileOf(principal);
   const myId = store.personOf(principal);
   const hasPeople = () => store.schema.definitions.some((definition) => (definition as { people?: boolean }).people);
-  const person = principal.onBehalfOf ?? principal;
+  // The person at the end of the chain of agents, however deep.
+  const person = personOf(principal);
+  if (!person) return undefined;
   // As a view is told who made a record: a host that says an account's id or an email as a name has said no name.
   const said = (given: string | undefined) => {
     const name = typeof given === "string" ? given.trim().slice(0, MOST_NAME) : "";
@@ -599,7 +601,7 @@ export function whoIsLooking<S extends AnySchema>(store: Store<S>, principal: Pr
     return name !== undefined ? { ...id, name } : "id" in id ? id : undefined;
   }
   const myRecord = myId !== undefined ? (graph.getNode(myId) as { readonly id: string; readonly kind: string } | undefined) : undefined;
-  if (myRecord && (store.schema.tryDefinition(myRecord.kind) as { people?: boolean } | undefined)?.people) return { id: myRecord.id, name: plainNode(store, myRecord).label ?? myRecord.id };
+  if (myRecord && (store.schema.tryDefinition(myRecord.kind) as { people?: boolean } | undefined)?.people) return { id: myRecord.id, name: labelAsRead(store, reads, myRecord) ?? myRecord.id };
   const name = person.kind === "human" ? said(person.name) : undefined;
   return name !== undefined ? { name } : undefined;
 }
@@ -630,6 +632,66 @@ function said<S extends AnySchema>(store: Store<S>, copy: GuestNode & Record<str
   const definition = store.schema.tryDefinition(copy.kind) as { label?: (node: never) => string } | undefined;
   const own = copy["label"];
   return { ...copy, label: definition?.label ? definition.label(copy as never) : typeof own === "string" && own.length > 0 ? own : copy.id };
+}
+
+/**
+ * A RECORD'S NAME AS A VIEW THAT LISTS ITS KIND'S FIELDS READS IT
+ * (`reads.fields`): worked out by the kind's own label from the fields the
+ * view lists alone, as it is from the fields a seat is served, so a name
+ * says nothing the view is not handed. A field it does not list reads as
+ * one the record does not hold. The name every view is handed
+ * (`plainNode`) where it lists none of the kind's fields, or the kind has
+ * no label of its own.
+ */
+export function labelAsRead<S extends AnySchema>(store: Store<S>, reads: ReadsFields | undefined, node: unknown, plain: GuestNode = touchesSaid(store)(plainNode(store, node))): string | undefined {
+  const listed = fieldsListed(reads, String(plain.kind));
+  const definition = store.schema.tryDefinition(plain.kind) as { label?: (node: never) => string } | undefined;
+  if (listed === undefined || !definition?.label || typeof node !== "object" || node === null) return plain.label;
+  // Each field as the view is handed it, who made or touched it said as a view is told it; a field called `label` as the record holds it, which its handed name stands in for.
+  const held = unseated(node) as Readonly<Record<string, unknown>>;
+  const read: Record<string, unknown> = { id: plain.id, kind: plain.kind };
+  for (const field of listed) {
+    const from = field === "label" ? held : (plain as Readonly<Record<string, unknown>>);
+    if (field !== "id" && field !== "kind" && Object.hasOwn(from, field)) read[field] = from[field];
+  }
+  // A label written in code may not expect a field to be missing: one that cannot name the record so names it by its id.
+  let named: unknown;
+  try {
+    named = definition.label(read as never);
+  } catch {
+    named = undefined;
+  }
+  return typeof named === "string" && named.trim() !== "" ? named : plain.id;
+}
+
+/** A record a computed value names, as `computedValues` says one: its id, kind and name, and nothing else. */
+const isNamedRecord = (value: unknown): value is { readonly id: string; readonly kind: string; readonly label: string } =>
+  typeof value === "object" && value !== null && !Array.isArray(value) && Object.keys(value).length === 3 && typeof (value as { id?: unknown }).id === "string" && typeof (value as { kind?: unknown }).kind === "string" && typeof (value as { label?: unknown }).label === "string";
+
+/** A record as a view that lists its kind's fields is handed it: cut to them (`cutToFieldsRead`), and named from them (`labelAsRead`). */
+export function handedAsRead<S extends AnySchema>(store: Store<S>, reads: ReadsFields | undefined, node: unknown, handed: GuestNode): GuestNode {
+  const cut = cutToFieldsRead(reads, handed);
+  if (!listsFields(reads) || fieldsListed(reads, String(handed.kind)) === undefined) return cut;
+  return { ...cut, label: labelAsRead(store, reads, node, handed) };
+}
+
+/**
+ * A RECORD'S COMPUTED VALUES AS A VIEW THAT LISTS FIELDS IS HANDED THEM:
+ * each record a value names, of a kind whose fields the view lists, named
+ * from those fields (`labelAsRead`), read as the seat is served it
+ * (`graph`), or by its id where the seat is not served it. Only computed
+ * values: what a record stores is handed as it holds it.
+ */
+export function computedNamedAsRead<S extends AnySchema, V extends Readonly<Record<string, unknown>>>(store: Store<S>, reads: ReadsFields | undefined, graph: { getNode(id: string): unknown }, values: V): V {
+  if (!listsFields(reads)) return values;
+  let touches: ReturnType<typeof touchesSaid> | undefined;
+  const renamed = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.some((one) => isNamedRecord(one) || Array.isArray(one)) ? value.map(renamed) : value;
+    if (!isNamedRecord(value) || fieldsListed(reads, value.kind) === undefined) return value;
+    const held = graph.getNode(value.id);
+    return { id: value.id, kind: value.kind, label: held ? (labelAsRead(store, reads, held, (touches ??= touchesSaid(store))(plainNode(store, held))) ?? value.id) : value.id };
+  };
+  return Object.fromEntries(Object.entries(values).map(([name, value]) => [name, renamed(value)])) as V;
 }
 
 /** How many heights in a row may track the one last given, after the first that set the pattern, before a guest is held. */
@@ -865,12 +927,12 @@ export function createGuestHost<S extends AnySchema>(given: GuestHostOptions<S>)
     const plain = (one: unknown): GuestNode => {
       const node = touches(plainNode(options.store, one));
       // Of a kind whose fields the manifest lists, only those (Graview HQ feature:f-view-declares-what-it-reads).
-      return cutToFieldsRead(options.reads, { ...node, ...(computed ? computedRead(options.reads, options.store.schema, computed.says, String(node.kind), values(computed(graph, one, reader ?? NOT_READ))) : {}), ...made(node) });
+      return handedAsRead(options.store, options.reads, one, { ...node, ...(computed ? computedNamedAsRead(options.store, options.reads, graph, computedRead(options.reads, options.store.schema, computed.says, String(node.kind), values(computed(graph, one, reader ?? NOT_READ)))) : {}), ...made(node) });
     };
     const visible = (ids: readonly string[] | undefined) => ids?.filter((id) => graph.has(id));
     // Who is looking, as a worker view is handed them (`whoIsLooking`): no seat or account id.
     const me = () => {
-      const one = whoIsLooking(options.store, options.principal, graph);
+      const one = whoIsLooking(options.store, options.principal, graph, options.reads);
       return one ? { me: one } : {};
     };
     // A room act only where a room admits the seat (`roomsOpenToPrincipal`): never a button the store refuses.
@@ -1025,7 +1087,10 @@ export function createGuestHost<S extends AnySchema>(given: GuestHostOptions<S>)
         // A record gone since is read as one whose fields it leaves some out of.
         if (typeof kind !== "string") return true;
         const listed = fieldsListed(options.reads, kind);
-        const stored = Object.keys(((options.store.schema.tryDefinition(kind as never) as { readonly fields?: { readonly shape?: object } } | undefined)?.fields?.shape ?? {}) as object);
+        // An entry that names the field it read is judged by that field alone.
+        if (at > 0) return listed !== undefined && !readsField(options.reads, kind, entry.slice(at + 1));
+        // Who made or last changed a record is a field to list like any (`TOUCHED_FIELDS`).
+        const stored = [...Object.keys(((options.store.schema.tryDefinition(kind as never) as { readonly fields?: { readonly shape?: object } } | undefined)?.fields?.shape ?? {}) as object), ...TOUCHED_FIELDS];
         return listed !== undefined && stored.some((field) => !readsField(options.reads, kind, field));
       }),
     );
@@ -1047,7 +1112,9 @@ export function createGuestHost<S extends AnySchema>(given: GuestHostOptions<S>)
       stats.applied += 1;
       return { ok: true, intent: intentSaid(result.intent, result.ops, calls) };
     } catch (error) {
-      if (error instanceof PermissionDeniedError) return refused("refused", error.refusal.message);
+      /* A refusal, and a change over the app's limits, in the words every surface tells a seat (`sentenceToSeat`). */
+      if (error instanceof PermissionDeniedError) return refused("refused", sentenceToSeat(error));
+      if (error instanceof Error && error.name === "LimitError") return refused("failed", sentenceToSeat(error));
       /* Arguments the act's own schema refused name only what was sent, never what was read: said, so a press that sent the wrong thing says what (Roadmap f-views-work-end-to-end). */
       if (error instanceof InvalidArguments) return refused("failed", argumentsRefused(error));
       /* An act's own error can name what it read; the guest is told only that it did not happen. */

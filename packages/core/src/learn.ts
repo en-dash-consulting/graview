@@ -28,6 +28,8 @@ import type { FrictionEvent } from "./friction.js";
 import { lineageOf, type Lineage } from "./ops/lineage.js";
 import { undoneIn } from "./ops/log.js";
 import type { Author, Operation } from "./ops/types.js";
+import { personOf as personAtEnd } from "./permissions/policy.js";
+import type { Principal } from "./permissions/types.js";
 import { humanizeField, withArticle } from "./schema/define-node.js";
 import { placeSlug } from "./views/types.js";
 import { own } from "./own.js";
@@ -102,10 +104,11 @@ export const LEARNING_ACTOR = "learns from use";
 
 /** The person behind an author — whom an agent acted for — or nobody: the app's own actor, a rule, the system. */
 function personOf(author: Author | undefined): string | undefined {
-  if (!author) return undefined;
-  if (author.onBehalfOf) return personOf(author.onBehalfOf);
-  if (author.automated || author.kind === "system" || author.kind === "rule" || author.kind === "visitor") return undefined;
-  return `${author.kind}:${author.id ?? "?"}`;
+  // At the end of a chain of agents, however deep; past `MOST_AGENTS`, nobody.
+  const person = author && personAtEnd(author as Principal);
+  if (!person) return undefined;
+  if (person.automated || person.kind === "system" || person.kind === "rule" || person.kind === "visitor") return undefined;
+  return `${person.kind}:${person.id ?? "?"}`;
 }
 
 const people = (count: number): string => `${count} ${count === 1 ? "person" : "people"}`;

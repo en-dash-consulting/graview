@@ -25,7 +25,7 @@ import {
   HOST_WINDOW_MOST,
 } from "@graview/core";
 import { describeSearched, matchNode, parseQuery } from "@graview/core/search";
-import { readableFields, whoIn } from "@graview/core/words";
+import { arrivingWords, readableFields, whoIn } from "@graview/core/words";
 import { fieldSpecOf, firstPicture, withComputed } from "@graview/core/blocks";
 import { PageOfItsOwn, bleeds, bleedsFull, isDefaultView, listPageViewOf, useGraviewIfAny, useWholeTextFor, type ViewProps } from "@graview/react/provider";
 import { ViewBoundary } from "@graview/react/drawing";
@@ -624,7 +624,7 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
   const anchor = (key: string) => `list-at-${key.replace(/[^\p{L}\p{N}]/gu, "_")}`;
   const roads = relations.map((relation) => {
     const far = relation.from === kind ? relation.to : relation.from;
-    const words = relation.from === kind ? relation.description : (relation.inverse ?? relation.description);
+    const words = relation.from === kind ? relation.description : arrivingWords(store.schema, relation.from, relation.edgeKind, relation);
     return { relation, far, words };
   });
   /*

@@ -5,6 +5,7 @@ import { inverseOf } from "./ops/inverse.js";
 import type { Operation } from "./ops/types.js";
 import type { AnySchema, NodeOfSchema } from "./schema/schema.js";
 import { sha256Hex } from "./sha256.js";
+import { applyHoldingMomentsFromBefore } from "./graph/hold-from-before.js";
 
 /**
  * A FOLD HAS A FINGERPRINT (FR-20).
@@ -39,6 +40,12 @@ const byKey = (a: { key: string }, b: { key: string }) => (a.key < b.key ? -1 : 
 
 /** A link as its canonical form holds it. */
 const linkValue = (edge: GraphSnapshot["edges"][number]) => ({ kind: edge.kind, from: edge.from, to: edge.to, id: edge.id, data: edge.data });
+
+/** A record in the canonical form a fingerprint reads it in: when it was made and last touched left out. A graph's form is `{"edges":[…],"nodes":[…]}` of these, each array in `edgeId` and id order. */
+export const canonicalRecord = (node: GraphSnapshot["nodes"][number]): string => canonicalJson(untouched(node));
+
+/** A link in the canonical form a fingerprint reads it in. */
+export const canonicalLink = (edge: GraphSnapshot["edges"][number]): string => canonicalJson(linkValue(edge));
 
 /** The graph in the one form two equal graphs share. */
 function canonicalSnapshot(snapshot: GraphSnapshot): string {
@@ -131,6 +138,11 @@ export function checkpointChanges(before: GraphSnapshot | undefined, after: Grap
  * Two snapshots of the same graph hash the same whatever order their nodes,
  * edges or fields are in; a graph that differs in any record does not.
  */
+/** The fingerprint of a graph held whole, as `snapshotHash` takes it of its snapshot: the one whole read of a graph a fingerprint makes. */
+export function graphHash(graph: { snapshot(): GraphSnapshot }): string {
+  return snapshotHash(graph.snapshot());
+}
+
 export function snapshotHash(snapshot: GraphSnapshot): string {
   return `sha256:${sha256Hex(canonicalSnapshot(snapshot))}`;
 }
@@ -177,13 +189,20 @@ export function verifyFold<S extends AnySchema>(
   const validate = options.validate ?? true;
   const base = (options.base ?? { nodes: [], edges: [] }) as GraphSnapshot<NodeOfSchema<S>>;
   const actual = snapshotHash(current);
-  // A fold is judged by the hash of what it holds: the one whole read here.
-  const hashOf = (graph: { snapshot(): GraphSnapshot }): string => snapshotHash(graph.snapshot());
+  // A fold is judged by the hash of what it holds.
+  const hashOf = graphHash;
 
+  /*
+   * An op refused as a write is a log that does not fold — but for a date
+   * and time an earlier version took (`moment-from-before.ts`), which the
+   * store holds as written: an op whose only refusal is one folds as
+   * written, and an op refused for anything else still does not.
+   */
+  const apply = (graph: Graph<S>, primitives: Operation["primitives"]): void => void (validate ? applyHoldingMomentsFromBefore(graph, primitives) : graph.applyPrimitives(primitives));
   const folded = Graph.from(schema, base, { validate });
   for (const [index, op] of ops.entries()) {
     try {
-      folded.applyPrimitives(op.primitives);
+      apply(folded, op.primitives);
     } catch (error) {
       const previous = ops[index - 1];
       return {
@@ -200,13 +219,13 @@ export function verifyFold<S extends AnySchema>(
 
   const forwardAt = (k: number): string => {
     const graph = Graph.from(schema, base, { validate });
-    for (let i = 0; i <= k; i++) graph.applyPrimitives(ops[i]!.primitives);
+    for (let i = 0; i <= k; i++) apply(graph, ops[i]!.primitives);
     return hashOf(graph);
   };
   const backwardAt = (k: number): string | undefined => {
     try {
       const graph = Graph.from(schema, current as GraphSnapshot<NodeOfSchema<S>>, { validate });
-      for (let i = ops.length - 1; i > k; i--) graph.applyPrimitives(inverseOf(ops[i]!));
+      for (let i = ops.length - 1; i > k; i--) apply(graph, inverseOf(ops[i]!));
       return hashOf(graph);
     } catch {
       return undefined;

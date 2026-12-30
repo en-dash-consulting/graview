@@ -7,7 +7,7 @@ import type { Principal } from "../../src/permissions/types.js";
 import { decodeRecord, SHAPE_KEY, text } from "../../src/storage/kept.js";
 import { encodeKey, encodeNumber } from "../../src/storage/key.js";
 import { layout } from "../../src/storage/layouts.js";
-import { logStartOf } from "../../src/storage/log-horizon.js";
+import { logStartOf } from "../../src/storage/log-start.js";
 import { memoryPort } from "../../src/storage/memory.js";
 import { abandonPortMigration, applyPortMigration, beginPortMigration, lastPortMigration, MIGRATION_KEY, migrationProgressSeenBy, MigrationReplansSpent, MigrationUnderway, portMigrationOf, stepPortMigration, undoPortMigration, type MigrationProgress } from "../../src/storage/migration.js";
 import { PortNotReady } from "../../src/storage/not-ready.js";
@@ -17,6 +17,7 @@ import { portShapeOf } from "../../src/storage/port-shape.js";
 import { migrationWorld, type MigrationWorld } from "../support/migration-worlds.js";
 import { ACKNOWLEDGED, compiled, copied, differsFromFresh, entries, inMemory, inSqlite, keptCanonical, keptGraph, logOf, seeded, stepWith, type App, type Hazards, type Kept } from "../support/port-migrations.js";
 import { canonical, fold } from "../support/unseen-worlds.js";
+import { trimLog } from "../../src/storage/trim.js";
 
 /*
  * A MIGRATION UNDONE IN PAGES GIVES BACK THE APP BEFORE IT (Cloud PS-9,
@@ -185,7 +186,7 @@ function stepToEnd(port: StoragePort, before: App, limit = 3): MigrationProgress
 }
 
 /** Every entry but the ones by design: the hour's count of plans with writes held. */
-const live = (port: StoragePort) => entries(port).filter(([key]) => key !== Buffer.from(encodeKey(["meta", "migration-replans"])).toString("hex"));
+const live = (port: StoragePort) => entries(port).filter((entry) => entry.slice(0, entry.indexOf(" ")) !== Buffer.from(encodeKey(["meta", "migration-replans"])).toString("hex"));
 
 describe("a migration undone in pages over a port gives back the app before it", () => {
   const zone = process.env["TZ"];
@@ -364,7 +365,7 @@ describe("a migration undone in pages over a port gives back the app before it",
     const { port, before, after } = tasksMigrated();
     const store = openPortStore({ app: after as never, port, undoHorizon: { keepOps: 0, keepDays: 0 } });
     for (let n = 0; n < 3; n++) store.commitOps([op(port, `filler-${n}`, [])]);
-    const trimmed = store.trimLog({ below: keptHead(port), archived: keptHead(port) });
+    const trimmed = trimLog(store, { below: keptHead(port), archived: keptHead(port) });
     expect(trimmed.horizon).toBeGreaterThan(lastPortMigration(port)!.from);
     const was = entries(port);
     let refusal: unknown;

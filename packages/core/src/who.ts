@@ -1,5 +1,5 @@
 import { authorKindOf, type Author } from "./ops/types.js";
-import { profileOf, seatPersonOf } from "./permissions/policy.js";
+import { chainOf, profileOf, seatPersonOf } from "./permissions/policy.js";
 import type { Principal } from "./permissions/types.js";
 import { labelOf } from "./schema/define-node.js";
 import type { AnySchema } from "./schema/schema.js";
@@ -53,8 +53,10 @@ export function nameOfAuthor(
    * Nick" — in the rail and in history alike (FR-06).
    */
   if (author.onBehalfOf) {
-    const { onBehalfOf, ...itself } = author;
-    return `${nameOfAuthor(itself, where)}, for ${nameOfAuthor(onBehalfOf, where)}`;
+    // Each down the chain, "Claude, for Nick"; past `MOST_AGENTS`, the first and somebody.
+    const chain = chainOf(author as Principal);
+    const said = (chain ?? [author as Principal]).map(({ onBehalfOf: _for, ...one }) => nameOfAuthor(one, where));
+    return `${said.join(", for ")}${chain ? "" : ", for somebody"}`;
   }
   /* A SEAT BOUND TO A PERSON ENTERED FOR IT (Roadmap f-invite-binds-existing-person) is that person: "Bud", not his account. */
   const joined = author.kind === "human" ? seatPersonOf(author) : undefined;

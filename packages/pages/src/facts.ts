@@ -11,7 +11,7 @@ import {
   type Store,
   type Violation,
 } from "@graview/core";
-import { readableFields, tellApart, whoIn } from "@graview/core/words";
+import { arrivingWords, readableFields, tellApart, whoIn } from "@graview/core/words";
 import type { AffordanceSet } from "@graview/tools";
 import { deriveAffordances } from "@graview/tools/derive";
 import { editableFields } from "@graview/tools/edit";
@@ -143,8 +143,8 @@ export function recordFacts<S extends AnySchema>(
     const declaration = (
       declaredOn?.edges as Record<string, { description?: string; inverse?: string }> | undefined
     )?.[edge.kind];
-    const description =
-      direction === "in" ? (declaration?.inverse ?? declaration?.description) : declaration?.description;
+    // Read from the far end without an inverse, it says whose relation it is, never the near end's words (`arrivingWords`).
+    const description = direction === "in" ? arrivingWords(store.schema, other.kind as string, edge.kind, declaration) : declaration?.description;
     /*
      * ONE GROUP PER READING, not per relation name: a relation several kinds
      * declare is worded by each at its own end, so a change lists "the tasks
@@ -172,7 +172,7 @@ export function recordFacts<S extends AnySchema>(
     kind: node.kind as string,
     label: name(node),
     // Its computed fields beside its stored ones, worked out from the store this page reads — the seat's (FR-83).
-    fields: readableFields(withComputed(store.schema, store.graph as never, node as never) as Record<string, unknown>, definition, { who: whoIn(store.graph as never, store.schema), ...(options.blanks ? { blanks: options.blanks } : {}) }),
+    fields: readableFields(withComputed(store.schema, store.graph as never, node as never) as Record<string, unknown>, definition, { page: true, who: whoIn(store.graph as never, store.schema), ...(options.blanks ? { blanks: options.blanks } : {}) }),
     violations: violationsTouching(store.violations(options.context), [id]),
     /*
      * The record IS the focus: a page about one task leads with that task's

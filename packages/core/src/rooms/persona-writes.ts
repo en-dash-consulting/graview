@@ -1,6 +1,6 @@
 import { isUnset, type Primitive } from "../graph/primitives.js";
 import type { GraphEdge } from "../graph/types.js";
-import { heldRoles, isSystem, meIn } from "../permissions/policy.js";
+import { chainOf, heldRoles, isSystem, meIn } from "../permissions/policy.js";
 import { OWNER_ROLE } from "../permissions/sight.js";
 import type { Author } from "../ops/types.js";
 import type { Principal } from "../permissions/types.js";
@@ -56,7 +56,8 @@ function peopleOf(schema: AnySchema, author: Author | Principal): Set<string> {
   const ids = new Set<string>();
   const me = meIn(schema, author);
   if (me !== undefined) ids.add(me);
-  for (let seat: Principal | undefined = (author as Principal).onBehalfOf; seat; seat = seat.onBehalfOf) if (seat.id !== undefined) ids.add(seat.id);
+  // Whom it acts for, down the chain; a chain deeper than `MOST_AGENTS` is nobody's.
+  for (const seat of chainOf(author as Principal)?.slice(1) ?? []) if (seat.id !== undefined) ids.add(seat.id);
   if (author.kind !== "agent" && author.id !== undefined) ids.add(author.id);
   return ids;
 }

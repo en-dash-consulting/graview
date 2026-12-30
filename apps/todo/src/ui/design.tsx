@@ -16,10 +16,12 @@ import {
   actsBeyondFacts,
   blankWritable,
   relationFacts,
+  relationsOutOfSight,
   recordPath,
   SceneLink,
   type PageComponent,
   type PageContext,
+  useFactFold,
   useStoreTick,
 } from "@graview/pages";
 import { editableFields, type Affordance, type AffordanceSet, type EditableField } from "@graview/tools";
@@ -487,6 +489,8 @@ function KindRecord({ context, kind }: { context: Ctx; kind: string }) {
   const { store, principal, brand } = context;
   useStoreTick(store);
   const id = decodeURIComponent(useParams()["id"] ?? "");
+  // What the facts' "More fields" holds: kept here, so "What can be done" offers a tie whose row waits behind it.
+  const fold = useFactFold(id);
   const facts = recordFacts(store, id, {
     ...(principal ? { principal } : {}),
     ...(context.invariantContext ? { context: context.invariantContext } : {}),
@@ -505,6 +509,7 @@ function KindRecord({ context, kind }: { context: Ctx; kind: string }) {
   }
   // Each relation as a row of the facts, with the act that ties and unties it.
   const relations = relationFacts(store, id, facts);
+  const outOfSight = relationsOutOfSight(fold, relations, true);
   return (
     <>
       <header>
@@ -567,6 +572,7 @@ function KindRecord({ context, kind }: { context: Ctx; kind: string }) {
         fields={facts.fields}
         relations={relations}
         inPlace
+        fold={fold}
         className="th-section"
         heading={
           <header>
@@ -575,8 +581,11 @@ function KindRecord({ context, kind }: { context: Ctx; kind: string }) {
         }
       />
 
-      {/* What can be done beyond the facts: an act a fact's own control does — "Mark it done", "Move the date", "Rename" — is done there. */}
-      <Acts title="What can be done" actions={actsBeyondFacts(store, id, facts.actions, { fields: [...facts.fields.map((field) => field.key), "label"], relations, ...(principal ? { principal } : {}) })} context={context} about={id} list />
+      {/*
+        * What can be done beyond the facts: an act a fact's own control does — "Mark it done", "Move the date", "Rename" — is done there;
+        * "This has to happen first" is done from its row where the row is drawn, and offered here while the row waits behind "More fields".
+        */}
+      <Acts title="What can be done" actions={actsBeyondFacts(store, id, facts.actions, { fields: [...facts.fields.map((field) => field.key), "label"], relations: relations.filter((relation) => !outOfSight.has(relation.key)), ...(principal ? { principal } : {}) })} context={context} about={id} list />
       {/* What AI was asked about it and what came of it, the framework's own entries: none where AI is off. */}
       <RecordInteractionsDoor id={id} className="th-section" />
     </>

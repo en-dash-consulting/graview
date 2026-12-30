@@ -64,7 +64,8 @@ describe("nothing for a reader to choose", () => {
     // aiOff and inlineAiOn are what a face asks before it draws an AI part at all (Roadmap f-ai-candidate-catalog): the host's, never a reader's.
     // suggestsOnOpen and hoverChipsOn are what the selection bar and the hover chip ask before they are fetched at all: the host's too.
     // prefetchesOnRest, pickFloorOf and tellPickOutcome are what the menu asks of the host before a resting pointer asks ahead, as it holds a pick to the floor and as it says how a pick ended (Roadmap f-jev-fast-polish).
-    expect(Object.keys(frame).sort()).toEqual(["ANSWERED_WITH_AI", "NO_AI", "NO_AI_SAID", "aiOff", "aiTalks", "hoverChipsOn", "inlineAiOn", "pickFloorOf", "prefetchesOnRest", "suggestsOnOpen", "tellPickOutcome"]);
+    // betterUiOf and betterUiOn are what the menu asks before it offers Better UI and what its panel opens as (Graview HQ feature:f-menu-quiet-outline-and-copy-prompt).
+    expect(Object.keys(frame).sort()).toEqual(["ANSWERED_WITH_AI", "NO_AI", "NO_AI_SAID", "aiOff", "aiTalks", "betterUiOf", "betterUiOn", "hoverChipsOn", "inlineAiOn", "pickFloorOf", "prefetchesOnRest", "suggestsOnOpen", "tellPickOutcome"]);
     for (const words of [NO_AI_SAID, ANSWERED_WITH_AI]) expect(words).not.toMatch(/graph-native|Graph only|Onboard|Jev|LLM|rung/);
   });
 });

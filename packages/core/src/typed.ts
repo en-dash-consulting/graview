@@ -196,6 +196,7 @@ type CheckedKind<D, K extends string, S = KindOf<D, K>> = NoOther<S, z.input<typ
   readonly fieldRoles?: { readonly [R in Keys<Get<S, "fieldRoles">>]: Named<Get<Get<S, "fieldRoles">, R>, FieldNames<D, K> | "label"> };
   readonly lifecycle?: { readonly field: Named<Get<Get<S, "lifecycle">, "field">, FieldNames<D, K>> };
   readonly page?: {
+    readonly lead?: readonly (FieldNames<D, K> | ComputedNames<D, K>)[];
     readonly fields?: readonly (FieldNames<D, K> | ComputedNames<D, K>)[];
     readonly groups?: readonly { readonly title: string; readonly fields: readonly (FieldNames<D, K> | ComputedNames<D, K>)[] }[];
   };

@@ -5,6 +5,7 @@ import { memoryPort } from "../../src/storage/memory.js";
 import { openPortStore, type PortStore } from "../../src/storage/port-store.js";
 import { sqlitePort } from "../../src/storage/sqlite-port.js";
 import type { StoragePort } from "../../src/storage/port.js";
+import { historyPage } from "../../src/storage/history.js";
 
 /*
  * HISTORY PAGED THROUGH THE PORT IS THE LOG ITS SEAT IS SERVED (Graview HQ
@@ -148,7 +149,7 @@ function everyPage(store: PortStore<AnySchema>, seat: Principal, limit?: number)
   const pages: (readonly Operation[])[] = [];
   let before: number | undefined;
   for (let n = 0; n < 100; n++) {
-    const page = store.historyPage(seat, { ...(before !== undefined ? { before } : {}), ...(limit !== undefined ? { limit } : {}) });
+    const page = historyPage(store, seat, { ...(before !== undefined ? { before } : {}), ...(limit !== undefined ? { limit } : {}) });
     pages.unshift(page.ops);
     if (page.earlier === undefined) break;
     before = page.earlier;
@@ -191,14 +192,14 @@ describe.each(PORTS)("history paged through %s", (_, makePort) => {
     store.commitOps(moved.ops as Operation[]);
     for (let n = 0; n < 150; n++) store.commitOps(memory.apply({ name: "relabel", args: { id: "task-a2", label: `Again ${n}` } }, { author: keeper }).ops as Operation[]);
     store.commitOps(memory.undo(moved.ops.at(-1)!.batch!, { author: keeper }).ops as Operation[]);
-    const page = store.historyPage(reader, { limit: 1 });
+    const page = historyPage(store, reader, { limit: 1 });
     expect(page.ops).toEqual(logSeenBy(memory, reader).slice(-1));
     expect(page.ops[0]!.undoes).toBeDefined();
   });
 
   it("holds a page to the app's historyPage, however many are asked", () => {
     const { store } = teams(makePort(), { limits: { historyPage: 4 } });
-    const page = store.historyPage(reader, { limit: 1000 });
+    const page = historyPage(store, reader, { limit: 1000 });
     expect(page.ops.length).toBe(4);
     expect(page.asOf).toBe(store.head);
     expect(page.earlier).toBe(store.head - 4);

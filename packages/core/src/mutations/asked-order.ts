@@ -73,7 +73,7 @@ export function askedFieldsOf(definition: AnyNodeDefinition): readonly string[] 
   const page = definition.display?.page;
   const order = askedRule({
     declared,
-    paged: [...(page?.fields ?? []), ...(page?.groups ?? []).flatMap((group) => group.fields)],
+    paged: [...(page?.lead ?? []), ...(page?.fields ?? []), ...(page?.groups ?? []).flatMap((group) => group.fields)],
     // Required with no default — in the schema, or beside it (`defaults`, a compiled document's): what a record cannot be made without.
     must: (field) => shape[field]?.safeParse?.(undefined).success === false && !Object.hasOwn(definition.defaults ?? {}, field),
     naming: namingFields(definition, declared),

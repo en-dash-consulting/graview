@@ -63,7 +63,8 @@ const TARGETS = {
 
 async function framework() {
   const core = await import(pathOf("packages/core/dist/index.js"));
-  const storage = await import(pathOf("packages/core/dist/storage/index.js"));
+  // The serving entry and the windows held open on a store (`@graview/core/storage/windows`).
+  const storage = { ...(await import(pathOf("packages/core/dist/storage/index.js"))), ...(await import(pathOf("packages/core/dist/storage/windows.js"))) };
   const { compileDocument } = await import(pathOf("packages/core/dist/check.js"));
   const large = await import(pathOf("scripts/lib/large-app.mjs"));
   const compiled = compileDocument(large.largeAppDocument());
@@ -232,12 +233,12 @@ async function measure() {
   const openTimes = [];
   for (let i = 0; i < 100; i++) {
     const seat = watchers[i % watchers.length];
-    const one = cpu(() => store.openWindow(seat, { kind: "task", limit: 50 }));
+    const one = cpu(() => storage.portWindows(store).openWindow(seat, { kind: "task", limit: 50 }));
     openTimes.push(one.wall);
     windows.push(one.result);
   }
   let told = 0;
-  const stop = store.onWindow(() => told++);
+  const stop = storage.portWindows(store).onWindow(() => told++);
   const matched = [];
   const heldAt = store.head;
   const held = windows[1].page.items.map((node) => node.id);
@@ -247,7 +248,7 @@ async function measure() {
     matched.push(cpu(() => store.apply({ name: "set-status", args: { id, status } }, { author })).wall);
   }
   stop();
-  const caught = cpu(() => store.catchUp(windows[1].seat, windows[1].ask, { from: heldAt, held }));
+  const caught = cpu(() => storage.portWindows(store).catchUp(windows[1].seat, windows[1].ask, { from: heldAt, held }));
   const window = {
     open: windows.length,
     openP95Ms: ms(percentile(openTimes, 95)),
@@ -257,7 +258,7 @@ async function measure() {
     catchUpMs: ms(caught.wall),
     catchUp: { entered: caught.result.entered.length, changed: caught.result.changed.length, left: caught.result.left.length },
   };
-  for (const one of windows) store.closeWindow(one.id);
+  for (const one of windows) storage.portWindows(store).closeWindow(one.id);
 
   // Windows of different asks: a hundred, no two alike, across the seats; acts by a staff seat on its own tasks, by the admin on any task and on the tasks the reader's windows draw, timed without them and with them.
   const reader = seats.reader;
@@ -278,12 +279,12 @@ async function measure() {
     const seat = watchers[i % watchers.length];
     // Every fourth reads on from a cursor; each its own page size.
     const after = i % 4 === 3 ? store.listPage(seat, { kind: "task", limit: 5 + (i % 17) }).cursor : undefined;
-    const one = cpu(() => store.openWindow(seat, { kind: "task", limit: 10 + i, ...(after ? { after } : {}) }));
+    const one = cpu(() => storage.portWindows(store).openWindow(seat, { kind: "task", limit: 10 + i, ...(after ? { after } : {}) }));
     diverseOpen.push(one.wall);
     diverseWindows.push(one.result);
   }
   let diverseTold = 0;
-  const stopDiverse = store.onWindow(() => diverseTold++);
+  const stopDiverse = storage.portWindows(store).onWindow(() => diverseTold++);
   const within = Array.from({ length: DIVERSE_ACTS }, (_, i) => diverseAct(i));
   stopDiverse();
   const diverse = {
@@ -298,7 +299,7 @@ async function measure() {
     told: diverseTold,
     refused: diverseRefused,
   };
-  for (const one of diverseWindows) store.closeWindow(one.id);
+  for (const one of diverseWindows) storage.portWindows(store).closeWindow(one.id);
 
   const end = { heapMb: mb(heap()), workingSet: { records: store.workingSet.records, mb: mb(store.workingSet.bytes) } };
   database.close();

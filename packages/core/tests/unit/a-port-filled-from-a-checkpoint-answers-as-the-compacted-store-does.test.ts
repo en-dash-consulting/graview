@@ -9,6 +9,9 @@ import { openPortStore, type PortStore } from "../../src/storage/port-store.js";
 import { sqlitePort } from "../../src/storage/sqlite-port.js";
 import type { CheckpointFilled } from "../../src/storage/from-checkpoint.js";
 import { comparePortShapes, portShapeOf } from "../../src/storage/port-shape.js";
+import { trimLog } from "../../src/storage/trim.js";
+import { checkpointGaps, fillFromCheckpoint } from "../../src/storage/fill.js";
+import { portWindows } from "../../src/storage/windows.js";
 
 /*
  * A PORT FILLED FROM A CHECKPOINT AND THE OPS AFTER IT (Graview HQ
@@ -215,7 +218,7 @@ function replayed(make: () => StoragePort, made: World) {
   const port = make();
   const store = storeOn(port, made);
   store.commitOps(made.ops);
-  expect(store.trimLog({ below: made.checkpoint.seq, archived: made.checkpoint.seq, steps: 10_000 })).toMatchObject({ horizon: made.checkpoint.seq, done: true });
+  expect(trimLog(store, { below: made.checkpoint.seq, archived: made.checkpoint.seq, steps: 10_000 })).toMatchObject({ horizon: made.checkpoint.seq, done: true });
   return { port, store };
 }
 
@@ -225,7 +228,7 @@ function filled(make: () => StoragePort, made: World, step = 50, checkpoint: Epo
   let store = storeOn(port, made);
   for (let calls = 0; ; calls++) {
     expect(calls).toBeLessThan(10_000);
-    if (store.fillFromCheckpoint({ checkpoint, step, steps: 3, ...extra }).done) break;
+    if (fillFromCheckpoint(store, { checkpoint, step, steps: 3, ...extra }).done) break;
   }
   store = storeOn(port, made);
   const tail = made.ops.filter((op) => op.seq >= checkpoint.seq);
@@ -267,8 +270,9 @@ function placesOf(port: StoragePort): { readonly record: (rank: string) => numbe
 function ranges(port: StoragePort): Record<string, string[]> {
   const places = placesOf(port);
   const out: Record<string, string[]> = {};
-  const LEFT = new Set(["log", "S", "Sk", "Ss", "Sq", "Sd", "Sr", "Sn", "Sp"]);
-  const META_LEFT = new Set(["rank", "link", "wrote", "log-start", "checkpoint", "declined", "declined-id", "declined-lifted", "bound-before", "far", "head"]);
+  // The log's moments (H) are the log's own: a port filled from a checkpoint keeps them from the first change after it.
+  const LEFT = new Set(["log", "S", "Sk", "Ss", "Sq", "Sd", "Sr", "Sn", "Sp", "H", "Hr", "Hl", "Hn", "Hs", "Hq", "Hx", "Hc", "Hk"]);
+  const META_LEFT = new Set(["rank", "link", "wrote", "log-start", "checkpoint", "declined", "declined-id", "declined-lifted", "bound-before", "far", "head", "history-from", "history-at"]);
   for (const [key, value] of port.scan({ ...EVERY_KEY, limit: Number.MAX_SAFE_INTEGER })) {
     const parts = decodeKey(key).map(partText) as unknown[];
     const family = parts[0] as string;
@@ -399,7 +403,7 @@ describe.each(PORTS)("a port filled from a checkpoint, through %s", (_name, make
     // A catch-up from before the horizon serves every record held again.
     const ask = { kind: "event", limit: 100 };
     const held = fill.listPage(mo, ask).items.map((node) => node.id);
-    expect(fill.catchUp(mo, ask, { from: 0, held }).changed.map((node) => node.id).sort()).toEqual([...held].sort());
+    expect(portWindows(fill).catchUp(mo, ask, { from: 0, held }).changed.map((node) => node.id).sort()).toEqual([...held].sort());
   });
 
   it("goes on from where a failed step stopped, to the same bytes", () => {
@@ -408,7 +412,7 @@ describe.each(PORTS)("a port filled from a checkpoint, through %s", (_name, make
     // How many batches a fill takes, one step a call.
     const counted = recorded(make(), 0);
     const counting = storeOn(counted.port, made);
-    while (!counting.fillFromCheckpoint({ checkpoint: made.checkpoint, step: 40, steps: 1 }).done);
+    while (!fillFromCheckpoint(counting, { checkpoint: made.checkpoint, step: 40, steps: 1 }).done);
     const batches = counted.batches.length;
     expect(batches).toBeGreaterThan(4);
     for (const failing of [1, 2, Math.floor(batches / 2), batches]) {
@@ -417,7 +421,7 @@ describe.each(PORTS)("a port filled from a checkpoint, through %s", (_name, make
       let failed = 0;
       for (let calls = 0; calls < 10_000; calls++) {
         try {
-          if (store.fillFromCheckpoint({ checkpoint: made.checkpoint, step: 40, steps: 1 }).done) break;
+          if (fillFromCheckpoint(store, { checkpoint: made.checkpoint, step: 40, steps: 1 }).done) break;
         } catch (error) {
           expect((error as Error).message).toMatch(/disk is full/);
           failed++;
@@ -518,20 +522,20 @@ describe.each(PORTS)("a port filled from a checkpoint, through %s", (_name, make
     const port = make();
     const early = storeOn(port, made);
     const store = storeOn(port, made);
-    expect(store.fillFromCheckpoint({ checkpoint: made.checkpoint, step: 10, steps: 1 }).done).toBe(false);
+    expect(fillFromCheckpoint(store, { checkpoint: made.checkpoint, step: 10, steps: 1 }).done).toBe(false);
     expect(() => storeOn(port, made).listPage(kay, { kind: "event", limit: 5 })).toThrow(/being filled from a checkpoint/);
     expect(() => storeOn(port, made).commitOps(made.ops.slice(made.checkpoint.seq, made.checkpoint.seq + 1))).toThrow(/being filled from a checkpoint/);
     expect(() => early.listPage(kay, { kind: "event", limit: 5 })).toThrow(/being filled from a checkpoint/);
     expect(() => early.commitOps(made.ops.slice(0, 1))).toThrow(/being filled from a checkpoint/);
     expect(() => storeOn(port, made).node(made.checkpoint.base.nodes[0]!.id)).toThrow(/being filled from a checkpoint/);
     const other = world(58).checkpoint;
-    expect(() => store.fillFromCheckpoint({ checkpoint: other })).toThrow(/another checkpoint/);
+    expect(() => fillFromCheckpoint(store, { checkpoint: other })).toThrow(/another checkpoint/);
     // The same checkpoint with its keys in another order (a host's JSON column) is the same one.
     const reordered = JSON.parse(JSON.stringify(made.checkpoint, (_, value) => (value && typeof value === "object" && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).reverse()) : value))) as Epoch;
-    expect(() => store.fillFromCheckpoint({ checkpoint: reordered, step: 10, steps: 1 })).not.toThrow();
+    expect(() => fillFromCheckpoint(store, { checkpoint: reordered, step: 10, steps: 1 })).not.toThrow();
     // The same graph with one field changed is another checkpoint too.
     const forged: Epoch = { ...made.checkpoint, base: { ...made.checkpoint.base, nodes: made.checkpoint.base.nodes.map((node, at) => (at === 1 ? { ...node, label: "Forged" } : node)) } };
-    expect(() => store.fillFromCheckpoint({ checkpoint: forged })).toThrow(/another checkpoint/);
+    expect(() => fillFromCheckpoint(store, { checkpoint: forged })).toThrow(/another checkpoint/);
   });
 
   it("is served only by a store opened after it was filled: one that opened on the empty port, and the one that filled it, say to open it afresh", () => {
@@ -542,7 +546,7 @@ describe.each(PORTS)("a port filled from a checkpoint, through %s", (_name, make
     for (const seat of SEATS) for (const kind of KINDS) early.listPage(seat, { kind, limit: 5 });
     const filler = storeOn(port, made);
     filler.listPage(kay, { kind: "event", limit: 5 });
-    while (!filler.fillFromCheckpoint({ checkpoint: made.checkpoint }).done);
+    while (!fillFromCheckpoint(filler, { checkpoint: made.checkpoint }).done);
     for (const store of [early, filler]) {
       expect(() => store.listPage(kay, { kind: "event", limit: 100 })).toThrow(/open the port afresh/);
       expect(() => store.commitOps(made.ops.filter((op) => op.seq >= made.checkpoint.seq))).toThrow(/open the port afresh/);
@@ -553,12 +557,12 @@ describe.each(PORTS)("a port filled from a checkpoint, through %s", (_name, make
   it("refuses a port that holds anything, and a checkpoint of kinds or links this app does not declare, writing nothing", () => {
     const made = world(1);
     const { port } = replayed(make, made);
-    expect(() => storeOn(port, made).fillFromCheckpoint({ checkpoint: made.checkpoint })).toThrow(/holds an app already/);
+    expect(() => fillFromCheckpoint(storeOn(port, made), { checkpoint: made.checkpoint })).toThrow(/holds an app already/);
     const empty = make();
     const odd: Epoch = { ...made.checkpoint, base: { ...made.checkpoint.base, nodes: [...made.checkpoint.base.nodes, { id: "boat:1", kind: "boat" } as never] } };
-    expect(() => storeOn(empty, made).fillFromCheckpoint({ checkpoint: odd })).toThrow(/“boat”, which this app does not declare/);
+    expect(() => fillFromCheckpoint(storeOn(empty, made), { checkpoint: odd })).toThrow(/“boat”, which this app does not declare/);
     const oddLink: Epoch = { ...made.checkpoint, base: { ...made.checkpoint.base, edges: [...made.checkpoint.base.edges, { kind: "sails", from: "a", to: "b" }] } };
-    expect(() => storeOn(empty, made).fillFromCheckpoint({ checkpoint: oddLink })).toThrow(/“sails”, which no kind/);
+    expect(() => fillFromCheckpoint(storeOn(empty, made), { checkpoint: oddLink })).toThrow(/“sails”, which no kind/);
     expect(everything(empty)).toEqual([]);
   });
 
@@ -569,7 +573,7 @@ describe.each(PORTS)("a port filled from a checkpoint, through %s", (_name, make
     // Unmarked, a part it kept nothing of is read as one it may never have kept.
     const absent = (["creators", "removed", "writers", "bound", "declines", "far", "published"] as const).filter((part) => unmarked[part] === undefined);
     expect(absent.length).toBeGreaterThan(0);
-    expect(() => storeOn(make(), made).fillFromCheckpoint({ checkpoint: unmarked })).toThrow(new RegExp(`does not keep ${absent.join(", ")}`));
+    expect(() => fillFromCheckpoint(storeOn(make(), made), { checkpoint: unmarked })).toThrow(new RegExp(`does not keep ${absent.join(", ")}`));
   });
 
   it.each([
@@ -580,20 +584,20 @@ describe.each(PORTS)("a port filled from a checkpoint, through %s", (_name, make
     expect(made.checkpoint.whole).toBe(true);
     const checkpoint = { ...made.checkpoint, ...kept } as unknown as Epoch;
     const refusedPort = make();
-    expect(() => storeOn(refusedPort, made).fillFromCheckpoint({ checkpoint })).toThrow(new RegExp(`keeps ${part}, which a port does not carry yet`));
+    expect(() => fillFromCheckpoint(storeOn(refusedPort, made), { checkpoint })).toThrow(new RegExp(`keeps ${part}, which a port does not carry yet`));
     expect(everything(refusedPort)).toEqual([]);
     const port = make();
     const store = storeOn(port, made);
     let last: CheckpointFilled | undefined;
-    for (let calls = 0; calls < 10_000 && !last?.done; calls++) last = store.fillFromCheckpoint({ checkpoint, incomplete: true });
+    for (let calls = 0; calls < 10_000 && !last?.done; calls++) last = fillFromCheckpoint(store, { checkpoint, incomplete: true });
     expect(last?.gaps).toEqual([part]);
     expect(last?.said).toMatch(words);
-    expect(storeOn(port, made).checkpointGaps).toMatch(words);
+    expect(checkpointGaps(storeOn(port, made))).toMatch(words);
     // Empty, it is no gap: a whole checkpoint that kept none fills without incomplete.
     const none = { ...made.checkpoint, [part]: part === "far" ? {} : [] } as unknown as Epoch;
     const quiet = storeOn(make(), made);
     let filled: CheckpointFilled | undefined;
-    for (let calls = 0; calls < 10_000 && !filled?.done; calls++) filled = quiet.fillFromCheckpoint({ checkpoint: none });
+    for (let calls = 0; calls < 10_000 && !filled?.done; calls++) filled = fillFromCheckpoint(quiet, { checkpoint: none });
     expect(filled?.gaps).toEqual([]);
   });
 
@@ -625,7 +629,7 @@ describe.each(PORTS)("a port filled from a checkpoint, through %s", (_name, make
     it.each(PARTS)("refuses one without %s, naming it, and writes nothing", (part) => {
       const made = world(23);
       const port = make();
-      expect(() => storeOn(port, made).fillFromCheckpoint({ checkpoint: partial({ ...made.checkpoint, writers: {}, declines: {}, bound: {}, far: {}, published: [], creators: {}, removed: {} } as Epoch, [part]) })).toThrow(new RegExp(`does not keep ${part},`));
+      expect(() => fillFromCheckpoint(storeOn(port, made), { checkpoint: partial({ ...made.checkpoint, writers: {}, declines: {}, bound: {}, far: {}, published: [], creators: {}, removed: {} } as Epoch, [part]) })).toThrow(new RegExp(`does not keep ${part},`));
       expect(everything(port)).toEqual([]);
     });
 
@@ -636,7 +640,7 @@ describe.each(PORTS)("a port filled from a checkpoint, through %s", (_name, make
       let said: string | undefined;
       const store = storeOn(port, made);
       for (let calls = 0; calls < 10_000; calls++) {
-        const step = store.fillFromCheckpoint({ checkpoint: kept, incomplete: true, step: 50 });
+        const step = fillFromCheckpoint(store, { checkpoint: kept, incomplete: true, step: 50 });
         if (step.done) {
           said = step.said;
           expect(step.gaps).toEqual(["removed", "writers", "bound", "declines", "far", "published"]);
@@ -645,7 +649,7 @@ describe.each(PORTS)("a port filled from a checkpoint, through %s", (_name, make
       }
       expect(said).toMatch(/does not know .*what people declined before it/);
       const fill = storeOn(port, made);
-      expect(fill.checkpointGaps).toBe(said);
+      expect(checkpointGaps(fill)).toBe(said);
       const tail = made.ops.filter((op) => op.seq >= kept.seq);
       for (let at = 0; at < tail.length; at += 7) fill.commitOps(tail.slice(at, at + 7));
       // The store that holds the whole log, uncompacted.
@@ -663,7 +667,7 @@ describe.each(PORTS)("a port filled from a checkpoint, through %s", (_name, make
         });
       }
       // What a person declined before the checkpoint is not carried, and the port says so: what it holds of declines after it still holds.
-      expect(fill.checkpointGaps).toMatch(/declined/);
+      expect(checkpointGaps(fill)).toMatch(/declined/);
     });
   });
 });

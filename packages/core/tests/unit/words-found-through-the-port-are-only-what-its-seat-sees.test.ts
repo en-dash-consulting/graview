@@ -11,6 +11,7 @@ import { WORDS_KEY } from "../../src/storage/kept.js";
 import { layout } from "../../src/storage/layouts.js";
 import { indexesToRebuild, stepIndexRebuild } from "../../src/storage/format-steps.js";
 import { windowAskOf } from "../../src/storage/window-ask.js";
+import { find, historyPage } from "../../src/storage/history.js";
 
 /*
  * WORDS FOUND THROUGH THE PORT ARE ONLY WHAT ITS SEAT SEES (Graview HQ
@@ -133,7 +134,7 @@ describe.each(PORTS)("words found through %s", (_, makePort) => {
     const { store, memory } = teams(makePort());
     for (const seat of [keeper, reader])
       for (const query of QUERIES) {
-        const found = store.find(seat, query, { from: ["task-a1"] });
+        const found = find(store, seat, query, { from: ["task-a1"] });
         // T is read for the keeper, who sees every task and field; for the reader, whose sight keeps some, each task is read itself.
         expect(found.byWords, query).toBe(seat === keeper && /\w/.test(found.words));
         expect(said(found), `${seat.roles![0]}: "${query}"`).toEqual(said(search(memory, query, { principal: seat, from: ["task-a1"] })));
@@ -142,26 +143,26 @@ describe.each(PORTS)("words found through %s", (_, makePort) => {
 
   it("never match, count or name a record the reader may not see, nor a field its sight keeps", () => {
     const { store } = teams(makePort());
-    const nobody = said(store.find(reader, "zzzz"));
+    const nobody = said(find(store, reader, "zzzz"));
     for (const query of ["payroll", "ledger", "marigold", "vault", "codeword"]) {
-      const found = store.find(reader, query);
+      const found = find(store, reader, query);
       expect(found.total, query).toBe(0);
       expect(found.matched, query).toEqual([]);
       expect(JSON.stringify({ ...found, words: undefined, conditions: undefined }), query).not.toMatch(/task-b1|secret-1|Payroll|Vault|marigold/i);
       expect({ ...said(found), words: "zzzz" }).toEqual({ ...nobody, words: "zzzz" });
     }
     // The keeper finds each.
-    expect(store.find(keeper, "marigold").matched).toEqual(["task-a1"]);
-    expect(store.find(keeper, "payroll").matched).toEqual(["task-b1"]);
-    expect(store.find(keeper, "vault").matched).toEqual(["secret-1"]);
+    expect(find(store, keeper, "marigold").matched).toEqual(["task-a1"]);
+    expect(find(store, keeper, "payroll").matched).toEqual(["task-b1"]);
+    expect(find(store, keeper, "vault").matched).toEqual(["secret-1"]);
   });
 
   it("find a record by its words as it reads now, and never by words it no longer holds", () => {
     const { store, memory, act } = teams(makePort());
     act("relabel", { id: "task-a1", label: "Mop the hall" });
-    for (const query of ["sweep", "mop", "hall", "sweep hall", "gone"]) expect(said(store.find(reader, query)), query).toEqual(said(search(memory, query, { principal: reader })));
-    expect(store.find(reader, "mop").matched).toEqual(["task-a1"]);
-    expect(store.find(reader, "gone").matched).toEqual([]);
+    for (const query of ["sweep", "mop", "hall", "sweep hall", "gone"]) expect(said(find(store, reader, query)), query).toEqual(said(search(memory, query, { principal: reader })));
+    expect(find(store, reader, "mop").matched).toEqual(["task-a1"]);
+    expect(find(store, reader, "gone").matched).toEqual([]);
   });
 
   it("read a port written before the words index from the kinds' records, as the memory store reads them, and by the index once its steps have built it", () => {
@@ -173,7 +174,7 @@ describe.each(PORTS)("words found through %s", (_, makePort) => {
     expect(indexesToRebuild(store)).toContain("T");
     for (const seat of [keeper, reader])
       for (const query of QUERIES) {
-        const found = store.find(seat, query);
+        const found = find(store, seat, query);
         expect(found.byWords).toBe(false);
         expect(said(found), `${seat.roles![0]}: "${query}"`).toEqual(said(search(memory, query, { principal: seat })));
       }
@@ -182,7 +183,7 @@ describe.each(PORTS)("words found through %s", (_, makePort) => {
     expect(steps).toBeGreaterThan(2);
     expect(wordsOf(port)).toEqual(reference);
     for (const query of QUERIES) {
-      const found = store.find(keeper, query);
+      const found = find(store, keeper, query);
       expect(found.byWords).toBe(/\w/.test(found.words));
       expect(said(found), query).toEqual(said(search(memory, query, { principal: keeper })));
     }
@@ -200,14 +201,14 @@ describe.each(PORTS)("words found through %s", (_, makePort) => {
       { put: WORDS_KEY, value: new TextEncoder().encode("[0]") },
     ]);
     store.formatsMoved();
-    expect(store.find(keeper, "stray").byWords).toBe(false);
-    expect(said(store.find(reader, "stray"))).toEqual(said(search(memory, "stray", { principal: reader })));
-    expect(store.find(reader, "stray").matched).toEqual([]);
+    expect(find(store, keeper, "stray").byWords).toBe(false);
+    expect(said(find(store, reader, "stray"))).toEqual(said(search(memory, "stray", { principal: reader })));
+    expect(find(store, reader, "stray").matched).toEqual([]);
     let steps = 0;
     while (indexesToRebuild(store).includes("T") && steps++ < 100) stepIndexRebuild(store, { limit: 4 });
     expect(wordsOf(port)).toEqual(reference);
-    expect(store.find(keeper, "stray").byWords).toBe(true);
-    expect(store.find(reader, "stray").matched).toEqual([]);
+    expect(find(store, keeper, "stray").byWords).toBe(true);
+    expect(find(store, reader, "stray").matched).toEqual([]);
   });
 
   it("build the words index again from the start where the app's words change while its steps go on", () => {
@@ -231,8 +232,8 @@ describe.each(PORTS)("words found through %s", (_, makePort) => {
     const freshStore = openPortStore<AnySchema>({ port: fresh, app: relabeled("Chore") as never, now: () => NOW });
     while (indexesToRebuild(freshStore).includes("T")) stepIndexRebuild(freshStore);
     expect(wordsOf(port)).toEqual(wordsOf(fresh));
-    expect(rebuilt.find(keeper, "chore").total).toBe(4);
-    expect(rebuilt.find(keeper, "job").total).toBe(0);
+    expect(find(rebuilt, keeper, "chore").total).toBe(4);
+    expect(find(rebuilt, keeper, "job").total).toBe(0);
   });
 
   it("answer a reader alike, budget and all, whatever words the records it may not see hold", () => {
@@ -241,22 +242,22 @@ describe.each(PORTS)("words found through %s", (_, makePort) => {
     telling.act("add-task", { id: "task-b2", label: "Layoff list", team: "b", memo: "Layoff sweep" });
     plain.act("add-task", { id: "task-b2", label: "Quiet list", team: "b", memo: "Nothing here" });
     for (const query of ["layoff", "layoff sweep", "sweep", "layof", "lay"])
-      for (const budget of [1, 2, 3, 5, 8, 100]) expect(said(telling.store.find(reader, query, { budget })), `${query}, ${budget}`).toEqual(said(plain.store.find(reader, query, { budget })));
+      for (const budget of [1, 2, 3, 5, 8, 100]) expect(said(find(telling.store, reader, query, { budget })), `${query}, ${budget}`).toEqual(said(find(plain.store, reader, query, { budget })));
   });
 
   it("say where they stopped once their budget is spent, and match nothing past it", () => {
     const { store } = teams(makePort());
-    const found = store.find(keeper, "sweep", { budget: 2 });
+    const found = find(store, keeper, "sweep", { budget: 2 });
     expect(found.stopped).toBeDefined();
     expect(found.total).toBeLessThanOrEqual(1);
-    expect(store.find(keeper, "sweep").stopped).toBeUndefined();
+    expect(find(store, keeper, "sweep").stopped).toBeUndefined();
   });
 
   it("write nothing", () => {
     const { store } = teams(makePort());
     const written = store.rows.written;
     const head = store.head;
-    for (const query of QUERIES) store.find(reader, query);
+    for (const query of QUERIES) find(store, reader, query);
     expect(store.rows.written).toBe(written);
     expect(store.head).toBe(head);
   });
@@ -268,20 +269,22 @@ describe.each(PORTS)("words found, and history paged, through the door a page as
     const { store } = teams(makePort());
     const socket = windowAskOf(store, { limits: { windowPage: 1, asksPerSecond: 100 } }).connect(reader);
     const found = socket.find({ words: "sweep", limit: 10, from: ["task-a1", "task-b1"] });
-    const own = store.find(reader, "sweep", { limit: 1, from: ["task-a1", "task-b1"] });
+    const own = find(store, reader, "sweep", { limit: 1, from: ["task-a1", "task-b1"] });
     expect(found).toEqual({ ok: true, asOf: 0, hits: own.hits, words: own.words, conditions: own.conditions, searched: own.searched, byKind: own.byKind, total: own.total, matched: own.matched.slice(0, 1), moreMatched: true });
     expect(socket.find({ words: "payroll" })).toMatchObject({ ok: true, total: 0, matched: [], hits: [] });
     const page = socket.history({ limit: 2 });
-    const ownPage = store.historyPage(reader, { limit: 2 });
+    const ownPage = historyPage(store, reader, { limit: 2 });
     expect(page).toEqual({ ok: true, asOf: 0, ops: ownPage.ops, earlier: ownPage.earlier });
-    expect(socket.history({ before: ownPage.earlier, limit: 2 })).toEqual({ ok: true, asOf: 0, ops: store.historyPage(reader, { before: ownPage.earlier!, limit: 2 }).ops, earlier: ownPage.earlier! - 2 });
+    expect(socket.history({ before: ownPage.earlier, limit: 2 })).toEqual({ ok: true, asOf: 0, ops: historyPage(store, reader, { before: ownPage.earlier!, limit: 2 }).ops, earlier: ownPage.earlier! - 2, later: ownPage.earlier });
+    // Forward from a seq, as an export reads it: a page's `later` asks for the one after it.
+    expect(socket.history({ from: 0, limit: 2 })).toEqual({ ok: true, asOf: 0, ops: historyPage(store, reader, { from: 0, limit: 2 }).ops, later: 2 });
   });
 
   it("refuse what is not a find or a page of history, and hold a socket to its asks", () => {
     const { store } = teams(makePort());
     const socket = windowAskOf(store, { limits: { asksPerSecond: 100 } }).connect(reader);
     for (const asked of [undefined, "sweep", { words: 3 }, { words: "x".repeat(501) }, { words: "a", kinds: "task" }, { words: "a", limit: 0 }, { words: "a", from: Array.from({ length: 65 }, () => "task-a1") }, { words: "a", archived: "yes" }]) expect(socket.find(asked)).toMatchObject({ ok: false, reason: "invalid" });
-    for (const asked of ["x", { before: -1 }, { limit: 1.5 }]) expect(socket.history(asked)).toMatchObject({ ok: false, reason: "invalid" });
+    for (const asked of ["x", { before: -1 }, { from: -1 }, { from: 0.5 }, { limit: 1.5 }]) expect(socket.history(asked)).toMatchObject({ ok: false, reason: "invalid" });
     const slow = windowAskOf(store, { limits: { asksPerSecond: 4 }, now: () => 0 }).connect(reader);
     expect(slow.find({ words: "sweep" })).toMatchObject({ ok: true });
     expect(slow.find({ words: "sweep" })).toMatchObject({ ok: false, reason: "limit" });

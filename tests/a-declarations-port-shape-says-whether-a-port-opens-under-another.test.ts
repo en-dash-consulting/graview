@@ -2,7 +2,9 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { type AnySchema, type GraviewApp, type Principal } from "@graview/core";
 import { compileDocument } from "@graview/core/check";
-import { comparePortShapes, memoryPort, openPortStore, portShapeOf, rebuildFieldIndex, sqlitePort, type PortShapeChange, type StoragePort } from "@graview/core/storage";
+import { comparePortShapes, portShapeOf, type PortShapeChange } from "@graview/core/storage/migrate";
+import { memoryPort, openPortStore, sqlitePort, type StoragePort } from "@graview/core/storage";
+import { rebuildFieldIndex } from "@graview/core/storage/rebuild";
 
 /*
  * A DECLARATION'S PORT SHAPE SAYS WHETHER A PORT OPENS UNDER ANOTHER (D10).

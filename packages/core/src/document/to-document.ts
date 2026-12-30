@@ -69,7 +69,7 @@ export function toDocument<S extends AnySchema>(folded: GraviewApp<S>): ToDocume
       label?: unknown;
       describe?: unknown;
       lifecycle?: { field: string; retired: readonly (string | number | boolean)[] };
-      display?: { glance?: readonly string[]; page?: { fields?: readonly string[]; groups?: readonly { title: string; fields: readonly string[] }[] } };
+      display?: { glance?: readonly string[]; page?: { lead?: readonly string[]; fields?: readonly string[]; groups?: readonly { title: string; fields: readonly string[] }[] } };
       defaults?: Readonly<Record<string, unknown>>;
       unique?: Readonly<Record<string, unknown>>;
       computed?: KindSpec["computed"];
@@ -126,9 +126,10 @@ export function toDocument<S extends AnySchema>(folded: GraviewApp<S>): ToDocume
     // How its page orders its facts (FR-148), and what a glance says (a computed field among them), of the fields the document could carry.
     const carried = (names: readonly string[]) => names.filter((name) => Object.hasOwn(fields, name) || (definition?.computed !== undefined && Object.hasOwn(definition.computed, name)) || isTouchedField(name));
     const glance = carried(definition?.display?.glance ?? []);
+    const pageLead = carried(definition?.display?.page?.lead ?? []);
     const pageFields = carried(definition?.display?.page?.fields ?? []);
     const pageGroups = (definition?.display?.page?.groups ?? []).map((group) => ({ title: group.title, fields: carried(group.fields) })).filter((group) => group.fields.length > 0);
-    const page = pageFields.length > 0 || pageGroups.length > 0 ? { ...(pageFields.length > 0 ? { fields: pageFields } : {}), ...(pageGroups.length > 0 ? { groups: pageGroups } : {}) } : undefined;
+    const page = pageLead.length > 0 || pageFields.length > 0 || pageGroups.length > 0 ? { ...(pageLead.length > 0 ? { lead: pageLead } : {}), ...(pageFields.length > 0 ? { fields: pageFields } : {}), ...(pageGroups.length > 0 ? { groups: pageGroups } : {}) } : undefined;
     kinds[kind] = {
       fields: Object.keys(fields).length > 0 ? fields : { label: { type: "string", required: true } },
       ...(definition?.noun ? { noun: definition.noun } : {}),

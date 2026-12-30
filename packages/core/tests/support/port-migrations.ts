@@ -57,7 +57,9 @@ export function keptGraph(port: StoragePort): StoredGraph {
 export const logOf = (port: StoragePort, from = 0): Operation[] => [...port.scan({ ...layout.log.between(from, keptHead(port)), limit: Number.MAX_SAFE_INTEGER })].map(([, value]) => parsed<Operation>(value));
 
 /** Every entry a port keeps, in key order: what two ports are compared by. */
-export const entries = (port: StoragePort) => [...port.scan({ ...EVERY_KEY, limit: Number.MAX_SAFE_INTEGER })].map(([key, value]) => [Buffer.from(key).toString("hex"), Buffer.from(value).toString("hex")]);
+/** Each as its key and its value in hex, one string an entry: compared a string at a time, as cheap as a port's history makes them many. */
+export const entries = (port: StoragePort): string[] => [...port.scan({ ...EVERY_KEY, limit: Number.MAX_SAFE_INTEGER })].map(([key, value]) => `${hex(key)} ${hex(value)}`);
+const hex = (bytes: Uint8Array): string => Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("hex");
 
 export function copied(port: StoragePort): StoragePort {
   const copy = memoryPort();
@@ -197,7 +199,10 @@ export function differsFromFresh(port: StoragePort, app: App, talk: TalkSwitch |
       return compareKeys(bytes, range.from) >= 0 && compareKeys(bytes, range.to) < 0;
     });
   };
-  const outside = (one: StoragePort) => entries(one).filter(([key]) => !BY_DESIGN.has(key!) && !inLayouts(key!));
+  const outside = (one: StoragePort) => entries(one).filter((entry) => {
+    const key = entry.slice(0, entry.indexOf(" "));
+    return !BY_DESIGN.has(key) && !inLayouts(key);
+  });
   const a = outside(port);
   const b = outside(fresh);
   return JSON.stringify(a) === JSON.stringify(b) ? undefined : `outside the layouts: migrated ${JSON.stringify(a)}, fresh ${JSON.stringify(b)}`;

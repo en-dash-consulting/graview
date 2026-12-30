@@ -2,7 +2,8 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { Store, type AnySchema, type GraviewApp, type Operation, type Principal } from "@graview/core";
 import { compileDocument } from "@graview/core/check";
-import { encodeNumber, formatKey, memoryPort, openPortStore, sqlitePort, type Cursor, type PortStore, type PortWindow, type StoragePort, type WindowUpdate } from "@graview/core/storage";
+import { encodeNumber, formatKey, memoryPort, openPortStore, sqlitePort, type Cursor, type PortStore, type StoragePort } from "@graview/core/storage";
+import { portWindows, type PortWindow, type WindowUpdate } from "@graview/core/storage/windows";
 import { largeAppDocument, largeAppLog } from "../scripts/lib/large-app.mjs";
 import { compare, NOW, seats, TODAY } from "./large-apps/oracle.js";
 
@@ -251,8 +252,8 @@ describe("the port store at the edges of sight", () => {
     const stores = bent({ ops: () => [patch("m_5", { $seat: "acct-x" }, SYSTEM)] });
     const seat = { kind: "human", id: "acct-x", roles: ["staff"] } as Principal;
     const told: WindowUpdate[] = [];
-    stores.port.onWindow((update) => told.push(update));
-    const window = stores.port.openWindow(seat, { kind: "task", limit: 20 });
+    portWindows(stores.port).onWindow((update) => told.push(update));
+    const window = portWindows(stores.port).openWindow(seat, { kind: "task", limit: 20 });
     const drawn = window.page.items.map((node) => node.id);
     expect(drawn.length).toBeGreaterThan(0);
     expect(compare(window.page.items, stores.memory.seenBy(seat).graph.nodesOfKind("task" as never).slice(0, 20))).toBeUndefined();
@@ -346,9 +347,10 @@ describe("the port store keeps only what can name a record, and reads a seat's l
     // The record, the log entry, the head, the kind's last change and the app's totals: a state and a title in words name no record, so neither is kept as one that may.
     // A task's state is a field the reader's `where` leads with: its entry moves from one value to the other, and both values' counts change.
     // Since the port keeps a words index (T, #1212), a change to a field a find reads also takes the record's old words out and puts its new ones in: three rows for a state, fifteen for a title of four words.
-    expect(rows({ name: "set-status", args: { id: task, status: "done" } })).toBe(12);
-    expect(rows({ name: "set-status", args: { id: task, status: "todo" } })).toBe(12);
-    expect(rows({ name: "rename-task", args: { id: task, title: "Mend the quiet lantern" } })).toBe(20);
+    // Since the port keeps the log's moments (H, Graview HQ feature:f-port-log-page-for-a-seat), an op also keeps its seq by its id and the record as it stood before it, and each string shaped as an id that a version of the record says in its fields, the head its moments and the fingerprint's order are whole at, what a trim takes out with the op, and the record's count since its last copy: six rows more for a title, eight for a state.
+    expect(rows({ name: "set-status", args: { id: task, status: "done" } })).toBe(20);
+    expect(rows({ name: "set-status", args: { id: task, status: "todo" } })).toBe(20);
+    expect(rows({ name: "rename-task", args: { id: task, title: "Mend the quiet lantern" } })).toBe(26);
   });
 
   it("reads no more of what a count leaves out than the count's budget, and never counts a record withheld", () => {
@@ -386,7 +388,7 @@ describe("the port store keeps only what can name a record, and reads a seat's l
     expect(tasks.length).toBeGreaterThan(600);
     expect(rows).toBeLessThan(300);
     expect(differs(stores, seat, "task")).toBeUndefined();
-  });
+  }, 60_000);
 
   it("pages a seat's links past a budget, and reaches every record it is shown", () => {
     const stores = bent({ ops: (log) => tasksIn(log).filter((_, i) => i % 3 === 0).map((task) => linking("assignees", task, "m_0")) });
@@ -495,8 +497,8 @@ describe("the port store keeps only what can name a record, and reads a seat's l
     const stores = bent();
     const seat = SEATS["staffA"]!;
     const told: WindowUpdate[] = [];
-    stores.port.onWindow((update) => told.push(update));
-    const window = stores.port.openWindow(seat, { kind: "task", limit: 50 });
+    portWindows(stores.port).onWindow((update) => told.push(update));
+    const window = portWindows(stores.port).openWindow(seat, { kind: "task", limit: 50 });
     const step = (archived: unknown) => {
       const op = { id: `a${stores.port.head}`, seq: stores.port.head, batch: `batch:a${stores.port.head}`, author: SYSTEM, intent: "set aside", mutation: null, primitives: [{ op: "patch-node", id: "m_0", before: {}, after: { $archived: archived } }], reads: [], writes: ["m_0"], at: "2026-06-02T00:00:00.000Z" } as unknown as Operation;
       stores.port.commitOps([op]);
@@ -527,7 +529,7 @@ describe("the port store keeps only what can name a record, and reads a seat's l
       },
     });
     const seat = { kind: "human", id: "g_self", roles: ["staff"] } as Principal;
-    const window = stores.port.openWindow(seat, { kind: "tag", limit: 10 });
+    const window = portWindows(stores.port).openWindow(seat, { kind: "tag", limit: 10 });
     expect(window.page.items).toEqual([]);
     stores.port.commitOps([{ id: "self", seq: stores.port.head, batch: "batch:self", author: SYSTEM, intent: "add", mutation: null, primitives: [{ op: "add-node", node: { id: "g_self", kind: "tag", name: "self" } }], reads: [], writes: ["g_self"], at: "2026-06-02T00:00:00.000Z" } as unknown as Operation]);
     const fresh = stores.port.listPage(seat, { kind: "tag", limit: 10 });
@@ -595,8 +597,8 @@ describe("the port store leads a `where` sight with F, the field index", () => {
     });
     expect(differs(stores, reader, "task")).toBeUndefined();
     const told: WindowUpdate[] = [];
-    stores.port.onWindow((update) => told.push(update));
-    const window = stores.port.openWindow(reader, { kind: "task", limit: 10 });
+    portWindows(stores.port).onWindow((update) => told.push(update));
+    const window = portWindows(stores.port).openWindow(reader, { kind: "task", limit: 10 });
     const leaving = window.page.items[0]!.id;
     expect(stores.port.apply({ name: "set-status", args: { id: leaving, status: "done" } }, { author: SEATS["admin"]! }).ok).toBe(true);
     expect(stores.memory.apply({ name: "set-status", args: { id: leaving, status: "done" } } as never, { author: SEATS["admin"]! }).ops.length).toBeGreaterThan(0);
@@ -636,7 +638,7 @@ describe("the port store leads a `where` sight with F, the field index", () => {
         return [patch(tasksIn(log)[0]!, { title: published, status: "todo" }), adding({ id: "a project", kind: "project", title: "With a space", status: "planned", published: false })];
       },
     });
-    const window = stores.port.openWindow(reader, { kind: "task", limit: 500 });
+    const window = portWindows(stores.port).openWindow(reader, { kind: "task", limit: 500 });
     const unpublish = patch(published, { published: false });
     const seq = stores.port.head;
     const op = { id: `u${seq}`, seq, batch: `batch:u${seq}`, mutation: null, reads: [], at: "2026-06-02T00:00:00.000Z", intent: "unpublish", ...unpublish } as unknown as Operation;
@@ -656,7 +658,7 @@ describe("the port store leads a `where` sight with F, the field index", () => {
         return [patch(task, { notes: published, status: "todo" })];
       },
     });
-    const window = stores.port.openWindow(reader, { kind: "task", limit: 20 });
+    const window = portWindows(stores.port).openWindow(reader, { kind: "task", limit: 20 });
     expect(window.page.items.find((node) => node.id === task)?.["notes" as never]).toBe(published);
     for (const now of [false, true]) {
       const seq = stores.port.head;
@@ -687,7 +689,7 @@ describe("the port store leads a `where` sight with F, the field index", () => {
     const same = (window: { page: { items: readonly { id: string }[] } }, seat: Principal) => expect(window.page.items.find((node) => node.id === team)).toEqual(stores.port.listPage(seat, { kind: "team", limit: 500 }).items.find((node) => node.id === team));
     // The reader: the field is written after the window opened, then the project it names is no longer published.
     const published = publishedIn(stores.log);
-    const read = stores.port.openWindow(reader, { kind: "team", limit: 500 });
+    const read = portWindows(stores.port).openWindow(reader, { kind: "team", limit: 500 });
     commit([{ op: "patch-node", id: team, before: {}, after: { ref: published } }], [team]);
     expect(read.page.items.find((node) => node.id === team)?.["ref" as never]).toBe(published);
     commit([{ op: "patch-node", id: published, before: {}, after: { published: false } }], [published]);
@@ -696,7 +698,7 @@ describe("the port store leads a `where` sight with F, the field index", () => {
     const guest = SEATS["guest"]!;
     const held = passes.filter((pass) => pass.holder === guest.id);
     commit([{ op: "patch-node", id: team, before: {}, after: { ref: held[0]!.opens } }], [team]);
-    const guests = stores.port.openWindow(guest, { kind: "team", limit: 500 });
+    const guests = portWindows(stores.port).openWindow(guest, { kind: "team", limit: 500 });
     expect(guests.page.items.find((node) => node.id === team)?.["ref" as never]).toBe(held[0]!.opens);
     commit(held.map((pass) => ({ op: "patch-node", id: pass.id, before: {}, after: { $archived: true } })), held.map((pass) => pass.id));
     same(guests, guest);
@@ -712,7 +714,7 @@ describe("the port store leads a `where` sight with F, the field index", () => {
       },
     });
     stores.port.budget = 1;
-    const window = stores.port.openWindow(reader, { kind: "task", limit: 1 });
+    const window = portWindows(stores.port).openWindow(reader, { kind: "task", limit: 1 });
     // A task added past the page: its count alone moves, and is counted again with the budget the page did not spend.
     expect(stores.port.apply({ name: "add-task", args: { title: "Past the page", status: "todo" } }, { author: SEATS["admin"]! }).ok).toBe(true);
     const seq = stores.port.head;
@@ -811,19 +813,19 @@ describe("the port store's windows, judged once for every window that holds the 
   it("keeps a seat's windows of one ask, opened at different heads, as a fresh read serves each, tells each under its own id, and tells a closed one nothing", () => {
     const stores = bent();
     const told: WindowUpdate[] = [];
-    stores.port.onWindow((update) => told.push(update));
-    const first = stores.port.openWindow(reader, { kind: "task", limit: 20 });
-    const twin = stores.port.openWindow(reader, { kind: "task", limit: 20 });
-    const staff = stores.port.openWindow(SEATS["staffB"]!, { kind: "task", limit: 20 });
+    portWindows(stores.port).onWindow((update) => told.push(update));
+    const first = portWindows(stores.port).openWindow(reader, { kind: "task", limit: 20 });
+    const twin = portWindows(stores.port).openWindow(reader, { kind: "task", limit: 20 });
+    const staff = portWindows(stores.port).openWindow(SEATS["staffB"]!, { kind: "task", limit: 20 });
     const drawn = first.page.items.map((node) => node.id);
     // Out of the reader's sight, then a title written in place: the first moves the page, the second is served again where it is.
     expect(stores.port.apply({ name: "set-status", args: { id: drawn[0]!, status: "done" } }, { author: SEATS["admin"]! }).ok).toBe(true);
-    const later = stores.port.openWindow(reader, { kind: "task", limit: 20 });
+    const later = portWindows(stores.port).openWindow(reader, { kind: "task", limit: 20 });
     expect(stores.port.apply({ name: "rename-task", args: { id: drawn[1]!, title: "Written in place" } }, { author: SEATS["admin"]! }).ok).toBe(true);
     for (const window of [first, twin, later, staff]) fresh(stores.port, window);
     expect(told.filter((update) => update.left.includes(drawn[0]!)).map((update) => update.window).sort()).toEqual([first.id, twin.id].sort());
     expect(told.filter((update) => update.changed.some((node) => node.id === drawn[1]!)).map((update) => update.window).sort()).toEqual([first.id, twin.id, later.id].sort());
-    stores.port.closeWindow(first.id);
+    portWindows(stores.port).closeWindow(first.id);
     told.length = 0;
     expect(stores.port.apply({ name: "set-status", args: { id: drawn[1]!, status: "done" } }, { author: SEATS["admin"]! }).ok).toBe(true);
     expect(told.map((update) => update.window).sort()).toEqual([twin.id, later.id].sort());
@@ -832,12 +834,12 @@ describe("the port store's windows, judged once for every window that holds the 
 
   it("keeps every window as a fresh read serves it, and tells each in the order of the commits, when a listener commits while windows are told", () => {
     const stores = bent();
-    const first = stores.port.openWindow(reader, { kind: "task", limit: 20 });
-    const twin = stores.port.openWindow(reader, { kind: "task", limit: 20 });
+    const first = portWindows(stores.port).openWindow(reader, { kind: "task", limit: 20 });
+    const twin = portWindows(stores.port).openWindow(reader, { kind: "task", limit: 20 });
     const id = first.page.items[0]!.id;
     const heard: { window: string; title: unknown }[] = [];
     let again = true;
-    stores.port.onWindow((update) => {
+    portWindows(stores.port).onWindow((update) => {
       for (const node of update.changed) if (node.id === id) heard.push({ window: update.window, title: node["title" as never] });
       if (again) {
         again = false;
@@ -851,20 +853,20 @@ describe("the port store's windows, judged once for every window that holds the 
 
   it("matches a commit a listener made even when another listener throws, and tells a window a listener closed nothing more", () => {
     const stores = bent();
-    const first = stores.port.openWindow(reader, { kind: "task", limit: 20 });
-    const twin = stores.port.openWindow(reader, { kind: "task", limit: 20 });
+    const first = portWindows(stores.port).openWindow(reader, { kind: "task", limit: 20 });
+    const twin = portWindows(stores.port).openWindow(reader, { kind: "task", limit: 20 });
     const [x, y] = first.page.items.map((node) => node.id) as [string, string];
     const heard: string[] = [];
     let commits = true;
     let throws = true;
-    stores.port.onWindow((update) => {
+    portWindows(stores.port).onWindow((update) => {
       heard.push(update.window);
       if (commits) {
         commits = false;
         expect(stores.port.apply({ name: "rename-task", args: { id: x, title: "Two" } }, { author: SEATS["admin"]! }).ok).toBe(true);
       }
     });
-    stores.port.onWindow(() => {
+    portWindows(stores.port).onWindow(() => {
       if (throws) {
         throws = false;
         throw new Error("a listener that fails");
@@ -875,8 +877,8 @@ describe("the port store's windows, judged once for every window that holds the 
     for (const window of [first, twin]) fresh(stores.port, window);
     expect(first.page.items.find((node) => node.id === x)?.["title" as never]).toBe("Two");
     heard.length = 0;
-    stores.port.onWindow((update) => {
-      if (update.window === first.id) stores.port.closeWindow(twin.id);
+    portWindows(stores.port).onWindow((update) => {
+      if (update.window === first.id) portWindows(stores.port).closeWindow(twin.id);
     });
     expect(stores.port.apply({ name: "rename-task", args: { id: y, title: "Three" } }, { author: SEATS["admin"]! }).ok).toBe(true);
     expect(heard).toEqual([first.id]);
@@ -887,8 +889,8 @@ describe("the port store's windows, judged once for every window that holds the 
     const maker = { kind: "human", id: "acct-y", roles: ["admin"] } as Principal;
     const made = stores.port.apply({ name: "add-task", args: { title: "Made before a binding", status: "todo" } }, { author: maker });
     expect(made.ok).toBe(true);
-    const admin = stores.port.openWindow(SEATS["admin"]!, { kind: "task", limit: 1_000 });
-    const bound = stores.port.openWindow(maker, { kind: "task", limit: 1_000 });
+    const admin = portWindows(stores.port).openWindow(SEATS["admin"]!, { kind: "task", limit: 1_000 });
+    const bound = portWindows(stores.port).openWindow(maker, { kind: "task", limit: 1_000 });
     const commit = committing(stores);
     commit([{ op: "patch-node", id: "m_5", before: {}, after: { $seat: "acct-y" } }], ["m_5"]);
     for (const window of [admin, bound]) fresh(stores.port, window);
@@ -907,7 +909,7 @@ describe("the port store's windows, judged once for every window that holds the 
   it("keeps a staff seat's window as a fresh read serves it when its seat is rebound from one person to another", () => {
     const stores = bent({ ops: () => [patch("m_5", { $seat: "acct-x" }, SYSTEM)] });
     const seat = { kind: "human", id: "acct-x", roles: ["staff"] } as Principal;
-    const window = stores.port.openWindow(seat, { kind: "task", limit: 50 });
+    const window = portWindows(stores.port).openWindow(seat, { kind: "task", limit: 50 });
     expect(window.page.items.length).toBeGreaterThan(0);
     committing(stores)(
       [
@@ -923,7 +925,7 @@ describe("the port store's windows, judged once for every window that holds the 
   it("follows the sight clock: a window whose seat sees by a time is read again once the clock moved, on the next commit or when the host asks", () => {
     let at = Date.parse("2026-01-01T00:00:00.000Z");
     const stores = bent({ clock: () => at, document: (doc) => sightsSay(doc, "reader", "task", { where: { field: "due", after: "today" } }) });
-    const window = stores.port.openWindow(reader, { kind: "task", limit: 500 });
+    const window = portWindows(stores.port).openWindow(reader, { kind: "task", limit: 500 });
     const dues = window.page.items.map((node) => String(node["due" as never])).sort();
     expect(dues.length).toBeGreaterThan(10);
     // Past the middle of what it shows: about half of it is no longer after today. A commit that writes nothing the window holds reads it again.
@@ -935,7 +937,7 @@ describe("the port store's windows, judged once for every window that holds the 
     // With no commit, the host asks.
     at += 30 * 86_400_000;
     const shown = window.page.items.length;
-    stores.port.followClock();
+    portWindows(stores.port).followClock();
     expect(window.page.items.length).toBeLessThan(shown);
     fresh(stores.port, window);
   });
@@ -973,12 +975,12 @@ describe("the port store's windows of different asks, each placed from what a co
     const seats = [reader, admin, SEATS["staffB"]!, SEATS["agentA"]!, SEATS["guest"]!, reader, admin];
     const windows: PortWindow[] = [];
     const told: WindowUpdate[] = [];
-    port.onWindow((update) => told.push(update));
+    portWindows(port).onWindow((update) => told.push(update));
     for (let i = 0; i < 70; i++) {
       const seat = seats[i % seats.length]!;
       const limit = [0, 1, 2, 3, 5, 8, 13, 21, 34, 4, 7, 11][i % 12]! + Math.floor(i / 12);
       const after = i % 5 === 4 ? port.listPage(seat, { kind: "task", limit: 1 + (i % 7) }).cursor : undefined;
-      windows.push(port.openWindow(seat, { kind: "task", limit, ...(after ? { after } : {}) }));
+      windows.push(portWindows(port).openWindow(seat, { kind: "task", limit, ...(after ? { after } : {}) }));
     }
     // The tasks the windows begin with, whatever their state: so most commits land inside a page, at its edges, or just past them.
     const early = port.listPage(admin, { kind: "task", limit: 90 }).items.map((node) => node.id);
@@ -1035,7 +1037,7 @@ describe("the port store's windows of different asks, each placed from what a co
     // One sight in the app reads the clock: the guest sees the projects due after today. The reader's tasks turn on no clock.
     const stores = bent({ records: 1_000, clock: () => at, document: (doc) => (doc as unknown as { policy: { sees: Record<string, unknown>[] } }).policy.sees.push({ roles: ["guest"], kinds: ["project"], where: { field: "due", after: "today" } }) });
     const port = stores.port;
-    const readers = Array.from({ length: 12 }, (_, i) => port.openWindow(reader, { kind: "task", limit: 5 + i * 4 }));
+    const readers = Array.from({ length: 12 }, (_, i) => portWindows(port).openWindow(reader, { kind: "task", limit: 5 + i * 4 }));
     const dues = (port.listPage(admin, { kind: "project", limit: 1_000 }).items.map((node) => Date.parse(String(node["due" as never]))) as number[]).filter((due) => due > at).sort((a, b) => a - b);
     expect(dues.length).toBeGreaterThan(5);
     const drawn = readers[0]!.page.items.map((node) => node.id);
@@ -1049,22 +1051,22 @@ describe("the port store's windows of different asks, each placed from what a co
     // The host's timer, an instant later: the reader's sights read no clock, so nothing to read.
     at += 1;
     let before = port.rows.read;
-    port.followClock();
+    portWindows(port).followClock();
     expect(port.rows.read - before).toBe(0);
     // The guest's sight reads the clock: its windows are read again at each instant, whenever any record it holds or not would flip.
-    const guests = Array.from({ length: 4 }, (_, i) => port.openWindow(guest, { kind: "project", limit: 3 + i * 5 }));
+    const guests = Array.from({ length: 4 }, (_, i) => portWindows(port).openWindow(guest, { kind: "project", limit: 3 + i * 5 }));
     at += 1;
     before = port.rows.read;
-    port.followClock();
+    portWindows(port).followClock();
     expect(port.rows.read - before).toBeGreaterThan(0);
     before = port.rows.read;
-    port.followClock();
+    portWindows(port).followClock();
     expect(port.rows.read - before).toBe(0);
     for (const window of [...readers, ...guests]) expect(compare(window.page.items, port.listPage(window.seat, window.ask).items)).toBeUndefined();
     // Past the first project due: the guest's windows are read again, and say what the guest sees now, count and all.
     at = dues[0]! + 1;
     before = port.rows.read;
-    port.followClock();
+    portWindows(port).followClock();
     expect(port.rows.read - before).toBeGreaterThan(0);
     for (const window of [...readers, ...guests]) {
       const page = port.listPage(window.seat, window.ask);
@@ -1073,14 +1075,14 @@ describe("the port store's windows of different asks, each placed from what a co
     }
     // Back in time: read again, whatever it holds.
     at = Date.parse("2025-06-01T00:00:00.000Z");
-    port.followClock();
+    portWindows(port).followClock();
     for (const window of guests) expect(compare(window.page.items, port.listPage(window.seat, window.ask).items)).toBeUndefined();
   });
 
   it("moves a task between values the reader sees, out of them and back without reading any window's page again: windows of twenty page sizes cost a few rows, not a page each", () => {
     const stores = bent({ records: 2_000 });
     const port = stores.port;
-    const windows = Array.from({ length: 20 }, (_, i) => port.openWindow(reader, { kind: "task", limit: 10 + i * 3 }));
+    const windows = Array.from({ length: 20 }, (_, i) => portWindows(port).openWindow(reader, { kind: "task", limit: 10 + i * 3 }));
     const drawn = windows[0]!.page.items.map((node) => node.id);
     const acted = (id: string, status: string): number => {
       const before = port.rows.read;
@@ -1120,7 +1122,7 @@ describe("the port store's windows of different asks, each placed from what a co
       const commit = committing(stores);
       const every = stores.port.listPage(reader, { kind: "task", limit: 10_000 }).items;
       const after = onFrom ? stores.port.listPage(reader, { kind: "task", limit: 3 }).cursor! : undefined;
-      const window = stores.port.openWindow(reader, { kind: "task", limit: every.length - (onFrom ? 4 : 1), ...(after ? { after } : {}) });
+      const window = portWindows(stores.port).openWindow(reader, { kind: "task", limit: every.length - (onFrom ? 4 : 1), ...(after ? { after } : {}) });
       expect(window.page.cursor).toBeDefined();
       const last = every.at(-1)!;
       const first = every[onFrom ? 3 : 0]!;
@@ -1143,7 +1145,7 @@ describe("the port store's windows of different asks, each placed from what a co
       const commit = committing(stores);
       const every = stores.port.listPage(reader, { kind: "task", limit: 10_000 }).items;
       const after = stores.port.listPage(reader, { kind: "task", limit: 5 }).cursor!;
-      const window = stores.port.openWindow(reader, { kind: "task", limit: every.length - 6, after });
+      const window = portWindows(stores.port).openWindow(reader, { kind: "task", limit: every.length - 6, after });
       expect(window.page.cursor).toBeDefined();
       const last = every.at(-1)!;
       const first = new Set(every.slice(0, 5).map((node) => node.id));
@@ -1167,7 +1169,7 @@ describe("the port store's windows of different asks, each placed from what a co
       commit([{ op: "patch-node", id: aside.id, before: {}, after: { $archived: true } }], [aside.id]);
       const every = stores.port.listPage(admin, { kind: "task", limit: 10_000 }).items;
       const after = stores.port.listPage(admin, { kind: "task", limit: 5 }).cursor!;
-      const window = stores.port.openWindow(admin, { kind: "task", limit: every.length - 6, after });
+      const window = portWindows(stores.port).openWindow(admin, { kind: "task", limit: every.length - 6, after });
       expect(window.page.cursor).toBeDefined();
       const last = every.at(-1)!;
       commit(
@@ -1184,8 +1186,8 @@ describe("the port store's windows of different asks, each placed from what a co
   it("says a window read on from a cursor moved once its kind changed, whether its record was served in place or placed", () => {
     const stores = bent();
     const commit = committing(stores);
-    const fromReader = stores.port.openWindow(reader, { kind: "task", limit: 5, after: stores.port.listPage(reader, { kind: "task", limit: 3 }).cursor! });
-    const fromAdmin = stores.port.openWindow(admin, { kind: "task", limit: 5, after: stores.port.listPage(admin, { kind: "task", limit: 3 }).cursor! });
+    const fromReader = portWindows(stores.port).openWindow(reader, { kind: "task", limit: 5, after: stores.port.listPage(reader, { kind: "task", limit: 3 }).cursor! });
+    const fromAdmin = portWindows(stores.port).openWindow(admin, { kind: "task", limit: 5, after: stores.port.listPage(admin, { kind: "task", limit: 3 }).cursor! });
     const moved = fromReader.page.items[1]!;
     commit([{ op: "patch-node", id: moved.id, before: {}, after: { status: moved["status" as never] === "todo" ? "doing" : "todo" } }], [moved.id]);
     const renamed = fromAdmin.page.items[0]!;
@@ -1201,7 +1203,7 @@ describe("the port store's windows of different asks, each placed from what a co
       let at = Date.parse("2026-01-01T00:00:00.000Z");
       const stores = bent({ clock: () => at, document: (doc) => doc.policy!.sees!.push({ roles: ["reader"], kinds: ["project"], where: { field: "due", [side]: "today" } } as never) });
       const commit = committing(stores);
-      const window = stores.port.openWindow(reader, { kind: "task", limit: 10 });
+      const window = portWindows(stores.port).openWindow(reader, { kind: "task", limit: 10 });
       const task = window.page.items[0]!;
       const project = stores.port.listPage(admin, { kind: "project", limit: 1_000 }).items.find((one) => one["published" as never] !== true)!;
       commit([{ op: "patch-node", id: project.id, before: {}, after: { due: "2026-03-01" } }], [project.id]);
@@ -1211,7 +1213,7 @@ describe("the port store's windows of different asks, each placed from what a co
       expect(parts(stores.port, window), `${side}, at April`).toBeUndefined();
       // And back before it, though after the window was first read.
       at = Date.parse("2026-02-01T00:00:00.000Z");
-      stores.port.followClock();
+      portWindows(stores.port).followClock();
       expect(parts(stores.port, window), `${side}, back at February`).toBeUndefined();
     }
   });

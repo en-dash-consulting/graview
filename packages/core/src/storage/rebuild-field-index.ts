@@ -7,7 +7,7 @@ import { PortStore, type PortStoreOptions } from "./port-store.js";
 import { rebuildCursorKey, rebuildReadKey } from "./format-steps.js";
 import { splitShape } from "./port-shape.js";
 import { holdMigrationWritesOver } from "./migration-hold.js";
-import type { Cursor } from "./windows.js";
+import type { Cursor } from "./seams.js";
 
 /*
  * F BUILT AGAIN ALONE (docs/storage-port.md, D10). The fields F keeps are

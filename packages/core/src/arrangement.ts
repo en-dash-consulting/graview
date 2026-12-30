@@ -5,6 +5,7 @@ import type { AnySchema } from "./schema/schema.js";
 import type { AnyNodeDefinition } from "./schema/types.js";
 import { capitalize } from "./capital.js";
 import { dateOn } from "./repeat.js";
+import { readAsField } from "./moment-from-before.js";
 import { dayOfMoment, isoToday } from "./days.js";
 import { CREATED_AT, TOUCHED_MOMENTS, UPDATED_AT } from "./graph/touched.js";
 
@@ -466,7 +467,7 @@ export function conditionHolds(ctx: ArrangeContext, node: ArrangeNode, condition
   }
   if (Object.hasOwn(shape, condition.key)) {
     // A date that repeats is judged by its next occurrence.
-    const value = dateOn(fields(node), condition.key, ctx.today ?? isoToday(ctx.timeZone));
+    const value = readAsField(shape[condition.key], dateOn(fields(node), condition.key, ctx.today ?? isoToday(ctx.timeZone)));
     const type = fieldType(shape[condition.key]);
     // A field with no value holds no value asked for: `price:undefined` is not a way to find the records without one.
     if (value === undefined || value === null) return false;
@@ -506,7 +507,7 @@ function comparedHolds(ctx: ArrangeContext, node: ArrangeNode, condition: Condit
     return day !== undefined && compares(day, op, condition.value.slice(0, 10));
   }
   if (!Object.hasOwn(shape, condition.key)) return false;
-  const value = dateOn(fields(node), condition.key, ctx.today ?? isoToday(ctx.timeZone));
+  const value = readAsField(shape[condition.key], dateOn(fields(node), condition.key, ctx.today ?? isoToday(ctx.timeZone)));
   const type = fieldType(shape[condition.key]);
   if (type === "number") {
     const bound = Number(condition.value);

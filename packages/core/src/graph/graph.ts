@@ -1,4 +1,5 @@
 import { humanizeField, labelOf } from "../schema/define-node.js";
+import { checksMoment, momentFromBefore } from "../moment-from-before.js";
 import type { AnySchema, NodeOfSchema } from "../schema/schema.js";
 import type { HostHeld } from "./host-held.js";
 import type { Principal } from "../permissions/types.js";
@@ -1447,10 +1448,12 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
    * because of an address an older declaration accepted, and nothing the
    * patch did not write is parsed into something else.
    */
-  private checkPatch(current: NodeOfSchema<S>, next: Record<string, unknown>, written: readonly string[]): NodeOfSchema<S> {
+  private checkPatch(current: NodeOfSchema<S>, next: Record<string, unknown>, asWritten: readonly string[]): NodeOfSchema<S> {
     if (!this.validate) return next as NodeOfSchema<S>;
     const shape = (this.schema.tryDefinition(String(next["kind"]))?.fields as { shape?: Record<string, { safeParse(value: unknown): { success: boolean; data?: unknown } }> } | undefined)?.shape;
     if (!shape) return this.check(next);
+    // A date and time an earlier version took, written again as it is held (a whole record saved), is not set by the patch (`moment-from-before.ts`).
+    const written = asWritten.filter((field) => !(Object.hasOwn(current, field) && current[field as never] === next[field] && momentFromBefore(next[field]) && checksMoment(shape[field])));
     for (const field of written) {
       // The framework's marks — archived (FR-173), left alone — are not fields: written as they are.
       if (field === "id" || field === "kind" || MARKS.has(field)) continue;

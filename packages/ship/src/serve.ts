@@ -6,7 +6,7 @@ import type { AnySchema, CompactOptions, Operation } from "@graview/core";
 import { ownHost, sameOrigin } from "@graview/core/sync";
 import { createStoreHandler, SEAT_HEADERS, seatFromHeaders, WIRE, type AdapterStoreHandlerOptions, type StoreHandler } from "./handler.js";
 import type { Compaction, OpenedStore } from "./open-store.js";
-import { LIVE_PATH, LIVE_SUBPROTOCOL } from "./live.js";
+import { LIVE_PATH, LIVE_SUBPROTOCOL, type LiveConnection, type LiveSocket } from "./live.js";
 import { acceptSocket, type ServerSocket } from "./websocket.js";
 import { cookieOf, sameKey, tradeKey } from "./door.js";
 import { SERVE_KEY } from "./seat-headers.js";
@@ -73,6 +73,14 @@ export interface ServeOptions<S extends AnySchema> extends AdapterStoreHandlerOp
    * limit) unless said.
    */
   readonly maxBodyBytes?: number;
+  /**
+   * THE LIVE WIRE, SERVED BY THE HOST ITSELF: an upgrade to `LIVE_PATH`
+   * that passed this server's door (its origin and its key) is handed here
+   * in place of the store's own, with its seat for the host to read. How
+   * `graview preview --port-store` serves a page on windows
+   * (`portLiveProtocol`) beside the routes of the store it holds.
+   */
+  readonly live?: (request: Request, socket: LiveSocket) => Promise<LiveConnection | Response> | LiveConnection | Response;
 }
 
 export { viewClaimed } from "./view-claimed.js";
@@ -105,7 +113,7 @@ export const KEY_MISSING = "This store answers only a page or a program given th
 const CLOSE_GRACE_MS = 1500;
 
 export async function serveStore<S extends AnySchema>(options: ServeOptions<S>): Promise<ServedStore<S>> {
-  const { port: wanted, host, answer, ownOrigin = false, allowOrigins = [], key, maxBodyBytes = MAX_BODY_BYTES, ...rest } = options;
+  const { port: wanted, host, answer, ownOrigin = false, allowOrigins = [], key, maxBodyBytes = MAX_BODY_BYTES, live, ...rest } = options;
   const handler = await createStoreHandler(rest);
   const NOT_OURS = JSON.stringify({ error: "Refused: not from this server's own page.", reason: "forbidden" });
   const NO_KEY = JSON.stringify({ error: KEY_MISSING, reason: "forbidden" });
@@ -263,7 +271,10 @@ export async function serveStore<S extends AnySchema>(options: ServeOptions<S>):
     }
     let socket: ServerSocket | undefined;
     void requestOf(incoming)
-      .then((request) => handler.connect(request, { send: (text) => socket?.send(text), close: (code, reason) => socket?.close(code, reason) }))
+      .then((request) => {
+        const carried: LiveSocket = { send: (text) => socket?.send(text), close: (code, reason) => socket?.close(code, reason) };
+        return live ? live(request, carried) : handler.connect(request, carried);
+      })
       .then(async (answered) => {
         if (answered instanceof Response) {
           const body = Buffer.from(await answered.arrayBuffer());

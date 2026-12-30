@@ -3,7 +3,7 @@ import type { ManifestAct, WorkerViewManifest } from "./manifest.js";
 import { refKindsOf } from "./marks.js";
 import { readsField } from "./reads-fields.js";
 import { clicksItself, focusable, isKeyControl, isPress, takesRole } from "./pressable.js";
-import { plainNode } from "./session.js";
+import { labelAsRead } from "./session.js";
 import { declaredValues, entryFor, kindsRead, refuse, sightIsTotal, type FieldBounds, type Judged, type Prefilled, type Press, type PressedField } from "./writes.js";
 
 /*
@@ -888,7 +888,7 @@ export function selectPrefillOf<S extends AnySchema>(
   const options = [...kinds]
     .flatMap((kind) => seen.nodesOfKind(kind as never))
     .filter((one) => one.id !== asked.record && shown.has(one.id))
-    .map((one) => ({ value: one.id, label: plainNode(store, one).label ?? one.id }))
+    .map((one) => ({ value: one.id, label: labelAsRead(store, manifest.reads, one) ?? one.id }))
     .sort((a, b) => a.label.localeCompare(b.label, "en-US") || a.value.localeCompare(b.value));
   if (options.length === 0) return undefined;
   const linked = seen.out(asked.record, asked.field).map((one) => one.id).find((to) => options.some((one) => one.value === to));
