@@ -67,7 +67,10 @@ export function actingAs(principal: Principal): Principal {
 }
 
 /** The person a seat acts as: itself, or the seat at the end of the chain of agents it acts for; undefined past `MOST_AGENTS`. */
-export const personOf = (principal: Principal): Principal | undefined => chainOf(principal)?.at(-1);
+export const personOf = (principal: Principal): Principal | undefined => (actsAlone(principal) ? principal : chainOf(principal)?.at(-1));
+
+/** A seat that acts for nobody: read without walking. */
+const actsAlone = (principal: Principal): boolean => typeof principal === "object" && principal !== null && (typeof principal.onBehalfOf !== "object" || principal.onBehalfOf === null);
 
 /** The most seats a chain of agents is read through, the seat itself and those it acts for together: one deeper is read as one that came by the link (`anyInChain`) and holds no role (`actingAs`). */
 export const MOST_AGENTS = 16;
@@ -338,6 +341,7 @@ export const isSharedSeat = (principal: Author | undefined): boolean => anyInCha
 /** Whether this seat, or anybody it acts for however many agents deep, says so. */
 export function anyInChain(principal: Principal | undefined, says: (one: Principal) => boolean): boolean {
   if (principal === undefined || principal === null) return false;
+  if (actsAlone(principal)) return says(principal);
   const chain = chainOf(principal);
   // A chain deeper than any host builds is read as one that came by the link, and bounded.
   return chain === undefined || chain.some(says);
