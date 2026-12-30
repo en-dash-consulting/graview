@@ -119,9 +119,15 @@ describe("a log that wrote one", () => {
     expect(snapshotHash(held.log.fold(app.schema).snapshot())).toBe(snapshotHash(held.snapshot()));
   });
 
-  it("still does not verify where an op beside it was refused for anything else", () => {
+  it("still does not verify where the op that wrote it was refused for anything else", () => {
     const held = new Store({ schema: app.schema, mutations: app.mutations, log: logged("lost") } as never) as unknown as Store<AnySchema>;
     expect(held.verify()).toMatchObject({ ok: false, reason: expect.stringContaining('op "op-3"') });
+  });
+
+  it("verifies where one op adds a record and writes one to it", () => {
+    const held = new Store({ schema: app.schema, mutations: app.mutations, log: [op(0, [{ op: "add-node", node: { id: "job-run:both", kind: "job-run", name: "Both" } as never }, { op: "patch-node", id: "job-run:both", before: {}, after: { through: OLD } }])] } as never) as unknown as Store<AnySchema>;
+    expect(held.graph.getNode("job-run:both")?.["through"]).toBe(OLD);
+    expect(held.verify()).toMatchObject({ ok: true });
   });
 });
 
@@ -132,6 +138,18 @@ describe("a write", () => {
     expect(held.graph.getNode("job-run:old")).toMatchObject({ notes: "checked", through: OLD });
     held.graph.applyPrimitives([{ op: "patch-node", id: "job-run:old", before: { status: "done" }, after: { status: "queued" } }] as never);
     expect(held.graph.getNode("job-run:old")).toMatchObject({ status: "queued", through: OLD });
+    // A whole record saved, the words from before written again as they are held: not set by the patch.
+    held.graph.applyPrimitives([{ op: "patch-node", id: "job-run:old", before: { notes: "checked", through: OLD }, after: { notes: "saved", through: OLD } }] as never);
+    expect(held.graph.getNode("job-run:old")).toMatchObject({ notes: "saved", through: OLD });
+  });
+
+  it("that replaced it can be undone, which puts it back as it was held", () => {
+    const held = store();
+    const set = held.apply({ name: "set-through", args: { id: "job-run:old", through: "2026-02-02T00:00:00Z" } });
+    expect(held.graph.getNode("job-run:old")?.["through"]).toBe("2026-02-02T00:00:00Z");
+    held.undo(set.batch);
+    expect(held.graph.getNode("job-run:old")?.["through"]).toBe(OLD);
+    expect(held.verify()).toMatchObject({ ok: true });
   });
 
   it("that sets the field to it is refused: an act, an edit's patch, a new record and an import", () => {
@@ -140,7 +158,7 @@ describe("a write", () => {
     expect(() => held.apply({ name: "add-run", args: { name: "New", through: OLD } })).toThrow(/a date and time like/);
     expect(() => held.graph.applyPrimitives([{ op: "patch-node", id: "job-run:dated", before: { through: "2026-06-01T00:00:00Z" }, after: { through: OLD } }] as never)).toThrow();
     expect(() => held.graph.applyPrimitives([{ op: "add-node", node: { id: "job-run:new", kind: "job-run", name: "New", through: OLD } }] as never)).toThrow();
-    // Writing the same words again is setting the field too.
+    // An act handed the same words again sets the field: its argument is judged as any.
     expect(() => held.apply({ name: "set-through", args: { id: "job-run:old", through: OLD } })).toThrow(/a date and time like/);
     expect(readDateTime(OLD)).toBeUndefined();
     expect(held.graph.getNode("job-run:dated")?.["through"]).toBe("2026-06-01T00:00:00Z");
@@ -167,6 +185,12 @@ describe("a reader reads it as no date and time", () => {
     const staff: Principal = { kind: "human", id: "staff:sam", roles: ["support"] };
     const held = new Store({ schema: app.schema, mutations: app.mutations, policy, sightClock: () => Date.parse("2026-12-30T00:00:00Z"), snapshot: snapshot() } as never) as unknown as Store<AnySchema>;
     expect(seenBy(held, staff).graph.allNodes({ archived: "all" } as never).filter((node) => node.kind === "job-run").map((node) => node.id)).toEqual(["job-run:dated"]);
+  });
+
+  it("a value written with a lowercase z or a space before its zone reads as the moment it names", () => {
+    const held = new Store({ schema: app.schema, mutations: app.mutations, invariants: app.invariants, snapshot: { nodes: [{ id: "job-run:z", kind: "job-run", name: "Z", through: "2026-06-01 10:00z" }], edges: [] } } as never) as unknown as Store<AnySchema>;
+    expect(computedValues(app.schema, held.graph, held.graph.getNode("job-run:z")!).values).toMatchObject({ late: false, gap: 212 });
+    expect(validateGraph(app, held.snapshot()).map((one) => one.code)).toEqual(["moment-from-before"]);
   });
 
   it("a list sorts, filters and groups it with the records that have none", () => {

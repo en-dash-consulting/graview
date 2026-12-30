@@ -7,14 +7,14 @@ import { assertBundle, exportBundle, openStore, type AppBundle } from "../../src
  * A STORED DATETIME THAT AN EARLIER VERSION ACCEPTED STILL LOADS (Graview HQ
  * feature:f-core-datetime-reads-what-it-stored). Up to 0.4.10 a document's
  * `datetime` field took whatever `Date.parse` read, so a backup holds runs
- * whose `through` is "19592" or "8996" — in its snapshot, in its
+ * whose `through` is "19592" or "20001" — in its snapshot, in its
  * checkpoint's base and in the ops of its log. A bundle written then must
  * restore and replay under this version to the same graph, by hash, and
  * none of those values may be a misfit a host refuses the restore over.
  *
- * The bundle is written as that version wrote it: the same app, its field
- * read as the words it then took (a `string`), so its ops and snapshot are
- * byte for byte what was stored. It is restored into the app as this
+ * The bundle is written with the field as that version took it: the same
+ * app, its field read as any words (a `string`), so its ops and snapshot
+ * hold the values as they were stored, in this version's bundle format. It is restored into the app as this
  * version compiles it, where the field is a strict `datetime`.
  */
 
@@ -48,7 +48,7 @@ async function writtenBefore(compact: boolean): Promise<AppBundle> {
   opened.store.apply({ name: "add-run", args: { name: "Nightly", through: "19592" } });
   const nightly = opened.store.graph.allNodes()[0]!.id;
   for (let n = 1; n <= 6; n++) opened.store.apply({ name: "note-run", args: { id: nightly, notes: `pass ${n}` } });
-  opened.store.apply({ name: "add-run", args: { name: "Weekly", through: "8996" } });
+  opened.store.apply({ name: "add-run", args: { name: "Weekly", through: "20001" } });
   const weekly = opened.store.graph.allNodes().find((node) => node["name"] === "Weekly")!.id;
   opened.store.apply({ name: "note-run", args: { id: weekly, notes: "first" } });
   await opened.flush();
@@ -69,8 +69,10 @@ describe("a backup an earlier version wrote, holding a date and time that versio
     const store = new Store({ schema: now.schema, mutations: now.mutations, snapshot: bundle.snapshot as never } as never) as Store<never>;
     expect(snapshotHash(store.snapshot())).toBe(snapshotHash(bundle.snapshot));
     expect(misfits(store)).toEqual([]);
-    // "8996" is a year written alone, which a date and time field still takes; "19592" is said, as none.
-    expect(store.findings().map((one) => [one.code, one.id, one.detail])).toEqual([["moment-from-before", "job-run:nightly", "through"]]);
+    expect(store.findings().map((one) => [one.code, one.id, one.detail])).toEqual([
+      ["moment-from-before", "job-run:nightly", "through"],
+      ["moment-from-before", "job-run:weekly", "through"],
+    ]);
   });
 
   it("replays the log that wrote it, from empty, to the same hash", async () => {
@@ -89,8 +91,8 @@ describe("a backup an earlier version wrote, holding a date and time that versio
     expect(bundle.checkpoint).toBeDefined();
     expect(throughOf(bundle.checkpoint!.base.nodes, "Nightly")).toBe("19592");
     expect(addedIn(bundle, "Nightly")).toBeUndefined();
-    expect(addedIn(bundle, "Weekly")).toMatchObject({ node: { through: "8996" } });
-    expect(throughOf(bundle.snapshot.nodes, "Weekly")).toBe("8996");
+    expect(addedIn(bundle, "Weekly")).toMatchObject({ node: { through: "20001" } });
+    expect(throughOf(bundle.snapshot.nodes, "Weekly")).toBe("20001");
     assertBundle(now, bundle);
     const store = restored(bundle);
     expect(store.verify()).toMatchObject({ ok: true });

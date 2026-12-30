@@ -189,7 +189,7 @@ export function validateGraph<S extends AnySchema>(
         code: "moment-from-before",
         id: node.id,
         detail: field,
-        message: `${name}: ${humanizeField(field)} holds a date and time an earlier version took, which reads as none: set it again as a date and time`,
+        message: `${name}: ${humanizeField(field)} holds a date and time as an earlier version took it, which this one does not take: set it again as a date and time`,
         ...(optional ? { repair: { action: "clear" as const, primitives: [{ op: "patch-node" as const, id: node.id, before: { [field]: node[field] }, after: { [field]: UNSET } }] } } : {}),
       });
     }

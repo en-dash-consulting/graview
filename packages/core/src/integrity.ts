@@ -5,7 +5,7 @@ import { inverseOf } from "./ops/inverse.js";
 import type { Operation } from "./ops/types.js";
 import type { AnySchema, NodeOfSchema } from "./schema/schema.js";
 import { sha256Hex } from "./sha256.js";
-import { withMomentsNamed } from "./moment-from-before.js";
+import { applyHoldingMomentsFromBefore } from "./graph/hold-from-before.js";
 
 /**
  * A FOLD HAS A FINGERPRINT (FR-20).
@@ -194,22 +194,11 @@ export function verifyFold<S extends AnySchema>(
 
   /*
    * An op refused as a write is a log that does not fold — but for a date
-   * and time an earlier version took (`moment-from-before.ts`), which is
-   * how the store holds it: an op whose only refusal is one folds as
-   * written. Judged by the op with a moment in its place, so an op refused
-   * for anything else still does not fold.
+   * and time an earlier version took (`moment-from-before.ts`), which the
+   * store holds as written: an op whose only refusal is one folds as
+   * written, and an op refused for anything else still does not.
    */
-  const shapeOf = (kind: string) => (schema.tryDefinition(kind)?.fields as { shape?: Record<string, unknown> } | undefined)?.shape;
-  const apply = (graph: Graph<S>, primitives: Operation["primitives"]): void => {
-    try {
-      graph.applyPrimitives(primitives);
-    } catch (error) {
-      const named = validate ? withMomentsNamed(shapeOf, (id) => graph.getNode(id)?.kind, primitives) : undefined;
-      if (!named) throw error;
-      graph.preview(named);
-      graph.applyPrimitives(primitives, { restoring: true });
-    }
-  };
+  const apply = (graph: Graph<S>, primitives: Operation["primitives"]): void => (validate ? applyHoldingMomentsFromBefore(graph, primitives) : void graph.applyPrimitives(primitives));
   const folded = Graph.from(schema, base, { validate });
   for (const [index, op] of ops.entries()) {
     try {
@@ -236,7 +225,7 @@ export function verifyFold<S extends AnySchema>(
   const backwardAt = (k: number): string | undefined => {
     try {
       const graph = Graph.from(schema, current as GraphSnapshot<NodeOfSchema<S>>, { validate });
-      for (let i = ops.length - 1; i > k; i--) graph.applyPrimitives(inverseOf(ops[i]!));
+      for (let i = ops.length - 1; i > k; i--) apply(graph, inverseOf(ops[i]!));
       return hashOf(graph);
     } catch {
       return undefined;
