@@ -4,12 +4,14 @@ import { listed } from "../capital.js";
 import { COUNT_BUDGET } from "../count-seen.js";
 import { fieldsKept, partialKinds } from "../field-sight.js";
 import { isArchived, type ArchivedOption } from "../graph/archived.js";
-import { CREATED_BY, isTouchedField, untouched, UPDATED_BY } from "../graph/touched.js";
+import { CREATED_BY, isTouchedField, TOUCHED_FIELDS, untouched, UPDATED_BY } from "../graph/touched.js";
+import type { Timeline } from "../ops/served.js";
+import { HISTORY_AT, HISTORY_FROM, type KeptMoment } from "./history-kept.js";
 import { PERSON_SEAT } from "../graph/archived.js";
 import { namesUnseen, redact, type SeatLens } from "../ops/withheld.js";
 import { visitorsApart } from "../visitors-apart.js";
 import { seatsKept, unseated } from "../binding-served.js";
-import type { AnyGraphNode, GraphEdge, GraphSnapshot } from "../graph/types.js";
+import { edgeId, type AnyGraphNode, type GraphEdge, type GraphSnapshot } from "../graph/types.js";
 import type { Operation, Via } from "../ops/types.js";
 import type { MutationCall } from "../mutations/types.js";
 import { actingAs, askersServed, boundedRefusal, boundPersonOf, grantsTo, isBounded, isSharedSeat, isSystem, ownAccountOf, seatedIn, seatsOf } from "../permissions/policy.js";
@@ -37,7 +39,7 @@ import { resolveModules } from "../modules.js";
 import { readsPublished } from "../publish.js";
 import { bytesWords, DEFAULT_LIMITS, jsonBytes, LimitError, limitsOf, type AppLimits, type LimitsUsage } from "../limits.js";
 import { PORT_SEARCH, touchWeights } from "../search.js";
-import { FIND_BUDGET, keysIn, POSTINGS_MOST, portSearchReader, type PortFindAsk, type PortFound, type PortHistoryAsk, type PortHistoryPage } from "./port-find.js";
+import { FIND_BUDGET, keysIn, POSTINGS_MOST, portSearchReader, type PortFindAsk, type PortFound, type PortHistoryArchive, type PortHistoryAsk, type PortHistoryPage } from "./port-find.js";
 import { isPlaceless } from "../rooms/kind.js";
 import { WORDS_SAID } from "../words-said.js";
 import { EMPTY_GRAPH } from "../document/template.js";
@@ -639,6 +641,46 @@ const MOST_RUNS = 64;
 const NO_KINDS: ReadonlySet<string> = new Set();
 /** How far back from the head the port pages the app's history (`historyPage`): a page judged along the log is read back from now. */
 const HISTORY_REACH = 10_000;
+/** The most rows one page of the history reads (`historyPage`), beside `HISTORY_READS_A_CHANGE` for each record and link its changes touch: past them it is refused, whatever it held. */
+const MOST_HISTORY_READS = 20_000;
+const HISTORY_READS_A_CHANGE = 64;
+/** The rows judging the seat's sight of a record or link a change touches may read, whether the seat sees it or not. */
+const HISTORY_SIGHT_READS = 4;
+
+/**
+ * The rows one page of the history has read, held to what its changes may read: a page never reads the whole log.
+ * What it may read is counted from the page's changes: many rows for each record and link the seat sees, whose moments it reads, and a few for any other, whose sight alone is judged; the refusal says no number.
+ */
+class HistoryReads {
+  private readonly start: number;
+  private readonly most: number;
+  constructor(
+    private readonly rows: CountedRows,
+    page: readonly Operation[],
+    sees: (id: string) => boolean,
+  ) {
+    let touched = page.length;
+    for (const op of page)
+      for (const primitive of op.primitives) {
+        const ids = primitive.op === "add-node" || primitive.op === "remove-node" ? [primitive.node.id] : primitive.op === "patch-node" || primitive.op === "splice-text" ? [primitive.id] : primitive.op === "add-edge" || primitive.op === "remove-edge" ? [primitive.edge.from, primitive.edge.to] : [];
+        if (ids.some(sees)) touched++;
+      }
+    // And a few for each record and link any change touches, as the seat's sight is judged of each, seen or not.
+    const all = page.reduce((sum, op) => sum + op.primitives.length + 1, 0);
+    this.most = MOST_HISTORY_READS + HISTORY_READS_A_CHANGE * touched + HISTORY_SIGHT_READS * all;
+    // What judging sight read of each record its changes touch is the page's own, as the memory store's is: counted from here.
+    this.start = rows.read;
+  }
+  /** How many rows more it may read, and one: a scan asks no more of the port than that. */
+  left(): number {
+    return Math.max(1, this.most - (this.rows.read - this.start) + 1);
+  }
+  /** Called as the page reads: refused once it has read more than it may. */
+  spend(): void {
+    if (this.rows.read - this.start > this.most) throw new RangeError("This page of the history reads more than a page may read; ask for fewer changes at a time.");
+  }
+}
+
 /** How much further back than a page the walk reads first, for the changes an undo on the page took back. */
 const UNDO_LOOKBACK = 64;
 /** How many of the last ops a find weighs what was touched lately by (`touchWeights` reads as many of the memory store's). */
@@ -1120,28 +1162,62 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
 
   /**
    * ONE PAGE OF THE APP'S HISTORY AS A SEAT IS SERVED IT (Graview HQ
-   * feature:f-page-opens-on-windows, piece 4): the newest changes before
-   * `before` (the head, unasked), at most the app's `historyPage`, in log
-   * order, each as the memory store's log serves the seat it
-   * (`logSeenBy`): every change in its place, those it may not see
-   * withheld, no id it may not see and no field its sight keeps in any of
-   * them, each judged where it stood along the log back from now. What the
-   * port holds behind its horizon, and what lies further back than
-   * `HISTORY_REACH` changes from the head, is not paged here: `earlier` is
-   * absent and `reached` says how far back it went.
+   * feature:f-page-opens-on-windows, piece 4, and
+   * feature:f-port-log-page-for-a-seat): the changes before `before` (the
+   * head, unasked), or from `from` on, at most the app's `historyPage`, in
+   * log order, each as the memory store's log serves the seat it
+   * (`logSeenBy`): every change in its place, those it may not see withheld,
+   * no id it may not see and no field its sight keeps in any of them, each
+   * judged where it stood along the log back from now.
+   *
+   * AT ANY DEPTH, IN A FEW READS A RECORD. Where the port keeps the log's
+   * moments (`layout.H`, from `HISTORY_FROM` on), a change is judged on the
+   * records it touched as they stood just before it, their links then, and
+   * whether any version of each since names what the seat may not see, each
+   * read by key: the log between the page and the head is never read. An
+   * undo is judged with the change it took back, read by its id. A port
+   * written before it kept them pages back `HISTORY_REACH` changes from the
+   * head, walking the log to the page, and no further.
+   *
+   * BEHIND THE HORIZON, from the host's archive: `archive` answers the ops
+   * the port no longer holds, by seq, as `HistoryHost.archived` keeps them,
+   * and the page is judged as the seat's view of the whole history judges
+   * it (`archivedSeenBy`), back to where the moments begin. Without it, the
+   * page stops at the horizon.
+   *
+   * WHAT A PAGE SAYS IS ITS SEQS: every change in its place, so a page is
+   * as long as asked wherever the log holds it, whatever is kept from the
+   * seat; `earlier` and `later` are seqs. Each page reads at most
+   * `MOST_HISTORY_READS` rows and `HISTORY_READS_A_CHANGE` a record or
+   * link its changes touch, and is refused past them. Nothing is kept
+   * between pages or across seats.
    */
   historyPage(seat: Principal, ask: PortHistoryAsk = {}): PortHistoryPage {
     this.holdReads(seat);
     this.servable(seat);
     this.seam("history");
     const head = this.head;
-    const floor = Math.max(this.horizon, head - HISTORY_REACH);
+    const horizon = this.horizon;
+    const momentsFrom = this.momentsFrom();
+    const archive = ask.archive;
+    // Where pages judged on the moments reach: the horizon, or behind it from the archive; never before the moments begin.
+    const deep = Math.max(momentsFrom, archive ? 0 : horizon);
+    // A port that keeps no moments far enough back pages as far back as the walk may read.
+    const floor = Math.min(deep, Math.max(horizon, head - HISTORY_REACH));
     const asked = (value: number | undefined, unasked: number): number => (value !== undefined && Number.isFinite(value) ? Math.floor(value) : unasked);
     const most = Math.max(1, Math.min(asked(ask.limit, this.limitsHeld.historyPage), this.limitsHeld.historyPage));
-    const to = Math.max(floor, Math.min(head, asked(ask.before, head)));
-    const from = Math.max(floor, to - most);
-    const done = (ops: readonly Operation[]): PortHistoryPage => ({ ops, asOf: head, horizon: this.horizon, reached: floor, ...(from > floor ? { earlier: from } : {}) });
+    let from: number;
+    let to: number;
+    if (ask.from !== undefined) {
+      from = Math.min(head, Math.max(floor, asked(ask.from, floor)));
+      to = Math.min(head, from + most);
+    } else {
+      to = Math.max(floor, Math.min(head, asked(ask.before, head)));
+      from = Math.max(floor, to - most);
+    }
+    const done = (ops: readonly Operation[]): PortHistoryPage => ({ ops, asOf: head, horizon, reached: floor, ...(from > floor ? { earlier: from } : {}), ...(to < head ? { later: to } : {}) });
     if (from >= to) return done([]);
+    const opsOf = (start: number, end: number): Operation[] => (start >= horizon ? this.opsBetween(start, end) : [...this.archivedBetween(archive!, start, Math.min(end, horizon)), ...this.opsBetween(horizon, end)]);
     const seated = seatedIn(this.judging as never, seat);
     const judged = this.judged as Parameters<typeof hidesFrom>[0];
     /*
@@ -1149,7 +1225,24 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
      * Whether a message was ever said, or a seat ever bound, is the whole log's to say, which the port does not hold:
      * where the app has talk or people, each change is judged, as a seat from whom something may be kept.
      */
-    if (!hidesFrom(judged, seated) && !this.mayHaveKept()) return done(visitorsApart(seat, this.opsBetween(from, to)));
+    if (!hidesFrom(judged, seated) && !this.mayHaveKept()) return done(visitorsApart(seat, opsOf(from, to)));
+    const page = from >= deep ? opsOf(from, to) : [];
+    // An undo on the page whose change the moments cannot place, from before they began, is judged along the log where the walk reaches it.
+    const placed = from < deep || from < Math.max(horizon, head - HISTORY_REACH) || this.undoesPlaced(page, momentsFrom);
+    if (from >= deep && placed) {
+      const sight = new Map<string, boolean>();
+      const sees = (id: string): boolean => {
+        let one = sight.get(id);
+        if (one === undefined) sight.set(id, (one = this.seesId(seat, id)));
+        return one;
+      };
+      const reads = new HistoryReads(this.rows, page, sees);
+      const timeline = this.momentsTimeline(to, page, reads, archive, sees);
+      const lens = this.lensAlong(seat, seated, timeline, head);
+      const served = visitorsApart(seat, redact(page, lens));
+      reads.spend();
+      return done(served);
+    }
     /*
      * ALONG THE LOG BACK FROM NOW (`serveAlong`): each change judged where it
      * stood, so the walk reads from the page's first change to the head; and
@@ -1180,6 +1273,176 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     return done(visitorsApart(seat, redact(walked.slice(from - walkFrom, to - walkFrom), lens)));
   }
 
+  /** Whether every change each undo on a page takes back, down its chain, is on the page or kept by its id from where the moments begin. */
+  private undoesPlaced(page: readonly Operation[], momentsFrom: number): boolean {
+    const byId = new Map(page.map((op) => [op.id, op]));
+    for (const op of page)
+      for (let at = op.undoes, hops = 0; at !== undefined && hops < UNDO_LOOKBACK; hops++) {
+        const near = byId.get(at);
+        if (near) {
+          at = near.undoes;
+          continue;
+        }
+        const kept = this.port.get([layout.H.op(at)])[0];
+        if (kept === undefined || decodeNumber(kept) < momentsFrom) return false;
+        const value = decodeNumber(kept) >= this.horizon ? this.port.get([layout.log.entry(decodeNumber(kept))])[0] : undefined;
+        at = value === undefined ? undefined : parsed<Operation>(value).undoes;
+      }
+    return true;
+  }
+
+  /** The first seq from which the port keeps every moment of the log (`layout.H`): the head, where it keeps none yet. */
+  momentsFrom(): number {
+    const [kept, at] = this.port.get([HISTORY_FROM, HISTORY_AT]);
+    // Whole only up to the head: where a change was written without them, none may be judged on them until the next change begins them again.
+    const head = this.head;
+    return kept === undefined || at === undefined || decodeNumber(at) !== head ? head : decodeNumber(kept);
+  }
+
+  /** The ops the host's archive answers from `from` to `to`, behind the horizon: each in its place, or the page is refused. */
+  private archivedBetween(archive: PortHistoryArchive, from: number, to: number): Operation[] {
+    if (to <= from) return [];
+    const ops = archive.ops(from, to);
+    const placed = Array.isArray(ops) && ops.length === to - from && ops.every((op, at) => op !== null && typeof op === "object" && op.seq === from + at && typeof op.id === "string");
+    if (!placed) throw new RangeError(`The archive did not answer every change from seq ${from} to seq ${to}, each in its place: a page behind the horizon is judged on all of them.`);
+    return [...ops];
+  }
+
+  /**
+   * THE LOG'S MOMENT JUST BEFORE OP `seq`, for one page (`historyPage`):
+   * the graph as the memory store's walk back from the head finds it there,
+   * read by key from the moments the port keeps (`layout.H`), with `log`
+   * the ops the page judges, ending just before `seq`. What the walk reads
+   * past them is asked of the moments too (`Timeline.around`, `find`,
+   * `namesSince`).
+   */
+  private momentsTimeline(seq: number, log: readonly Operation[], reads: HistoryReads, archive: PortHistoryArchive | undefined, sees: (id: string) => boolean): Timeline {
+    // A record the seat may not see is served at no moment, nor any link at it: neither its versions nor its links are read.
+    const sight = new Map<string, boolean>();
+    const seen = (id: string): boolean => {
+      let one = sight.get(id);
+      if (one === undefined) sight.set(id, (one = sees(id)));
+      return one;
+    };
+    const nodes = new Map<string, AnyGraphNode | undefined>();
+    const links = new Map<string, GraphEdge[]>();
+    const found = new Map<string, Operation | null>();
+    const getNode = (id: string): AnyGraphNode | undefined => {
+      if (!nodes.has(id)) nodes.set(id, seen(id) ? this.nodeAt(id, seq, reads) : undefined);
+      return nodes.get(id);
+    };
+    const outEdges = (id: string): GraphEdge[] => {
+      let held = links.get(id);
+      if (!held) links.set(id, (held = seen(id) ? this.linksAt(id, seq, reads) : []));
+      return held;
+    };
+    const find = (id: string): Operation | undefined => {
+      if (!found.has(id)) found.set(id, this.opById(id, reads, archive) ?? null);
+      return found.get(id) ?? undefined;
+    };
+    return {
+      present: { getNode, outEdges, inEdges: () => [] },
+      log: { all: () => log, length: seq },
+      writers: { writerAt: (id, field, at) => this.writerAt(id, field, at, reads) },
+      // A change the page does not hold, judged at its own moment: only one read from the log by its id.
+      around: (op) => (find(op.id) === op ? this.momentsTimeline(op.seq + 1, [op], reads, archive, seen) : undefined),
+      find,
+      namesSince: (id, from, names) => this.namesSince(id, from, names, reads),
+    };
+  }
+
+  /** The record as the memory store's walk back from the head finds it just before op `seq`: as it stood, with when and by whom it was made and touched as the walk carries them back. */
+  private nodeAt(id: string, seq: number, reads: HistoryReads): AnyGraphNode | undefined {
+    const now = this.recordOf(id);
+    const [first] = [...this.port.scan({ ...layout.H.momentsFrom(id, seq), limit: 1 })];
+    reads.spend();
+    if (!first) return now?.node;
+    const moment = parsed<KeptMoment>(first[1]);
+    if (!moment.n) return undefined;
+    /*
+     * The four stamps are written by the fold, never by a primitive, so the
+     * walk back carries the record's stamps now — or, where a removal after
+     * `seq` took it out, the stamps that removal held — onto every version
+     * before it (`touched.ts`).
+     */
+    const [removed] = [...this.port.scan({ ...layout.H.removedFrom(id, seq), limit: 1 })];
+    reads.spend();
+    const stamps: Record<string, unknown> = removed ? parsed<Record<string, unknown>>(removed[1]) : now ? Object.fromEntries(TOUCHED_FIELDS.filter((field) => (now.node as Record<string, unknown>)[field] !== undefined).map((field) => [field, (now.node as Record<string, unknown>)[field]])) : {};
+    const node: Record<string, unknown> = { ...moment.n };
+    for (const field of TOUCHED_FIELDS) {
+      if (stamps[field] === undefined) delete node[field];
+      else node[field] = stamps[field];
+    }
+    return node as AnyGraphNode;
+  }
+
+  /**
+   * A record's links just before op `seq`, as the walk back finds them:
+   * those it has now that no change since made or broke, then each that a
+   * change since broke or made and that stood then, the one changed last
+   * first, as the walk meets them.
+   */
+  private linksAt(id: string, seq: number, reads: HistoryReads): GraphEdge[] {
+    const now = [...this.edges(id, "out"), ...this.edges(id, "in")];
+    reads.spend();
+    const first = new Map<string, { readonly e: GraphEdge; readonly b: 0 | 1 }>();
+    const last = new Map<string, readonly [number, number]>();
+    for (const [key, value] of this.port.scan({ ...layout.H.linksFrom(id, seq), limit: reads.left() })) {
+      reads.spend();
+      const [, , at, edge] = decodeKey(key) as [string, string, number, string];
+      const event = parsed<{ e: GraphEdge; b: 0 | 1; i?: number }>(value);
+      if (!first.has(edge)) first.set(edge, event);
+      last.set(edge, [at, event.i ?? 0]);
+    }
+    const kept = now.filter((edge) => !first.has(edgeId(edge)));
+    // Last changed first, as the walk back meets them: by the op, then by their place in it.
+    const changed = [...first].filter(([, event]) => event.b === 1).sort(([a], [b]) => last.get(b)![0] - last.get(a)![0] || last.get(b)![1] - last.get(a)![1]);
+    return [...kept, ...changed.map(([, event]) => event.e)];
+  }
+
+  /** Who wrote the value a record's field held just before op `seq`: as the record kept its writers then. */
+  private writerAt(id: string, field: string, seq: number, reads: HistoryReads): string | undefined {
+    const [first] = [...this.port.scan({ ...layout.H.momentsFrom(id, seq), limit: 1 })];
+    reads.spend();
+    const wrote = first ? parsed<KeptMoment>(first[1]).w : this.recordOf(id)?.wrote;
+    return wrote?.[field]?.e.at(-1)?.[1] ?? undefined;
+  }
+
+  /** The change an id names, read by key, where the log holds it from the horizon on, or the host's archive behind it. */
+  private opById(id: string, reads: HistoryReads, archive: PortHistoryArchive | undefined): Operation | undefined {
+    const kept = this.port.get([layout.H.op(id)])[0];
+    reads.spend();
+    if (kept === undefined) return undefined;
+    const seq = decodeNumber(kept);
+    const horizon = this.horizon;
+    if (seq < horizon && !archive) return undefined;
+    // A change before the moments began cannot be judged where it stood on them.
+    if (seq < this.momentsFrom()) return undefined;
+    const op = seq < horizon ? this.archivedBetween(archive!, seq, seq + 1)[0] : (() => {
+      const value = this.port.get([layout.log.entry(seq)])[0];
+      return value === undefined ? undefined : parsed<Operation>(value);
+    })();
+    reads.spend();
+    return op?.id === id ? op : undefined;
+  }
+
+  /** Whether any version of a record from op `seq` on — what a primitive said of it, or the record now — says what `names` asks, or a change since spliced its text. */
+  private namesSince(id: string, seq: number, names: (value: unknown) => boolean, reads: HistoryReads): boolean {
+    const now = this.recordOf(id);
+    if (now && names(now.node)) return true;
+    const spliced = this.port.get([layout.H.spliced(id)])[0];
+    reads.spend();
+    if (spliced !== undefined && decodeNumber(spliced) >= seq) return true;
+    for (const [key, value] of this.port.scan({ ...layout.H.namedBy(id), limit: reads.left() })) {
+      reads.spend();
+      if (decodeNumber(value) < seq) continue;
+      const said = decodeKey(key)[2] as string;
+      // A string that is not shaped as an id is kept as "": only a port filled from a checkpoint with no record of what was taken out may judge one, by the kind it begins with (`unplaced`).
+      if (said === "" ? this.checkpointKept?.gaps?.includes("removed") === true : names(said)) return true;
+    }
+    return false;
+  }
+
   /** Whether the app has talk or people: then whether anything was ever kept from a seat is the whole log's to say, which the port does not hold. */
   private mayHaveKept(): boolean {
     const definitions = (this.options.app.schema as AnySchema).definitions as readonly { readonly kind: string; readonly people?: boolean }[];
@@ -1208,13 +1471,12 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * taken off as the memory store's field sight takes it (`lensKeeping`).
    */
   private historyLens(seat: Principal, seated: Principal, walked: readonly Operation[], head: number): SeatLens {
+    return this.lensAlong(seat, seated, this.walkedTimeline(walked, head), head);
+  }
+
+  /** The graph now and the log read back from it to a page (`historyPage`'s walk): who wrote a field's value at a change is read from what each record keeps of its writers, by the changes the walk holds. */
+  private walkedTimeline(walked: readonly Operation[], head: number): Timeline {
     const seqOf = new Map(walked.map((op) => [op.id, op.seq]));
-    const sight = new Map<string, boolean>();
-    const sees = (id: string): boolean => {
-      let seen = sight.get(id);
-      if (seen === undefined) sight.set(id, (seen = this.seesId(seat, id)));
-      return seen;
-    };
     const wroteOf = (id: string): KeptRecord["wrote"] => {
       const record = this.recordOf(id);
       if (record) return record.wrote;
@@ -1239,6 +1501,26 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         return any ? by : undefined;
       },
     };
+    return {
+      present: {
+        getNode: (id) => this.recordOf(id)?.node,
+        outEdges: (id) => this.edges(id, "out"),
+        inEdges: (id) => this.edges(id, "in"),
+      },
+      log: { all: () => walked, length: head },
+      writers,
+    };
+  }
+
+  /** A seat's lens for one reading of the log along `timeline`: what `historyLens` says of it, on any timeline. */
+  private lensAlong(seat: Principal, seated: Principal, timeline: Timeline, head: number): SeatLens {
+    const sight = new Map<string, boolean>();
+    const sees = (id: string): boolean => {
+      let seen = sight.get(id);
+      if (seen === undefined) sight.set(id, (seen = this.seesId(seat, id)));
+      return seen;
+    };
+    const writers = timeline.writers!;
     const kindOf = (id: string): string | undefined => {
       const record = this.recordOf(id);
       if (record) return record.node.kind;
@@ -1265,15 +1547,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       optional: this.optionalField,
       kindOf,
       ...(actor !== undefined ? { actor } : {}),
-      timeline: {
-        present: {
-          getNode: (id) => this.recordOf(id)?.node,
-          outEdges: (id) => this.edges(id, "out"),
-          inEdges: (id) => this.edges(id, "in"),
-        },
-        log: { all: () => walked, length: head },
-        writers,
-      },
+      timeline,
       hides: () => true,
       toldTouches: () => told,
       reboundTouches: <N extends object>(node: N): N => {

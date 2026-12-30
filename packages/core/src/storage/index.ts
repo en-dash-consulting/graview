@@ -22,7 +22,9 @@ export type { CountedRows, Lead, PortAct, PortActAsked, PortActResult, PortRecor
 export { windowAskOf } from "./window-ask.js";
 export type { RecordWindowCaughtUp, RecordWindowOpened, RecordWindowPage, RecordWindowTold, WindowAsk, WindowAskOptions, WindowCaughtUp, WindowConnectOptions, WindowLimits, WindowOpened, WindowPage, WindowRefused, WindowRefusalReason, WindowSocket, WindowTold } from "./window-ask.js";
 export type { WindowFound, WindowHistory, WindowMayRun, WindowPreview } from "./window-ask.js";
-export type { PortFindAsk, PortFound, PortHistoryAsk, PortHistoryPage } from "./port-find.js";
+export type { PortFindAsk, PortFound, PortHistoryArchive, PortHistoryAsk, PortHistoryPage } from "./port-find.js";
+export { keepsSnapshotOrder, snapshotHashOf, snapshotHashStep, stepSnapshotOrder } from "./snapshot-hash.js";
+export type { SnapshotHashCursor, SnapshotHashStep, SnapshotOrderStep } from "./snapshot-hash.js";
 export type { PortMayRun, PortPreview, PreviewedLink, PreviewedRecord } from "./port-preview.js";
 export { KEPT_INDEXES } from "./kept.js";
 export type { LogHeldBy, LogTrimAsk, LogTrimmed } from "./log-horizon.js";

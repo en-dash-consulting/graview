@@ -1,0 +1,317 @@
+import { DatabaseSync } from "node:sqlite";
+import { encodeKey, encodeNumber } from "../../src/storage/key.js";
+import { memoryPort } from "../../src/storage/memory.js";
+import { describe, expect, it } from "vitest";
+import { createSchema, declareInstallation, defineApp, defineMutation, defineNode, logSeenBy, nodeRef, Store, z, type AnySchema, type Operation, type Principal } from "../../src/index.js";
+import { openPortStore, type PortStore } from "../../src/storage/port-store.js";
+import type { PortHistoryArchive } from "../../src/storage/port-find.js";
+import { sqlitePort } from "../../src/storage/sqlite-port.js";
+
+/*
+ * HISTORY AT ANY DEPTH IS READ BY KEY THROUGH THE PORT (Graview HQ
+ * feature:f-port-log-page-for-a-seat). A reader who sees 10 of 100,000
+ * tasks pages the whole history of the app through its storage port, more
+ * than eleven thousand changes, and each page is the memory store's log as
+ * it serves the reader (`logSeenBy`), field by field: a task the reader saw
+ * once and sees no more, one it did not see and does now, a task that
+ * pointed for a while at one it may not see, an undo of a change eleven
+ * thousand changes back, links made and broken with a task taken out.
+ * A page reads a few keys a record it judges, never the log between it and
+ * the head, read backward and forward alike, and behind the horizon from
+ * the host's archive. Through the SQLite port, which holds a hundred
+ * thousand records as a host's does.
+ */
+
+const installation = declareInstallation({ roles: ["keeper", "reader"], admin: "keeper" });
+const task = defineNode("task", {
+  fields: z.object({ label: z.string().min(1), team: z.enum(["a", "b"]), memo: z.string().optional(), about: z.string().optional() }),
+  edges: { twin: { to: ["task"], cardinality: "many" } },
+  plural: "Tasks",
+});
+const schema = createSchema([task, ...installation.kinds]);
+
+const addMany = defineMutation("add-many", {
+  title: "Add tasks",
+  creates: ["task"],
+  input: z.object({ from: z.number(), count: z.number(), seen: z.array(z.number()) }),
+  apply(ctx, args) {
+    for (let n = args.from; n < args.from + args.count; n++) ctx.addNode({ id: `task-${n}`, kind: "task", label: `Task ${n}`, team: args.seen.includes(n) ? "a" : "b", memo: `Memo ${n}` } as never);
+  },
+});
+const relabel = defineMutation("relabel", {
+  title: "Relabel",
+  subject: { kinds: ["task"], arg: "id" },
+  writes: ["label"],
+  input: z.object({ id: nodeRef(["task"]), label: z.string().min(1) }),
+  apply(ctx, args) {
+    ctx.patchNode(args.id, { label: args.label } as never);
+  },
+});
+const point = defineMutation("point", {
+  title: "Say what it is about",
+  subject: { kinds: ["task"], arg: "id" },
+  writes: ["about"],
+  input: z.object({ id: nodeRef(["task"]), about: z.string() }),
+  apply(ctx, args) {
+    ctx.patchNode(args.id, { about: args.about } as never);
+  },
+});
+const moveTeam = defineMutation("move-team", {
+  title: "Move",
+  subject: { kinds: ["task"], arg: "id" },
+  writes: ["team"],
+  input: z.object({ id: nodeRef(["task"]), team: z.enum(["a", "b"]) }),
+  apply(ctx, args) {
+    ctx.patchNode(args.id, { team: args.team } as never);
+  },
+});
+const link = defineMutation("link", {
+  title: "Twin",
+  subject: { kinds: ["task"], arg: "id" },
+  input: z.object({ id: nodeRef(["task"]), to: nodeRef(["task"]) }),
+  apply(ctx, args) {
+    ctx.addEdge({ kind: "twin", from: args.id, to: args.to } as never);
+  },
+});
+const unlink = defineMutation("unlink", {
+  title: "Untwin",
+  subject: { kinds: ["task"], arg: "id" },
+  input: z.object({ id: nodeRef(["task"]), to: nodeRef(["task"]) }),
+  apply(ctx, args) {
+    ctx.removeEdge({ kind: "twin", from: args.id, to: args.to } as never);
+  },
+});
+const unlinkBoth = defineMutation("unlink-both", {
+  title: "Untwin both",
+  subject: { kinds: ["task"], arg: "id" },
+  input: z.object({ id: nodeRef(["task"]), to: z.array(nodeRef(["task"])) }),
+  apply(ctx, args) {
+    for (const to of args.to) ctx.removeEdge({ kind: "twin", from: args.id, to } as never);
+  },
+});
+const removeTask = defineMutation("remove-task", {
+  title: "Remove",
+  subject: { kinds: ["task"], arg: "id" },
+  input: z.object({ id: nodeRef(["task"]) }),
+  apply(ctx, args) {
+    ctx.removeNode(args.id);
+  },
+});
+const appOf = (fields: boolean) =>
+  defineApp({
+    name: "teams",
+    schema,
+    mutations: [addMany, relabel, point, moveTeam, link, unlink, unlinkBoth, removeTask, ...installation.mutations] as never,
+    policy: installation.withPolicy({
+      grants: [
+        { roles: ["keeper"], mutations: "*" },
+        { roles: ["reader"], mutations: ["relabel", "point"] },
+      ],
+      sees: [
+        { roles: ["keeper"], kinds: ["task", ...installation.kinds.map((kind) => kind.kind)] },
+        { roles: ["reader"], kinds: ["task"], where: { field: "team", is: ["a"] }, ...(fields ? { fields: ["label", "team", "about"] } : {}) },
+      ],
+    }),
+  });
+
+const keeper: Principal = { kind: "human", id: "user:kay", name: "Kay", roles: ["keeper"] };
+const reader: Principal = { kind: "human", id: "user:rea", name: "Rea", roles: ["reader"] };
+const NOW = "2026-12-30T10:00:00.000Z";
+const LIMITS = { records: 200_000, graphBytes: 1024 * 1024 * 1024, tailOps: 1_000_000, tailBytes: 1024 * 1024 * 1024 };
+
+const RECORDS = 100_000;
+/** The tasks the reader sees at the start: ten of them, then one it did not see joins and one it saw leaves. */
+const SEEN = [7, 9_001, 18_002, 27_003, 36_004, 45_005, 54_006, 63_007, 72_008, 81_009];
+/** How many changes to a task the reader never sees come after the deep ones: more than the walk back from the head ever reached. */
+const LATER = 11_000;
+
+interface Fixture {
+  readonly store: PortStore<AnySchema>;
+  readonly memory: Store<AnySchema>;
+  readonly ops: readonly Operation[];
+  /** Where the deep changes end: everything after it is the long run of later ones. */
+  readonly deep: number;
+}
+
+function build(app: ReturnType<typeof appOf>): Fixture {
+  const memory = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations as never, policy: app.policy, now: () => NOW, limits: LIMITS as never });
+  const store = openPortStore<AnySchema>({ port: sqlitePort({ database: new DatabaseSync(":memory:") }), app: app as never, now: () => NOW, undoHorizon: { keepOps: 0, keepDays: 0 } });
+  const ops: Operation[] = [];
+  const keep = (done: { readonly ops: readonly unknown[] }): { readonly ops: readonly Operation[] } => {
+    store.commitOps(done.ops as Operation[]);
+    ops.push(...(done.ops as Operation[]));
+    return done as { readonly ops: readonly Operation[] };
+  };
+  const act = (name: string, args: Record<string, unknown>, author: Principal = keeper) => keep(memory.apply({ name, args }, { author }));
+  for (let from = 0; from < RECORDS; from += 1_000) act("add-many", { from, count: 1_000, seen: SEEN });
+  const [a0, a1, a2, a3, a4] = SEEN.map((n) => `task-${n}`) as [string, string, string, string, string];
+  act("relabel", { id: a0, label: "Sweep the hall" });
+  act("relabel", { id: "task-5", label: "Payroll run" });
+  // Seen once, and no more: moved out of the reader's team for good.
+  act("relabel", { id: a1, label: "Codeword marigold" });
+  act("move-team", { id: a1, team: "b" });
+  // Not seen then, and seen now.
+  act("relabel", { id: "task-12", label: "Quarterly ledger" });
+  act("move-team", { id: "task-12", team: "a" });
+  // Pointed at a task the reader may not see for a while, in the keeper's words, and then in its own.
+  act("point", { id: a2, about: "task-5" });
+  act("point", { id: a2, about: "nothing" });
+  act("point", { id: a3, about: "task-6" }, reader);
+  // Linked to what it sees and to what it does not, a link broken, and a task it does not see taken out with its links.
+  act("link", { id: a0, to: a4 });
+  act("link", { id: a0, to: "task-5" });
+  act("link", { id: "task-6", to: a4 });
+  act("unlink", { id: a0, to: a4 });
+  act("remove-task", { id: "task-6" });
+  // Moved out and back, the move taken back far later.
+  const moved = act("move-team", { id: a4, team: "b" });
+  const deep = memory.log.length;
+  for (let n = 0; n < LATER; n++) act("relabel", n % 1_000 === 0 ? { id: a0, label: `Sweep, take ${n}` } : { id: "task-5", label: `Payroll, take ${n}` });
+  keep(memory.undo(moved.ops.at(-1)!.batch!, { author: keeper }));
+  act("relabel", { id: "task-12", label: "Ledger, seen now" });
+  return { store, memory, ops, deep };
+}
+
+let built: Partial<Record<"whole" | "all but the memo", Fixture>> = {};
+const fixture = (which: "whole" | "all but the memo"): Fixture => (built[which] ??= build(appOf(which === "all but the memo")));
+
+/** Every page from the newest back to the first, in log order, and the most rows a page read. */
+function backward(store: PortStore<AnySchema>, seat: Principal, limit: number, archive?: PortHistoryArchive): { readonly ops: readonly Operation[]; readonly most: number } {
+  const pages: (readonly Operation[])[] = [];
+  let before: number | undefined;
+  let most = 0;
+  for (;;) {
+    const read = store.rows.read;
+    const page = store.historyPage(seat, { limit, ...(before !== undefined ? { before } : {}), ...(archive ? { archive } : {}) });
+    most = Math.max(most, store.rows.read - read);
+    pages.unshift(page.ops);
+    if (page.earlier === undefined) break;
+    before = page.earlier;
+  }
+  return { ops: pages.flat(), most };
+}
+
+describe("history at any depth, through the port", { timeout: 600_000 }, () => {
+  it.each(["whole", "all but the memo"] as const)("is, page by page from the head back to the first change, the log the memory store serves the reader who sees 10 of 100,000 tasks, and the keeper, where it sees them %s", (which) => {
+    const { store, memory } = fixture(which);
+    expect(store.head).toBeGreaterThan(LATER + 100);
+    for (const seat of [reader, keeper]) {
+      const { ops } = backward(store, seat, 50);
+      expect(ops.length).toBe(store.head);
+      const wanted = logSeenBy(memory, seat);
+      // Compared a page's worth at a time, so a difference says where it is.
+      for (let at = 0; at < wanted.length; at += 50) expect(ops.slice(at, at + 50), `${seat.roles![0]}, from seq ${at}`).toEqual(wanted.slice(at, at + 50));
+    }
+  });
+
+  it("reads a page deep in the history in a few rows a record it touches, never the changes between it and the head", () => {
+    const { store, deep, ops } = fixture("whole");
+    // The deep changes alone, then three of them with the last three thousand tasks added.
+    for (const before of [deep, deep - 12]) {
+      const read = store.rows.read;
+      const page = store.historyPage(reader, { before, limit: 15 });
+      const rows = store.rows.read - read;
+      const touched = ops.slice(before - 15, before).reduce((sum, op) => sum + op.primitives.length, 0);
+      expect(page.ops.length).toBe(15);
+      expect(rows, `the page before seq ${before}, touching ${touched} records and links`).toBeLessThan(40 + 4 * touched);
+      expect(store.head - before).toBeGreaterThan(LATER);
+    }
+  });
+
+  it("pages forward from the first change as it pages back from the head, each page the length asked wherever the reader sees nothing", () => {
+    const { store } = fixture("whole");
+    const back = backward(store, reader, 37).ops;
+    const forward: Operation[] = [];
+    let from: number | undefined = 0;
+    while (from !== undefined) {
+      const page = store.historyPage(reader, { from, limit: 37 });
+      expect(page.ops.length).toBe(Math.min(37, store.head - from));
+      forward.push(...page.ops);
+      from = page.later;
+    }
+    expect(forward).toEqual(back);
+  });
+
+  it("judges an undo with the change it took back, eleven thousand changes back, by its id", () => {
+    const { store, memory } = fixture("whole");
+    const at = memory.log.all().findIndex((op) => op.undoes !== undefined);
+    const read = store.rows.read;
+    const page = store.historyPage(reader, { from: at, limit: 1 });
+    expect(store.rows.read - read).toBeLessThan(200);
+    expect(page.ops).toEqual(logSeenBy(memory, reader).slice(at, at + 1));
+  });
+
+  it("holds a page to the app's historyPage however many are asked, and its positions are seqs alone", () => {
+    const { store } = fixture("whole");
+    const page = store.historyPage(reader, { from: 10, limit: 10_000 });
+    expect(page.ops.map((op) => op.seq)).toEqual(Array.from({ length: 50 }, (_, n) => 10 + n));
+    expect(page.later).toBe(60);
+    expect(page.earlier).toBe(10);
+    expect(page.reached).toBe(0);
+  });
+
+  it("pages behind the horizon from the host's archive as the reader's view of the whole history serves it", () => {
+    const { store, memory, ops } = fixture("whole");
+    const archive: PortHistoryArchive = { ops: (from, to) => ops.slice(from, to) };
+    const trimmed = store.trimLog({ below: 5_000, archived: 5_000, steps: 1_000, step: 1_000 });
+    expect(trimmed.horizon ?? store.horizon).toBeGreaterThan(0);
+    expect(store.horizon).toBeGreaterThan(1_000);
+    const withArchive = backward(store, reader, 50, archive).ops;
+    expect(withArchive).toEqual(logSeenBy(memory, reader));
+    const without = store.historyPage(reader, { from: 0 });
+    expect(without.ops[0]!.seq).toBe(store.horizon);
+    expect(without.reached).toBe(store.horizon);
+  });
+
+  it("writes nothing", () => {
+    const { store } = fixture("whole");
+    const written = store.rows.written;
+    store.historyPage(reader, { from: 100, limit: 50 });
+    store.historyPage(reader, { before: store.head });
+    expect(store.rows.written).toBe(written);
+  });
+});
+
+describe("history through the port, on a few tasks", () => {
+  const small = () => {
+    const app = appOf(false);
+    const memory = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations as never, policy: app.policy, now: () => NOW });
+    const port = memoryPort();
+    const store = openPortStore<AnySchema>({ port, app: app as never, now: () => NOW });
+    const act = (name: string, args: Record<string, unknown>) => {
+      const done = memory.apply({ name, args }, { author: keeper });
+      store.commitOps(done.ops as Operation[]);
+      return done.ops as readonly Operation[];
+    };
+    act("add-many", { from: 0, count: 20, seen: [1, 2, 3] });
+    return { memory, port, store, act };
+  };
+
+  it("serves the links a record held as the memory store does where one change broke several of them after the reader came to see it", () => {
+    const { memory, store, act } = small();
+    act("link", { id: "task-9", to: "task-1" });
+    act("link", { id: "task-9", to: "task-2" });
+    act("link", { id: "task-9", to: "task-3" });
+    act("move-team", { id: "task-9", team: "a" });
+    act("unlink-both", { id: "task-9", to: ["task-2", "task-3", "task-1"] });
+    act("move-team", { id: "task-9", team: "a" });
+    expect(store.momentsFrom()).toBe(0);
+    expect(backward(store, reader, 2).ops).toEqual(logSeenBy(memory, reader));
+  });
+
+  it("begins its moments again from the first change after one written without them, and judges an undo of a change before it along the log", () => {
+    const { memory, port, store, act } = small();
+    const moved = act("move-team", { id: "task-1", team: "b" });
+    act("relabel", { id: "task-2", label: "Written by a build that keeps no moments" });
+    // As a build that keeps none leaves the port: the head moved on, the moments not with it.
+    port.batch([{ put: encodeKey(["meta", "history-at"]), value: encodeNumber(store.head - 1) }]);
+    expect(store.momentsFrom()).toBe(store.head);
+    const restart = store.head;
+    act("relabel", { id: "task-3", label: "After" });
+    expect(store.momentsFrom()).toBe(restart);
+    const undone = memory.undo(moved.at(-1)!.batch!, { author: keeper });
+    store.commitOps(undone.ops as Operation[]);
+    act("relabel", { id: "task-1", label: "Back in the team" });
+    for (const seat of [reader, keeper]) expect(backward(store, seat, 2).ops).toEqual(logSeenBy(memory, seat));
+  });
+});

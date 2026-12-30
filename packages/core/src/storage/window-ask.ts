@@ -261,7 +261,7 @@ export interface WindowSocket {
   preview(asked: unknown): WindowPreview | WindowRefused;
   /** The records whose words are `{ words, limit?, kinds?, inKind?, from?, archived?, near? }`, as the seat sees them (`PortStore.find`): what a search box asks. */
   find(asked: unknown): WindowFound | WindowRefused;
-  /** One page of the app's history, `{ before?, limit? }`, as the seat is served it (`PortStore.historyPage`): newest first, a page's `earlier` asked for the one before it. */
+  /** One page of the app's history, `{ before?, from?, limit? }`, as the seat is served it (`PortStore.historyPage`): newest first, a page's `earlier` asked for the one before it, or forward from `from`, a page's `later` for the one after it. */
   history(asked: unknown): WindowHistory | WindowRefused;
   /** What a `since` this socket was handed says, as an act's `ifUnchangedSince` for its host to ask the store with; undefined for one sealed for another socket's seat or store, changed, or made up. A host takes an act's `ifUnchangedSince` from a page only this way, never as a number the page sent. */
   since(token: unknown): number | undefined;
@@ -301,6 +301,8 @@ export interface WindowHistory {
   readonly ops: readonly Operation[];
   /** Where the page before this one ends: asked as `before` for it; absent at the first change the port pages back to. */
   readonly earlier?: number;
+  /** Where the page after this one begins: asked as `from` for it; absent at the head. */
+  readonly later?: number;
 }
 
 /** What a host hands `windowAskOf`. */
@@ -500,10 +502,12 @@ function historyAskOf(raw: unknown): PortHistoryAsk | undefined {
   if (raw === undefined) return {};
   if (!isRecord(raw)) return undefined;
   const before = raw["before"];
+  const from = raw["from"];
   const limit = raw["limit"];
   if (before !== undefined && !isCount(before)) return undefined;
+  if (from !== undefined && !isCount(from)) return undefined;
   if (limit !== undefined && (!isCount(limit) || limit < 1)) return undefined;
-  return { ...(before !== undefined ? { before } : {}), ...(limit !== undefined ? { limit } : {}) };
+  return { ...(before !== undefined ? { before } : {}), ...(from !== undefined ? { from } : {}), ...(limit !== undefined ? { limit } : {}) };
 }
 
 function mayAsksOf(raw: unknown): readonly MayRunAsk[] | undefined {
@@ -1432,7 +1436,8 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
             if (socket.ended) return ended();
             const ask = historyAskOf(asked);
             // A page further back reads the log back to it from now: it costs as far as it reaches.
-            const depth = ask?.before === undefined ? 0 : Math.max(0, store.head - ask.before);
+            // So does a page forward from a seq before the port's moments, read along from as far back as the port pages.
+            const depth = ask?.before !== undefined ? Math.max(0, store.head - ask.before) : ask?.from !== undefined && ask.from < store.momentsFrom() ? Math.max(0, store.head - ask.from) : 0;
             const spent = spendAsks(socket, costOf(HISTORY_COST + Math.floor(depth / HISTORY_DEPTH_A_TOKEN) * ASKED_A_TOKEN));
             if (spent) return spent;
             if (!ask) return refused("invalid", INVALID_HISTORY);
@@ -1443,7 +1448,7 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
               return refused("refused", saidToPage(error));
             }
             if (socket.ended) return ended();
-            return { ok: true, asOf: socket.seq, ops: page.ops, ...(page.earlier !== undefined ? { earlier: page.earlier } : {}) };
+            return { ok: true, asOf: socket.seq, ops: page.ops, ...(page.earlier !== undefined ? { earlier: page.earlier } : {}), ...(page.later !== undefined ? { later: page.later } : {}) };
           });
         },
         since(token) {

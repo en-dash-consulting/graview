@@ -6,6 +6,8 @@ import type { AnySchema } from "../schema/schema.js";
 import { search, type SearchResult } from "../search.js";
 import { logSeenBy } from "../seen.js";
 import { Store } from "../store.js";
+import { snapshotHash } from "../integrity.js";
+import { snapshotHashOf } from "./snapshot-hash.js";
 import { memoryPort } from "./memory.js";
 import { openPortStore, type PortStore, type PortStoreOptions } from "./port-store.js";
 import type { StoragePort } from "./port.js";
@@ -258,5 +260,76 @@ export function findsAndPagesAsInMemory(makePort: () => StoragePort): string | u
     const served = JSON.stringify(logSeenBy(stores.memory, seat));
     if (paged !== served) return `paging the history as ${seat.id ?? seat.kind} through the port served ${paged.slice(0, 400)}, and the store in memory ${served.slice(0, 400)}`;
   }
+  return undefined;
+}
+
+/**
+ * HISTORY AT ANY DEPTH, AND BACK AND FORTH (Graview HQ
+ * feature:f-port-log-page-for-a-seat): the distance app with a change to
+ * what the guest sees and to what it does not, a long run of changes after
+ * them it never sees, and an undo of the first at the end. Every page, read
+ * back from the head and forward from the first change, is the store in
+ * memory's log as it serves the seat, and the page of the first changes
+ * reads fewer rows than the changes between it and the head.
+ */
+export function pagesHistoryAtAnyDepth(makePort: () => StoragePort, later = 400): string | undefined {
+  const stores = distanceStores(makePort());
+  const system: Principal = { kind: "system" };
+  const act = (name: string, args: Record<string, unknown>) => {
+    const done = stores.memory.apply({ name, args: args as never }, { author: system });
+    stores.port.commitOps(done.ops as readonly Operation[]);
+    return done;
+  };
+  const first = act("rename-task", { id: "task_seen", title: "Seen, renamed" });
+  act("rename-task", { id: "task_hidden", title: "Hidden, renamed" });
+  const deep = stores.port.head;
+  for (let n = 0; n < later; n++) act("rename-desk", { id: n % 2 === 0 ? "desk_hidden" : "desk_seen", title: `Desk ${n}` });
+  const back = stores.memory.undo(first.ops.at(-1)!.batch!, { author: system });
+  stores.port.commitOps(back.ops as readonly Operation[]);
+  for (const seat of [DISTANCE_GUEST, system]) {
+    const served = JSON.stringify(logSeenBy(stores.memory, seat));
+    const pages: (readonly Operation[])[] = [];
+    let before: number | undefined;
+    for (let n = 0; n < 10_000; n++) {
+      const page = stores.port.historyPage(seat, { limit: 9, ...(before !== undefined ? { before } : {}) });
+      pages.unshift(page.ops);
+      if (page.earlier === undefined) break;
+      before = page.earlier;
+    }
+    const paged = JSON.stringify(pages.flat());
+    if (paged !== served) return `paging the history back as ${seat.id ?? seat.kind} through the port served ${paged.slice(0, 300)}, and the store in memory ${served.slice(0, 300)}`;
+    const forward: Operation[] = [];
+    for (let from: number | undefined = 0, n = 0; from !== undefined && n < 10_000; n++) {
+      const page = stores.port.historyPage(seat, { from, limit: 11 });
+      forward.push(...page.ops);
+      from = page.later;
+    }
+    if (JSON.stringify(forward) !== served) return `paging the history forward as ${seat.id ?? seat.kind} through the port did not serve the log the store in memory serves the seat`;
+  }
+  const read = stores.port.rows.read;
+  const page = stores.port.historyPage(DISTANCE_GUEST, { before: deep, limit: 2 });
+  const rows = stores.port.rows.read - read;
+  if (page.ops.length !== 2) return `the page before seq ${deep} held ${page.ops.length} changes, not 2`;
+  if (rows >= later) return `the page of the first changes read ${rows} rows, as many as the ${later} changes between it and the head: the port read the log back from the head`;
+  return undefined;
+}
+
+/**
+ * A PORT'S FINGERPRINT IS CORE'S (Graview HQ feature:f-port-snapshot-hash):
+ * `snapshotHash` of the store in memory's graph, taken through the port in
+ * steps of any size, and another once a record differs.
+ */
+export function fingerprintsAsInMemory(makePort: () => StoragePort): string | undefined {
+  const stores = distanceStores(makePort());
+  const wanted = snapshotHash(stores.memory.graph.snapshot());
+  for (const entries of [1, 7, 1_000]) {
+    const found = snapshotHashOf(stores.port.port, { entries });
+    if (found !== wanted) return `the fingerprint through the port, ${entries} a step, was ${found}, and core's of the same graph ${wanted}`;
+  }
+  const done = stores.memory.apply({ name: "rename-task", args: { id: "task_seen", title: "Changed" } as never }, { author: { kind: "system" } });
+  stores.port.commitOps(done.ops as readonly Operation[]);
+  const changed = snapshotHashOf(stores.port.port, { entries: 5 });
+  if (changed === wanted) return "a record renamed left the fingerprint through the port as it was";
+  if (changed !== snapshotHash(stores.memory.graph.snapshot())) return "once a record was renamed, the fingerprint through the port was not core's of the same graph";
   return undefined;
 }

@@ -240,8 +240,23 @@ export function portSearchReader(access: FindAccess, budget: { read(): boolean; 
 export interface PortHistoryAsk {
   /** The seq the page ends before: the head, unasked; a page's `earlier`, for the one before it. */
   readonly before?: number;
+  /** The seq the page begins at, read forward (an export): a page's `later`, for the one after it. Over `before` where both are said. */
+  readonly from?: number;
   /** The most changes the page holds: the app's `historyPage` at most. */
   readonly limit?: number;
+  /** The host's archive of the changes behind the port's horizon, which a page reaches back into where it is given. */
+  readonly archive?: PortHistoryArchive;
+}
+
+/**
+ * THE CHANGES BEHIND A PORT'S HORIZON, as the host's archive keeps them
+ * (`HistoryHost.archived`, what `trimLog` let go): every op from seq `from`
+ * up to and not including `to`, in log order, each whole and in its place.
+ * Read as the page needs them, a page's range at a time, and the one
+ * change an undo on it took back by its seq. Synchronous, as the port is.
+ */
+export interface PortHistoryArchive {
+  ops(from: number, to: number): readonly Operation[];
 }
 
 /** One page of the app's history as a seat is served it. */
@@ -251,8 +266,10 @@ export interface PortHistoryPage {
   readonly asOf: number;
   /** The first change the port holds. */
   readonly horizon: number;
-  /** The first change the port pages back to: its horizon, or `HISTORY_REACH` changes behind the head. */
+  /** The first change the port pages back to: where it keeps the log's moments from (its horizon, or behind it from an archive), or, on a port written before it kept them, `HISTORY_REACH` changes behind the head. */
   readonly reached: number;
   /** Where the page before this one ends, where there is one to ask. */
   readonly earlier?: number;
+  /** Where the page after this one begins, where the log holds one: what `from` asks for next. */
+  readonly later?: number;
 }

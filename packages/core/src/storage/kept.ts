@@ -12,6 +12,7 @@ import { compareKeys, decodeKey, decodeNumber, encodeKey, encodeNumber, prefixRa
 import { indexedPart, scopedOf } from "./field-index.js";
 import { layout, type IndexName, INDEX_FORMATS, type LinkDirection } from "./layouts.js";
 import { keepForSuggestions } from "./suggestions-kept.js";
+import { keepLinkMoment, keepLinkOrder, keepMoments, keepRecordOrder, SNAPSHOT_ORDER_AT } from "./history-kept.js";
 import { keepForKeptDeclines } from "./declines-kept.js";
 import { formatKey, HEAD_KEY, keptHead, type StoragePort, type Write } from "./port.js";
 
@@ -514,6 +515,7 @@ export function writeOp(pending: Pending, op: Operation): void {
     touchedKinds.add(record.node.kind);
     if (record.seq !== seq) pending.put(layout.records.entry(id), encodeRecord({ ...record, seq }));
   };
+  keepMoments(pending, op);
   for (const primitive of op.primitives) writePrimitive(pending, op, primitive, touch, touchedKinds);
   stampOp(pending, op);
   for (const kind of touchedKinds) pending.put(layout.N.changed(kind), encodeNumber(seq));
@@ -619,6 +621,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       }
       listed(pending, record, makerKept(pending, node.id), true);
       bind(pending, undefined, node);
+      keepRecordOrder(pending, node.id, true);
       if (pending.get(goneKey(node.id)) !== undefined) pending.delete(goneKey(node.id));
       const unkept = pending.shape?.unkeptBy(node.id);
       if (unkept && pending.get(unkeptKey(node.id)) === undefined) pending.put(unkeptKey(node.id), json(unkept));
@@ -640,7 +643,8 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
         const one = JSON.stringify([edge.kind, edge.from, edge.to, decodeKey(key)[4]]);
         if (unlinked.has(one)) continue;
         unlinked.add(one);
-        unlinkAt(pending, key, value, touch);
+        // A link the op took out with its record alone, not by a remove-edge: the walk back brings the record back without it, so it is kept as not standing before.
+        unlinkAt(pending, key, value, touch, seq, false);
       }
       // A people kind's record keeps nothing by its far ends once it is gone, whatever a port kept of them before they were built again (E in format 4).
       if (pending.shape?.people(record.node.kind)) dropFarEnds(pending, record.node.id);
@@ -648,6 +652,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       if (pending.keepsTotals) moveTotals(pending, -1, -recordBytes(record.node), 0);
       bind(pending, record.node, undefined);
       pending.delete(layout.records.entry(record.node.id));
+      keepRecordOrder(pending, record.node.id, false);
       if (record.wrote) pending.put(wroteGoneKey(record.node.id), json(record.wrote));
       pending.put(goneKey(record.node.id), bytesOf(record.node.kind));
       namingWrites(pending, record.node, undefined);
@@ -709,6 +714,8 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       if (edge.id !== undefined) pending.put(layout.E.linkId(edge.id), json([linkRank, edge]));
       pending.add(layout.E.count(edge.from, edge.kind, "out"), 1);
       pending.add(layout.E.count(edge.to, edge.kind, "in"), 1);
+      keepLinkMoment(pending, seq, edge, false);
+      keepLinkOrder(pending, edge, true);
       touch(edge.from);
       touch(edge.to);
       farLink(pending, edge, true);
@@ -717,7 +724,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
     case "remove-edge": {
       const edge = primitive.edge;
       for (const [key, value] of pending.scan(layout.E.of(edge.from, edge.kind, "out"))) {
-        if (parsed<GraphEdge>(value).to === edge.to) unlinkAt(pending, key, value, touch);
+        if (parsed<GraphEdge>(value).to === edge.to) unlinkAt(pending, key, value, touch, seq, true);
       }
       return;
     }
@@ -752,6 +759,7 @@ export function writeCheckpointRecord(pending: Pending, folded: AnyGraphNode, sa
   if (said.maker !== undefined && pending.get(makerKey(node.id)) === undefined) pending.put(makerKey(node.id), bytesOf(said.maker));
   listed(pending, record, makerKept(pending, node.id), true);
   bind(pending, undefined, node);
+  keepRecordOrder(pending, node.id, true);
   if (pending.get(goneKey(node.id)) !== undefined) pending.delete(goneKey(node.id));
   const unkept = pending.shape?.unkeptBy(node.id);
   if (unkept && pending.get(unkeptKey(node.id)) === undefined) pending.put(unkeptKey(node.id), json(unkept));
@@ -775,6 +783,7 @@ export function writeCheckpointLink(pending: Pending, edge: GraphEdge): void {
   if (edge.id !== undefined) pending.put(layout.E.linkId(edge.id), json([linkRank, edge]));
   pending.add(layout.E.count(edge.from, edge.kind, "out"), 1);
   pending.add(layout.E.count(edge.to, edge.kind, "in"), 1);
+  keepLinkOrder(pending, edge, true);
   farLink(pending, edge, true);
 }
 
@@ -785,8 +794,10 @@ export function writeCheckpointGone(pending: Pending, id: string, kind: string, 
 }
 
 /** Takes one link out at both its ends, found from one end's entry. */
-function unlinkAt(pending: Pending, key: Key, value: Bytes, touch: (id: string) => void): void {
+function unlinkAt(pending: Pending, key: Key, value: Bytes, touch: (id: string) => void, seq: number, stood: boolean): void {
   const edge = parsed<GraphEdge>(value);
+  keepLinkMoment(pending, seq, edge, stood);
+  keepLinkOrder(pending, edge, false);
   const linkRank = decodeKey(key)[4] as string;
   if (pending.keepsTotals) moveTotals(pending, 0, -value.length, 0);
   farLink(pending, edge, false);
@@ -1225,6 +1236,9 @@ export const WORDS_KEY = encodeKey(["meta", "words"]);
 /** The formats this slice writes, and the declaration's shape, once, with the first group. */
 export function formatWrites(pending: Pending, shape?: string): void {
   for (const index of KEPT_INDEXES) if (pending.get(formatKey(index)) === undefined) pending.put(formatKey(index), encodeNumber(WRITTEN_FORMATS[index] ?? INDEX_FORMATS[index]));
+  // The order a fingerprint reads the graph in, whole from the first group: a port written before it kept one builds it in steps (`stepSnapshotOrder`).
+  if (pending.get(formatKey("Z")) === undefined) pending.put(formatKey("Z"), encodeNumber(INDEX_FORMATS.Z));
+  if (pending.get(SNAPSHOT_ORDER_AT) === undefined) pending.put(SNAPSHOT_ORDER_AT, encodeNumber(0));
   if (shape !== undefined && pending.get(SHAPE_KEY) === undefined) pending.put(SHAPE_KEY, bytesOf(shape));
   const words = pending.shape?.wordsSaid;
   if (words !== undefined && pending.get(WORDS_KEY) === undefined) pending.put(WORDS_KEY, bytesOf(words));

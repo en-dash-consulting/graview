@@ -269,7 +269,8 @@ function undoesFollow(served: readonly Operation[], lens: SeatLens): Operation[]
     if (!log) return false;
     byId ??= new Map(log.map((one) => [one.id, one]));
     for (let at = op.undoes; at !== undefined; ) {
-      const target = byId.get(at);
+      // On a timeline that holds part of the log, the change taken back is asked of it (`Timeline.find`).
+      const target = byId.get(at) ?? lens.timeline?.find?.(at);
       if (!target) return true;
       if (judgedOps([target], lens)[0]!.withheld) return true;
       at = target.undoes;

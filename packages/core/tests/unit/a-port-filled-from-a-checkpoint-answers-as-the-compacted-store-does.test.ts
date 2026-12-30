@@ -267,8 +267,9 @@ function placesOf(port: StoragePort): { readonly record: (rank: string) => numbe
 function ranges(port: StoragePort): Record<string, string[]> {
   const places = placesOf(port);
   const out: Record<string, string[]> = {};
-  const LEFT = new Set(["log", "S", "Sk", "Ss", "Sq", "Sd", "Sr", "Sn", "Sp"]);
-  const META_LEFT = new Set(["rank", "link", "wrote", "log-start", "checkpoint", "declined", "declined-id", "declined-lifted", "bound-before", "far", "head"]);
+  // The log's moments (H) are the log's own: a port filled from a checkpoint keeps them from the first change after it.
+  const LEFT = new Set(["log", "S", "Sk", "Ss", "Sq", "Sd", "Sr", "Sn", "Sp", "H", "Hr", "Hl", "Hn", "Hs", "Hq"]);
+  const META_LEFT = new Set(["rank", "link", "wrote", "log-start", "checkpoint", "declined", "declined-id", "declined-lifted", "bound-before", "far", "head", "history-from", "history-at"]);
   for (const [key, value] of port.scan({ ...EVERY_KEY, limit: Number.MAX_SAFE_INTEGER })) {
     const parts = decodeKey(key).map(partText) as unknown[];
     const family = parts[0] as string;

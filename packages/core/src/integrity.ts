@@ -40,6 +40,12 @@ const byKey = (a: { key: string }, b: { key: string }) => (a.key < b.key ? -1 : 
 /** A link as its canonical form holds it. */
 const linkValue = (edge: GraphSnapshot["edges"][number]) => ({ kind: edge.kind, from: edge.from, to: edge.to, id: edge.id, data: edge.data });
 
+/** A record in the canonical form a fingerprint reads it in: when it was made and last touched left out. A graph's form is `{"edges":[…],"nodes":[…]}` of these, each array in `edgeId` and id order. */
+export const canonicalRecord = (node: GraphSnapshot["nodes"][number]): string => canonicalJson(untouched(node));
+
+/** A link in the canonical form a fingerprint reads it in. */
+export const canonicalLink = (edge: GraphSnapshot["edges"][number]): string => canonicalJson(linkValue(edge));
+
 /** The graph in the one form two equal graphs share. */
 function canonicalSnapshot(snapshot: GraphSnapshot): string {
   // When each record was made and last touched (`touched.ts`) is left out: a graph from before they were kept hashes as the same graph folded now.
