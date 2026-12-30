@@ -366,6 +366,9 @@ describe("a kind the seat sees none of, asked for in its declared arrangement", 
     expect(hidden).toEqual(none);
     const opened = [socket.open({ kind: "secret", limit: 3, arrangement: "declared" }), socket.open({ kind: "nosuch", limit: 3, arrangement: "declared" })].map((one) => (one.ok ? { ...one, window: "" } : one));
     expect(opened[0]).toEqual(opened[1]);
+    // A seat bounded by another's sight is read record by record, every kind: still nothing of the list's declaration is said.
+    const bounded = door.connect({ ...keeper, boundBy: reader } as Principal);
+    expect(bounded.page({ kind: "secret", limit: 3, arrangement: "declared" })).toEqual(bounded.page({ kind: "nosuch", limit: 3, arrangement: "declared" }));
     door.close();
   });
 });
@@ -395,5 +398,37 @@ describe("a list in its declared arrangement over a day turning and a long list"
     const { memory, store } = fixture(memoryPort(), app, many);
     expect(paged(store, keeper, 7).ids).toEqual(inMemory(memory, app, keeper).ids);
     expect(paged(store, keeper, 7).ids).not.toEqual([...many.map((one) => one.id)]);
+  });
+});
+
+describe("an arranged list's cursor", () => {
+  for (const direction of ["asc", "desc"] as const)
+    it(`pages once through records whose long names begin alike, ${direction === "asc" ? "A to Z" : "Z to A"}`, () => {
+      const alike = ["a", "b", "c", "d"].map((end, n) => ({ id: `task-${n}`, label: `${"x".repeat(125)}${end}`, status: "todo", team: "red" }));
+      const { memory, store } = fixture(memoryPort(), appOf({ sort: { by: "label", direction } }), alike);
+      const got = paged(store, keeper, 1);
+      expect(got.pages.length).toBeLessThan(10);
+      expect(got.ids).toEqual(inMemory(memory, appOf({ sort: { by: "label", direction } }), keeper).ids);
+    });
+
+  it("fits one block of a sealed cursor however long the text a page ended on sorts by, and pages on past it", () => {
+    const long = Array.from({ length: 6 }, (_, n) => ({ id: `task-${n}`, label: `${"\u0001".repeat(300)}${"é".repeat(200)} ${n}`, status: "todo", team: "red" }));
+    const app = appOf({ sort: "label" });
+    const { store } = fixture(memoryPort(), app, long);
+    const door = windowAskOf(store);
+    const socket = door.connect(keeper);
+    const lengths = new Set<number>();
+    const ids: string[] = [];
+    let after: string | undefined;
+    do {
+      const page = socket.page({ kind: "task", limit: 2, arrangement: "declared", ...(after ? { after } : {}) });
+      if (!page.ok) throw new Error(page.words);
+      ids.push(...page.items.map((node) => node.id));
+      after = page.cursor;
+      if (after) lengths.add(after.length);
+    } while (after);
+    expect(ids.sort()).toEqual(long.map((one) => one.id).sort());
+    expect(lengths.size).toBe(1);
+    door.close();
   });
 });

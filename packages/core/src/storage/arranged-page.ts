@@ -31,7 +31,13 @@ import type { Count } from "./windows.js";
  *
  * A computed field is worked out over the whole graph a seat sees, which a
  * port does not hold: a declared sort that reads one is not applied, and
- * the page says so (`unsorted`); its groups still are.
+ * the page says so (`unsorted`); its groups still are. The list is the one
+ * the list page opens with nothing in its address and no design's own
+ * opening, whatever roles its list item names; a grouping by anything but
+ * a stored field is not applied (`ungrouped`), and a cursor in a group
+ * that now holds nothing, of a grouping that is not by a choice or a yes
+ * or no, names no place (`lost`). A seat judged record by record reads 16
+ * budgets of rows at most, and its list is arranged within what it read.
  */
 
 /** One of an arranged list's groups, as a page is told it. */
@@ -134,6 +140,9 @@ const LARGE_LIST = 40;
 /** The longest text a cursor keeps of a value it sorts by: past it, two values that begin alike are taken as one. */
 const MOST_CURSOR_TEXT = 120;
 
+/** The most bytes a cursor's key takes, so a door seals every one in one block of its padding (`window-cursor.ts`). */
+const MOST_CURSOR_KEY = 600;
+
 /** The records a declared arrangement reads, and nothing else: a sort or a group by a stored field reads the record alone. */
 function graphOver(shown: readonly ArrangedEntry[]): ArrangeGraph {
   const byId = new Map(shown.map((one) => [one.node.id, one.node as unknown as ArrangeNode]));
@@ -141,13 +150,32 @@ function graphOver(shown: readonly ArrangedEntry[]): ArrangeGraph {
 }
 
 /** A sort value as a cursor keeps it: one held, or none for a value the record does not hold, which sorts apart from a value held as null. */
-const keptValue = (value: unknown): unknown[] => (value === undefined ? [] : [typeof value === "string" && value.length > MOST_CURSOR_TEXT ? value.slice(0, MOST_CURSOR_TEXT) : value]);
+const keptValue = (value: unknown, most: number): unknown[] => {
+  if (value === undefined) return [];
+  if (value === null || typeof value === "number" || typeof value === "boolean") return [value];
+  // Anything else sorts by its words (`compare`): kept as them, cut on a whole character.
+  const text = String(value);
+  const chars = Array.from(text);
+  // A text cut is marked so: a record whose text begins with it stands with it, and its rank orders them.
+  return chars.length > most ? [chars.slice(0, most).join(""), 1] : [text];
+};
+
+/** The key a cursor ends on: the record's K key, its group, and what it sorted by, its text cut until the key fits one block. */
+function cursorKeyOf(key: Key, group: string, values: readonly unknown[]): Key | undefined {
+  for (let most = MOST_CURSOR_TEXT; most >= 0; most = most === 0 ? -1 : Math.floor(most / 2)) {
+    const at = encodeKey([...decodeKey(key), JSON.stringify([group, values.map((value) => keptValue(value, most))])]);
+    if (at.length <= MOST_CURSOR_KEY) return at;
+  }
+  return undefined;
+}
 
 /** Where an arranged list's page ended, read back from its cursor's key: the record's K key, its group and what it sorted by. */
 interface Position {
   readonly key: Key;
   readonly group: string;
   readonly values: readonly unknown[];
+  /** Which values are a text cut to fit the cursor. */
+  readonly cut: readonly boolean[];
 }
 
 function positionOf(after: Key, sorts: number): Position | undefined {
@@ -166,11 +194,13 @@ function positionOf(after: Key, sorts: number): Position | undefined {
   }
   if (!Array.isArray(said) || said.length !== 2 || typeof said[0] !== "string" || !Array.isArray(said[1]) || said[1].length !== sorts) return undefined;
   const values: unknown[] = [];
+  const cut: boolean[] = [];
   for (const one of said[1] as unknown[]) {
-    if (!Array.isArray(one) || one.length > 1) return undefined;
+    if (!Array.isArray(one) || one.length > 2 || (one.length === 2 && (one[1] !== 1 || typeof one[0] !== "string"))) return undefined;
     values.push(one.length === 0 ? undefined : one[0]);
+    cut.push(one.length === 2);
   }
-  return { key: encodeKey(tuple.slice(0, 4)), group: said[0], values };
+  return { key: encodeKey(tuple.slice(0, 4)), group: said[0], values, cut };
 }
 
 /**
@@ -196,7 +226,8 @@ export function arrangedPage(ask: ArrangedPageAsk): ArrangedPage {
   const { schema, kind, list, shown, cut } = ask;
   const limit = Math.max(0, Math.floor(ask.limit));
   const definition = schema.tryDefinition(kind);
-  const opened = openingOf(schema, kind, list, shown.length, ask.touched);
+  // A list read only in part is long: it opens as a long list does.
+  const opened = openingOf(schema, kind, list, cut ? Infinity : shown.length, ask.touched);
   const fields = (definition?.fields.shape ?? {}) as Record<string, unknown>;
   // What a record holds itself; a computed value or a far end's label is worked out over a graph the port does not hold.
   const stored = (key: string): boolean => key === "label" || TOUCHED_MOMENTS.includes(key) || Object.hasOwn(fields, key);
@@ -249,21 +280,28 @@ export function arrangedPage(ask: ArrangedPageAsk): ArrangedPage {
     const group = at ? groupAt(at.group) : undefined;
     if (!at || group === undefined) lost = true;
     else {
+      // A value the cursor keeps cut stands with every value that begins with it.
+      const asKept = (values: unknown[]): unknown[] => values.map((value, n) => (at.cut[n] && value !== undefined && value !== null && String(value).startsWith(at.values[n] as string) ? at.values[n] : value));
       const past = (node: AnyGraphNode): boolean => {
         const byGroup = groupAt(groupOf.get(node.id) ?? "")! - group;
         if (byGroup !== 0) return byGroup > 0;
-        const byValue = compareSortValues(valuesOf(node), at.values, sorts);
+        const byValue = compareSortValues(asKept(valuesOf(node)), at.values, sorts);
         if (byValue !== 0) return byValue > 0;
         return compareKeys(keyOf.get(node.id)!, at.key) > 0;
       };
-      start = ordered.findIndex(past);
+      // The record the page ended on, still on the list where it stood: the next page is the records after it, however its values compare (a text the cursor keeps cut, a null among values unsaid).
+      const endedAt = ordered.findIndex((node) => compareKeys(keyOf.get(node.id)!, at.key) === 0);
+      const stood = (node: AnyGraphNode): boolean => (groupOf.get(node.id) ?? "") === at.group && JSON.stringify(valuesOf(node).map((value, n) => keptValue(value, at.cut[n] ? Array.from(at.values[n] as string).length : MOST_CURSOR_TEXT))) === JSON.stringify(at.values.map((value, n) => (value === undefined ? [] : at.cut[n] ? [value, 1] : [value])));
+      const ended = endedAt >= 0 && stood(ordered[endedAt]!) ? endedAt : -1;
+      start = ended >= 0 ? ended + 1 : ordered.findIndex(past);
       if (start < 0) start = ordered.length;
     }
   }
   const items = lost ? [] : ordered.slice(start, start + limit).map((node) => ({ node, key: keyOf.get(node.id)! }));
   const more = !lost && start + limit < ordered.length;
   const last = items.at(-1);
-  const cursor = more && last ? encodeKey([...decodeKey(last.key), JSON.stringify([groupOf.get(last.node.id) ?? "", valuesOf(last.node).map(keptValue)])]) : undefined;
+  // A record whose id and group alone are too long for one block ends a page with no cursor: its list is read no further than that page.
+  const cursor = more && last ? cursorKeyOf(last.key, groupOf.get(last.node.id) ?? "", valuesOf(last.node)) : undefined;
   const exact = !cut;
   const count: Count = { count: arranged.arranged.nodes.length, exact, asOf: ask.asOf };
   const onPage = new Set(items.map((one) => one.node.id));
@@ -279,6 +317,7 @@ export function arrangedPage(ask: ArrangedPageAsk): ArrangedPage {
           onPage: group.shut ? 0 : group.nodes.filter((node) => onPage.has(node.id)).length,
         }))
       : undefined;
-  const said = list !== undefined || shown.length > 0;
+  // What a list's declaration reads is said only of a list the seat is served records of: an empty one says no more than a kind the app does not declare.
+  const said = shown.length > 0;
   return { items, more, lost, count, ...(cursor ? { cursor } : {}), ...(groups ? { groups } : {}), ...(unsorted && said ? { unsorted: true as const } : {}), ...(ungrouped && said ? { ungrouped: true as const } : {}) };
 }
