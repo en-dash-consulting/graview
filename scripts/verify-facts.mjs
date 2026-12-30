@@ -74,6 +74,8 @@ const openFold = async (page) => {
 };
 const textOf = (page, selector) => page.evaluate((one) => document.querySelector(one)?.textContent?.trim() ?? null, selector);
 const actsOf = (page) => page.evaluate(() => [...document.querySelectorAll('[data-testid="record-actions"] [data-affordance]')].map((button) => button.textContent?.replace("…", "").trim()));
+/** Whether a task's "Waits for" row is drawn on its page: where it is, the row ties; while it waits behind "More fields", the acts offer the tie. */
+const tieRowOf = (page) => page.evaluate(() => [...document.querySelectorAll('[data-testid="record-fields"] [data-graview-relation="waits-for"][data-graview-direction="out"]')].some((row) => row.getClientRects().length > 0));
 
 const todo = await serving("todo", portFor("todo"), repoRoot);
 const gauntlet = await serving("gauntlet", portFor("gauntlet"), repoRoot);
@@ -179,7 +181,7 @@ try {
     });
 
     /* WHAT CAN BE DONE: nothing a fact's own control already does. */
-    await attempt(seen.acts, at("todo"), TASK, async (page) => ({ app: "todo", acts: await actsOf(page) }));
+    await attempt(seen.acts, at("todo"), TASK, async (page) => ({ app: "todo", acts: await actsOf(page), tieRow: await tieRowOf(page) }));
     await attempt(seen.acts, at("gauntlet"), TALK, async (page) => ({ app: "gauntlet", acts: await actsOf(page) }));
 
     /* A CHOICE OF A FEW: its options, one press to change. */
@@ -258,7 +260,9 @@ try {
 }
 
 const all = (list, claim, count = engines.length) => list.length === count && list.every((one) => !one.error && claim(one));
-const FOLDED_TODO = ["Mark it done", "Put it back", "Move the date", "Move it to another list", "Rename", "This has to happen first"];
+const FOLDED_TODO = ["Mark it done", "Put it back", "Move the date", "Move it to another list", "Rename"];
+/** Done from the "Waits for" row where the row is drawn; offered among the acts, once, while the row waits behind "More fields". */
+const TIE_TODO = "This has to happen first";
 const FOLDED_TALK = ["Accept it", "Turn it down", "Withdraw it", "Add a presenter", "Drop a presenter", "Say who proposed it", "Say what it is about", "Say it is not about that"];
 report.checks.aYesOrNoIsASwitchToggledInPlaceAndTakenBack = {
   seen: seen.yesNo,
@@ -293,7 +297,10 @@ report.checks.whatCanBeDoneListsNoActAFactAlreadyDoes = {
   seen: seen.acts,
   ok: all(
     seen.acts,
-    (one) => one.acts.length > 0 && !one.acts.some((act) => (one.app === "todo" ? FOLDED_TODO : FOLDED_TALK).includes(act)) && (one.app === "todo" ? one.acts.includes("Block time for it") : one.acts.includes("Give it a slot")),
+    (one) =>
+      one.acts.length > 0 &&
+      !one.acts.some((act) => (one.app === "todo" ? FOLDED_TODO : FOLDED_TALK).includes(act)) &&
+      (one.app === "todo" ? one.acts.includes("Block time for it") && one.acts.filter((act) => act === TIE_TODO).length === (one.tieRow ? 0 : 1) : one.acts.includes("Give it a slot")),
     engines.length * 2,
   ),
 };

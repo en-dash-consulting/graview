@@ -85,7 +85,8 @@ export function DefaultRecordPage<S extends AnySchema>({ context }: { context: P
   /** The act that opened the form, given the keyboard back. */
   const backTo = (asked: string) => {
     const opener = actsHeading.current?.parentElement?.querySelector<HTMLElement>(`[data-affordance="${asked.replace(/["\\]/g, "\\$&")}"]`);
-    (opener ?? actsHeading.current)?.focus();
+    // An act a fact's row now does (a tie made from here) leaves no opener, and maybe no acts: the keyboard goes to the facts, never <body>.
+    (opener ?? actsHeading.current ?? document.querySelector<HTMLElement>('[data-testid="record-fields"]'))?.focus();
   };
   if (!facts) {
     return (
@@ -179,6 +180,8 @@ export function DefaultRecordPage<S extends AnySchema>({ context }: { context: P
   const outOfSight = relationsOutOfSight(fold, relations, inPlace);
   const beyond = !inPlace ? facts.actions : actsBeyondFacts(store, id, facts.actions, { fields: [...drawnFields.map((field) => field.key), ...(titleField ? [titleField] : [])], relations: relations.filter((relation) => !outOfSight.has(relation.key)), ...(principal ? { principal } : {}) });
   const offered = [...beyond.affordances.filter((affordance) => affordance.provider !== "invariant"), ...proposable];
+  // An act's form open here whose act the facts now do (its row drawn as "More fields" opens) closes, and does not come back open with the act.
+  if (open !== null && !offered.some((affordance) => affordance.id === open)) setOpen(null);
   /*
    * WHAT TAKES A RECORD AWAY WAITS ONE PRESS BEHIND THE REST (FR-173):
    * archive, merge and remove, the tail of the ranked list, behind "Show N

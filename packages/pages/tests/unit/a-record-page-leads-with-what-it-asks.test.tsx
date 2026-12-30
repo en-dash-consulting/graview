@@ -151,6 +151,38 @@ describe("a record's page, read", () => {
     await done();
   });
 
+  it("ties from the act it offers, and then does it from the row alone, the keyboard on the facts", async () => {
+    const { store, host, done } = await opened(MAKER, "/features/f-wait");
+    const offered = () => [...host.querySelectorAll<HTMLElement>("[data-affordance]")].filter((one) => one.textContent?.includes("Needs another feature first"));
+    await act(async () => offered()[0]!.click());
+    const select = host.querySelector<HTMLSelectElement>('[data-testid="record-actions"] select')!;
+    await act(async () => {
+      const option = [...select.options].find((one) => one.text.includes("The held day everywhere"))!;
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, option.value);
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await act(async () => select.closest("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+    await act(async () => new Promise((settle) => requestAnimationFrame(() => settle(undefined))));
+    expect(store.graph.allEdges().some((edge) => edge.kind === "dependsOn" && edge.from === "f-wait" && edge.to === "f-done")).toBe(true);
+    // Tied, the row is drawn where it stands, and the act is its, not offered a second time.
+    expect(host.querySelector('[data-testid="record-fields"] [data-graview-relation="dependsOn"][data-graview-direction="out"] [data-graview-chip="f-done"]')).not.toBeNull();
+    expect(offered()).toHaveLength(0);
+    expect(document.activeElement).not.toBe(document.body);
+    await done();
+  });
+
+  it("closes a tie's form opened from the acts when the fold opens, and does not bring it back open", async () => {
+    const { host, done } = await opened(MAKER, "/features/f-wait");
+    const offered = () => [...host.querySelectorAll<HTMLElement>("[data-affordance]")].filter((one) => one.textContent?.includes("Needs another feature first"));
+    await act(async () => offered()[0]!.click());
+    expect(host.querySelector('[data-testid="record-actions"] form')).not.toBeNull();
+    await act(async () => fold(host)!.click());
+    await act(async () => fold(host)!.click());
+    expect(offered()).toHaveLength(1);
+    expect(host.querySelector('[data-testid="record-actions"] form')).toBeNull();
+    await done();
+  });
+
   it("does not offer the act a reader may not take", async () => {
     const { host, done } = await opened(READER, "/features/f-wait");
     expect([...host.querySelectorAll<HTMLElement>("[data-affordance]")].some((one) => one.textContent?.includes("Needs another feature first"))).toBe(false);
