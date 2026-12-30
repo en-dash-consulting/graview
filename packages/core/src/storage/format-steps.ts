@@ -1,5 +1,5 @@
 import { isArchived } from "../graph/archived.js";
-import { decodeRecord, decodeTotals, dropFarEnds, EVERY_NAMES, EVERY_NAMES_COUNT, EVERY_VAL, farSide, fieldEntries, fieldsKept, goneKey, idShaped, json, keepFarEnds, KEPT_INDEXES, linksOf, makerKept, makerKey, namingKept, Pending, rebuildCursorKey, rebuildReadKey, text, unkeptKey, type KeptShape, type LinkDirection } from "./kept.js";
+import { bytesOf, decodeRecord, decodeTotals, dropFarEnds, wordsKept, WORDS_KEY, EVERY_NAMES, EVERY_NAMES_COUNT, EVERY_VAL, farSide, fieldEntries, fieldsKept, goneKey, idShaped, json, keepFarEnds, KEPT_INDEXES, linksOf, makerKept, makerKey, namingKept, Pending, rebuildCursorKey, rebuildReadKey, text, unkeptKey, type KeptShape, type LinkDirection } from "./kept.js";
 import { splitShape } from "./port-shape.js";
 import { decodeKey, decodeNumber, encodeNumber, prefixRange, type Bytes, type Key, type KeyRange } from "./key.js";
 import { INDEX_FORMATS, layout, type IndexName } from "./layouts.js";
@@ -53,6 +53,12 @@ export interface IndexSteps {
   readonly entry: (pending: Pending, key: Key, value: Bytes) => readonly Write[];
   /** The ranges only the new format keeps: what a port written in the format before lacks, and what the steps build. */
   readonly added: readonly KeyRange[];
+  /** Where what the steps build may hold entries already that no record holds now (T written under other words): cleared whole by a first step of its own, before any is read. */
+  readonly clears?: boolean;
+  /** About how many rows one entry read writes, where it writes many (a record's words): a step unasked reads as many fewer. */
+  readonly perEntry?: number;
+  /** What the last step writes beside the format, from the declaration: what the built part was built under. */
+  readonly finish?: (shape: KeptShape) => readonly Write[];
 }
 
 /** How a port written in the format before this version's is read. */
@@ -73,6 +79,9 @@ function deepFrozen<T>(value: T): T {
 }
 
 const PUT_EMPTY = (key: Key): Write => ({ put: key, value: new Uint8Array(0) });
+
+/** About how many rows a record's words take in T: a posting and a dictionary entry for each. */
+const WORDS_A_RECORD = 64;
 
 /** A record set aside, read from its entry of `records`; none where it is live. */
 function asideRecord(value: Bytes) {
@@ -134,6 +143,21 @@ export const FORMAT_PATHS: Readonly<Partial<Record<IndexName, Readonly<Record<nu
       }, [layout.F.allAside()]),
     },
   },
+  // T was never written in format 1: a port written before T was kept is read as keeping it so (`PortStore.formats`), and every record's words are built in steps.
+  T: {
+    1: {
+      meanwhile: "Find reads the kinds' records themselves, a page at a time under its budget, rather than the words index (`PortStore.find`).",
+      steps: {
+        ...ASIDE_FROM_RECORDS((pending, _key, value) => {
+          wordsKept(pending, decodeRecord(value));
+          return [];
+        }, [...layout.T.all()]),
+        clears: true,
+        perEntry: WORDS_A_RECORD,
+        finish: (shape) => (shape.wordsSaid === undefined ? [] : [{ put: WORDS_KEY, value: bytesOf(shape.wordsSaid) }]),
+      },
+    },
+  },
   // S in format 1 lacks only the seqs it names kept apart (`Sp`), which only a trim of the log reads: it is pinned by the first trim (`trimLog`).
   S: { 1: { meanwhile: "The log is trimmed only once every seq S names is pinned, which the first trim does in steps (`trimLog`)." } },
   // The totals move with every write, which a port in format 1 does not make: only the log builds them.
@@ -149,15 +173,20 @@ export function formatPathOf(index: string, format: number): FormatPath | undefi
 export { rebuildCursorKey, rebuildReadKey };
 
 /** The indexes a port keeps in the format before this version's whose new part is built in steps, in the order they are built. */
-export function indexesToRebuild(store: Pick<PortStore, "formats">, formats: Record<string, number> = store.formats()): readonly IndexName[] {
+export function indexesToRebuild(store: Pick<PortStore, "formats"> & { readonly wordsStale?: () => boolean }, formats: Record<string, number> = store.formats()): readonly IndexName[] {
   return KEPT_INDEXES.filter((index) => {
-    const format = formats[index];
+    const format = builtFormat(store, formats, index);
     return format !== undefined && format < INDEX_FORMATS[index] && formatPathOf(index, format)?.steps !== undefined;
   });
 }
 
+/** The format an index is read in: T, written under other words than the declaration's reads (`PortStore.wordsStale`), as though it kept none. */
+function builtFormat(store: { readonly wordsStale?: () => boolean }, formats: Record<string, number>, index: IndexName): number | undefined {
+  return index === "T" && formats["T"] === INDEX_FORMATS.T && store.wordsStale?.() === true ? INDEX_FORMATS.T - 1 : formats[index];
+}
+
 /** What a step reads and writes of a store opened through its port, of any schema. */
-export type SteppedStore = Pick<PortStore, "port" | "formats" | "shape" | "formatsMoved" | "keepsTotals">;
+export type SteppedStore = Pick<PortStore, "port" | "formats" | "shape" | "formatsMoved" | "keepsTotals"> & { readonly wordsStale?: () => boolean };
 
 /** What one step of building an index again did. */
 export interface IndexRebuildStep {
@@ -191,8 +220,8 @@ const STEP_PAGE = 100;
  * `StorageHeadMovedError`, writing nothing, where another writer committed
  * while it read: take the step again.
  */
-export function stepIndexRebuild(store: SteppedStore, { limit = STEP_ROWS, wallMs = STEP_WALL_MS, now = Date.now, only }: { readonly limit?: number; readonly wallMs?: number; readonly now?: () => number; /** @internal Build this index alone, where it is left to build. */ readonly only?: IndexName } = {}): IndexRebuildStep {
-  if (!Number.isInteger(limit) || limit < 1) throw new RangeError(`A step reads at least one entry, not ${String(limit)}.`);
+export function stepIndexRebuild(store: SteppedStore, { limit: asked, wallMs = STEP_WALL_MS, now = Date.now, only }: { readonly limit?: number; readonly wallMs?: number; readonly now?: () => number; /** @internal Build this index alone, where it is left to build. */ readonly only?: IndexName } = {}): IndexRebuildStep {
+  if (asked !== undefined && (!Number.isInteger(asked) || asked < 1)) throw new RangeError(`A step reads at least one entry, not ${String(asked)}.`);
   if (!(wallMs > 0)) throw new RangeError(`A step reads for some time, not ${String(wallMs)} ms.`);
   const port = store.port;
   // Nothing is built over a port while a change to the app holds its writes.
@@ -202,10 +231,18 @@ export function stepIndexRebuild(store: SteppedStore, { limit = STEP_ROWS, wallM
   const left = indexesToRebuild(store, formats);
   const index = only === undefined ? left[0] : left.find((one) => one === only);
   if (index === undefined) return { read: 0, done: true, left };
-  const steps = formatPathOf(index, formats[index]!)!.steps!;
+  const steps = formatPathOf(index, builtFormat(store, formats, index)!)!.steps!;
+  // Unasked, as many entries as write about `STEP_ROWS` rows: an entry that writes many (a record's words) is read fewer at a time.
+  const limit = asked ?? Math.max(1, Math.floor(STEP_ROWS / (steps.perEntry ?? 1)));
   const started = now();
   const head = keptHead(port);
   const [cursor, readBefore] = port.get([rebuildCursorKey(index), rebuildReadKey(index)]);
+  // A part that may hold what no record holds now is cleared first, in a step of its own: what the steps build reads nothing of what it held.
+  if (steps.clears && cursor === undefined && readBefore === undefined && steps.added.some((range) => [...port.scan({ ...range, limit: 1 })].length > 0)) {
+    port.batch([...steps.added.map((range): Write => ({ deleteRange: range })), { put: rebuildReadKey(index), value: encodeNumber(0) }], { head });
+    store.formatsMoved();
+    return { index, read: 0, done: false, left: indexesToRebuild(store) };
+  }
   const from = cursor === undefined ? steps.over.from : past(cursor);
   // The step's own group: what an entry writes through it is committed with the step, fencing nothing (`Pending.stepping`).
   const pending = new Pending(port, store.shape).stepping();
@@ -213,7 +250,7 @@ export function stepIndexRebuild(store: SteppedStore, { limit = STEP_ROWS, wallM
   const { read, last, done } = readInSteps(port, steps.over, from, { limit, wallMs, now, started, spent: (read) => read }, (key, value) => writes.push(...steps.entry(pending, key, value)));
   const total = (readBefore === undefined ? 0 : decodeNumber(readBefore)) + read;
   writes.push(...pending.writes());
-  if (done) writes.push({ put: formatKey(index), value: encodeNumber(INDEX_FORMATS[index]) }, { delete: rebuildCursorKey(index) }, { delete: rebuildReadKey(index) });
+  if (done) writes.push({ put: formatKey(index), value: encodeNumber(INDEX_FORMATS[index]) }, ...(steps.finish?.(store.shape) ?? []), { delete: rebuildCursorKey(index) }, { delete: rebuildReadKey(index) });
   else if (last !== undefined) writes.push({ put: rebuildCursorKey(index), value: last }, { put: rebuildReadKey(index), value: encodeNumber(total) });
   port.batch(writes, { head });
   store.formatsMoved();
@@ -271,7 +308,7 @@ export function holdIndexesBuilt(store: SteppedStore, { retryAfter = STEP_WALL_M
 
 /** @internal That `index` is being built in steps, with how far along it is. */
 export function notReady(store: SteppedStore, index: IndexName, formats: Record<string, number> = store.formats(), retryAfter = STEP_WALL_MS): PortNotReady {
-  const steps = formatPathOf(index, formats[index] ?? 0)?.steps;
+  const steps = formatPathOf(index, builtFormat(store, formats, index) ?? 0)?.steps;
   const readSoFar = store.port.get([rebuildReadKey(index)])[0];
   const fromRecords = steps?.over === EVERY_RECORD;
   const of = fromRecords && store.keepsTotals() ? decodeTotals(store.port.get([layout.N.totals()])[0]).records : undefined;
@@ -349,7 +386,10 @@ function choiceKinds(kinds: ReturnType<typeof splitShape>["kinds"]): ReadonlyMap
 /** @internal The parts of the kept indexes a port kept under `from` builds again to be kept under `to`, in the order they are built: none where the two are one. */
 export function shapePartsBetween(from: string | undefined, to: KeptShape): readonly ShapePart[] {
   // A port with no shape kept holds nothing yet (a port written before shapes were kept is refused before a change is applied).
-  if (from === undefined || from === to.said) return [];
+  if (from === undefined) return [];
+  // T: every record's words, whatever else changed. How a record reads (its label, its display, a field's kind) is the declaration's, which no shape says whole: a change to the app may change any of it.
+  const words: ShapePart[] = to.words !== undefined ? [...layout.T.all().map((range): ShapePart => ({ does: "clear", range })), { does: "read", over: EVERY_RECORD, perEntry: WORDS_A_RECORD, entry: (pending, _key, value) => wordsKept(pending, decodeRecord(value)) }] : [];
+  if (from === to.said) return words;
   const a = splitShape(from);
   const b = splitShape(to.said);
   const parts: ShapePart[] = [];
@@ -421,7 +461,7 @@ export function shapePartsBetween(from: string | undefined, to: KeptShape): read
         else pending.delete(unkeptKey(id));
       },
     });
-  return parts;
+  return [...parts, ...words];
 }
 
 /**
@@ -454,13 +494,16 @@ export function stepShapeRebuild(port: StoragePort, { from, to, cursor = {} }: {
     if (one.does === "clear") {
       const ask = Math.max(1, Math.min(STEP_PAGE, limit - spent()));
       const page = [...port.scan({ from: clearFrom ?? one.range.from, to: one.range.to, limit: ask })];
-      scanned += page.length;
+      // Each row read, and each the batch deletes.
+      scanned += page.length * 2;
+      // Each page's own part of the range, once: what an earlier page of this step cleared is not cleared again.
       if (page.length < ask) {
-        cleared.push({ deleteRange: one.range });
+        cleared.push({ deleteRange: clearFrom === undefined ? one.range : { from: clearFrom, to: one.range.to } });
         next();
       } else {
-        clearFrom = past(page.at(-1)![0]);
-        cleared.push({ deleteRange: { from: one.range.from, to: clearFrom } });
+        const to = past(page.at(-1)![0]);
+        cleared.push({ deleteRange: { from: clearFrom ?? one.range.from, to } });
+        clearFrom = to;
       }
       continue;
     }

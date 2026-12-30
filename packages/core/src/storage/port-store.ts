@@ -2,24 +2,25 @@ import "../field-sight.js";
 import type { GraviewApp } from "../app.js";
 import { listed } from "../capital.js";
 import { COUNT_BUDGET } from "../count-seen.js";
-import { fieldsKept } from "../field-sight.js";
+import { fieldsKept, partialKinds } from "../field-sight.js";
 import { isArchived, type ArchivedOption } from "../graph/archived.js";
 import { CREATED_BY, isTouchedField, untouched, UPDATED_BY } from "../graph/touched.js";
 import { PERSON_SEAT } from "../graph/archived.js";
-import { namesUnseen } from "../ops/withheld.js";
+import { namesUnseen, redact, type SeatLens } from "../ops/withheld.js";
+import { visitorsApart } from "../visitors-apart.js";
 import { seatsKept, unseated } from "../binding-served.js";
 import type { AnyGraphNode, GraphEdge, GraphSnapshot } from "../graph/types.js";
 import type { Operation, Via } from "../ops/types.js";
 import type { MutationCall } from "../mutations/types.js";
 import { actingAs, askersServed, boundedRefusal, boundPersonOf, grantsTo, isBounded, isSharedSeat, isSystem, ownAccountOf, seatedIn, seatsOf } from "../permissions/policy.js";
 import { SIGHT_CONDITIONS } from "../permissions/conditions/index.js";
-import { admitsSeat, heldAsOwner, readsSightClock, sees, type SeesOptions } from "../permissions/sight.js";
+import { admitsSeat, FIELD_SIGHT, heldAsOwner, keptOnEveryRecord, readsSightClock, sees, type SeesOptions } from "../permissions/sight.js";
 import { PermissionDeniedError, type Principal, type Sight, type SightTest } from "../permissions/types.js";
 import { flipOf } from "../permissions/conditions/time.js";
 import { dayZoneOf } from "../store/day-zone.js";
 import { fieldOf, isTimeTest, testsOf, type Joined } from "../permissions/conditions/types.js";
 import type { AnySchema } from "../schema/schema.js";
-import { seesEveryRecord, toldTouches } from "../seen.js";
+import { hidesFrom, seesEveryRecord, toldTouches } from "../seen.js";
 import { own } from "../own.js";
 import { MESSAGE_KIND } from "../rooms/shape.js";
 import { anyBound, everBound, SOMEONE } from "../touches-said.js";
@@ -35,11 +36,17 @@ import { PROPOSE_CHANGES } from "../mutations/propose-changes.js";
 import { resolveModules } from "../modules.js";
 import { readsPublished } from "../publish.js";
 import { bytesWords, DEFAULT_LIMITS, jsonBytes, LimitError, limitsOf, type AppLimits, type LimitsUsage } from "../limits.js";
+import { PORT_SEARCH, touchWeights } from "../search.js";
+import { FIND_BUDGET, portSearchReader, type PortFindAsk, type PortFound, type PortHistoryAsk, type PortHistoryPage } from "./port-find.js";
+import { isPlaceless } from "../rooms/kind.js";
+import type { ArrangeGraph } from "../arrangement.js";
+import type { Archived } from "../graph/archived.js";
+import { describeArg } from "../mutations/arg-shape.js";
 import { declarationPrint, holdMigration, holdOpening, MIGRATED_KEY, MIGRATION_KEY, migratedOf } from "./migration-hold.js";
 import { passedStoreOptions, refusedStoreOption, talkedApp, type PortStoreOptionsPassed } from "./port-store-options.js";
 import { relationWithin, uniqueKeyOf, type UniqueAsk } from "../unique.js";
 import { compareKeys, decodeKey, decodeNumber, encodeKey, prefixRange, stringPrefixRange, type Bytes, type Key, type KeyPart, type KeyRange } from "./key.js";
-import { boundBeforeKey, decodeRecord, decodeTotals, writerBefore, writerNow, totalsIn, hexOf, MODULES_KEY, SHAPE_KEY, EVERY_SEAT, EVERY_UNKEPT, formatWrites, goneKey, idShaped, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming } from "./kept.js";
+import { WORDS_KEY, wroteGoneKey, boundBeforeKey, decodeRecord, decodeTotals, writerBefore, writerNow, totalsIn, hexOf, MODULES_KEY, SHAPE_KEY, EVERY_SEAT, EVERY_UNKEPT, formatWrites, goneKey, idShaped, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming } from "./kept.js";
 import { indexedFields, indexedPart, leadingTest, onlyWhere, scopedField, scopedOf } from "./field-index.js";
 import { reachOf, type RankedReach, type ReachContext } from "./sight-reach.js";
 import { formatPathOf, notReady } from "./format-steps.js";
@@ -115,6 +122,12 @@ interface GestureAsked extends PortActAsked {
 
 /** Every act a gesture asks, in order. */
 const actsOf = (asked: GestureAsked): readonly PortAct[] => [asked.act, ...(asked.also ?? [])];
+
+/** How a record is served beside the seat's sight (`served`): who wrote each field's value, as of the moment it is served at, and whether what a sight keeps of its fields is taken off here or by the lens it is served through (`lensKeeping`). */
+interface ServedHow {
+  readonly writer?: (field: string) => string | undefined;
+  readonly fieldsKept?: false;
+}
 
 /** @internal The port as a gesture leaves it, which a record is served over in a preview: its graph, whether the seat sees an id, and who made a record. */
 interface ServedOver {
@@ -498,7 +511,30 @@ function shapeOf(schema: AnySchema, policy: { readonly sees?: readonly Sight[] }
     indexed: (kind) => indexed.get(kind) ?? [],
     scopes: new Set([...indexed.values()].flat().flatMap((name) => scopedOf(name)?.relation ?? [])),
     unkeptBy: (id) => (!idShaped(id) ? ["*"] : byChoice.has(id) ? [...byChoice.get(id)!].sort() : undefined),
+    words: (node) => PORT_SEARCH.wordsOfRecord(schema.tryDefinition(node.kind) as never, node as never),
+    wordsSaid: wordsPrintOf(schema),
   };
+}
+
+/** How the words a record is found by are read (`wordsOfRecord`): bumped when that changes, so every port's T is built again. */
+const WORDS_READ = 1;
+
+/**
+ * WHAT THE WORDS A RECORD IS FOUND BY TURN ON, as one text: each kind's
+ * name, how its records read (its label, its display, each field and the
+ * kind of value it holds). A port whose T was written under another is read
+ * as though it kept none, and built again (`FORMAT_PATHS.T[1]`).
+ */
+function wordsPrintOf(schema: AnySchema): string {
+  const said = (value: unknown): string => JSON.stringify(value, (_key, one: unknown) => (typeof one === "function" ? String(one) : one instanceof RegExp ? String(one) : one));
+  const kinds = [...(schema.kinds as readonly string[])].sort().map((kind) => {
+    const definition = schema.tryDefinition(kind) as { readonly label?: unknown; readonly display?: unknown; readonly fields?: { readonly shape?: Record<string, unknown> } } | undefined;
+    const fields = Object.entries(definition?.fields?.shape ?? {}).map(([field, declared]) => [field, said(describeArg(declared as never))]);
+    // A compiled label says the template it renders (`said`); a label written as a function, its text.
+    const label = definition?.label as { readonly said?: unknown } | undefined;
+    return [kind, label?.said !== undefined ? said(label.said) : String(label ?? ""), said(definition?.display ?? null), fields];
+  });
+  return JSON.stringify([WORDS_READ, kinds]);
 }
 
 /** What a count leaves out of a kind for a seat (`leftOut`). */
@@ -566,6 +602,12 @@ const MOST_CHAINED_BYTES = 1024 * 1024;
 /** How many times one act runs, each with what the run before read past its working set: a record seen down a chain of `follows` or `reachedFrom` is reached a link a run. */
 const MOST_RUNS = 64;
 const NO_KINDS: ReadonlySet<string> = new Set();
+/** How far back from the head the port pages the app's history (`historyPage`): a page judged along the log is read back from now. */
+const HISTORY_REACH = 10_000;
+/** How much further back than a page the walk reads first, for the changes an undo on the page took back. */
+const UNDO_LOOKBACK = 64;
+/** How many of the last ops a find weighs what was touched lately by (`touchWeights` reads as many of the memory store's). */
+const TOUCH_WINDOW = 512;
 /** What `boundAtHorizon` and `everBound` ask a graph for its people by: answered from the port's bindings (`run`). */
 const PEOPLE_ASKED_BY = "allNodes";
 const exactly = (key: Key): KeyRange => ({ from: key, to: Uint8Array.from([...key, 0]) });
@@ -772,7 +814,25 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   }
 
   formats(): Record<string, number> {
-    return formatsOf(this.port);
+    const formats = formatsOf(this.port);
+    // A port written before T was kept says nothing of it, and keeps T as its format 1 would have, which no version wrote: none (`FORMAT_PATHS.T[1]`). One whose T was written under other words than this declaration's reads is read so too, and built again.
+    return formats["T"] === undefined && formats["records"] !== undefined ? { ...formats, T: 1 } : formats;
+  }
+
+  /** @internal Whether T, kept in this version's format, was written under other words than this declaration's records read (`KeptShape.wordsSaid`): then it is read as though it kept none, and built again in steps. */
+  wordsStale(): boolean {
+    if (this.shape.wordsSaid === undefined) return false;
+    // Read once, and again once a step or a change to the app may have built T anew (`formatsMoved`).
+    if (this.wordsKept === undefined) {
+      const kept = this.port.get([WORDS_KEY])[0];
+      this.wordsKept = kept === undefined ? null : text(kept);
+    }
+    return this.wordsKept !== this.shape.wordsSaid;
+  }
+
+  /** @internal Whether T holds every record's words as this declaration reads them: what find reads by, rather than the records themselves. */
+  wordsBuilt(): boolean {
+    return this.formats()["T"] === layoutFormats.T && !this.wordsStale();
   }
 
   // ------------------------------------------------------------ records
@@ -922,6 +982,263 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const items = [...this.port.scan({ ...layout.log.between(from, to), limit: ask.limit })].map(([, value]) => parsed<Operation>(value));
     return { items, asOf, horizon, ...(to < asOf ? { cursor: { after: String(to), asOf } } : {}) };
   }
+
+  /**
+   * WORDS FOUND AS A SEAT SEES THEM (Graview HQ feature:f-port-words-search):
+   * the memory store's `search`, over the port, read by the words index T
+   * where it is built (`port-find.ts`). A record the seat may not see, and
+   * a field its sight keeps, match nothing, rank nothing and count nothing,
+   * as in memory; a kind it sees none of is never looked in. Where T is not
+   * built the kinds' records are read themselves, under the same budget.
+   * The rules are not judged here: `is:flagged` reads `flagged` as the host
+   * says it, none by default. A host's ranker and the acts on a record
+   * (`rank`, `subject`) are the memory store's alone.
+   */
+  find(seat: Principal, query: string, ask: PortFindAsk = {}): PortFound {
+    this.holdReads(seat);
+    this.servable(seat);
+    this.seam("find");
+    const asOf = this.head;
+    const schema = this.options.app.schema as AnySchema;
+    const seated = seatedIn(this.judging as never, seat);
+    const off = isSystem(seated) ? NO_KINDS : this.turnedOff();
+    const keeps = (kind: string) => isPlaceless(schema.tryDefinition(kind)) || off.has(kind) || this.leadFor(seat, kind).by === "nothing";
+    const budget = Math.max(1, Math.floor(ask.budget ?? FIND_BUDGET));
+    let spent = 0;
+    const purse = {
+      spend: () => ++spent <= budget,
+      get out() {
+        return spent > budget;
+      },
+    };
+    const byWords = this.wordsBuilt();
+    const ids = (kind: string, archived: Archived): Iterable<string> => {
+      const ranges = archived === false || !this.keepsAside() ? [layout.K.ofKind(kind)] : archived === true ? [layout.K.asideOfKind(kind)] : [layout.K.ofKind(kind), layout.K.asideOfKind(kind)];
+      const port = this.port;
+      return (function* () {
+        for (const range of ranges) for (const [key] of port.scan({ ...range, limit: Number.MAX_SAFE_INTEGER })) yield decodeKey(key).at(-1) as string;
+      })();
+    };
+    const servedOf = (record: KeptRecord): AnyGraphNode | undefined => (this.seesId(seat, record.node.id) ? this.served(seat, record.node, record.wrote) : undefined);
+    const shownOf = (id: string): AnyGraphNode | undefined => {
+      const record = this.recordOf(id);
+      return record ? servedOf(record) : undefined;
+    };
+    const live = (nodes: readonly AnyGraphNode[]) => nodes.flatMap((node) => {
+      const shown = shownOf(node.id);
+      return shown ? [shown] : [];
+    });
+    const conditionGraph: ArrangeGraph = {
+      getNode: (id) => shownOf(id) as never,
+      allNodes: () => [],
+      out: (id, kind) => (shownOf(id) ? (live(this.ends(id, "out", kind)) as never) : []),
+      in: (id, kind) => (shownOf(id) ? (live(this.ends(id, "in", kind)) as never) : []),
+    };
+    const reader = portSearchReader(
+      {
+        schema,
+        keeps,
+        told: toldTouches(this.judged, seated),
+        keptOnEveryRecord: (kind, field) => keptOnEveryRecord(this.policy, seated, kind, field),
+        byWords,
+        scan: (range, limit) => this.port.scan({ ...range, limit }),
+        load: (asked) => this.load(asked),
+        served: servedOf,
+        ids,
+        // A link reaches a record the seat is shown: what a hit one link from where the person is ranks by.
+        neighbors: (id) => [...this.edges(id, "out"), ...this.edges(id, "in")].map((edge) => ({ id: edge.from === id ? edge.to : edge.from })),
+        touched: () => this.touchedLately(),
+        invariants: () => [],
+        conditionGraph: () => conditionGraph,
+        ...(this.options.appTimeZone ? { timeZone: this.options.appTimeZone } : {}),
+      },
+      purse,
+    );
+    // The records the person is on, only where the seat is shown them: a link from one it may not see ranks nothing.
+    const from = (ask.from ?? []).filter((id) => shownOf(id) !== undefined);
+    const { later: _later, ...found } = PORT_SEARCH.searchThrough(reader, query, {
+      ...(ask.kinds ? { kinds: ask.kinds } : {}),
+      ...(ask.limit !== undefined ? { limit: ask.limit } : {}),
+      ...(ask.inKind !== undefined ? { inKind: ask.inKind } : {}),
+      ...(ask.archived !== undefined ? { archived: ask.archived } : {}),
+      ...(ask.near !== undefined ? { near: ask.near } : {}),
+      ...(ask.today !== undefined ? { today: ask.today } : {}),
+      ...(ask.everyCondition !== undefined ? { everyCondition: ask.everyCondition } : {}),
+      ...(ask.everyRecord !== undefined ? { everyRecord: ask.everyRecord } : {}),
+      ...(ask.basePath !== undefined ? { basePath: ask.basePath } : {}),
+      ...(ask.places ? { places: ask.places } : {}),
+      // The host's judgment of the rules, only of records the seat is shown.
+      flagged: new Set([...(ask.flagged ?? [])].filter((id) => shownOf(id) !== undefined)),
+      from,
+      more: () => purse.spend(),
+    });
+    return { ...found, asOf, byWords };
+  }
+
+  /**
+   * ONE PAGE OF THE APP'S HISTORY AS A SEAT IS SERVED IT (Graview HQ
+   * feature:f-page-opens-on-windows, piece 4): the newest changes before
+   * `before` (the head, unasked), at most the app's `historyPage`, in log
+   * order, each as the memory store's log serves the seat it
+   * (`logSeenBy`): every change in its place, those it may not see
+   * withheld, no id it may not see and no field its sight keeps in any of
+   * them, each judged where it stood along the log back from now. What the
+   * port holds behind its horizon, and what lies further back than
+   * `HISTORY_REACH` changes from the head, is not paged here: `earlier` is
+   * absent and `reached` says how far back it went.
+   */
+  historyPage(seat: Principal, ask: PortHistoryAsk = {}): PortHistoryPage {
+    this.holdReads(seat);
+    this.servable(seat);
+    this.seam("history");
+    const head = this.head;
+    const floor = Math.max(this.horizon, head - HISTORY_REACH);
+    const most = Math.max(1, Math.min(Math.floor(ask.limit ?? this.limitsHeld.historyPage), this.limitsHeld.historyPage));
+    const to = Math.max(floor, Math.min(head, Math.floor(ask.before ?? head)));
+    const from = Math.max(floor, to - most);
+    const done = (ops: readonly Operation[]): PortHistoryPage => ({ ops, asOf: head, horizon: this.horizon, reached: floor, ...(from > floor ? { earlier: from } : {}) });
+    if (from >= to) return done([]);
+    const seated = seatedIn(this.judging as never, seat);
+    const judged = this.judged as Parameters<typeof hidesFrom>[0];
+    // A seat from whom nothing is kept is served each change as it is (FR-67), but which visitor did what.
+    if (!hidesFrom(judged, seated)) return done(visitorsApart(seat, this.opsBetween(from, to)));
+    /*
+     * ALONG THE LOG BACK FROM NOW (`serveAlong`): each change judged where it
+     * stood, so the walk reads from the page's first change to the head; and
+     * from further back where an undo on it names the change it took back,
+     * so an undo is judged with what it undid, as the whole log judges it.
+     */
+    let walkFrom = Math.max(floor, from - UNDO_LOOKBACK);
+    let walked = this.opsBetween(walkFrom, head);
+    for (;;) {
+      const ids = new Set(walked.map((op) => op.id));
+      const missing = walked.slice(from - walkFrom, to - walkFrom).some((op) => op.undoes !== undefined && !ids.has(op.undoes));
+      if (!missing || walkFrom === floor) break;
+      const back = Math.max(floor, walkFrom - UNDO_LOOKBACK * 4);
+      walked = [...this.opsBetween(back, walkFrom), ...walked];
+      walkFrom = back;
+    }
+    const lens = this.historyLens(seat, seated, walked, head);
+    return done(visitorsApart(seat, redact(walked, lens).slice(from - walkFrom, to - walkFrom)));
+  }
+
+  /** The log's changes from `from` to `to`, in order. */
+  private opsBetween(from: number, to: number): Operation[] {
+    if (to <= from) return [];
+    return [...this.port.scan({ ...layout.log.between(from, to), limit: to - from })].map(([, value]) => parsed<Operation>(value));
+  }
+
+  /**
+   * A SEAT'S LENS OVER THE PORT, for one reading of the log: the memory
+   * store's (`seatLens`), each judgment read from the port as it stands
+   * and kept for the reading. Whether it sees an id judges a record taken
+   * out as the kind it was (`seesId`); who wrote a field's value at a
+   * change is read from what each record keeps of its writers, by the
+   * changes the walk holds; what its sight keeps of a record's fields is
+   * taken off as the memory store's field sight takes it (`lensKeeping`).
+   */
+  private historyLens(seat: Principal, seated: Principal, walked: readonly Operation[], head: number): SeatLens {
+    const seqOf = new Map(walked.map((op) => [op.id, op.seq]));
+    const sight = new Map<string, boolean>();
+    const sees = (id: string): boolean => {
+      let seen = sight.get(id);
+      if (seen === undefined) sight.set(id, (seen = this.seesId(seat, id)));
+      return seen;
+    };
+    const wroteOf = (id: string): KeptRecord["wrote"] => {
+      const record = this.recordOf(id);
+      if (record) return record.wrote;
+      const gone = this.port.get([wroteGoneKey(id)])[0];
+      return gone === undefined ? undefined : parsed<NonNullable<KeptRecord["wrote"]>>(gone);
+    };
+    const writers = {
+      // Who wrote the value a field held just before change `seq`: the last writer the record keeps of it from before then; none where the port let that go.
+      writerAt: (id: string, field: string, seq: number): string | undefined => {
+        const written = wroteOf(id)?.[field];
+        if (!written) return undefined;
+        let by: string | undefined;
+        let any = false;
+        for (const [op, who] of written.e) {
+          const at = seqOf.get(op);
+          // A change behind the walk ran before every change in it.
+          if (at !== undefined && at >= seq) break;
+          by = who ?? undefined;
+          any = true;
+        }
+        return any || written.c === undefined ? by : undefined;
+      },
+    };
+    const kindOf = (id: string): string | undefined => {
+      const record = this.recordOf(id);
+      if (record) return record.node.kind;
+      const gone = this.port.get([goneKey(id)])[0];
+      return gone === undefined ? this.unplaced(id) : text(gone);
+    };
+    const servedAt = (node: AnyGraphNode, writer: (field: string) => string | undefined): AnyGraphNode | undefined => (sees(node.id) ? this.served(seat, node, undefined, undefined, { writer, fieldsKept: false }) : undefined);
+    const shownAt = new Map<string, boolean>();
+    const actor = isSystem(seat) || isBounded(seat) || isSharedSeat(seat) ? undefined : actingAs(seat).id;
+    const told = toldTouches(this.judged, seated);
+    const keepsSeat = seatsKept(seated);
+    const base: SeatLens = {
+      sees,
+      shows: (id) => {
+        let shown = shownAt.get(id);
+        if (shown === undefined) {
+          const record = this.recordOf(id);
+          shownAt.set(id, (shown = sees(id) && (!record || servedAt(record.node, (field) => writerNow(record, field)) !== undefined)));
+        }
+        return shown;
+      },
+      served: ((node: AnyGraphNode) => servedAt(node, (field) => writers.writerAt(node.id, field, head))) as SeatLens["served"],
+      servedWith: ((node: AnyGraphNode, writer: (field: string) => string | undefined) => servedAt(node, writer)) as SeatLens["servedWith"],
+      optional: this.optionalField,
+      kindOf,
+      ...(actor !== undefined ? { actor } : {}),
+      timeline: {
+        present: {
+          getNode: (id) => this.recordOf(id)?.node,
+          outEdges: (id) => this.edges(id, "out"),
+          inEdges: (id) => this.edges(id, "in"),
+        },
+        log: { all: () => walked, length: head },
+        writers,
+      },
+      hides: () => true,
+      toldTouches: () => told,
+      reboundTouches: <N extends object>(node: N): N => {
+        if (!told) return node;
+        const record = node as Record<string, unknown>;
+        const rebound = [CREATED_BY, UPDATED_BY].flatMap((field) => {
+          const person = typeof record[field] === "string" ? this.reboundSeat(record[field] as string, keepsSeat) : undefined;
+          return person === undefined || person === record[field] ? [] : [[field, person] as const];
+        });
+        return rebound.length > 0 ? ({ ...node, ...Object.fromEntries(rebound) } as N) : node;
+      },
+      keepsSeat,
+    };
+    const lens: SeatLens = { ...base, pin: () => lens };
+    if (isSystem(seated) || partialKinds(this.policy).size === 0) return lens;
+    // What a sight keeps of each record's fields, as `served` reads it; bounded by another seat's sight, what either keeps.
+    const maker = { creatorOf: (id: string) => this.makerOf(id) };
+    const kept = (node: { readonly id: string; readonly kind: string }) => {
+      const each = (isBounded(seated) ? seatsOf(seated) : [seated]).flatMap((one) => fieldsKept(this.policy, one, node as AnyGraphNode, this.judging as never, maker, false, false, this.seesOptions()) ?? []);
+      return each.length === 0 ? undefined : (field: string) => each.some((keeps) => keeps(field));
+    };
+    const keeping = FIELD_SIGHT.keeping!(lens, kept, (id) => this.recordOf(id)?.node);
+    return { ...keeping, pin: () => keeping };
+  }
+
+  /** What the log wrote lately, as `touchWeights` weighs the memory store's: its last ops, read once a head. */
+  private touchedLately(): ReadonlyMap<string, number> {
+    const head = this.head;
+    if (this.touchedAt?.head !== head) {
+      const from = Math.max(this.horizon, head - TOUCH_WINDOW);
+      const ops = [...this.port.scan({ ...layout.log.between(from, head), limit: TOUCH_WINDOW })].map(([, value]) => parsed<Operation>(value));
+      this.touchedAt = { head, weights: touchWeights(ops) };
+    }
+    return this.touchedAt.weights;
+  }
+  private touchedAt?: { readonly head: number; readonly weights: ReadonlyMap<string, number> };
 
   /** Whether an op touched the kind after `seq` (N keeps the last change per kind, D5). */
   movedSince(kind: string, seq: number): boolean {
@@ -1279,8 +1596,9 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * (`wrote`, the record's writers as the port keeps them) is served as
    * written, as the memory store serves a seat its own words (FR-55).
    */
-  served(seat: Principal, given: AnyGraphNode, wrote?: KeptRecord["wrote"], over?: ServedOver): AnyGraphNode | undefined {
+  served(seat: Principal, given: AnyGraphNode, wrote?: KeptRecord["wrote"], over?: ServedOver, how?: ServedHow): AnyGraphNode | undefined {
     this.servable(seat);
+    const writerOf = how?.writer ?? (wrote === undefined ? undefined : (field: string) => wrote[field]?.e.at(-1)?.[1] ?? undefined);
     const judging = over ? over.graph : this.judging;
     const seesNamed = over ? over.seesId : (id: string) => this.seesId(seat, id);
     // A message's asker as it is served and matched (`servedAsker`), whatever form it was kept in, as the memory store's seat lens serves it.
@@ -1288,12 +1606,12 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const seated = seatedIn(judging as never, seat);
     const optional = this.optionalField;
     // Whose words are said back as written: never a seat bounded by another's sight, the seat every signed-out visitor shares, or the system (`seatLens`).
-    const actor = wrote === undefined || isSystem(seat) || isBounded(seat) || isSharedSeat(seat) ? undefined : actingAs(seat).id;
+    const actor = writerOf === undefined || isSystem(seat) || isBounded(seat) || isSharedSeat(seat) ? undefined : actingAs(seat).id;
     let without: string[] | undefined;
     for (const field in node) {
       if (!Object.hasOwn(node, field) || field === "id" || field === "kind" || isTouchedField(field)) continue;
       if (!namesUnseen((node as Record<string, unknown>)[field], seesNamed)) continue;
-      if (actor !== undefined && wrote?.[field]?.e.at(-1)?.[1] === actor) continue;
+      if (actor !== undefined && writerOf?.(field) === actor) continue;
       if (!optional(node.kind, field)) return undefined;
       (without ??= []).push(field);
     }
@@ -1311,7 +1629,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     }
     // What a sight keeps of a record's fields; bounded by another seat's sight, what either keeps (`keptFrom`).
     const maker = { creatorOf: over ? over.makerOf : (id: string) => this.makerOf(id) };
-    const each = (isBounded(seated) ? seatsOf(seated) : [seated]).flatMap((one) => fieldsKept(this.policy, one, out, judging as never, maker, false, false, this.seesOptions()) ?? []);
+    const each = how?.fieldsKept === false ? [] : (isBounded(seated) ? seatsOf(seated) : [seated]).flatMap((one) => fieldsKept(this.policy, one, out, judging as never, maker, false, false, this.seesOptions()) ?? []);
     if (without || each.length > 0) out = Object.fromEntries(Object.entries(out).filter(([field]) => field === "id" || field === "kind" || (!without?.includes(field) && !each.some((keeps) => keeps(field))))) as AnyGraphNode;
     return out;
   }
@@ -1327,6 +1645,9 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     return declarationPrint(this.options.app.schema as never);
   }
 
+  /** What the words T keeps were written under (`WORDS_KEY`), as last read; null where none is kept. */
+  private wordsKept?: string | null;
+
   /** @internal */ get shape(): KeptShape {
     return (this.keptShape ??= shapeOf(this.options.app.schema, this.policy as { readonly sees?: readonly Sight[] } | undefined, (kind, field) => !this.optionalField(kind, field)));
   }
@@ -1334,6 +1655,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   /** @internal What the port keeps was built further (`stepIndexRebuild`): what turns on its formats is read again. */
   formatsMoved(): void {
     this.keptAside = undefined;
+    this.wordsKept = undefined;
   }
 
   /**

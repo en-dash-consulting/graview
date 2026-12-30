@@ -16,6 +16,9 @@ import type { MayRunAnswer, MayRunAsk } from "../may-run.js";
 import { refusalOf } from "../refusal.js";
 import type { PortAct } from "./port-store.js";
 import type { PreviewedLink, PreviewedRecord } from "./port-preview.js";
+import type { PortFindAsk, PortFound, PortHistoryAsk, PortHistoryPage } from "./port-find.js";
+import type { SearchResult } from "../search.js";
+import type { Operation } from "../ops/types.js";
 
 /*
  * `windowAskOf` — WHAT A PAGE MAY ASK OF AN APP SERVED THROUGH ITS PORT
@@ -241,6 +244,10 @@ export interface WindowSocket {
   may(asked: unknown): WindowMayRun | WindowRefused;
   /** What `{ calls: [{ name, args }] }`, as one gesture, would do, as the seat would be served it, nothing written; refused (`refused`) in the act's own sentence where it would be. */
   preview(asked: unknown): WindowPreview | WindowRefused;
+  /** The records whose words are `{ words, limit?, kinds?, inKind?, from?, archived?, near? }`, as the seat sees them (`PortStore.find`): what a search box asks. */
+  find(asked: unknown): WindowFound | WindowRefused;
+  /** One page of the app's history, `{ before?, limit? }`, as the seat is served it (`PortStore.historyPage`): newest first, a page's `earlier` asked for the one before it. */
+  history(asked: unknown): WindowHistory | WindowRefused;
   /** What a `since` this socket was handed says, as an act's `ifUnchangedSince` for its host to ask the store with; undefined for one sealed for another socket's seat or store, changed, or made up. A host takes an act's `ifUnchangedSince` from a page only this way, never as a number the page sent. */
   since(token: unknown): number | undefined;
   /** Closes one of this socket's windows; an id it does not hold is passed over. */
@@ -253,6 +260,32 @@ export interface WindowSocket {
   onRecordUpdate(listener: (told: RecordWindowTold) => void): () => void;
   /** How many windows the socket holds open. */
   readonly windows: number;
+}
+
+/** What a find answers a page: as `search` answers, its matches held to `windowPage`. */
+export interface WindowFound {
+  readonly ok: true;
+  readonly asOf: number;
+  readonly hits: SearchResult["hits"];
+  readonly words: string;
+  readonly conditions: SearchResult["conditions"];
+  readonly searched: SearchResult["searched"];
+  readonly byKind: SearchResult["byKind"];
+  readonly total: number;
+  /** The matching records' ids in rank order, the first `windowPage` of them. */
+  readonly matched: readonly string[];
+  /** Whether more records matched than `matched` holds. */
+  readonly moreMatched?: true;
+  readonly stopped?: SearchResult["stopped"];
+}
+
+/** What a page of history answers a page. */
+export interface WindowHistory {
+  readonly ok: true;
+  readonly asOf: number;
+  readonly ops: readonly Operation[];
+  /** Where the page before this one ends: asked as `before` for it; absent at the first change the port pages back to. */
+  readonly earlier?: number;
 }
 
 /** What a host hands `windowAskOf`. */
@@ -404,6 +437,61 @@ function argsOf(raw: unknown): Record<string, unknown> | undefined {
 }
 
 /** Asks of what may be done, read from what a page sent: each act's name, the record it is on and its arguments, nothing else of them. */
+/** The most characters of the words a find is asked. */
+const MOST_WORDS = 500;
+/** The most kinds, or records the person is on, a find names. */
+const MOST_FIND_NAMES = 64;
+/** What one find, and one page of history, spends of a socket's asks: each reads as many asks would. */
+const FIND_COST = 4 * ASKED_A_TOKEN;
+const HISTORY_COST = 2 * ASKED_A_TOKEN;
+const INVALID_FIND = `This is not something a find can be asked: words, of at most ${MOST_WORDS} characters, and at most ${MOST_FIND_NAMES} kinds and records named.`;
+const INVALID_HISTORY = "This is not a page of history that can be asked for: where it ends, as a change's place in the log, and how many changes it holds.";
+
+/** A find read from what a page sent, field by field: nothing else of it reaches the store. */
+function findAskOf(raw: unknown, page: number): { readonly words: string; readonly options: PortFindAsk } | undefined {
+  if (!isRecord(raw)) return undefined;
+  const words = raw["words"];
+  if (typeof words !== "string" || words.length > MOST_WORDS) return undefined;
+  const names = (value: unknown): readonly string[] | undefined | false => {
+    if (value === undefined) return undefined;
+    if (!Array.isArray(value) || value.length > MOST_FIND_NAMES || !value.every(isName)) return false;
+    return [...(value as string[])];
+  };
+  const kinds = names(raw["kinds"]);
+  const from = names(raw["from"]);
+  if (kinds === false || from === false) return undefined;
+  const limit = raw["limit"];
+  if (limit !== undefined && (!isCount(limit) || limit < 1)) return undefined;
+  const inKind = raw["inKind"];
+  if (inKind !== undefined && !isName(inKind)) return undefined;
+  const archived = raw["archived"];
+  if (archived !== undefined && archived !== true && archived !== false && archived !== "all") return undefined;
+  const near = raw["near"];
+  if (near !== undefined && typeof near !== "boolean") return undefined;
+  return {
+    words,
+    options: {
+      limit: Math.min(limit ?? 20, page),
+      ...(kinds ? { kinds } : {}),
+      ...(from ? { from } : {}),
+      ...(inKind !== undefined ? { inKind } : {}),
+      ...(archived !== undefined ? { archived } : {}),
+      ...(near !== undefined ? { near } : {}),
+    },
+  };
+}
+
+/** A page of history read from what a page sent. */
+function historyAskOf(raw: unknown): PortHistoryAsk | undefined {
+  if (raw === undefined) return {};
+  if (!isRecord(raw)) return undefined;
+  const before = raw["before"];
+  const limit = raw["limit"];
+  if (before !== undefined && !isCount(before)) return undefined;
+  if (limit !== undefined && (!isCount(limit) || limit < 1)) return undefined;
+  return { ...(before !== undefined ? { before } : {}), ...(limit !== undefined ? { limit } : {}) };
+}
+
 function mayAsksOf(raw: unknown): readonly MayRunAsk[] | undefined {
   if (!isRecord(raw) || !Array.isArray(raw["asks"])) return undefined;
   const given = [...(raw["asks"] as unknown[])];
@@ -1267,6 +1355,53 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
             if (!done.ok) return refused("refused", saidToPage(done.error));
             if (socket.ended) return ended();
             return { ok: true, asOf: socket.seq, since: sealSince(done.asOf), records: done.records, links: done.links, said: done.said };
+          });
+        },
+        find(asked) {
+          return atOneInstant(() => {
+            if (socket.ended) return ended();
+            const spent = spendAsks(socket, costOf(FIND_COST));
+            if (spent) return spent;
+            const ask = findAskOf(asked, limits.windowPage);
+            if (!ask) return refused("invalid", INVALID_FIND);
+            let found: PortFound;
+            try {
+              found = store.find(socket.seat, ask.words, ask.options);
+            } catch (error) {
+              return refused("refused", saidToPage(error));
+            }
+            if (socket.ended) return ended();
+            const matched = found.matched.slice(0, limits.windowPage);
+            return {
+              ok: true,
+              asOf: socket.seq,
+              hits: found.hits,
+              words: found.words,
+              conditions: found.conditions,
+              searched: found.searched,
+              byKind: found.byKind,
+              total: found.total,
+              matched,
+              ...(found.matched.length > matched.length ? { moreMatched: true as const } : {}),
+              ...(found.stopped ? { stopped: found.stopped } : {}),
+            };
+          });
+        },
+        history(asked) {
+          return atOneInstant(() => {
+            if (socket.ended) return ended();
+            const spent = spendAsks(socket, costOf(HISTORY_COST));
+            if (spent) return spent;
+            const ask = historyAskOf(asked);
+            if (!ask) return refused("invalid", INVALID_HISTORY);
+            let page: PortHistoryPage;
+            try {
+              page = store.historyPage(socket.seat, ask);
+            } catch (error) {
+              return refused("refused", saidToPage(error));
+            }
+            if (socket.ended) return ended();
+            return { ok: true, asOf: socket.seq, ops: page.ops, ...(page.earlier !== undefined ? { earlier: page.earlier } : {}) };
           });
         },
         since(token) {

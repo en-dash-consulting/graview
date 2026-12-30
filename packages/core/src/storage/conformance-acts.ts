@@ -3,6 +3,8 @@ import { compileDocumentWithoutCheck } from "../document/compile.js";
 import type { Operation } from "../ops/types.js";
 import type { Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
+import { search, type SearchResult } from "../search.js";
+import { logSeenBy } from "../seen.js";
 import { Store } from "../store.js";
 import { memoryPort } from "./memory.js";
 import { openPortStore, type PortStore, type PortStoreOptions } from "./port-store.js";
@@ -216,4 +218,44 @@ export function actsDownALongChain(makePort: () => StoragePort, depth: number): 
   const nobody = actedThroughPort(stores, name, { id: `step${depth}_nobody`, title: "taken" });
   if (hidden.replaceAll(`step${depth}_hidden`, "") !== nobody.replaceAll(`step${depth}_nobody`, "")) return `renaming step${depth}_hidden through the port said ${hidden}, and an id nobody holds ${nobody}`;
   return hidden === actedInMemory(stores, name, { id: `step${depth}_hidden`, title: "taken" }) ? undefined : `renaming step${depth}_hidden: in memory ${actedInMemory(stores, name, { id: `step${depth}_hidden`, title: "taken" })}, through the port ${hidden}`;
+}
+
+/** The words a guest's search box is asked, over the distance app: what it sees, what it may not, near words and conditions. */
+const FIND_WORDS = ["step", "step 3", "seen", "hidden", "task", "project hidden", "desk", "room seen", "stpe", "tasks", "kind:step2", "renamed", "zzz"];
+
+/**
+ * Where core's find over the port, or a page of its history, parts from
+ * the store in memory for the guest, who sees records only at a distance,
+ * said; undefined when every search finds what `search` finds in memory,
+ * read by the words index, and every page of the log is the log
+ * `logSeenBy` serves it, page by page.
+ */
+export function findsAndPagesAsInMemory(makePort: () => StoragePort): string | undefined {
+  const stores = distanceStores(makePort());
+  // A few changes made after the seeding, seen and not: a history with something in it to page through.
+  for (const [kind, side, title] of [["task", "seen", "Task renamed"], ["task", "hidden", "Task renamed hidden"], ["desk", "seen", "Desk renamed"], ["project", "hidden", "Project gone quiet"]] as const) {
+    const done = stores.memory.apply({ name: `rename-${kind}`, args: { id: `${kind}_${side}`, title } as never }, { author: { kind: "system" } });
+    stores.port.commitOps(done.ops as readonly Operation[]);
+  }
+  for (const seat of [DISTANCE_GUEST, { kind: "system" } as Principal]) {
+    for (const words of FIND_WORDS) {
+      const found = stores.port.find(seat, words);
+      if (!found.byWords) return `finding ${JSON.stringify(words)} through the port read every record, not the words index`;
+      const wanted = search(stores.memory, words, { principal: seat });
+      const said = (one: SearchResult) => JSON.stringify([one.hits, one.total, one.matched, one.byKind, one.searched, one.stopped ?? null]);
+      if (said(found) !== said(wanted)) return `finding ${JSON.stringify(words)} as ${seat.id ?? seat.kind}: through the port ${said(found)}, in memory ${said(wanted)}`;
+    }
+    const pages: (readonly Operation[])[] = [];
+    let before: number | undefined;
+    for (let n = 0; n < 1000; n++) {
+      const page = stores.port.historyPage(seat, { limit: 7, ...(before !== undefined ? { before } : {}) });
+      pages.unshift(page.ops);
+      if (page.earlier === undefined) break;
+      before = page.earlier;
+    }
+    const paged = JSON.stringify(pages.flat());
+    const served = JSON.stringify(logSeenBy(stores.memory, seat));
+    if (paged !== served) return `paging the history as ${seat.id ?? seat.kind} through the port served ${paged.slice(0, 400)}, and the store in memory ${served.slice(0, 400)}`;
+  }
+  return undefined;
 }

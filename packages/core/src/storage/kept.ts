@@ -22,11 +22,12 @@ import { formatKey, HEAD_KEY, keptHead, type StoragePort, type Write } from "./p
  * An op becomes writes: the records it wrote, the log entry, the head, and
  * every index entry the op touches, in the key layouts core owns. This slice
  * keeps the records, the log, K, C, E (each with its count, and at a people
- * kind's records in the order of their far ends), F (the fields a `where`
+ * kind's records in the order of their far ends), T (the words each record
+ * is found by), F (the fields a `where`
  * sight leads with, with a count per value) and N (a kind's live count, the
  * seq of the last op that touched it, and from format 2 the app's totals:
  * its records, the bytes its records and links take, and its log's bytes,
- * which its limits are judged by); EP, T, R, X and V keep their
+ * which its limits are judged by); EP, R, X and V keep their
  * layouts and are not written yet. A group of ops is written in
  * one `batch` held to the head (D4), so a record, every index entry it
  * touches and the log entry commit together or not at all.
@@ -42,7 +43,7 @@ export const rebuildCursorKey = (index: IndexName, format: number = INDEX_FORMAT
 export const rebuildReadKey = (index: IndexName, format: number = INDEX_FORMATS[index]): Key => encodeKey(["meta", "rebuilt-read", index, format]);
 
 /** The indexes this slice maintains, and so the formats it writes. */
-export const KEPT_INDEXES: readonly IndexName[] = ["records", "log", "K", "C", "E", "F", "S", "N"];
+export const KEPT_INDEXES: readonly IndexName[] = ["records", "log", "K", "C", "E", "F", "T", "S", "N"];
 
 /** A record as the port keeps it: its fields, its rank, the seq of the last op that touched it, and who wrote its fields. */
 export interface KeptRecord {
@@ -80,7 +81,7 @@ const LINK_KEY = encodeKey(["meta", "link"]);
 /** Whom a seat was bound to before the checkpoint a port was filled from, where no record it held binds it (`Epoch.bound`), until a record binds it again. */
 export const boundBeforeKey = (seat: string): Key => encodeKey(["meta", "bound-before", seat]);
 /** Who wrote the fields of a record taken out, kept until it is added again (`KeptRecord.wrote`). */
-const wroteGoneKey = (id: string): Key => encodeKey(["meta", "wrote", id]);
+export const wroteGoneKey = (id: string): Key => encodeKey(["meta", "wrote", id]);
 
 /** A rank as a key part: a whole number in base 36, padded so the byte order is the number's. */
 export const rankOf = (n: number): string => n.toString(36).padStart(11, "0");
@@ -202,6 +203,14 @@ export interface KeptShape {
   readonly scopes: ReadonlySet<string>;
   /** The kinds whose required fields may hold this id among the strings the names index does not keep (`"*"`: any kind); undefined for an id a kept string alone can name. */
   readonly unkeptBy: (id: string) => readonly string[] | undefined;
+  /**
+   * The words a record is found by, as T keeps them (`wordsOfRecord`): each
+   * text's field and each of its folded words. Read from how the record
+   * reads, which its kind's declaration says; not part of `said`.
+   */
+  readonly words?: (node: AnyGraphNode) => readonly (readonly [field: string, term: string])[];
+  /** What those words turn on, as one text, kept with T (`WORDS_KEY`): a T written under another is built again. */
+  readonly wordsSaid?: string;
   /** All of the above as one text, kept with the port (`SHAPE_KEY`): a port is read only under the declaration it was written under. */
   readonly said: string;
 }
@@ -613,6 +622,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       if (unkept && pending.get(unkeptKey(node.id)) === undefined) pending.put(unkeptKey(node.id), json(unkept));
       namingWrites(pending, was?.node, node);
       fieldWrites(pending, was, record);
+      wordWrites(pending, was, record);
       refar(pending, was, record, makerWas, makerKept(pending, node.id), arriving);
       touchedKinds.add(node.kind);
       return;
@@ -640,6 +650,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       pending.put(goneKey(record.node.id), bytesOf(record.node.kind));
       namingWrites(pending, record.node, undefined);
       fieldWrites(pending, record, undefined);
+      wordWrites(pending, record, undefined);
       touchedKinds.add(record.node.kind);
       return;
     }
@@ -677,6 +688,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       bind(pending, record.node, next.node);
       namingWrites(pending, record.node, next.node);
       fieldWrites(pending, record, next);
+      wordWrites(pending, record, next);
       refar(pending, record, next, maker, maker);
       touchedKinds.add(record.node.kind);
       return;
@@ -743,6 +755,7 @@ export function writeCheckpointRecord(pending: Pending, folded: AnyGraphNode, sa
   if (unkept && pending.get(unkeptKey(node.id)) === undefined) pending.put(unkeptKey(node.id), json(unkept));
   namingWrites(pending, undefined, node);
   fieldWrites(pending, undefined, record);
+  wordWrites(pending, undefined, record);
   pending.put(layout.N.changed(node.kind), encodeNumber(said.seq));
 }
 
@@ -1016,6 +1029,56 @@ function entryWrites(pending: Pending, was: ReadonlyMap<string, FieldEntry>, is:
     }
 }
 
+/*
+ * T, THE WORDS A RECORD IS FOUND BY (D12; Graview HQ feature:f-port-words-search).
+ * Each record, live or set aside, is kept under each folded word of each
+ * text it is searched by (`wordsOfRecord`: its name, its readable fields,
+ * its id), by kind and field; and each word a record of a
+ * kind's field holds is kept once in the dictionary while one does. A write
+ * that leaves a record's words as they were writes nothing here.
+ */
+
+/** A record's postings in T, by key. */
+function wordEntries(pending: Pending, record: KeptRecord | undefined): Map<string, { readonly key: Key; readonly term: readonly [kind: string, field: string, term: string] }> {
+  const out = new Map<string, { readonly key: Key; readonly term: readonly [string, string, string] }>();
+  const words = pending.shape?.words;
+  if (!record || !words) return out;
+  const { node } = record;
+  for (const [field, term] of words(node)) {
+    const key = layout.T.posting(node.kind, field, term, node.id);
+    out.set(hexOf(key), { key, term: [node.kind, field, term] });
+  }
+  return out;
+}
+
+function wordWrites(pending: Pending, before: KeptRecord | undefined, after: KeptRecord | undefined): void {
+  if (!pending.shape?.words || (before === undefined && after === undefined)) return;
+  const was = wordEntries(pending, before);
+  const is = wordEntries(pending, after);
+  const emptied = new Map<string, readonly [string, string, string]>();
+  for (const [hex, one] of was)
+    if (!is.has(hex)) {
+      pending.delete(one.key);
+      emptied.set(JSON.stringify(one.term), one.term);
+    }
+  for (const [hex, one] of is) if (!was.has(hex)) wordKept(pending, one.key, one.term);
+  // A word no record of the kind's field holds any longer leaves the dictionary.
+  for (const [said, [kind, field, term]] of emptied) {
+    if ([...is.values()].some((one) => JSON.stringify(one.term) === said)) continue;
+    if (pending.scanSome(layout.T.postings(kind, field, term), 1).length === 0) pending.delete(layout.T.term(kind, field, term));
+  }
+}
+
+function wordKept(pending: Pending, key: Key, [kind, field, term]: readonly [string, string, string]): void {
+  pending.put(key, new Uint8Array(0));
+  pending.put(layout.T.term(kind, field, term), new Uint8Array(0));
+}
+
+/** A record's postings and their words in T, written: what building T for a port written before it kept it writes, a record at a time. */
+export function wordsKept(pending: Pending, record: KeptRecord): void {
+  for (const one of wordEntries(pending, record).values()) wordKept(pending, one.key, one.term);
+}
+
 /** A record of the people kind bound to a seat, kept by seat so `personBoundTo` is one read. */
 function bind(pending: Pending, before: AnyGraphNode | undefined, after: AnyGraphNode | undefined): void {
   const was = before ? personSeatOf(before) : undefined;
@@ -1154,10 +1217,15 @@ export const MODULES_KEY = encodeKey(["meta", "modules"]);
  */
 const WRITTEN_FORMATS: Partial<Record<IndexName, number>> = { S: 1 };
 
+/** What the words T keeps turned on when it was written (`KeptShape.wordsSaid`). */
+export const WORDS_KEY = encodeKey(["meta", "words"]);
+
 /** The formats this slice writes, and the declaration's shape, once, with the first group. */
 export function formatWrites(pending: Pending, shape?: string): void {
   for (const index of KEPT_INDEXES) if (pending.get(formatKey(index)) === undefined) pending.put(formatKey(index), encodeNumber(WRITTEN_FORMATS[index] ?? INDEX_FORMATS[index]));
   if (shape !== undefined && pending.get(SHAPE_KEY) === undefined) pending.put(SHAPE_KEY, bytesOf(shape));
+  const words = pending.shape?.wordsSaid;
+  if (words !== undefined && pending.get(WORDS_KEY) === undefined) pending.put(WORDS_KEY, bytesOf(words));
   // No set of modules said yet: a port written before it kept one has no key, and is read from its log.
   if (pending.get(MODULES_KEY) === undefined) pending.put(MODULES_KEY, json(null));
 }

@@ -21,7 +21,8 @@ export { ChangedSince, openPortStore, PortStore, ReadsPastItsWorkingSet } from "
 export type { CountedRows, Lead, PortAct, PortActAsked, PortActResult, PortRecordWindow, PortStoreOptions, PortWindow, RecordLinks, RecordPage, RecordWindowAsk, RecordWindowOptions, RecordWindowUpdate, SeatPage, SeatPageAsk, WindowUpdate } from "./port-store.js";
 export { windowAskOf } from "./window-ask.js";
 export type { RecordWindowCaughtUp, RecordWindowOpened, RecordWindowPage, RecordWindowTold, WindowAsk, WindowAskOptions, WindowCaughtUp, WindowConnectOptions, WindowLimits, WindowOpened, WindowPage, WindowRefused, WindowRefusalReason, WindowSocket, WindowTold } from "./window-ask.js";
-export type { WindowMayRun, WindowPreview } from "./window-ask.js";
+export type { WindowFound, WindowHistory, WindowMayRun, WindowPreview } from "./window-ask.js";
+export type { PortFindAsk, PortFound, PortHistoryAsk, PortHistoryPage } from "./port-find.js";
 export type { PortMayRun, PortPreview, PreviewedLink, PreviewedRecord } from "./port-preview.js";
 export { KEPT_INDEXES } from "./kept.js";
 export type { LogHeldBy, LogTrimAsk, LogTrimmed } from "./log-horizon.js";

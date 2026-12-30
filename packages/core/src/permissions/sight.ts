@@ -92,6 +92,8 @@ export const FIELD_SIGHT: {
   lens?: (lens: SeatLens, store: Judged, principal: Principal) => SeatLens;
   /** The fields one seat may not see, record by record; undefined when it sees every one. */
   keptFrom?: (store: Judged, principal: Principal) => FieldsKept | undefined;
+  /** A seat's lens made to keep the fields `kept` says, record by record, where no store in memory judges them: an app served through its port (`PortStore.historyPage`). */
+  keeping?: (lens: SeatLens, kept: FieldsKept, getNode: (id: string) => { readonly id: string; readonly kind: string } | undefined) => SeatLens;
   /** A policy whose sights name a place field, widened to name its point with it (`place-points.ts`). */
   points?: <P extends Policy>(policy: P | undefined, schema: AnySchema) => P | undefined;
   /** A seat's view of a store as that seat is served it, however the view was reached: the store's `seenBy`, a view's own, or the store a view is judged on. */

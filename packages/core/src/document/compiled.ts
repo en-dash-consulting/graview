@@ -581,7 +581,7 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
       // Other words for its fields (Roadmap f-learned-suggestions), by field.
       ...(fieldAliases.length > 0 ? { fieldAliases: Object.fromEntries(fieldAliases) } : {}),
       ...said("description"),
-      ...(labelParts ? { label: (node: { id: string }) => renderTemplate(labelParts, { node: node as AnyGraphNode, kinds: shapes, today: today(), money }) || node.id } : {}),
+      ...(labelParts ? { label: Object.assign((node: { id: string }) => renderTemplate(labelParts, { node: node as AnyGraphNode, kinds: shapes, today: today(), money }) || node.id, { said: labelParts }) } : {}),
       ...(describeParts ? { describe: (node: { id: string }) => renderTemplate(describeParts, { node: node as AnyGraphNode, kinds: shapes, today: today(), money }) } : {}),
       ...said("lifecycle"),
       ...said("figure"),

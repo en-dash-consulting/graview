@@ -229,6 +229,11 @@ function judgedAsOwn(policy: Policy, seated: Principal, node: Node, graph: Joine
 function fieldLens(base: SeatLens, store: Judged, principal: Principal): SeatLens {
   const kept = keptFrom(store, principal);
   if (!kept) return base;
+  return lensKeeping(base, kept, (id) => store.graph.getNode(id) as Node | undefined);
+}
+
+/** A seat's lens keeping the fields `kept` says of each record, the log served it as `redactKept` serves it: what an app served through its port redacts a page of history with (`FIELD_SIGHT.keeping`). */
+function lensKeeping(base: SeatLens, kept: FieldsKept, getNode: (id: string) => Node | undefined): SeatLens {
   // The same record kept the same way is the same object, so a view read twice is equal by identity.
   const stripped = new WeakMap<object, { readonly key: string; readonly node: unknown }>();
   const strip = <N extends Node>(node: N | undefined): N | undefined => {
@@ -253,7 +258,7 @@ function fieldLens(base: SeatLens, store: Judged, principal: Principal): SeatLen
     servedWith: (node, writer) => strip(base.servedWith(node, writer)),
     shows: (id) => {
       if (!base.shows(id)) return false;
-      const node = store.graph.getNode(id);
+      const node = getNode(id);
       return !node || strip(base.served(node)) !== undefined;
     },
     kept,
@@ -432,6 +437,7 @@ function resolvedFor(store: Store<AnySchema>, arg: Pick<NodeRefArg, "name" | "ki
 FIELD_SIGHT.on = true;
 FIELD_SIGHT.lens = fieldLens;
 FIELD_SIGHT.keptFrom = keptFrom;
+FIELD_SIGHT.keeping = lensKeeping;
 FIELD_SIGHT.points = withPlacePoints;
 const store = Store.prototype as unknown as {
   sighted(author: Principal | undefined): Compiling;

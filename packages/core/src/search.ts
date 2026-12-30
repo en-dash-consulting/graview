@@ -316,6 +316,29 @@ function foldedOf(text: string): { readonly tokens: readonly string[]; readonly 
 const tokensOf = (text: string): string[] => [...foldedOf(text).tokens];
 
 /**
+ * @internal THE WORDS A RECORD IS FOUND BY, as an index keeps them: each
+ * folded word of each text it is searched by (its name, then its readable
+ * fields), by the field it is in; its name squeezed whole (`=label`), which
+ * an exact hit compares; and the words of its id (`#id`), which its name
+ * falls back to. Each pair once.
+ */
+function wordsOfRecord(definition: AnyNodeDefinition | undefined, node: { id: string; kind: string } & Record<string, unknown>): readonly (readonly [field: string, term: string])[] {
+  const out = new Map<string, readonly [string, string]>();
+  const keep = (field: string, term: string) => {
+    if (term.length > 0) out.set(`${field}\u0000${term}`, [field, term]);
+  };
+  const texts = textsOf(definition, node);
+  for (const text of texts) for (const token of foldedOf(text.text).tokens) keep(text.field, token);
+  keep(WHOLE_NAME, foldedOf(texts[0]!.text).whole);
+  for (const token of foldedOf(node.id).tokens) keep(ID_WORDS, token);
+  return [...out.values()];
+}
+
+/** Where an index keeps a record's name squeezed whole, and its id's words. */
+const WHOLE_NAME = "=label";
+const ID_WORDS = "#id";
+
+/**
  * How strongly `text` answers the words, or undefined when it does not.
  *
  * Every word has to be found, each as the start of a word of the text —
@@ -731,12 +754,99 @@ const byRank = (a: Ranked, b: Ranked): number =>
  * then alphabetical, then by id.
  */
 export function search<S extends AnySchema>(store: Store<S>, query: string, options: SearchOptions = {}): SearchResult {
-  const schema = store.schema as AnySchema;
-  const parsed = parseQuery(query);
-  const words = tokensOf(parsed.words);
-  const principal = options.principal ?? { kind: "human" };
+  return searchThrough(storeReader(store, options.principal ?? { kind: "human" }), query, options);
+}
+
+type SearchedNode = { id: string; kind: string } & Record<string, unknown>;
+
+/**
+ * @internal WHAT A SEARCH READS, FOR ONE SEAT: the memory store's graph
+ * (`storeReader`), or an app served through its port, which reads its
+ * records by the words index (`PortStore.find`). Every record it hands over
+ * is one the seat may see, as the seat is served it; one it may not see is
+ * handed as `undefined`, read and passed over, so a budget counts it as
+ * the memory store's reading does.
+ */
+export interface SearchReader {
+  readonly schema: AnySchema;
+  /** Whether the seat sees none of a kind and may not begin one, or its module is off: such a kind is never looked in. */
+  readonly keeps: (kind: string) => boolean;
+  /** Whether the seat sees none of a kind: a place across it is never found. */
+  readonly keptWhole: (kind: string) => boolean;
+  /** Whether it is told when each record was made and last touched (`toldTouches`). */
+  readonly told: boolean;
+  /** Whether the seat's sight keeps a field of a kind on every record of it. */
+  readonly keptOnEveryRecord: (kind: string, field: string) => boolean;
+  /** The records the rules implicate. */
+  readonly flagged: () => ReadonlySet<string>;
+  /** What the log touched lately (`touchWeights`). */
+  readonly touched: () => ReadonlyMap<string, number>;
+  /** The records one link from a record. */
+  readonly neighbors: (id: string) => Iterable<{ readonly id: string }>;
+  /** The records of a kind to read, in order, each as the seat is served it or `undefined`; `words`, the folded words asked, which a reader by an index reads by. */
+  readonly records: (kind: string, archived: Archived, words: readonly string[]) => Iterable<SearchedNode | undefined>;
+  /** More records of a kind that may be near the words, read only when the exact hits are few: a reader that does not hand every record to `records` hands those here. */
+  readonly nearRecords?: (kind: string, archived: Archived, words: readonly string[]) => Iterable<SearchedNode | undefined>;
+  /** The graph a condition on a link reads, as the seat is served it: asked only when a condition is. */
+  readonly conditionGraph: () => ArrangeGraph;
+  /** A record as the seat is served it: what two hits of one name are told apart by. */
+  readonly served: (id: string) => SearchedNode | undefined;
+  readonly invariants: () => readonly { readonly name: string; readonly label?: string; readonly scope: "graph" | { readonly kind: string } }[];
+  /** The acts the seat may run on the highlighted record, as hits. */
+  readonly acts?: (subject: string, words: string, kinds: readonly string[]) => readonly Extract<Hit, { about: "act" }>[];
+  readonly timeZone?: string;
+}
+
+/** The memory store, read for one seat. */
+function storeReader<S extends AnySchema>(store: Store<S>, principal: Principal): SearchReader {
   const kept = store.kindsKeptFrom(principal);
   const off = store.modules.disabledKinds;
+  // When each record was made and last touched is offered to a seat that is told them (`toldTouches`), and to no other.
+  const told = toldTouches(store as never, principal);
+  /*
+   * WHAT THIS SEAT SEES, RECORD BY RECORD. A kind it sees none of is never
+   * searched; a kind it sees only its own of (`own`) is searched only
+   * through what is its own, so a hit — and the address it carries — never
+   * names a record the seat may not open.
+   */
+  let sighted: ((id: string) => boolean) | undefined | null = null;
+  const sightedOf = () => (sighted === null ? (sighted = hidesFrom(store, principal) ? seesId(store, principal) : undefined) : sighted);
+  // A record some of whose fields its sight keeps is searched as the seat is served it: no hit on what it may not read (Roadmap f-field-sight).
+  // And one told none of when each was made and touched is searched as it is served them: none of the four (`toldTouches`).
+  let served: false | ReturnType<Store<S>["seenBy"]>["graph"] | undefined;
+  const servedOf = () => (served === undefined ? (served = (FIELD_SIGHT.keptFrom?.(store, principal) || !told) && store.seenBy(principal).graph) : served);
+  return {
+    schema: store.schema as AnySchema,
+    keeps: (kind) => kept.has(kind) || off.has(kind),
+    keptWhole: (kind) => kept.has(kind),
+    told,
+    keptOnEveryRecord: (kind, field) => keptOnEveryRecord(store.policy, principal, kind, field),
+    flagged: () => new Set(store.violations().flatMap((violation) => violation.nodeIds)),
+    touched: () => touchWeights(store.log.all()),
+    neighbors: (id) => store.graph.neighbors(id),
+    *records(kind, archived) {
+      const seeing = sightedOf();
+      const graph = servedOf();
+      for (const whole of store.graph.nodesOfKind(kind as never, { archived }) as unknown as SearchedNode[]) {
+        if (seeing && !seeing(whole.id)) yield undefined;
+        // Read as the seat is served it, when its sight keeps some fields: no hit on a field it may not read (Roadmap f-field-sight).
+        else yield graph ? (graph.getNode(whole.id) as SearchedNode | undefined) : whole;
+      }
+    },
+    // A condition on a link reads the far records as this seat is served them: none it may not see, no field it may not read.
+    conditionGraph: () => ((sightedOf() || servedOf() ? servedOf() || store.seenBy(principal).graph : store.graph) as unknown as ArrangeGraph),
+    served: (id) => ((servedOf() || store.graph).getNode(id) as unknown as SearchedNode | undefined),
+    invariants: () => store.allInvariants(),
+    acts: (subject, words, kinds) => (kinds.includes(String(store.graph.getNode(subject)?.kind)) ? actsOn(store, subject, words, { principal }) : []),
+    ...(store.appTimeZone ? { timeZone: store.appTimeZone } : {}),
+  };
+}
+
+/** @internal `search` over a reader: the memory store's, or a port's. */
+function searchThrough(reader: SearchReader, query: string, options: SearchOptions = {}): SearchResult {
+  const schema = reader.schema;
+  const parsed = parseQuery(query);
+  const words = tokensOf(parsed.words);
 
   const kindWords = parsed.conditions.filter((condition) => condition.key === "kind").map((condition) => condition.value);
   const isWords = parsed.conditions.filter((condition) => condition.key === "is").map((condition) => condition.value);
@@ -751,20 +861,18 @@ export function search<S extends AnySchema>(store: Store<S>, query: string, opti
   };
   const kinds = (schema.kinds as readonly string[]).filter(
     (kind) =>
-      !kept.has(kind) &&
-      !off.has(kind) &&
+      !reader.keeps(kind) &&
       (options.kinds === undefined || options.kinds.includes(kind)) &&
       (kindWords.length === 0 || kindWords.some((value) => named(kind, value))),
   );
 
-  // When each record was made and last touched is offered to a seat that is told them (`toldTouches`), and to no other.
-  const told = toldTouches(store as never, principal);
+  const told = reader.told;
   // The rest of the conditions narrow the kinds whose declaration offers them.
   const narrowing = parsed.conditions.filter((condition) => condition.key !== "kind");
   const conditions: SearchCondition[] = narrowing.map((condition) => ({
     ...condition,
     // A field the seat's sight keeps on every record of a kind is, for this seat, a field the kind does not have.
-    admittedBy: kinds.filter((kind) => arrangeable(schema, kind, { touched: told }).filters.some((offer) => offer.key === condition.key) && !(condition.key in ((schema.tryDefinition(kind)?.fields.shape ?? {}) as object) && keptOnEveryRecord(store.policy, principal, kind, condition.key))),
+    admittedBy: kinds.filter((kind) => arrangeable(schema, kind, { touched: told }).filters.some((offer) => offer.key === condition.key) && !(condition.key in ((schema.tryDefinition(kind)?.fields.shape ?? {}) as object) && reader.keptOnEveryRecord(kind, condition.key))),
   }));
   const fieldConditions = conditions.filter((condition) => condition.key !== "is");
   // `is:flagged`, `is:clear` and `is:past` narrow on their own; `is:any` and `is:current` only say which horizon.
@@ -776,32 +884,21 @@ export function search<S extends AnySchema>(store: Store<S>, query: string, opti
   if (words.length === 0 && fieldConditions.length === 0 && narrowingIs.length === 0 && !everyRecord) return empty;
 
   const today = options.today;
-  const flagged = options.flagged ?? new Set(store.violations().flatMap((violation) => violation.nodeIds));
-  const touched = options.touched ?? touchWeights(store.log.all());
+  const flagged = options.flagged ?? reader.flagged();
+  const touched = options.touched ?? reader.touched();
   const near = new Set<string>();
   for (const id of options.from ?? []) {
     near.add(id);
-    for (const neighbor of store.graph.neighbors(id)) near.add(neighbor.id);
+    for (const neighbor of reader.neighbors(id)) near.add(neighbor.id);
   }
   // The same words mean the same thing in a search box and in a list page's filter.
-  /*
-   * WHAT THIS SEAT SEES, RECORD BY RECORD. A kind it sees none of is never
-   * searched; a kind it sees only its own of (`own`) is searched only
-   * through what is its own, so a hit — and the address it carries — never
-   * names a record the seat may not open.
-   */
-  const sighted = hidesFrom(store, principal) ? seesId(store, principal) : undefined;
-  // A record some of whose fields its sight keeps is searched as the seat is served it: no hit on what it may not read (Roadmap f-field-sight).
-  // And one told none of when each was made and touched is searched as it is served them: none of the four (`toldTouches`).
-  const served = (FIELD_SIGHT.keptFrom?.(store, principal) || !told) && store.seenBy(principal).graph;
   const at = (path: string) => addressOf(path, options.basePath === undefined ? {} : { basePath: options.basePath });
-  // A condition on a link reads the far records as this seat is served them: none it may not see, no field it may not read.
-  const graph = (sighted || served) && fieldConditions.length > 0 ? served || store.seenBy(principal).graph : store.graph;
-  const ctx: ArrangeContext = { schema, graph: graph as unknown as ArrangeGraph, flagged, ...(today ? { today } : {}), ...(store.appTimeZone ? { timeZone: store.appTimeZone } : {}) };
+  let ctxHeld: ArrangeContext | undefined;
+  const ctx = (): ArrangeContext => (ctxHeld ??= { schema, graph: fieldConditions.length > 0 ? reader.conditionGraph() : EMPTY_GRAPH, flagged, ...(today ? { today } : {}), ...(reader.timeZone ? { timeZone: reader.timeZone } : {}) });
 
   const ranked: Ranked[] = [];
   const byKind = nameTable<number>();
-  type Node = { id: string; kind: string } & Record<string, unknown>;
+  type Node = SearchedNode;
   // What passed the seat's sight, the kinds and the conditions but not the words: where near hits are looked for.
   const misses: { readonly node: Node; readonly kind: string; readonly definition: AnyNodeDefinition | undefined; readonly current: boolean }[] = [];
   // Records behind the horizon the words found, while the search kept to the current: offered when the current are few.
@@ -835,59 +932,67 @@ export function search<S extends AnySchema>(store: Store<S>, query: string, opti
     });
   };
 
-  // Where a budget stopped the reading: the kinds not reached, and the one it stopped inside.
-  const notRead: string[] = [];
-  const partly: string[] = [];
-  for (const kind of kinds) {
+  /** What one kind is read by, when it is read at all: its definition, the conditions it can be narrowed by, and whether they name the past. */
+  const readingOf = (kind: string) => {
     const definition = schema.tryDefinition(kind);
     const own = conditions.filter((condition) => condition.key !== "is" && condition.admittedBy.includes(kind));
     // Conditions alone find only in the kinds that can be narrowed by them.
-    if (words.length === 0 && own.length === 0 && narrowingIs.length === 0 && !everyRecord) continue;
+    if (words.length === 0 && own.length === 0 && narrowingIs.length === 0 && !everyRecord) return undefined;
     // Held to every condition, a kind that cannot be narrowed by one of them finds nothing.
-    if (options.everyCondition && own.length < fieldConditions.length) continue;
+    if (options.everyCondition && own.length < fieldConditions.length) return undefined;
     /*
      * A CONDITION THAT NAMES A RETIRED STATE ASKS FOR THE PAST. `status:demo`
      * on a discography whose demos are behind the horizon found nothing and
      * said "add is:any" — to somebody who had just named the past by name.
      */
-    const namesThePast = asksForThePast(definition, own);
+    return { definition, own, namesThePast: asksForThePast(definition, own) };
+  };
+
+  /** One record as the seat is served it, judged: a hit, a record behind the horizon, a miss near hits are looked among, or nothing. */
+  const judge = (node: Node, kind: string, reading: NonNullable<ReturnType<typeof readingOf>>, nearOnly: boolean): void => {
+    const { definition, own, namesThePast } = reading;
+    const current = isCurrent(definition, node, today);
+    if (!past && !namesThePast && !current) {
+      if (!nearOnly && words.length > 0 && isWords.length === 0 && own.every((condition) => conditionHolds(ctx(), node, condition))) {
+        const why = matchNode(definition, node, parsed.words);
+        if (why) behind.push({ node, kind, definition, why });
+      }
+      return;
+    }
+    if (onlyPast && current) return;
+    if (!own.every((condition) => conditionHolds(ctx(), node, condition))) return;
+    if (isWords.includes("flagged") && !flagged.has(node.id)) return;
+    if (isWords.includes("clear") && flagged.has(node.id)) return;
+    const why =
+      words.length > 0
+        ? matchNode(definition, node, parsed.words)
+        : own[0]
+          ? { field: own[0].key, reading: humanizeField(own[0].key), fragment: conditionWords(own[0]), strength: "field" as const }
+          : narrowingIs[0]
+            ? { field: "is", reading: "Is", fragment: `is:${narrowingIs[0]}`, strength: "field" as const }
+            : { field: "kind", reading: "Kind", fragment: `kind:${kind}`, strength: "field" as const };
+    if (why && !nearOnly) add(node, kind, definition, current, why);
+    else if (!why && words.length > 0) misses.push({ node, kind, definition, current });
+  };
+
+  // Where a budget stopped the reading: the kinds not reached, and the one it stopped inside.
+  const notRead: string[] = [];
+  const partly: string[] = [];
+  for (const kind of kinds) {
+    const reading = readingOf(kind);
+    if (!reading) continue;
     if (notRead.length > 0 || partly.length > 0) {
       notRead.push(kind);
       continue;
     }
     let read = 0;
-    for (const whole of store.graph.nodesOfKind(kind as never, { archived }) as unknown as Node[]) {
+    for (const node of reader.records(kind, archived, words)) {
       if (options.more && !options.more()) {
         (read === 0 ? notRead : partly).push(kind);
         break;
       }
       read++;
-      if (sighted && !sighted(whole.id)) continue;
-      // Read as the seat is served it, when its sight keeps some fields: no hit on a field it may not read (Roadmap f-field-sight).
-      const node = served ? (served.getNode(whole.id) as Node | undefined) : whole;
-      if (!node) continue;
-      const current = isCurrent(definition, node, today);
-      if (!past && !namesThePast && !current) {
-        if (words.length > 0 && isWords.length === 0 && own.every((condition) => conditionHolds(ctx, node, condition))) {
-          const why = matchNode(definition, node, parsed.words);
-          if (why) behind.push({ node, kind, definition, why });
-        }
-        continue;
-      }
-      if (onlyPast && current) continue;
-      if (!own.every((condition) => conditionHolds(ctx, node, condition))) continue;
-      if (isWords.includes("flagged") && !flagged.has(node.id)) continue;
-      if (isWords.includes("clear") && flagged.has(node.id)) continue;
-      const why =
-        words.length > 0
-          ? matchNode(definition, node, parsed.words)
-          : own[0]
-            ? { field: own[0].key, reading: humanizeField(own[0].key), fragment: conditionWords(own[0]), strength: "field" as const }
-            : narrowingIs[0]
-              ? { field: "is", reading: "Is", fragment: `is:${narrowingIs[0]}`, strength: "field" as const }
-              : { field: "kind", reading: "Kind", fragment: `kind:${kind}`, strength: "field" as const };
-      if (why) add(node, kind, definition, current, why);
-      else if (words.length > 0) misses.push({ node, kind, definition, current });
+      if (node) judge(node, kind, reading, false);
     }
   }
 
@@ -926,7 +1031,22 @@ export function search<S extends AnySchema>(store: Store<S>, query: string, opti
    * and what it scores arrives on `later`.
    */
   // Not once a budget stopped the reading: what is spent is not spent again on near words.
-  const nearing = options.near !== false && words.length > 0 && ranked.length < NEAR_BELOW && misses.length > 0 && notRead.length === 0 && partly.length === 0;
+  const fewExact = options.near !== false && words.length > 0 && ranked.length < NEAR_BELOW && notRead.length === 0 && partly.length === 0;
+  // A reader by an index hands the records near the words apart, read only now: each judged as a record read above is, once.
+  if (fewExact && reader.nearRecords) {
+    const seen = new Set([...ranked.map((entry) => entry.id), ...misses.map((miss) => miss.node.id)]);
+    near: for (const kind of kinds) {
+      const reading = readingOf(kind);
+      if (!reading) continue;
+      for (const node of reader.nearRecords(kind, archived, words)) {
+        if (options.more && !options.more()) break near;
+        if (!node || seen.has(node.id)) continue;
+        seen.add(node.id);
+        judge(node, kind, reading, true);
+      }
+    }
+  }
+  const nearing = fewExact && misses.length > 0;
   const spelled = new Set<string>();
   if (nearing) {
     for (const miss of misses) {
@@ -967,7 +1087,7 @@ export function search<S extends AnySchema>(store: Store<S>, query: string, opti
     const places = options.places ?? [];
     // A picture over several kinds is found once, under the first of them this seat searches.
     for (const place of onePerPicture(places.filter((one) => kinds.includes(one.kind)))) {
-      if (place.across && kept.has(place.across)) continue;
+      if (place.across && reader.keptWhole(place.across)) continue;
       const strength = strengthOf(place.title, words);
       if (!strength) continue;
       const why: Why = { field: "title", reading: "Title", fragment: place.title, strength };
@@ -977,7 +1097,7 @@ export function search<S extends AnySchema>(store: Store<S>, query: string, opti
       ranked.push(declared({ about: "place", kind: place.kind, title: place.title, as: place.as, why, address }, strength, place.title, `place:${place.kind}:${place.as}`));
     }
 
-    for (const rule of store.allInvariants()) {
+    for (const rule of reader.invariants()) {
       const scoped = rule.scope === "graph" ? undefined : rule.scope.kind;
       if (scoped && !kinds.includes(scoped)) continue;
       const label = rule.label ?? humanizeField(rule.name);
@@ -1002,12 +1122,12 @@ export function search<S extends AnySchema>(store: Store<S>, query: string, opti
      * by the screen reader that speaks it — and "Gone Digital, Gone Digital"
      * is a choice nobody can make.
      */
-    const alike = shown.flatMap((hit) => (hit.about === "node" ? [(served || store.graph).getNode(hit.id) as unknown as Node] : [])).filter(Boolean);
+    const alike = shown.flatMap((hit) => (hit.about === "node" ? [reader.served(hit.id) as Node] : [])).filter(Boolean);
     const apart = tellApart(alike, (named) => schema.tryDefinition(named));
     const hits = shown.map((hit) => (hit.about === "node" && apart.has(hit.id) ? { ...hit, apart: apart.get(hit.id)! } : hit));
     const total = Object.values(byKind).reduce((sum, count) => sum + count, 0);
     const matched = ranked.flatMap((entry) => (entry.hit.about === "node" ? [entry.hit.id] : []));
-    const acts = options.subject && kinds.includes(String(store.graph.getNode(options.subject)?.kind)) ? actsOn(store, options.subject, parsed.words, { principal }) : [];
+    const acts = options.subject && reader.acts ? reader.acts(options.subject, parsed.words, kinds) : [];
     const stopped = notRead.length > 0 || partly.length > 0 ? { stopped: { kinds: [...notRead], partly: [...partly] } } : {};
     return { hits: [...hits, ...acts], words: parsed.words, conditions, searched: widened ? { ...searched, past: true } : searched, byKind: { ...byKind }, total, matched, ...stopped };
   };
@@ -1039,6 +1159,9 @@ export function search<S extends AnySchema>(store: Store<S>, query: string, opti
   })();
   return { ...first, later };
 }
+
+/** The graph no condition reads: what a search asks with when none was said. */
+const EMPTY_GRAPH: ArrangeGraph = { getNode: () => undefined, allNodes: () => [], out: () => [], in: () => [] };
 
 /**
  * WHAT CAN BE DONE ABOUT IT: the acts a seat may run on one record, as
@@ -1114,3 +1237,19 @@ export function describeSearched(schema: AnySchema, searched: SearchResult["sear
   return searched.past ? `${capitalize(names)}, past ones included.` : `${capitalize(names)}, current ones; add is:any for past ones.`;
 }
 export type { Condition, ConditionOp } from "./arrangement.js";
+
+/**
+ * @internal WHAT AN APP SERVED THROUGH ITS PORT SEARCHES WITH
+ * (`PortStore.find`): the matcher over a reader, and the words a record is
+ * kept under in the words index, read as the matcher reads them.
+ */
+export const PORT_SEARCH = {
+  searchThrough,
+  wordsOfRecord,
+  WHOLE_NAME,
+  ID_WORDS,
+  /** Whether a word typed is near a word of a record (a slip, another form), as near hits judge it. */
+  nearWordOf: (word: string, token: string): NearBy | undefined => nearWord(word, token),
+  /** The words a near hit is judged on: the small ones aside, when there are others. */
+  nearWordsOf: (asked: readonly string[]): readonly string[] => (asked.length > 1 ? asked.filter((word) => !SMALL_WORDS.has(word)) : asked),
+} as const;
