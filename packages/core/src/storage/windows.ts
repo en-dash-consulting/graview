@@ -7,7 +7,8 @@
  * through a port and holds no window open loads none of it
  * (docs/storage-port.md).
  */
-export { portWindows, PortWindows } from "./port-windows.js";
+export { portWindows } from "./port-windows.js";
+export type { PortWindows } from "./port-windows.js";
 export type { PortRecordWindow, PortWindow, RecordLinks, RecordPage, RecordWindowAsk, RecordWindowOptions, RecordWindowUpdate, WindowUpdate } from "./port-windows.js";
 export { windowAskOf } from "./window-ask.js";
 export type { RecordWindowCaughtUp, RecordWindowOpened, RecordWindowPage, RecordWindowTold, WindowAsk, WindowAskOptions, WindowCaughtUp, WindowConnectOptions, WindowLimits, WindowOpened, WindowPage, WindowRefused, WindowRefusalReason, WindowSocket, WindowTold } from "./window-ask.js";

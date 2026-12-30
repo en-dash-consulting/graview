@@ -1136,7 +1136,7 @@ export const BASES = [
      * answered, a fill from a checkpoint, a trim, a migration and the
      * rebuilds (`STORAGE_PARTS`). Measured at 521_949 / 182_380, against
      * 569_100 / 198_800 when the store carried every part (155.8 KiB of
-     * the storage modules, now 104.8).
+     * the storage modules, now 104.7).
      */
     entry: `import { openPortStore } from "@graview/core/storage"; globalThis.open = openPortStore;`,
     minified: 530_000,

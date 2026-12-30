@@ -67,12 +67,20 @@ const ask = (name, run) => {
 };
 const database = new DatabaseSync(file);
 let store;
-ask("open", () => (store = openPortStore({ port: sqlitePort({ database }), app, now: () => now, ids: () => "op-host" })).head);
+let made;
+let n = 0;
+ask("open", () => (store = openPortStore({ port: sqlitePort({ database }), app, now: () => now, ids: () => "op-host-" + ++n })).head);
 if (store) {
   ask("page", () => store.listPage(seats.staffA, { kind: "task", limit: 7 }).items.map((node) => node.id));
   ask("count", () => store.countSeen(seats.staffA, "task"));
   ask("act", () => {
     const result = store.applyAll([{ name: "add-task", args: { title: "Made by the serving part" } }], { author: seats.admin });
+    if (!result.ok) throw result.error;
+    made = result.ops[0].batch;
+    return result.seq;
+  });
+  ask("undo", () => {
+    const result = store.undo(made ?? "none", { author: seats.admin });
     if (!result.ok) throw result.error;
     return result.seq;
   });
@@ -142,22 +150,27 @@ describe("a host serving through its storage port", () => {
     expect(hostModules.filter((module) => (STORAGE_PARTS as string[]).includes(module))).toEqual([]);
   });
 
-  it("opens, pages, counts and acts as the whole framework does", () => {
+  it("opens, pages, counts, acts and undoes as the whole framework does", () => {
     const file = aPort("served");
     // The whole framework's answers, on a copy of the same port.
     const whole = aPort("whole");
     const database = new DatabaseSync(whole);
-    const store = openPortStore({ port: sqlitePort({ database }), app, now: () => NOW, ids: () => "op-host" });
+    let n = 0;
+    const store = openPortStore({ port: sqlitePort({ database }), app, now: () => NOW, ids: () => `op-host-${++n}` });
+    const head = store.head;
     const page = store.listPage(STAFF, { kind: "task", limit: 7 }).items.map((node) => node.id);
     const count = store.countSeen(STAFF, "task");
     const acted = store.applyAll([{ name: "add-task", args: { title: "Made by the serving part" } }], { author: ADMIN });
+    const undone = acted.ok ? store.undo(acted.ops[0]!.batch, { author: ADMIN }) : acted;
     database.close();
     expect(acted.ok).toBe(true);
     const said = served(file);
-    expect(said["open"]).toEqual({ ok: store.head - 1 });
+    expect(said["open"]).toEqual({ ok: head });
     expect(said["page"]).toEqual({ ok: page });
     expect(said["count"]).toEqual({ ok: JSON.parse(JSON.stringify(count)) });
     expect(said["act"]).toEqual({ ok: acted.ok && acted.seq });
+    expect(undone.ok).toBe(true);
+    expect(said["undo"]).toEqual({ ok: undone.ok && undone.seq });
   });
 
   it("refuses to read or change a port while a change to the app applies on it", () => {
@@ -181,7 +194,7 @@ describe("a host serving through its storage port", () => {
     });
     const said = served(file);
     // Every read and the act: refused as not ready, never served from a port half changed.
-    for (const name of ["page", "count", "act"]) expect(said[name]?.error, `${name}: ${JSON.stringify(said[name])}`).toBe("PortNotReady");
+    for (const name of ["page", "count", "act", "undo"]) expect(said[name]?.error, `${name}: ${JSON.stringify(said[name])}`).toBe("PortNotReady");
   });
 
   it("refuses to serve a port half filled from a checkpoint, and says how it is finished", () => {
@@ -195,9 +208,8 @@ describe("a host serving through its storage port", () => {
       false,
     );
     const said = served(file);
-    const refused = Object.values(said).find((one) => one.error !== undefined);
-    expect(refused?.message).toContain("being filled from a checkpoint (`fillFromCheckpoint`)");
-    expect(said["act"]?.ok).toBeUndefined();
+    // Opened or not, nothing is served from it: every ask is refused, with the way to finish the fill.
+    for (const name of ["page", "count", "act", "undo"]) expect(said["open"]?.message ?? said[name]?.message, name).toContain("being filled from a checkpoint (`fillFromCheckpoint`)");
   });
 
   it("refuses to open a port an earlier version wrote without its declaration, or a later version wrote in a format it does not read", () => {

@@ -308,7 +308,8 @@ const limitOf = (ask: SeatPageAsk): number => Math.max(0, Math.floor(ask.limit))
 
 export class PortWindows<S extends AnySchema = AnySchema> {
   constructor(readonly store: PortStore<S>) {
-    // Every commit through the store from here on reaches the windows open on it.
+    // Every commit through the store from here on reaches the windows open on it: one set of windows a store, or a commit would reach only the last.
+    if (store.committedKeys) throw new Error("This store's windows are open already: ask `portWindows(store)` for them.");
     store.committedKeys = (keys) => this.match(keys);
   }
 
