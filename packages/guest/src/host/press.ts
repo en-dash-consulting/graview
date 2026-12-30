@@ -535,6 +535,12 @@ export function fillPrefills(
   }
 }
 
+/** The graph a seat is served, as a press reads it. */
+interface ServedGraph {
+  getNode(id: string): unknown;
+  out(id: string, relation: string): readonly { readonly id: string }[];
+}
+
 /** An act the viewer's press asked for: its arguments from the bound record, the manifest and what the viewer typed. */
 export function judgePress<S extends AnySchema>(store: Store<S>, principal: Principal, manifest: WorkerViewManifest, shown: ReadonlySet<string>, press: Press): Judged {
   const entry = entryFor(manifest, press.as);
@@ -667,7 +673,7 @@ function declaredDefault(schema: unknown): { readonly value: unknown } | undefin
  * The argument's schema must take it, as ever. Any other words the view
  * wrote stay the view's, and a press carrying them is refused.
  */
-function viewDefault(served: Store<AnySchema>["graph"], manifest: WorkerViewManifest, arg: unknown, value: string | number | boolean, record: string | undefined, name: string): boolean {
+function viewDefault(served: ServedGraph, manifest: WorkerViewManifest, arg: unknown, value: string | number | boolean, record: string | undefined, name: string): boolean {
   if (!accepts(arg, value)) return false;
   if (value === 0 || value === false || value === "0") return true;
   const declared = declaredDefault(arg);
@@ -826,7 +832,7 @@ export function linksBack<S extends AnySchema>(store: Store<S>, entry: ManifestA
 const own = <T>(table: Readonly<Record<string, T>>, key: string): T | undefined => (Object.hasOwn(table, key) ? table[key] : undefined);
 
 /** What a record holds now where a select was filled from it: its one link of the relation, or the field's value. */
-function heldNow(served: Store<AnySchema>["graph"], from: Prefilled): unknown {
+function heldNow(served: ServedGraph, from: Prefilled): unknown {
   if (from.relation) return served.out(from.record, from.field)[0]?.id;
   const value = (served.getNode(from.record) as Record<string, unknown> | undefined)?.[from.field];
   return value === null ? undefined : value;
