@@ -120,6 +120,29 @@ const compare = (a: unknown, b: unknown): number => {
   return compareWords(String(a), String(b));
 };
 
+/** A sort and each tiebreak it carries, first to last: four at most. */
+export function sortsOf(sort: Sort | undefined): Sort[] {
+  const sorts: Sort[] = [];
+  for (let at = sort; at && sorts.length < 4; at = at.then) sorts.push(at);
+  return sorts;
+}
+
+/** What a node sorts by under each of `sorts`, as `arrange` reads it. */
+export function sortValuesOf(ctx: ArrangeContext, node: ArrangeNode, sorts: readonly Sort[]): unknown[] {
+  return sorts.map((one) => sortValue(ctx, node, one.by));
+}
+
+/** Two nodes' sort values compared as `arrange` orders them: 0 where they tie, which `arrange` leaves in the order it was handed. */
+export function compareSortValues(a: readonly unknown[], b: readonly unknown[], sorts: readonly Sort[]): number {
+  for (const [at, one] of sorts.entries()) {
+    const [x, y] = [a[at], b[at]];
+    const byValue = compare(x, y);
+    const signed = one.direction === "desc" && byValue !== 0 && x !== undefined && y !== undefined ? -byValue : byValue;
+    if (signed !== 0) return signed;
+  }
+  return 0;
+}
+
 /** What a node sorts by, for a key: its label, a field, or its first far end's label. */
 function sortValue(ctx: ArrangeContext, node: ArrangeNode, by: string): unknown {
   if (by === "label") return labelFor(ctx, node);
@@ -224,20 +247,11 @@ export function arrange<N extends ArrangeNode>(nodes: readonly N[], arrangement:
     : [...found];
 
   // By the sort, then by each tiebreak it carries; what still ties keeps the order it was handed.
-  const sorts: Sort[] = [];
-  for (let at = arrangement.sort; at && sorts.length < 4; at = at.then) sorts.push(at);
+  const sorts = sortsOf(arrangement.sort);
   const ordered = sorts.length > 0
     ? kept
-        .map((node, index) => ({ node, index, values: sorts.map((one) => sortValue(ctx, node, one.by)) }))
-        .sort((a, b) => {
-          for (const [at, one] of sorts.entries()) {
-            const [x, y] = [a.values[at], b.values[at]];
-            const byValue = compare(x, y);
-            const signed = one.direction === "desc" && byValue !== 0 && x !== undefined && y !== undefined ? -byValue : byValue;
-            if (signed !== 0) return signed;
-          }
-          return a.index - b.index;
-        })
+        .map((node, index) => ({ node, index, values: sortValuesOf(ctx, node, sorts) }))
+        .sort((a, b) => compareSortValues(a.values, b.values, sorts) || a.index - b.index)
         .map((entry) => entry.node)
     : kept;
 

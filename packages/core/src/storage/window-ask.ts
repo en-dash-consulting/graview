@@ -16,6 +16,7 @@ import type { MayRunAnswer, MayRunAsk } from "../may-run.js";
 import { refusalOf } from "../refusal.js";
 import type { PortAct } from "./port-store.js";
 import type { PreviewedLink, PreviewedRecord } from "./port-preview.js";
+import type { SeatPageGroup } from "./arranged-page.js";
 
 /*
  * `windowAskOf` — WHAT A PAGE MAY ASK OF AN APP SERVED THROUGH ITS PORT
@@ -125,6 +126,14 @@ export interface WindowPage {
   readonly asOf: number;
   /** The read was cut under its budget: more the seat sees may lie past it. */
   readonly partly?: true;
+  /** A list asked for in its declared arrangement (`arrangement: "declared"`): its groups in their order, where its declaration groups it, each counted as the seat sees it. */
+  readonly groups?: readonly SeatPageGroup[];
+  /** A list asked for in its declared arrangement whose sort reads a value the port cannot work out for the seat: its records are not sorted by it. */
+  readonly unsorted?: true;
+  /** A list asked for in its declared arrangement whose grouping reads a value the port cannot work out for the seat: its records are not grouped by it. */
+  readonly ungrouped?: true;
+  /** A list asked for in its declared arrangement from a cursor that names no place on it as it is arranged now (its declaration changed since): nothing is on this page, and the list is asked again from its start. */
+  readonly lost?: true;
 }
 
 /** A window opened: its id on this socket and its first page. */
@@ -152,6 +161,12 @@ export interface WindowTold {
   readonly changed: readonly AnyGraphNode[];
   readonly left: readonly string[];
   readonly count: Count;
+  /** A list in its declared arrangement: every record on its page now, in order, since a change may move one within it. */
+  readonly order?: readonly string[];
+  /** A list in its declared arrangement: its groups now, where its declaration groups it. */
+  readonly groups?: readonly SeatPageGroup[];
+  /** A list in its declared arrangement whose cursor names no place on it now: the window holds nothing, and the page opens the list again from its start. */
+  readonly lost?: true;
 }
 
 /** A record window as a socket is handed it: the record and its neighbors as the seat is served them, each relation's links, and what the socket was told as of. */
@@ -332,18 +347,21 @@ const isName = (value: unknown): value is string => typeof value === "string" &&
  * read once and nothing else of it is read, so no field it carries reaches
  * the store.
  */
-function askOf(raw: unknown, page: number, opened: (kind: string, cursor: unknown) => CursorPosition | undefined): { readonly ask: SeatPageAsk; readonly cut: boolean } | undefined {
+function askOf(raw: unknown, page: number, opened: (kind: string, arrangement: SeatPageAsk["arrangement"], cursor: unknown) => CursorPosition | undefined): { readonly ask: SeatPageAsk; readonly cut: boolean } | undefined {
   if (!isRecord(raw)) return undefined;
   const kind = raw["kind"];
   const limit = raw["limit"];
   const after = raw["after"];
+  const arrangement = raw["arrangement"];
   if (!isName(kind)) return undefined;
   if (typeof limit !== "number" || !Number.isFinite(limit) || limit < 0) return undefined;
-  const ask: { kind: string; limit: number; after?: Cursor } = { kind, limit: Math.min(Math.floor(limit), page) };
+  // The order and groups the app declares, or rank order: a page names no sort or group of its own.
+  if (arrangement !== undefined && arrangement !== "declared") return undefined;
+  const ask: { kind: string; limit: number; after?: Cursor; arrangement?: "declared" } = { kind, limit: Math.min(Math.floor(limit), page), ...(arrangement ? { arrangement } : {}) };
   let cut = false;
   if (after !== undefined) {
     // Only a cursor the host sealed for this seat and list is one: anything else is refused as a malformed ask is.
-    const position = opened(kind, after);
+    const position = opened(kind, ask.arrangement, after);
     if (!position) return undefined;
     const cursor = rawCursor(position);
     try {
@@ -460,6 +478,10 @@ interface PageRead {
   readonly count: Count;
   readonly asOf: number;
   readonly partly?: true;
+  readonly groups?: readonly SeatPageGroup[];
+  readonly unsorted?: true;
+  readonly ungrouped?: true;
+  readonly lost?: true;
 }
 
 /** The most bytes of a key a cursor seals: what one block of its padding holds (`window-cursor.ts`), so every cursor is one length. */
@@ -492,15 +514,19 @@ function heldAt(entries: readonly { readonly after: string }[], kind: string, af
 }
 
 /** A page as a window says it: never which index led, nor whether records the seat may not see changed. */
-function pageSaid(page: Pick<SeatPage, "kind" | "items" | "cursor" | "count" | "asOf" | "partly">): PageRead {
-  // A cursor ending elsewhere than on the page's last record ends where the read stopped under its budget.
-  const cursor = page.cursor ? fitted(page.cursor, page.kind, !endsOn(page.cursor, page.kind, page.items.at(-1)?.id)) : undefined;
+function pageSaid(page: Pick<SeatPage, "kind" | "items" | "cursor" | "count" | "asOf" | "partly" | "arranged" | "groups" | "unsorted" | "ungrouped" | "lost">): PageRead {
+  // A cursor ending elsewhere than on the page's last record ends where the read stopped under its budget; an arranged list's names a place on it, whole.
+  const cursor = page.cursor ? (page.arranged ? { after: page.cursor.after, cut: false } : fitted(page.cursor, page.kind, !endsOn(page.cursor, page.kind, page.items.at(-1)?.id))) : undefined;
   return {
     items: page.items,
     ...(cursor ? { cursor } : {}),
     count: countSaid(page.count),
     asOf: page.asOf,
     ...(page.partly ? { partly: true as const } : {}),
+    ...(page.groups ? { groups: page.groups } : {}),
+    ...(page.unsorted ? { unsorted: true as const } : {}),
+    ...(page.ungrouped ? { ungrouped: true as const } : {}),
+    ...(page.lost ? { lost: true as const } : {}),
   };
 }
 
@@ -581,7 +607,14 @@ const whoOf = (seat: Principal): string => JSON.stringify([seat.kind, seat.id ??
 
 const monotonic = (): number => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
-const stateOf = (ask: SeatPageAsk): string => JSON.stringify([ask.kind, ask.limit, ask.after?.after ?? null, ask.after?.asOf ?? null]);
+const stateOf = (ask: SeatPageAsk): string => JSON.stringify([ask.kind, ask.limit, ask.after?.after ?? null, ask.after?.asOf ?? null, ask.arrangement ?? null]);
+
+/** A group as a window compares it, as `countKey` a count: never the seq its count was read at. */
+const groupsKey = (groups: readonly SeatPageGroup[] | undefined, order: readonly string[] | undefined): string =>
+  groups === undefined && order === undefined ? "" : JSON.stringify([order ?? null, (groups ?? []).map((group) => [group.value, group.label, group.count.count, group.count.exact, group.closed, group.shut, group.onPage])]);
+
+/** A group as a socket is told it: its count as of what the socket was told. */
+const groupsSaid = (groups: readonly SeatPageGroup[], asOf: number): SeatPageGroup[] => groups.map((group) => ({ value: group.value, label: group.label, count: { count: group.count.count, exact: group.count.exact, asOf }, closed: group.closed, shut: group.shut, onPage: group.onPage }));
 
 /** A count as a window compares it: how many and whether exact, never the seq it was read at, which moves with every change anywhere. */
 const countKey = (count: Count): string => `${count.count}:${count.exact}`;
@@ -759,7 +792,7 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
     for (const [key, { socket, window }] of [...one.told]) {
       if (socket.ended) continue;
       const asOf = ++socket.seq;
-      const told: WindowTold = { window, ...update, asOf, count: { ...update.count, asOf } };
+      const told: WindowTold = { window, ...update, asOf, count: { ...update.count, asOf }, ...(update.groups ? { groups: groupsSaid(update.groups, asOf) } : {}) };
       for (const listener of [...socket.listeners]) {
         // A window its socket closed while others were told is told nothing more.
         if (!one.told.has(key)) break;
@@ -798,11 +831,11 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
     const one = byStore.get(update.window);
     if (!one) return;
     const count = countSaid(update.count);
-    const said = countKey(count);
+    const said = countKey(count) + groupsKey(update.groups, update.order);
     // A change that moved nothing the seat is served tells it nothing: no window hears that records it may not see changed.
     if (update.entered.length === 0 && update.changed.length === 0 && update.left.length === 0 && said === one.said) return;
     one.said = said;
-    tell(one, { asOf: update.asOf, entered: update.entered, changed: update.changed, left: update.left, count });
+    tell(one, { asOf: update.asOf, entered: update.entered, changed: update.changed, left: update.left, count, ...(update.order ? { order: update.order } : {}), ...(update.groups ? { groups: update.groups } : {}), ...(update.lost ? { lost: true as const } : {}) });
   });
 
   // After every change, and every move of the sight clock: each kind a host shows a seat whole is read again for that seat, once, and each of its windows told what moved.
@@ -1038,7 +1071,8 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
       if (shared.get(key)?.shown?.stale) return refused("limit", "This window cannot be read just now. Try again in a moment.");
     }
     // A cursor ending on a record must end on one the seat is shown now; one ending where a read stopped under its budget names a place, not a record.
-    if (!held && ask.after && !cut && !endsOnShown(socket.seat, ask)) return refused("invalid", INVALID);
+    // An arranged list's cursor names a place on it, sealed for it: it is taken whether or not a record stands there now.
+    if (!held && ask.after && !cut && ask.arrangement === undefined && !endsOnShown(socket.seat, ask)) return refused("invalid", INVALID);
     let one = shared.get(key);
     // Over a limit, nothing is read.
     const over = room(socket, key);
@@ -1056,7 +1090,7 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
         ask,
         visitor: socket.visitor,
         told: new Map(),
-        said: countKey(shown ? shown.count : opened!.page.count),
+        said: shown ? countKey(shown.count) : countKey(opened!.page.count) + (opened!.page.arranged ? groupsKey(opened!.page.groups, opened!.page.items.map((node) => node.id)) : ""),
         ...(shown ? { shown: { page: shown, json: jsonOf(shown), instant: heldList(socket.seat, ask.kind).instant } } : {}),
       };
       shared.set(key, one);
@@ -1127,15 +1161,25 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
       const sinceRange = prefixRange(["since"]);
       const sealSince = (head: number): string => seal.seal(sinceBound, { after: cursorAfter(encodeKey(["since", String(head)]), 0).after, cut: false });
       // A cursor is sealed for the app's store, who the seat is served as, whether its host shows it the kind whole, and the kind.
-      const boundOf = (kind: string): string => JSON.stringify([scope, seatKeyOf(socket.seat), holds(socket, kind), kind]);
-      const read = (asked: unknown) => askOf(asked, limits.windowPage, (kind, cursor) => seal.open(boundOf(kind), cursor));
+      // A list in its declared arrangement is a list of its own: a cursor of one is no cursor of the other.
+      const boundOf = (kind: string, arrangement?: SeatPageAsk["arrangement"]): string => JSON.stringify([scope, seatKeyOf(socket.seat), holds(socket, kind), kind, ...(arrangement ? [arrangement] : [])]);
+      const asked = (raw: unknown) => askOf(raw, limits.windowPage, (kind, arrangement, cursor) => seal.open(boundOf(kind, arrangement), cursor));
+      // A kind a host shows the seat whole is read in rank order alone.
+      const read = (raw: unknown) => {
+        const one = asked(raw);
+        return one && one.ask.arrangement !== undefined && holds(socket, one.ask.kind) ? undefined : one;
+      };
       /** A page as this socket is handed it: its cursor sealed for it, as of what it was told. */
-      const handed = (kind: string, page: PageRead): WindowPage => ({
+      const handed = (ask: SeatPageAsk, page: PageRead): WindowPage => ({
         items: page.items,
-        ...(page.cursor ? { cursor: seal.seal(boundOf(kind), page.cursor) } : {}),
+        ...(page.cursor ? { cursor: seal.seal(boundOf(ask.kind, ask.arrangement), page.cursor) } : {}),
         count: { ...page.count, asOf: socket.seq },
         asOf: socket.seq,
         ...(page.partly ? { partly: true as const } : {}),
+        ...(page.groups ? { groups: groupsSaid(page.groups, socket.seq) } : {}),
+        ...(page.unsorted ? { unsorted: true as const } : {}),
+        ...(page.ungrouped ? { ungrouped: true as const } : {}),
+        ...(page.lost ? { lost: true as const } : {}),
       });
       /** A record window's page as this socket is handed it: as of what it was told. */
       const recordHanded = (record: PortRecordWindow): RecordWindowPage => {
@@ -1163,7 +1207,7 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
             if (!asking) return refused("invalid", INVALID);
             const done = openFor(socket, asking.ask, asking.cut);
             if ("ok" in done) return done;
-            return { ok: true, window: done.window, ...handed(asking.ask.kind, done.page) };
+            return { ok: true, window: done.window, ...handed(asking.ask, done.page) };
           });
         },
         page(asked) {
@@ -1174,9 +1218,9 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
             const asking = read(asked);
             if (!asking) return refused("invalid", INVALID);
             const { ask, cut } = asking;
-            if (!holds(socket, ask.kind)) return ask.after && !cut && !endsOnShown(socket.seat, ask) ? refused("invalid", INVALID) : { ok: true, ...handed(ask.kind, pageSaid(store.listPage(socket.seat, ask))) };
+            if (!holds(socket, ask.kind)) return ask.after && !cut && ask.arrangement === undefined && !endsOnShown(socket.seat, ask) ? refused("invalid", INVALID) : { ok: true, ...handed(ask, pageSaid(store.listPage(socket.seat, ask))) };
             const page = heldPage(socket.seat, ask, true);
-            return page ? { ok: true, ...handed(ask.kind, page) } : refused("invalid", INVALID);
+            return page ? { ok: true, ...handed(ask, page) } : refused("invalid", INVALID);
           });
         },
         catchUp(asked, since) {
@@ -1190,7 +1234,7 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
             if (!was) return refused("invalid", INVALID_CATCH_UP);
             const done = openFor(socket, asking.ask, asking.cut);
             if ("ok" in done) return done;
-            const page = handed(asking.ask.kind, done.page);
+            const page = handed(asking.ask, done.page);
             // Every record it held that is on the page is sent again as it is served now: which of them an op touched is never said, since a touch to what the seat may not see would say it.
             const holding = new Set(was.held);
             const onPage = new Set(page.items.map((node) => node.id));

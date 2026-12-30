@@ -50,6 +50,8 @@ import { checkedAsk, logStartOf, modulesStep, pinningStep, pinsKept, trimStep, t
 import { keptDeclinesOf } from "./declines-kept.js";
 import { beginFill, CHECKPOINT_KEY, FILLING_KEY, fillingOf, fillStep, gapsOf as checkpointGapsOf, gapWords, keptCheckpointOf, type CheckpointFillAsk, type CheckpointFilled, type KeptCheckpoint } from "./from-checkpoint.js";
 import type { KeptDecline } from "../ops/tidying.js";
+import { arrangedPage, declaredListOf, type SeatPageGroup } from "./arranged-page.js";
+import { isoToday } from "../days.js";
 import { cursorAfter, cursorKey, type Count, type Cursor, type EdgeRef, type Page, type PagedAsk, type SeamAsk, type StorageSeams } from "./windows.js";
 import { mayRun, type MayRunAnswer, type MayRunAsk } from "../may-run.js";
 import { mayRefusedBy, previewSaid, previewTouched, type PortMayRun, type PortPreview, type PreviewedLink, type PreviewedRecord } from "./port-preview.js";
@@ -142,6 +144,16 @@ export interface SeatPage {
   readonly partly?: boolean;
   /** Which index the seat's sight led with. */
   readonly led: Lead["by"];
+  /** The arrangement the page was read in (`SeatPageAsk.arrangement`), where it was asked for one. */
+  readonly arranged?: "declared";
+  /** An arranged list's page asked from a cursor that names no place on it as it is arranged now (its declaration changed since): it holds nothing and has no cursor, and the list is read again from its start. */
+  readonly lost?: true;
+  /** An arranged list's groups in their order (`SeatPageAsk.arrangement`), where its declaration groups it: the page's records are in them, in turn. */
+  readonly groups?: readonly SeatPageGroup[];
+  /** An arranged list whose declared sort reads a value the port cannot work out for the seat (a computed field, a far end's label): its records are not sorted by it. */
+  readonly unsorted?: true;
+  /** An arranged list whose declared grouping reads a value the port cannot work out for the seat: its records are not grouped by it. */
+  readonly ungrouped?: true;
 }
 
 /** A list page asked for. */
@@ -149,6 +161,14 @@ export interface SeatPageAsk {
   readonly kind: string;
   readonly limit: number;
   readonly after?: Cursor;
+  /**
+   * `"declared"`: the kind's list in the order and groups its app declares
+   * (`views.items`, `kindListOf`), as the memory store's list page draws it
+   * (`shownList`): the lifecycle's horizon, the declared sort, the declared
+   * groups in their order and the closed ones shut. Rank order, the whole
+   * kind, when unsaid.
+   */
+  readonly arrangement?: "declared";
 }
 
 /** What a window is told when a commit reaches it, and what a catch-up answers (D7). */
@@ -162,6 +182,12 @@ export interface WindowUpdate {
   /** Ids no longer in the window. */
   readonly left: readonly string[];
   readonly count: Count;
+  /** An arranged list's (`SeatPageAsk.arrangement`): every record on its page now, in the page's order, since a change may move a record within it. */
+  readonly order?: readonly string[];
+  /** An arranged list's groups now, where its declaration groups it. */
+  readonly groups?: readonly SeatPageGroup[];
+  /** An arranged list whose cursor names no place on it now (`SeatPage.lost`). */
+  readonly lost?: true;
 }
 
 /** A window open on the port. What it holds is shared with the windows that hold the same, and with what they are told: read it, never change it in place. */
@@ -276,6 +302,8 @@ const MOST_NEIGHBORS = 500;
  */
 interface Held extends Pick<PortWindow, "seat" | "ask" | "page" | "ranges" | "counted" | "drawn" | "selves" | "named" | "wide" | "seen"> {
   readonly clock: number | undefined;
+  /** The day an arranged list was read on: once the day turns, it is read again. */
+  readonly day?: string;
   /**
    * The first instant past `clock` at which a judgment it was read by may
    * flip (`flipOf`, over every record its reads and matches loaded).
@@ -359,6 +387,8 @@ function memoOf<K, V>(memo: { has(key: K): boolean; get(key: K): V | undefined; 
 /** What a read answers, with the key ranges its page was read from and those only its count was. */
 interface Read {
   readonly page: SeatPage;
+  /** The day an arranged list was read on (`readArranged`): what its horizon and dates read. */
+  readonly day?: string;
   readonly ranges: readonly KeyRange[];
   readonly counted?: readonly KeyRange[];
   readonly entries?: Entries;
@@ -367,7 +397,7 @@ interface Read {
 /** What an app served through its port is opened with: its port, its declaration, every store option the memory store takes that the port passes (`port-store-options.ts`), and the port's own. */
 export interface PortStoreOptions<S extends AnySchema = AnySchema> extends PortStoreOptionsPassed<S> {
   readonly port: StoragePort;
-  readonly app: Pick<GraviewApp<S>, "schema" | "mutations" | "invariants" | "policy">;
+  readonly app: Pick<GraviewApp<S>, "schema" | "mutations" | "invariants" | "policy" | "viewItems">;
   readonly now?: () => string;
   readonly ids?: () => string;
   readonly batchIds?: StoreOptions<S>["batchIds"];
@@ -393,6 +423,9 @@ export interface PortStoreOptions<S extends AnySchema = AnySchema> extends PortS
   /** How far back an undo reaches (`PortStore.undo`): where `store.checkpoint` puts core's undo horizon, the last 1,000 ops or the last 90 days, whichever keeps more, unless said. */
   readonly undoHorizon?: Pick<CompactOptions, "keepOps" | "keepDays">;
 }
+
+/** How many reads of a kind's budget an arranged list reads on through before it is arranged within what it read (`readArranged`). */
+const ARRANGED_READS = 16;
 
 /** How a seat's read of a kind starts (D3). */
 export type Lead =
@@ -652,6 +685,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   private readsClock?: boolean;
   /** Whether windows are being told of a commit, and the keys of commits their listeners made meanwhile. */
   private matching = false;
+  /** The records each seat is served of a kind for its arranged lists, read once a head and an instant (`readArranged`). */
+  private arrangedReads: { readonly head: number; readonly instant: number; readonly held: Map<string, { readonly shown: readonly { readonly node: AnyGraphNode; readonly key: Key }[]; readonly ranges: readonly KeyRange[]; readonly led: Lead["by"]; readonly cut: boolean }> } | undefined;
   private readonly queued: (readonly Key[])[] = [];
   private readonly listeners = new Set<(update: WindowUpdate) => void>();
   private readonly matchedListeners = new Set<() => void>();
@@ -1459,6 +1494,87 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     return this.read(seat, ask).page;
   }
 
+  /**
+   * A SEAT'S PAGE OF A KIND'S LIST IN ITS DECLARED ORDER AND GROUPS
+   * (`arranged-page.ts`): every record of the kind the seat is served, read
+   * through its own sight-led read under the budget, arranged as the memory
+   * store's list page arranges it, and the page past where the last one
+   * ended cut from that. A cursor is a key in the kind's K range: the K key
+   * of the record a page ended on and the place it stood (its group and what
+   * it sorted by), so the next page goes on from that place however the
+   * record moved since. Its ranges are the read's and the kind's, and a
+   * commit that changes the kind, or a day turning, reads it again (`step`).
+   * The records one seat is served of a kind are read once a head and an
+   * instant, for every page and window of its list.
+   */
+  private readArranged(seat: Principal, ask: SeatPageAsk): Read {
+    const { kind } = ask;
+    if (ask.arrangement !== "declared") throw new TypeError(`A list is arranged as its app declares it ("declared"), or in rank order; not ${JSON.stringify(ask.arrangement)}.`);
+    const kindRange = layout.K.ofKind(kind);
+    const afterKey = ask.after ? cursorKey(ask.after, kindRange) : undefined;
+    const asOf = this.head;
+    /*
+     * Every record the seat is served, up to the budget of them: a read cut
+     * by its budget of rows judged is read on from where it stopped, so
+     * which records are arranged turns on the records the seat is served,
+     * not on how many it is not that come first. Past `ARRANGED_READS`
+     * budgets of rows the list is arranged within what was read.
+     */
+    const instant = this.wallNow();
+    if (this.arrangedReads?.head !== asOf || this.arrangedReads.instant !== instant || this.arrangedReads.held.size >= 256) this.arrangedReads = { head: asOf, instant, held: new Map() };
+    const served = memoOf(this.arrangedReads.held, JSON.stringify([seat, kind, this.budget]), () => {
+      let whole = this.read(seat, { kind, limit: this.budget });
+      const items = [...whole.page.items];
+      const ranges = [...whole.ranges, ...(whole.counted ?? [])];
+      for (let reads = 1; whole.page.cursor && items.length < this.budget && reads < ARRANGED_READS; reads++) {
+        whole = this.read(seat, { kind, limit: this.budget - items.length, after: whole.page.cursor });
+        items.push(...whole.page.items);
+        ranges.push(...whole.ranges, ...(whole.counted ?? []));
+      }
+      const records = this.load(items.map((node) => node.id));
+      const shown = items.flatMap((node, at) => (records[at] ? [{ node, key: this.kindKey(kind, records[at]!) }] : []));
+      return { shown, ranges, led: whole.page.led, cut: whole.page.cursor !== undefined || whole.page.partly === true };
+    });
+    const zone = dayZoneOf(this.options);
+    const today = isoToday(zone, instant);
+    // A kind the seat sees none of is answered as a kind the app does not declare: nothing of its list's declaration is said.
+    const declared = served.led === "nothing" ? undefined : declaredListOf(this.options.app.viewItems, kind);
+    const page = arrangedPage({
+      schema: this.options.app.schema,
+      kind,
+      list: declared,
+      shown: served.shown,
+      cut: served.cut,
+      limit: ask.limit,
+      ...(afterKey ? { after: afterKey } : {}),
+      today,
+      ...(zone !== undefined ? { timeZone: zone } : {}),
+      touched: toldTouches(this.judged, seat),
+      asOf,
+    });
+    const moved = ask.after && this.movedSince(kind, ask.after.asOf) ? { moved: true } : {};
+    const ranges = served.ranges;
+    return {
+      day: today,
+      page: {
+        kind,
+        items: page.items.map((one) => one.node),
+        ...(page.cursor ? { cursor: cursorAfter(page.cursor, asOf) } : {}),
+        count: page.count,
+        asOf,
+        ...moved,
+        ...(page.count.exact ? {} : { partly: true }),
+        led: served.led,
+        arranged: "declared",
+        ...(page.lost ? { lost: true as const } : {}),
+        ...(page.groups ? { groups: page.groups } : {}),
+        ...(page.unsorted ? { unsorted: true as const } : {}),
+        ...(page.ungrouped ? { ungrouped: true as const } : {}),
+      },
+      ranges: [...ranges, kindRange],
+    };
+  }
+
   /** How many records of a kind a seat sees (D3): exact, or at least n where the read was cut. */
   countSeen(seat: Principal, kind: string): Count {
     this.holdReads(seat);
@@ -1468,6 +1584,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   /** A seat's page and count; `pageOnly`, the page alone, for a page placed again that reads on past its end (its count is not read, and says nothing). */
   private read(seat: Principal, ask: SeatPageAsk, pageOnly = false): Read {
     this.servable(seat);
+    if (ask.arrangement !== undefined) return this.readArranged(seat, ask);
     const { kind } = ask;
     const limit = Math.max(0, Math.floor(ask.limit));
     const asOf = this.head;
@@ -3218,11 +3335,11 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     // Read under the sight clock, the flips of what it loads are its own; read inside a match, the match's (`matchNow`).
     const own = clock !== undefined && this.flips === undefined ? (this.flips = { at: clock, next: Infinity }) : undefined;
     try {
-      const { page, ranges, counted = [], entries } = this.read(seat, ask);
+      const { page, ranges, counted = [], entries, day } = this.read(seat, ask);
       const names = this.namesOf(page.items.map((node) => node.id), new Map());
       const named = new Set([...names.values()].flat());
       const wide = this.seesThroughOthers(seat);
-      return { seat, ask, page, ranges, counted, drawn: new Set(page.items.map((node) => node.id)), selves: this.selvesOf(seat, ask.kind), named, names, wide, seen: wide ? this.seenOf(seat, named, seen) : new Map(), clock, flipAt: own ? own.next : Infinity, timed: clock !== undefined && this.timedFor(seat), ...(entries ? { entries } : {}) };
+      return { seat, ask, page, ranges, counted, drawn: new Set(page.items.map((node) => node.id)), selves: this.selvesOf(seat, ask.kind), named, names, wide, seen: wide ? this.seenOf(seat, named, seen) : new Map(), clock, flipAt: own ? own.next : Infinity, timed: clock !== undefined && this.timedFor(seat), ...(entries ? { entries } : {}), ...(day !== undefined ? { day } : {}) };
     } finally {
       if (own) this.flips = undefined;
     }
@@ -3616,7 +3733,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const listOf = new Map<Held, string>();
     for (const held of only ?? this.held.values()) {
       if (listOf.has(held)) continue;
-      const list = `${ctx.seatKey(held.seat)}\u0000${held.ask.kind}\u0000${held.ask.after?.after ?? ""}\u0000${held.ask.after?.asOf ?? ""}`;
+      const list = `${ctx.seatKey(held.seat)}\u0000${held.ask.kind}\u0000${held.ask.after?.after ?? ""}\u0000${held.ask.after?.asOf ?? ""}\u0000${held.ask.arrangement ?? ""}`;
       listOf.set(held, list);
       const was = longest.get(list);
       if (!was || limitOf(held.ask) > limitOf(was.ask)) longest.set(list, held);
@@ -3683,8 +3800,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const reread = (): Outcome => {
       const again = memoOf(ctx.readAgain, JSON.stringify([held.seat, held.ask]), () => this.readHeld(held.seat, held.ask, ctx.clock, seenBy(held.seat)));
       // Every record served otherwise than it was is changed, written or not (a field naming one the seat no longer sees is cleared); a read that moved nothing tells the seat nothing.
-      const update = delta(before.items, again.page, () => true, ctx.said, false, { was: held.drawn, now: again.drawn });
-      const moved = update.entered.length > 0 || update.changed.length > 0 || update.left.length > 0 || update.count.count !== before.count.count || update.count.exact !== before.count.exact;
+      const update = arrangedUpdate(delta(before.items, again.page, () => true, ctx.said, false, { was: held.drawn, now: again.drawn }), again.page);
+      const moved = update.entered.length > 0 || update.changed.length > 0 || update.left.length > 0 || update.count.count !== before.count.count || update.count.exact !== before.count.exact || arrangedMoved(before, again.page);
       return { held: again, told: moved ? update : undefined };
     };
     const turned = (): boolean => {
@@ -3696,7 +3813,9 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       }
       return false;
     };
-    if (ctx.rebound || clockMoved(held, ctx) || held.selves.some((id) => records.has(id)) || [...records].some((id) => held.named.has(id)) || turned()) {
+    // An arranged list is placed by what its records hold: any change to the kind may move one within it, into it or out of it, so it is read again.
+    const arrangedMoves = held.ask.arrangement !== undefined && (ctx.changedKinds.has(held.ask.kind) || held.day !== isoToday(dayZoneOf(this.options), this.wallNow()) || [...records].some((id) => held.drawn.has(id)) || rest.some((key) => held.ranges.some((range) => within(key, range))));
+    if (arrangedMoves || ctx.rebound || clockMoved(held, ctx) || held.selves.some((id) => records.has(id)) || [...records].some((id) => held.named.has(id)) || turned()) {
       // What it holds may have moved: read the page again.
       return reread();
     }
@@ -4056,14 +4175,17 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     }
     const held = new Set(since.held);
     const now = new Map(page.items.map((node) => [node.id, node]));
-    return {
-      window: "catch-up",
-      asOf: page.asOf,
-      entered: page.items.filter((node) => !held.has(node.id)),
-      changed: page.items.filter((node) => held.has(node.id) && (whole || touched.has(node.id))),
-      left: since.held.filter((id) => !now.has(id)),
-      count: page.count,
-    };
+    return arrangedUpdate(
+      {
+        window: "catch-up",
+        asOf: page.asOf,
+        entered: page.items.filter((node) => !held.has(node.id)),
+        changed: page.items.filter((node) => held.has(node.id) && (whole || touched.has(node.id))),
+        left: since.held.filter((id) => !now.has(id)),
+        count: page.count,
+      },
+      page,
+    );
   }
 }
 
@@ -4608,6 +4730,23 @@ function touchedBy(op: Operation): string[] {
     else out.add(primitive.id);
   }
   return [...out];
+}
+
+/** An update of an arranged list carries its page's order and its groups: a change may move a record within the page, or between groups off it. */
+function arrangedUpdate<U extends Omit<WindowUpdate, "window">>(update: U, page: SeatPage): U {
+  if (page.arranged === undefined) return update;
+  return { ...update, order: page.items.map((node) => node.id), ...(page.groups ? { groups: page.groups } : {}), ...(page.lost ? { lost: true as const } : {}) };
+}
+
+
+/** Whether an arranged list's order or groups moved, where nothing entered or left. */
+function arrangedMoved(before: SeatPage, now: SeatPage): boolean {
+  if (now.arranged === undefined) return false;
+  if (before.lost !== now.lost) return true;
+  if (before.items.length !== now.items.length || before.items.some((node, at) => node.id !== now.items[at]!.id)) return true;
+  // A group's count as of a seq moves with every change anywhere: compared by how many and whether exact.
+  const said = (page: SeatPage) => JSON.stringify((page.groups ?? []).map((group) => [group.value, group.label, group.count.count, group.count.exact, group.closed, group.shut, group.onPage]));
+  return said(before) !== said(now);
 }
 
 function delta(before: readonly AnyGraphNode[], page: SeatPage, wrote: (id: string) => boolean, said: WeakMap<AnyGraphNode, string> = new WeakMap(), sameIds = false, ids?: { readonly was: ReadonlySet<string>; readonly now: ReadonlySet<string> }): Omit<WindowUpdate, "window"> {
