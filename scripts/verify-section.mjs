@@ -684,7 +684,7 @@ try {
       copy,
       said,
       // Copied, or said plainly where this engine's page may not write to the clipboard.
-      ok: /^Improve the UI of (the “[^”]+” page, in its section|the section) “Doing”\. Make it easier to understand, and beautiful\.$/.test(seen.prompt ?? "") && seen.soon === "Inline AI is coming soon." && !seen.agentPanel && seen.asked === 0 && (copy === "Copied" || /Couldn't copy/.test(said ?? "")),
+      ok: seen.prompt === "Improve the UI of the “The week” page, in its section “Doing”. Make it easier to understand, and beautiful." && seen.soon === "Inline AI is coming soon." && !seen.agentPanel && seen.asked === 0 && (copy === "Copied" || /Couldn't copy/.test(said ?? "")),
     };
     await prompting.close();
   }

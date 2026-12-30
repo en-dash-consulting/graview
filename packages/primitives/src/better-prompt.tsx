@@ -39,16 +39,17 @@ export const PROMPT_ASKS = "Make it easier to understand, and beautiful.";
 /** One line, no quote marks of its own and no control characters. */
 const oneLine = (text: string) =>
   text
-    // eslint-disable-next-line no-control-regex
-    .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ")
-    .replace(/[“”„"`«»]+/g, "")
+    // Controls and line breaks are a space; what draws nothing, or turns the words around, is taken out, so what is shown is what is copied.
+    .replace(/[\p{Cc}\u2028\u2029]+/gu, " ")
+    .replace(/[\p{Cf}]+/gu, "")
+    .replace(/[\p{Pi}\p{Pf}"`„‟«»‹›「」『』＂]+/gu, "")
     .replace(/\s+/g, " ")
     .trim();
 
 /** A name as the prompt says it: quoted, one line, shortened where it is long. */
 export function promptName(name: string): string {
-  const said = oneLine(name);
-  return `“${said.length > PROMPT_NAME_MOST ? `${said.slice(0, PROMPT_NAME_MOST - 1).trimEnd()}…` : said}”`;
+  const said = [...oneLine(name)];
+  return `“${said.length > PROMPT_NAME_MOST ? `${said.slice(0, PROMPT_NAME_MOST - 1).join("").trimEnd()}…` : said.join("")}”`;
 }
 
 /** The prompt for the person's own AI, in their words. */
@@ -71,15 +72,14 @@ export function betterUiPrompt(about: PromptAbout): string {
           : about.slot === "record"
             ? `the ${part}`
             : `the ${part} page`;
-  const typed = about.words ? oneLine(about.words).slice(0, WORDS_MOST) : "";
+  const typed = about.words ? [...oneLine(about.words)].slice(0, WORDS_MOST).join("") : "";
   const asks = typed ? (/[.!?]$/.test(typed) ? typed : `${typed}.`) : PROMPT_ASKS;
   return `Improve the UI of ${where}. ${asks.charAt(0).toUpperCase()}${asks.slice(1)}`;
 }
 
-/** The page's title as it is drawn, where the page has one: inside the part's own page first. */
+/** The title a list's own page draws, read inside that page alone. */
 function pageTitle(main: Element | null | undefined): string | undefined {
-  const title = main?.querySelector("[data-graview-page-title]") ?? (typeof document === "undefined" ? null : document.querySelector("[data-graview-page-title]"));
-  const said = title?.textContent?.trim();
+  const said = main?.querySelector("[data-graview-page-title]")?.textContent?.trim();
   return said || undefined;
 }
 
@@ -91,8 +91,8 @@ export function promptAboutOf(ask: SectionAsk): PromptAbout {
     const page = ask.part.slot === "record" || ask.part.slot === "home" || ask.part.slot === "place" ? undefined : pageTitle(ask.part.main);
     return { part: ask.part.name, slot: ask.part.slot, ...(page ? { page } : {}), ...words };
   }
-  const page = pageTitle(null);
-  return { part: ask.section.name, slot: "section", ...(page ? { page } : {}), ...words };
+  // A section of a view is said on the page it is drawn on by that page's name in the declaration, never a record's title.
+  return { part: ask.section.name, slot: "section", ...(ask.page ? { page: ask.page } : {}), ...words };
 }
 
 /** Puts text on the clipboard: the browser's own, else the older way through a selection. */
@@ -143,7 +143,7 @@ export function BetterPromptPanel({ ask, close }: { readonly ask: SectionAsk; re
   useEffect(() => {
     copyButton.current?.focus({ preventScroll: true });
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || event.defaultPrevented || (event.target instanceof Element && event.target.closest('[data-testid="context-menu"], [role="dialog"]'))) return;
       event.preventDefault();
       away.current();
     };
@@ -151,7 +151,8 @@ export function BetterPromptPanel({ ask, close }: { readonly ask: SectionAsk; re
     return () => removeEventListener("keydown", onKey);
   }, []);
   useEffect(() => {
-    if (copied === "no") return;
+    // "Copied" is said for a moment; that it could not copy stands until the next press.
+    if (copied !== "yes") return;
     const timer = setTimeout(() => setCopied("no"), COPIED_MS);
     return () => clearTimeout(timer);
   }, [copied]);
@@ -175,13 +176,19 @@ export function BetterPromptPanel({ ask, close }: { readonly ask: SectionAsk; re
           ref={copyButton}
           type="button"
           data-testid="better-prompt-copy"
-          onClick={() => void copyText(prompt).then((done) => setCopied(done ? "yes" : "failed"))}
+          onClick={() =>
+            void copyText(prompt).then((done) => {
+              // The older way selects a field of its own and takes it away: the keyboard comes back here.
+              copyButton.current?.focus({ preventScroll: true });
+              setCopied(done ? "yes" : "failed");
+            })
+          }
           style={PANEL_LOOK.PRIMARY}
         >
           {copied === "yes" ? "Copied" : "Copy"}
         </button>
         <span role="status" aria-live="polite" style={PANEL_LOOK.QUIET_LINE}>
-          {copied === "failed" ? "Couldn't copy here: select the prompt and copy it." : ""}
+          {copied === "failed" ? "Couldn't copy here: select the prompt and copy it." : copied === "yes" ? "Copied" : ""}
         </span>
       </div>
       <p data-testid="better-prompt-soon" style={PANEL_LOOK.QUIET_LINE}>

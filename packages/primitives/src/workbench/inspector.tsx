@@ -13,7 +13,7 @@ import { SIGN_IN_ROW } from "../sign-in-row.js";
 import { menuMatches } from "../menu-words.js";
 import { MENU_RANK_FLOOR, MENU_RANK_REST_MS, useFastRank } from "../menu-rank.js";
 import { TOLD_SUGGESTED_MOST, toldAhead, useToldSuggestions } from "../menu-told-door.js";
-import { tellPickOutcome } from "@graview/tools/frame";
+import { betterUiOf, tellPickOutcome } from "@graview/tools/frame";
 /** Reads what worked here before, ahead of the menu (Roadmap f-jev-fast-polish): the door calls it as it gets the menu ready. */
 export { prepareTold } from "../menu-told-door.js";
 import { heldOf, openQuickAsk, preloadQuickAsk, useQuickAskDrawn, whereMenuStands } from "../quick-ask-desk.js";
@@ -377,6 +377,17 @@ function Pane({ placement }: { readonly placement: InspectorPlacement }) {
       clearTimeout(timer);
     };
   }, [typed, better, asks]);
+  /* Whether the pointer is on Better UI's button and whether the keyboard is in it: its part is outlined while either is. A new menu, or the button gone, outlines nothing. */
+  const betterHeld = useRef({ pointer: false, focus: false });
+  const betterShown = modes.includes("better");
+  const betterNow = useRef(better);
+  betterNow.current = better;
+  useEffect(() => {
+    betterHeld.current = { pointer: false, focus: false };
+    return () => betterNow.current?.hint?.(false);
+  }, [menuAt, betterShown]);
+  /* The field asks where Chat is there, or Better UI asks a model; Better UI as a prompt to copy alone leaves it a filter (HostAi.betterUi). */
+  const fieldAsks = asks || (modes.length > 0 && betterUiOf(ai) !== "prompt");
   const modeLit: "chat" | "better" | null = modes.length === 0 ? null : (modeChosen ?? (modes.length === 1 ? modes[0]! : modeHeard && modeHeard.words === typed.trim() ? modeHeard.mode : "chat"));
   /* SUGGESTED: two or three things worth doing here, each tagged by its way, picked by the Fast slot once it answers. */
   const suggestCandidates = useMemo((): MenuSuggestion[] => {
@@ -692,7 +703,7 @@ function Pane({ placement }: { readonly placement: InspectorPlacement }) {
   const moreWaits = folded && (arranged.length > fits || (withheldFolded && withheld.length > 0) || observations.length > 0 || beside.end.some((section) => (section.items?.length ?? 0) > 0 || section.render));
   /* What the words are asked about, said in the Ask row: the menu's title, the one record, else "this". */
   const askedAbout = menuAt?.title ?? (selection.length === 1 ? nameOf(store, selection[0]!) : selection.length > 1 ? `${selection.length} selected` : "this");
-  const askRow = atPointer && words !== "" && modes.length > 0;
+  const askRow = atPointer && words !== "" && modes.length > 0 && fieldAsks;
   /* Up to two that worked before, the Fast slot's likeliest first once it has answered. */
   const toldShown = atPointer && words !== "" ? (fastRank === null ? toldLike : [...toldLike].sort((a, b) => (fastRank.get(b.key) ?? 0) - (fastRank.get(a.key) ?? 0))).slice(0, TOLD_SUGGESTED_MOST) : [];
   /*
@@ -728,10 +739,6 @@ function Pane({ placement }: { readonly placement: InspectorPlacement }) {
     openQuickAsk(aiDesk, { pointed: { on: menuAt.on, about: selection, field: menuAt.field, place: menuAt.place }, ...(asked ? { asked } : {}), returnTo: back, ...(from ? { from } : {}) });
   };
   /* Whether the pointer is on Better UI's button and whether the keyboard is in it: its part is outlined while either is. */
-  const betterHeld = useRef({ pointer: false, focus: false });
-  useEffect(() => {
-    betterHeld.current = { pointer: false, focus: false };
-  }, [menuAt]);
   const hintBetter = (how: "pointer" | "focus", on: boolean) => {
     betterHeld.current[how] = on;
     better?.hint?.(betterHeld.current.pointer || betterHeld.current.focus);
@@ -1096,7 +1103,7 @@ function Pane({ placement }: { readonly placement: InspectorPlacement }) {
               // Round to the last row, as a menu's arrows go: a host's own row where one is drawn, else More… where the rest wait behind it.
               event.preventDefault();
               walkable().at(-1)?.focus();
-            } else if (event.key === "Enter" && !litRow() && modeLit) {
+            } else if (event.key === "Enter" && !litRow() && modeLit && fieldAsks) {
               event.preventDefault();
               runMode(modeLit);
             } else if (event.key === "Escape" && typed !== "") {
@@ -1106,8 +1113,8 @@ function Pane({ placement }: { readonly placement: InspectorPlacement }) {
               setTyped("");
             }
           }}
-          placeholder={modes.length > 0 ? "Tell Graview what you want…" : "Type to filter…"}
-          aria-label={modes.length > 0 ? `Tell Graview what you want with ${askedAbout}, or filter what can be done here` : "Filter what can be done here"}
+          placeholder={fieldAsks ? "Tell Graview what you want…" : "Type to filter…"}
+          aria-label={fieldAsks ? `Tell Graview what you want with ${askedAbout}, or filter what can be done here` : "Filter what can be done here"}
           autoComplete="off"
           autoCorrect="off"
           spellCheck={false}

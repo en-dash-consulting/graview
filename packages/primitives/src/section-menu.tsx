@@ -28,6 +28,8 @@ export type SectionMode = "just" | "describe" | "highlight" | "choose" | "option
 export type SectionAsk = ({ readonly section: MenuViewSection; readonly part?: undefined } | { readonly part: PagePart; readonly section?: undefined }) & {
   readonly mode: SectionMode;
   readonly words?: string;
+  /** The page a section of a view is drawn on, by its name in the declaration — a place's title, a kind's list, the home — never a record's: what a prompt to copy names it by. */
+  readonly page?: string;
   /** Asked with a right-click in the scene, and opened on the part's page: the card says so. */
   readonly fromScene?: boolean;
   readonly at: number;
@@ -121,7 +123,8 @@ const betterMode = (here: SectionHere, name: string, open: (words?: string) => v
     id: "better",
     label: "Better UI",
     mark: "✨",
-    claims: async (words) => (await aboutTheLook(here.ai, words, name)).about === "look",
+    // As a prompt to copy, Better UI asks no model anything: typed words are judged by the words alone.
+    claims: async (words) => (await aboutTheLook(betterUiOf(here.ai) === "prompt" ? undefined : here.ai, words, name)).about === "look",
     open,
     nudges,
     hint: (shown) => hintSection(here.aiDesk, shown),
@@ -198,7 +201,12 @@ export function sectionFor(target: MenuTarget, here: SectionHere): MenuSection |
   if (section) {
     // Asked as the menu opens: the host says who may change views now, and the view's place must lend a revision.
     if (!keptViews?.revise || keptViews.current().may.views !== true || !viewPlaceOf(placeOfSection(section))) return null;
-    const open = (words?: string) => askSection(aiDesk, words ? { section, mode: "describe", words, returnTo } : { section, mode: "choose", returnTo });
+    // The page it is drawn on, by the declaration's name for it: the place whose view it is, else the list or the home a page draws it on.
+    const placeAs = placeOfSection(section)?.getAttribute("data-worker-view-place");
+    const place = placeAs ? here.views.places?.().find((one) => one.name === placeAs || one.as === placeAs) : undefined;
+    const around = !place && target.page && target.face === "pages" ? pagePartOf(target.page, here) : undefined;
+    const page = place ? { page: place.title } : around && around.slot !== "record" && around.slot !== "group" ? { page: around.name } : {};
+    const open = (words?: string) => askSection(aiDesk, words ? { section, mode: "describe", words, returnTo, ...page } : { section, mode: "choose", returnTo, ...page });
     return betterMode(here, section.name, open, () => [`Make “${section.name}” easier to read at a glance`]);
   }
   const part = target.page && target.face === "pages" ? pagePartOf(target.page, here) : undefined;
@@ -364,7 +372,7 @@ export function SectionDoor() {
   if (betterUiOf(here.ai) === "prompt") {
     return (
       <Suspense fallback={null}>
-        <PromptPanel ask={ask} close={() => askSection(aiDesk, null)} />
+        <PromptPanel key={ask.at} ask={ask} close={() => askSection(aiDesk, null)} />
       </Suspense>
     );
   }
