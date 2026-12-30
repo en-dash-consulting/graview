@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { PANEL_LOOK, useDock } from "./better-panel.js";
 import type { PagePart } from "./page-parts.js";
 import type { SectionAsk } from "./section-menu.js";
+import "./frame.js"; // A door: tied to what the page drew first (TIED DOORS, packages/primitives/src/frame.ts).
 
 /*
  * BETTER UI AS A PROMPT TO COPY (Graview HQ feature:f-menu-quiet-outline-and-copy-prompt):
