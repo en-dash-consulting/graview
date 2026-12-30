@@ -1,4 +1,4 @@
-import { ARCHIVED, hostNodeOf, isAutomated, type AnyGraphNode, type AnySchema, type Lineage, type MutationCall, type Primitive, type Principal, type Store } from "@graview/core";
+import { sentenceToSeat, ARCHIVED, hostNodeOf, isAutomated, type AnyGraphNode, type AnySchema, type Lineage, type MutationCall, type Primitive, type Principal, type Store } from "@graview/core";
 import { refuseHostLinksJudgedElsewhere } from "@graview/core/linked";
 import { suggest } from "@graview/core/tidying";
 import { hostSentence } from "./refusal.js";
@@ -52,7 +52,7 @@ import { MOST_CHAIN, type ChangeOutcome, type FarActAnswer, type FarApp, type Fa
  * the host's own acts through one more door (`changeHost`).
  */
 
-const said = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+const said = (error: unknown): string => sentenceToSeat(error);
 
 /** The seq the log's next op takes: a run reads every op before it. */
 const headOf = (store: Store<AnySchema>): number => (store.log.all().at(-1)?.seq ?? -1) + 1;

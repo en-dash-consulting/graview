@@ -1,4 +1,4 @@
-import type { AnySchema, Author, MutationCall, Operation, Principal, Store, Via } from "@graview/core";
+import { sentenceToSeat, type AnySchema, type Author, type MutationCall, type Operation, type Principal, type Store, type Via } from "@graview/core";
 import { declined, proposalWords, suggest, suggestions, withdrawSuggestion } from "@graview/core/tidying";
 import type { ChangeOutcome, StepChange } from "./types.js";
 
@@ -33,7 +33,7 @@ export interface Asked {
   close(): string | undefined;
 }
 
-const said = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+const said = (error: unknown): string => sentenceToSeat(error);
 
 export function askedOf(options: AskedOptions): Asked {
   const { store, principal, workflow } = options;

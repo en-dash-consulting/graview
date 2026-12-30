@@ -112,6 +112,8 @@ const keeper: Principal = { kind: "human", id: "user:kay", name: "Kay", roles: [
 const reader: Principal = { kind: "human", id: "user:rea", name: "Rea", roles: ["reader"] };
 const readerNo = (n: number): Principal => ({ kind: "human", id: `user:reader-${n}`, name: `Reader ${n}`, roles: ["reader"] });
 const NOW = "2026-12-24T10:00:00.000Z";
+/** The host's own system, which fills the ledger. */
+const SYSTEM: Principal = { kind: "system" };
 /** The seat every signed-out visitor shares. */
 const visitor: Principal = { kind: "human", id: "anonymous", name: "Visitor", roles: ["reader"], shared: true };
 const TASKS = 230;
@@ -119,7 +121,7 @@ const TASKS = 230;
 interface Fixture {
   readonly store: PortStore<AnySchema>;
   readonly memory: Store<AnySchema>;
-  /** Acts as the keeper, through the memory store, and commits what it made through the port. */
+  /** Acts as the system, through the memory store, and commits what it made through the port. */
   act(name: string, args: Record<string, unknown>): void;
 }
 
@@ -130,9 +132,8 @@ function ledger(port: StoragePort, { clocked = false, clock: sightClock }: { rea
   let tick = Date.parse(NOW);
   const store = clocked ? openPortStore<AnySchema>({ port, app: clockedApp as never, now: () => NOW, sightClock: sightClock ?? (() => ++tick) }) : openPortStore<AnySchema>({ port, app: app as never, now: () => NOW });
   const act = (name: string, args: Record<string, unknown>) => {
-    // A kind no sight names is changed as the system changes it: no seat sees it to act on it.
-    const author: Principal = name === "point" || name === "relabel-note" ? { kind: "system" } : keeper;
-    store.commitOps(memory.apply({ name, args }, { author }).ops as Operation[]);
+    // The ledger is filled as its host fills it, under the ids it names: the keeper does not see every kind, so it could ask for none of them.
+    store.commitOps(memory.apply({ name, args }, { author: SYSTEM }).ops as Operation[]);
   };
   act("add-tasks", { count: TASKS, from: 0 });
   for (const label of ["Vault code", "Payroll", "Board minutes"]) act("add-secret", { label });
@@ -971,7 +972,7 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
     const clock = { at: Date.parse("2026-12-24T10:00:00.000Z") };
     const store = openPortStore<AnySchema>({ port: makePort(), app: timed as never, now: () => NOW, sightClock: () => clock.at });
     const memory = new Store<AnySchema>({ schema: timed.schema, mutations: timed.mutations as never, policy: timed.policy, now: () => NOW });
-    const make = (name: string, args: Record<string, unknown>) => store.commitOps(memory.apply({ name, args }, { author: keeper }).ops as Operation[]);
+    const make = (name: string, args: Record<string, unknown>) => store.commitOps(memory.apply({ name, args }, { author: SYSTEM }).ops as Operation[]);
     make("add-slot", { id: "slot-soon", until: "2026-12-24T11:00:00.000Z" });
     make("add-slot", { id: "slot-late", until: "2026-12-25T11:00:00.000Z" });
     make("add-memo", { id: "memo-1", about: "slot-soon" });
@@ -1118,7 +1119,7 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
     const clock = { at: Date.parse("2026-12-24T10:00:00.000Z") };
     const store = openPortStore<AnySchema>({ port: makePort(), app: slots as never, now: () => NOW, sightClock: () => clock.at });
     const memory = new Store<AnySchema>({ schema: slots.schema, mutations: slots.mutations as never, policy: slots.policy, now: () => NOW });
-    const make = (args: Record<string, unknown>) => store.commitOps(memory.apply({ name: "add-slot", args }, { author: keeper }).ops as Operation[]);
+    const make = (args: Record<string, unknown>) => store.commitOps(memory.apply({ name: "add-slot", args }, { author: SYSTEM }).ops as Operation[]);
     for (let n = 0; n < 6; n++) make({ id: `slot-${n}`, status: "open", until: "2027-06-01T00:00:00.000Z" });
     make({ id: "slot-hidden", status: "closed", until: hiddenUntil });
     return { store, clock, make };
@@ -1162,7 +1163,7 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
         const open = n % 6 === 0;
         const id = `item-${String(n).padStart(3, "0")}-${"x".repeat(open && n % 12 === 0 ? long : open ? 0 : long)}`;
         if (open) shown.push(id);
-        store.commitOps(memory.apply({ name: "add-item", args: { id, status: open ? "open" : "closed" } }, { author: keeper }).ops as Operation[]);
+        store.commitOps(memory.apply({ name: "add-item", args: { id, status: open ? "open" : "closed" } }, { author: SYSTEM }).ops as Operation[]);
       }
       const bounded: Principal = { ...reader, boundBy: keeper } as Principal;
       const lengths = new Set<number>();
@@ -1196,7 +1197,7 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
     const store = openPortStore<AnySchema>({ port: makePort(), app: items as never, now: () => NOW });
     const memory = new Store<AnySchema>({ schema: items.schema, mutations: items.mutations as never, policy: items.policy, now: () => NOW });
     const ids = [...Array.from({ length: 40 }, (_, n) => `${"a".repeat(590 + n)}\u{10FFFF}${"b".repeat(100)}`), "\u{10FFFF}".repeat(200), "z-second", "z-third"];
-    for (const id of ids) store.commitOps(memory.apply({ name: "add-item", args: { id, status: "open" } }, { author: keeper }).ops as Operation[]);
+    for (const id of ids) store.commitOps(memory.apply({ name: "add-item", args: { id, status: "open" } }, { author: SYSTEM }).ops as Operation[]);
     const walk = (connect: () => WindowSocket) => {
       const read: string[] = [];
       let after: string | undefined;
@@ -1213,7 +1214,7 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
     expect(walk(() => door.connect(reader))).toEqual(ids);
     // A kind no sight names, shown the keeper whole by its host: the same cursor opens its window on one socket and another.
     const longs = [1, 2, 3].map((n) => `${"l".repeat(900)}-${n}`);
-    for (const id of longs) store.commitOps(memory.apply({ name: "add-loose", args: { id } }, { author: keeper }).ops as Operation[]);
+    for (const id of longs) store.commitOps(memory.apply({ name: "add-loose", args: { id } }, { author: SYSTEM }).ops as Operation[]);
     const held = (): WindowSocket => door.connect(keeper, { heldKinds: ["loose"] });
     const first = held().page({ kind: "loose", limit: 1 });
     if (!first.ok || !first.cursor) throw new Error("no cursor");

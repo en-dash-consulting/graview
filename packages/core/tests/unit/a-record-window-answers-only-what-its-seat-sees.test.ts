@@ -111,7 +111,8 @@ const NOW = "2026-12-29T10:00:00.000Z";
 function ledger(port: StoragePort, { budget }: { readonly budget?: number } = {}) {
   const memory = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations as never, policy: app.policy, now: () => NOW });
   const store = openPortStore<AnySchema>({ port, app: app as never, now: () => NOW, ...(budget !== undefined ? { budget } : {}) });
-  const act = (name: string, args: Record<string, unknown>, author: Principal = keeper) => {
+  // Filled as its host fills it, under the ids it names: the keeper does not see every kind, so it could ask for none of them.
+  const act = (name: string, args: Record<string, unknown>, author: Principal = { kind: "system" }) => {
     store.commitOps(memory.apply({ name, args }, { author }).ops as Operation[]);
   };
   for (const id of ["s-1", "s-2"]) act("add-secret", { id });

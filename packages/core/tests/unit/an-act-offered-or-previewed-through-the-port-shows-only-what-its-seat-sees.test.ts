@@ -1,6 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
-import { ActRefusal, createSchema, declareInstallation, defineApp, defineMutation, defineNode, nodeRef, refusalOf, Store, z, type AnySchema, type Operation, type Principal } from "../../src/index.js";
+import { ActRefusal, createSchema, declareInstallation, defineApp, defineMutation, defineNode, nodeRef, refusalOf, seatMark, Store, z, type AnySchema, type Operation, type Principal } from "../../src/index.js";
 import { mayRun, type MayRunAsk } from "../../src/seat.js";
 import { memoryPort } from "../../src/storage/memory.js";
 import { ChangedSince, openPortStore, type PortStore } from "../../src/storage/port-store.js";
@@ -138,6 +138,11 @@ const app = defineApp({ name: "teams", schema, mutations: [...MUTATIONS, ...inst
 const keeper: Principal = { kind: "human", id: "user:kay", name: "Kay", roles: ["keeper"] };
 const reader: Principal = { kind: "human", id: "user:rea", name: "Rea", roles: ["reader"] };
 const NOW = "2026-12-29T10:00:00.000Z";
+/** The app's own secret, which marks the ids each seat may ask for (`StoreOptions.seatMarks`). */
+const SECRET = "teams-secret";
+const seatMarks = (me: string) => seatMark(me, SECRET);
+/** An id of the reader's own: one ending in its mark, as a seat that does not see everything asks for. */
+const own = (id: string) => `${id}.${seatMarks(reader.id!)}`;
 
 const PORTS: readonly [string, () => StoragePort][] = [
   ["the memory port", () => memoryPort()],
@@ -157,8 +162,8 @@ interface Fixture {
  * same in memory.
  */
 function teams(port: StoragePort, { limits }: { readonly limits?: AppLimitsTier } = {}): Fixture {
-  const memory = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations as never, policy: app.policy, now: () => NOW });
-  const store = openPortStore<AnySchema>({ port, app: app as never, now: () => NOW, ...(limits ? { limits } : {}) });
+  const memory = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations as never, policy: app.policy, now: () => NOW, seatMarks });
+  const store = openPortStore<AnySchema>({ port, app: app as never, now: () => NOW, seatMarks, ...(limits ? { limits } : {}) });
   const act = (name: string, args: Record<string, unknown>) => store.commitOps(memory.apply({ name, args }, { author: keeper }).ops as Operation[]);
   act("add-task", { id: "task-b1", label: "Payroll run", team: "b", cost: 20 });
   act("add-task", { id: "task-a1", label: "Sweep the hall", team: "a", cost: 10, twin: "task-b1" });
@@ -240,7 +245,7 @@ describe.each(PORTS)("an act offered or previewed through %s shows only what its
 
   it("refuses an act it would allow but for the app's limits, as apply refuses it, to a seat that sees the whole app alone", () => {
     const { store } = teams(makePort(), { limits: { records: 4 } });
-    const ask: MayRunAsk = { act: "add-task", args: { id: "task-a9", label: "One more", team: "a" } };
+    const ask: MayRunAsk = { act: "add-task", args: { id: own("task-a9"), label: "One more", team: "a" } };
     expect(store.mayRun(keeper, [ask]).answers).toEqual([expect.objectContaining({ answer: "refused", reason: "limit" })]);
     expect(store.preview([{ name: ask.act, args: ask.args! }], { author: keeper })).toMatchObject({ ok: false });
     expect(store.apply({ name: "add-task", args: ask.args! }, { author: keeper }).ok).toBe(false);
@@ -267,15 +272,15 @@ describe.each(PORTS)("an act offered or previewed through %s shows only what its
     const { store } = teams(makePort());
     const previewed = store.preview(
       [
-        { name: "add-task", args: { id: "task-a5", label: "Stack chairs", team: "a" } },
-        { name: "add-note", args: { id: "note-1", label: "Ask Sam", about: "task-a5" } },
+        { name: "add-task", args: { id: own("task-a5"), label: "Stack chairs", team: "a" } },
+        { name: "add-note", args: { id: own("note-1"), label: "Ask Sam", about: own("task-a5") } },
       ],
       { author: reader },
     );
     if (!previewed.ok) throw previewed.error;
     expect(previewed.records.map((one) => [one.id, one.after?.["about"] ?? one.after?.["label"]])).toEqual([
-      ["task-a5", "Stack chairs"],
-      ["note-1", "task-a5"],
+      [own("task-a5"), "Stack chairs"],
+      [own("note-1"), own("task-a5")],
     ]);
     expect(previewed.said).toBe("This would add 2 records.");
   });
@@ -345,13 +350,13 @@ describe.each(PORTS)("an act offered or previewed through %s shows only what its
     expect(moved.records[0]).toMatchObject({ id: "task-a1", before: { team: "a" } });
     expect(moved.records[0]!.after).toBeUndefined();
     expect(moved.said).toBe("This would take 1 record out of what you see.");
-    const added = store.preview([{ name: "add-task", args: { id: "task-a3", label: "Fold chairs", team: "a", twin: "task-a2" } }], { author: reader });
+    const added = store.preview([{ name: "add-task", args: { id: own("task-a3"), label: "Fold chairs", team: "a", twin: "task-a2" } }], { author: reader });
     if (!added.ok) throw added.error;
-    expect(added.records).toEqual([{ id: "task-a3", after: expect.objectContaining({ id: "task-a3", label: "Fold chairs" }) }]);
-    expect(added.links.added).toEqual([expect.objectContaining({ kind: "twin", from: "task-a3", to: "task-a2" })]);
+    expect(added.records).toEqual([{ id: own("task-a3"), after: expect.objectContaining({ id: own("task-a3"), label: "Fold chairs" }) }]);
+    expect(added.links.added).toEqual([expect.objectContaining({ kind: "twin", from: own("task-a3"), to: "task-a2" })]);
     // A twin across the teams is a record the reader may not see: refused as one that does not exist.
     const words = (twin: string) => {
-      const across = store.preview([{ name: "add-task", args: { id: "task-a4", label: "Fold tables", team: "a", twin } }], { author: reader });
+      const across = store.preview([{ name: "add-task", args: { id: own("task-a4"), label: "Fold tables", team: "a", twin } }], { author: reader });
       return across.ok ? "previewed" : refusalOf(across.error).sentence.replaceAll(twin, "the id");
     };
     expect(words("task-b1")).not.toBe("previewed");
@@ -403,7 +408,7 @@ describe.each(PORTS)("a page asks which acts it may offer and what a gesture wou
       const { store, act } = teams(makePort(), { limits: { records: 6 } });
       for (let n = 0; n < secrets; n++) act("file-secret", { label: `Extra ${n}` });
       const socket = windowAskOf(store).connect(seat);
-      const calls = [1, 2, 3].map((n) => ({ name: "add-task", args: { id: `task-a${n + 10}`, label: `More ${n}`, team: "a" } }));
+      const calls = [1, 2, 3].map((n) => ({ name: "add-task", args: { id: own(`task-a${n + 10}`), label: `More ${n}`, team: "a" } }));
       return JSON.stringify([socket.preview({ calls }), socket.may({ asks: calls.map((call) => ({ act: call.name, args: call.args })) })]).replace(/"c\.[A-Za-z0-9_-]+"/g, "since");
     };
     expect(said(0, reader)).toBe(said(2, reader));

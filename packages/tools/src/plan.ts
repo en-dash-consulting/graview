@@ -1,5 +1,6 @@
 import {
   PermissionDeniedError,
+  sentenceToSeat,
   type AnySchema,
   type GraviewApp,
   type Principal,
@@ -382,9 +383,7 @@ export function applyPlan<S extends AnySchema>(
       const why =
         error instanceof PermissionDeniedError
           ? error.refusal.message
-          : error instanceof Error
-            ? error.message
-            : String(error);
+          : sentenceToSeat(error);
       let undone = false;
       if (!options.keepWhatRan && applied > 0) {
         store.undo(batch, options.author ? { author: options.author } : {});
