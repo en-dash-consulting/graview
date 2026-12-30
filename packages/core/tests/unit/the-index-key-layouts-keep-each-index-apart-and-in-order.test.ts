@@ -33,7 +33,7 @@ describe("the index key layouts", () => {
     "C#": layout.C.count("seat-1", "task"),
     Ca: layout.C.aside("seat-1", "task", "a0", "t2"),
     Td: layout.T.term("task", "title", "garden"),
-    Tp: layout.T.posting("task", "title", "garden", "a0", "t1"),
+    Tp: layout.T.posting("task", "title", "garden", "t1"),
     Tg: layout.T.trigram("task", "title", "gar", "a0", "t1"),
     Rr: layout.R.rank("t1"),
     Ru: layout.R.updated("task", 1_700_000_000_000, "t1"),
