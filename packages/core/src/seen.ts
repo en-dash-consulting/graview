@@ -17,7 +17,7 @@ import type { Primitive } from "./graph/primitives.js";
 import { readsAs } from "./schema/linked.js";
 import { isWithheld, namesUnseen, redact, type SeatLens } from "./ops/withheld.js";
 import { labelOf } from "./schema/define-node.js";
-import { actingAs, askersServed, chainOf, personOf, grantsTo, isBounded, isSharedSeat, NO_SEAT, isLinkVisitor, isSystem, meOf, profileOf, seatedIn, seatPersonOf, seatsOf, visitorAskerOf, visitorMeOf } from "./permissions/policy.js";
+import { actingAs, askersServed, chainMade, chainOf, personOf, grantsTo, isBounded, isSharedSeat, NO_SEAT, isLinkVisitor, isSystem, meOf, profileOf, seatedIn, seatPersonOf, seatsOf, visitorAskerOf, visitorMeOf } from "./permissions/policy.js";
 import { PERSON_SEAT } from "./graph/archived.js";
 import { seatsKept, unseated } from "./binding-served.js";
 import { FIELD_SIGHT, fieldsJudged, linksJudgedEach, movedElsewhere, partialSight, readsSightClock, recordsOf, scopedSight, sees, sightOptions, sightReaches, type Judged, type Records } from "./permissions/sight.js";
@@ -697,9 +697,7 @@ function seatKey(principal: Principal): string {
 
 /** A chain of agents with the seat at its end, `person`, put as `whom`: the agents as they are. */
 function withPersonAtEnd<A extends { readonly onBehalfOf?: unknown }>(author: A, person: unknown, whom: unknown): A {
-  if (author === person) return whom as A;
-  const below = author.onBehalfOf as A | undefined;
-  return below === undefined ? (whom as A) : ({ ...author, onBehalfOf: withPersonAtEnd(below, person, whom) } as A);
+  return chainMade(author, (one, below) => (one === person || below === undefined ? (whom as A) : below === one.onBehalfOf ? one : ({ ...one, onBehalfOf: below } as A)));
 }
 
 /** Each agent's id down a chain of agents, to the person it acts for: two chains through different agents are two seats. */

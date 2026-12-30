@@ -5,7 +5,7 @@ import type { InvariantDefinition, Violation } from "../invariants/types.js";
 import { nearestAct } from "../mutations/act-spelling.js";
 import type { KeptFar } from "../ops/log.js";
 import type { Author, Operation } from "../ops/types.js";
-import { boundPersonOf, profileOf } from "../permissions/policy.js";
+import { boundPersonOf, chainMade, chainOf, profileOf } from "../permissions/policy.js";
 
 import type { Principal, Refusal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
@@ -30,11 +30,12 @@ export const keptAuthorOn = (op: Operation): Operation => {
 };
 
 export function keptAuthor<A extends Author>(author: A): A {
-  const seat = author as A & { readonly credential?: unknown; readonly onBehalfOf?: Author };
-  const person = seat.onBehalfOf === undefined ? undefined : keptAuthor(seat.onBehalfOf);
-  if (seat.credential === undefined && person === seat.onBehalfOf) return author;
-  const { credential: _credential, ...rest } = seat;
-  return (person === undefined ? rest : { ...rest, onBehalfOf: person }) as A;
+  return chainMade(author, (one, person) => {
+    const seat = one as A & { readonly credential?: unknown };
+    if (seat.credential === undefined && person === seat.onBehalfOf) return one;
+    const { credential: _credential, ...rest } = seat;
+    return (person === undefined || person === null ? rest : { ...rest, onBehalfOf: person }) as unknown as A;
+  });
 }
 
 /** A change asked of a store of the past (Roadmap f-playback): the past is read, never changed. */
@@ -239,10 +240,21 @@ export const KEPT_KINDS_SEATS = 64;
  */
 export function keptKindsSeat(principal: Principal, depth = 0): string | undefined {
   if (typeof principal !== "object" || principal === null) return undefined;
-  const behalf = principal.onBehalfOf as Principal | null | undefined;
+  // Down the chain of agents it acts for, eight deep at most with its bounds.
+  const chain = chainOf(principal);
+  if (!chain || depth + chain.length > 9) return undefined;
   // No one to act for, as `actingAs` reads it, absent or null; said apart, since `isSystem` asks which.
-  const behind = behalf === undefined ? "absent" : behalf === null ? "null" : depth < 8 ? keptKindsSeat(behalf, depth + 1) : undefined;
-  if (behind === undefined) return undefined;
+  const end: unknown = chain[chain.length - 1]!.onBehalfOf;
+  // Anything else where a seat would be has no key.
+  if (end !== undefined && end !== null) return undefined;
+  let behind: string | undefined = end === null ? "null" : "absent";
+  for (let at = chain.length - 1; at >= 0 && behind !== undefined; at -= 1) behind = seatKeptAs(chain[at]!, depth + at, behind);
+  return behind;
+}
+
+/** One seat of a chain as `keptKindsSeat` keys it, with the key of whom it acts for (`behind`). */
+function seatKeptAs(principal: Principal, depth: number, behind: string): string | undefined {
+  if (typeof principal !== "object" || principal === null) return undefined;
   const kind: unknown = principal.kind;
   const id: unknown = principal.id;
   const given: unknown = principal.roles;

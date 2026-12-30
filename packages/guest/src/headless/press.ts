@@ -1,4 +1,4 @@
-import { InvalidArguments, PermissionDeniedError, type AnySchema, type Principal, type Store } from "@graview/core";
+import { InvalidArguments, PermissionDeniedError, sentenceToSeat, type AnySchema, type Principal, type Store } from "@graview/core";
 import { judgeDestination, type Arrival, type GuestList } from "../host/links.js";
 import { placeNamed, unsureOfViews, whereOfWords, type Destination, type NamedPlace } from "../host/links-words.js";
 import type { WorkerViewManifest } from "../host/manifest.js";
@@ -213,8 +213,10 @@ export function judgeHeadlessPress<S extends AnySchema>(pressed: NonNullable<Hea
         } catch (error) {
           out.act =
             error instanceof PermissionDeniedError
-              ? { as, ok: false, reason: "refused", message: error.refusal.message }
-              : error instanceof InvalidArguments
+              ? { as, ok: false, reason: "refused", message: sentenceToSeat(error) }
+              : error instanceof Error && error.name === "LimitError"
+                ? { as, ok: false, reason: "failed", message: sentenceToSeat(error) }
+                : error instanceof InvalidArguments
                 ? { as, ok: false, reason: "failed", message: argumentsRefused(error) }
                 : { as, ok: false, reason: "failed", message: "The act could not be applied." };
         }

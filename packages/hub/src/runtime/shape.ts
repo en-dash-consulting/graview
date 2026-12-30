@@ -1,5 +1,5 @@
 import "@graview/core/field-sight";
-import { FRAMEWORK_VERSION, humanizeField, isBounded, isFrameworkKind, seatsOf, isRoomAct, linkedRelations, roomsOfSchema, roomsOpenToPrincipal, seesByRole, sightReaches, Store, withTalk, type AnySchema, type GraviewApp, type Principal, type TalkSwitch, NO_SEAT } from "@graview/core";
+import { chainOf, FRAMEWORK_VERSION, humanizeField, isBounded, isFrameworkKind, seatsOf, isRoomAct, linkedRelations, roomsOfSchema, roomsOpenToPrincipal, seesByRole, sightReaches, Store, withTalk, type AnySchema, type GraviewApp, type Principal, type TalkSwitch, NO_SEAT } from "@graview/core";
 import { searchableFields } from "@graview/core/search";
 import { placesOf } from "@graview/core/seat";
 import { describeArg } from "@graview/core/words";
@@ -317,13 +317,19 @@ function sightFor(sights: ShapeSights, principal: Principal): RoleSight {
           acts: [...new Set(held.flatMap((one) => one.acts))],
         };
   if (!principal.onBehalfOf) return mine;
-  const theirs = sightFor(sights, principal.onBehalfOf);
-  const kinds = mine.kinds.filter((kind) => theirs.kinds.includes(kind));
-  return {
-    kinds,
-    hidden: Object.fromEntries(kinds.map((kind) => [kind, [...new Set([...(own(mine.hidden, kind) ?? []), ...(own(theirs.hidden, kind) ?? [])])]])),
-    acts: mine.acts.filter((act) => theirs.acts.includes(act)),
-  };
+  // Each seat down the chain of agents in turn: what every one of them may. A chain deeper than `MOST_AGENTS` is shown nothing.
+  const chain = chainOf(principal);
+  if (!chain) return { kinds: [], hidden: {}, acts: [] };
+  return chain.slice(1).reduce((sight, seat) => {
+    const { onBehalfOf: _for, ...alone } = seat;
+    const theirs = sightFor(sights, alone);
+    const kinds = sight.kinds.filter((kind) => theirs.kinds.includes(kind));
+    return {
+      kinds,
+      hidden: Object.fromEntries(kinds.map((kind) => [kind, [...new Set([...(own(sight.hidden, kind) ?? []), ...(own(theirs.hidden, kind) ?? [])])]])),
+      acts: sight.acts.filter((act) => theirs.acts.includes(act)),
+    };
+  }, mine);
 }
 
 /**
