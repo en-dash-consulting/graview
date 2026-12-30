@@ -335,7 +335,7 @@ describe("the port store acts on a record its seat sees by follows or reachedFro
 });
 
 describe("the port store keeps only what can name a record, and reads a seat's links from its cursor", () => {
-  it("writes five rows for an act that renames a task in words, and four more where it moves the task between the values of a field a `where` sight leads with", () => {
+  it("writes the record's own rows and its words for an act that renames a task, and four more where it moves the task between the values of a field a `where` sight leads with", () => {
     const stores = bent({ port: sqlitePort({ database: new DatabaseSync(":memory:") }) });
     const task = (stores.memory.graph.nodesOfKind("task" as never)[3] as unknown as { id: string }).id;
     const rows = (act: { name: string; args: Record<string, unknown> }) => {
@@ -345,9 +345,10 @@ describe("the port store keeps only what can name a record, and reads a seat's l
     };
     // The record, the log entry, the head, the kind's last change and the app's totals: a state and a title in words name no record, so neither is kept as one that may.
     // A task's state is a field the reader's `where` leads with: its entry moves from one value to the other, and both values' counts change.
-    expect(rows({ name: "set-status", args: { id: task, status: "done" } })).toBe(9);
-    expect(rows({ name: "set-status", args: { id: task, status: "todo" } })).toBe(9);
-    expect(rows({ name: "rename-task", args: { id: task, title: "Mend the quiet lantern" } })).toBe(5);
+    // Since the port keeps a words index (T, #1212), a change to a field a find reads also takes the record's old words out and puts its new ones in: three rows for a state, fifteen for a title of four words.
+    expect(rows({ name: "set-status", args: { id: task, status: "done" } })).toBe(12);
+    expect(rows({ name: "set-status", args: { id: task, status: "todo" } })).toBe(12);
+    expect(rows({ name: "rename-task", args: { id: task, title: "Mend the quiet lantern" } })).toBe(20);
   });
 
   it("reads no more of what a count leaves out than the count's budget, and never counts a record withheld", () => {
