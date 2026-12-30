@@ -44,6 +44,19 @@ export interface Timeline {
   readonly present: Present;
   readonly log: { all(): readonly Operation[]; readonly length?: number };
   readonly writers?: Writers;
+  /**
+   * A TIMELINE THAT HOLDS ONLY PART OF THE LOG (a page of it read through a
+   * storage port, `PortStore.historyPage`): `present` is the graph as it
+   * stood just after the last op `log` holds, and these say what the rest
+   * of the log would. `around` is the timeline that places an op this one
+   * does not hold (the change an undo took back), `find` that op by its
+   * id, and `namesSince` whether any version of a record from seq `seq` to
+   * now says what `names` asks of it, or a change spliced its text then:
+   * what the walk reads, back from the head, of which records to follow.
+   */
+  readonly around?: (op: Operation) => Timeline | undefined;
+  readonly find?: (id: string) => Operation | undefined;
+  readonly namesSince?: (id: string, seq: number, names: (value: unknown) => boolean) => boolean;
 }
 
 /** Who wrote a record's fields, as of one moment: the seat's own words are served as written (FR-55). */
@@ -305,6 +318,11 @@ export function serveAlong(ops: readonly Operation[], timeline: Timeline, judge:
   const log = timeline.log.all();
   const base = log[0]?.seq ?? 0;
   const placed = ops.every((op) => log[op.seq - base]?.id === op.id);
+  // Each op this timeline does not hold, judged on the one that holds it.
+  if (!placed && timeline.around) {
+    const each = ops.map((op) => (log[op.seq - base]?.id === op.id ? undefined : timeline.around!(op)));
+    if (each.every((one) => one !== undefined)) return ops.map((op, at) => serveAlong([op], each[at]!, judge)[0]!);
+  }
   const moment = new Moment(timeline.present, timeline);
   if (!placed) {
     moment.begin(timeline.log.length ?? base + log.length);
@@ -323,7 +341,7 @@ export function serveAlong(ops: readonly Operation[], timeline: Timeline, judge:
   }
   first -= base;
   last -= base;
-  const along = judgedAlong(log, first, timeline.present, judge);
+  const along = judgedAlong(log, first, timeline.present, judge, timeline.namesSince);
   const walk = along ? new Moment(timeline.present, timeline, along.unversioned) : moment;
   for (let at = log.length - 1; at >= first; at--) {
     const primitives = log[at]!.primitives;
@@ -340,9 +358,16 @@ export function serveAlong(ops: readonly Operation[], timeline: Timeline, judge:
  * only whether it is there. Every other record is judged as before. A
  * judge that cannot say its sight is judged record by record throughout.
  */
-function judgedAlong(log: readonly Operation[], first: number, present: Present, judge: ServedJudge): { readonly unversioned: ReadonlySet<string>; readonly judge: ServedJudge } | undefined {
+function judgedAlong(
+  log: readonly Operation[],
+  first: number,
+  present: Present,
+  judge: ServedJudge,
+  namesSince?: Timeline["namesSince"],
+): { readonly unversioned: ReadonlySet<string>; readonly judge: ServedJudge } | undefined {
   const { sees, names } = judge;
   if (!sees || !names) return undefined;
+  if (namesSince) return judgedSince(log, first, judge, namesSince);
   const unseen = new Set<string>();
   const followed = new Set<string>();
   const plain = new Set<string>();
@@ -383,6 +408,33 @@ function judgedAlong(log: readonly Operation[], first: number, present: Present,
       ...judge,
       served: (node, writer) => (plain.has(node.id) ? node : unseen.has(node.id) ? undefined : judge.served(node, writer)),
     },
+  };
+}
+
+/**
+ * WHICH RECORDS TO FOLLOW, ON A TIMELINE THAT HOLDS PART OF THE LOG: as
+ * `judgedAlong` says them over the whole log from `first` to now, each
+ * record a primitive from `first` on names asked of the timeline itself
+ * (`namesSince`), which knows the versions after the part it holds.
+ */
+function judgedSince(log: readonly Operation[], first: number, judge: ServedJudge, namesSince: NonNullable<Timeline["namesSince"]>): { readonly unversioned: ReadonlySet<string>; readonly judge: ServedJudge } {
+  const sees = judge.sees!;
+  const names = judge.names!;
+  const seq = log[first]!.seq;
+  const unseen = new Set<string>();
+  const plain = new Set<string>();
+  const judged = new Set<string>();
+  for (let at = first; at < log.length; at++)
+    for (const primitive of log[at]!.primitives) {
+      const id = idOf(primitive);
+      if (id === undefined || judged.has(id)) continue;
+      judged.add(id);
+      if (!sees(id)) unseen.add(id);
+      else if (!namesSince(id, seq, names)) plain.add(id);
+    }
+  return {
+    unversioned: new Set([...plain, ...unseen]),
+    judge: { ...judge, served: (node, writer) => (plain.has(node.id) ? node : unseen.has(node.id) ? undefined : judge.served(node, writer)) },
   };
 }
 

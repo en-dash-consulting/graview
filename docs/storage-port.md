@@ -197,6 +197,47 @@ earlier version until its first trim, which pins what S names, in steps, and
 writes format 2: an earlier version refuses it from then on. A port that
 keeps no suggestions by key is refused a trim; it is built again first.
 
+`store.historyPage(seat, { before?, from?, limit?, archive? })` hands a seat
+a page of its history, newest first back from `before` (the head unless
+said) or oldest first on from `from`, as an export reads it, each change
+judged for the seat where it stood, as the memory store serves the seat its
+log (`logSeenBy`). Each change the port commits also keeps its moments
+(`layout.H`): what it changed of each record it touches, enough to take it
+back (a patch's values before it, a splice as it was made, a record it took
+out), who had written what it touched, the links it made or broke, the ids
+each version since has said, and its seq by its id; and now and then a copy
+of a record as it stood, once its changes since the last copy hold as many
+bytes as it does or 1,024 of them. So a change costs about
+what it changed, a keystroke into a long text about the keystroke, and a
+record as it stood is rebuilt back from the nearest copy, reading at most a
+copy's worth of changes. A page is judged by key at any depth, reading a few
+rows a record it touches and never the log between it and the head;
+`store.momentsFrom()` says the first change kept so, and a port written
+before them pages back `HISTORY_REACH` changes from the head, and a change
+an earlier version wrote begins the moments again from the next. Every
+change keeps its place, so a page is as long as asked wherever the log
+holds it, and `earlier` and `later` are seqs alone; a page is held to the
+app's `historyPage`, and one that would read more than 20,000 rows, 1,088 more
+for each record or link its changes touch that the seat sees and 4 for any
+other, is refused. `trimLog` takes the moments of the changes it trims after
+them, in bounded steps of their own (a change that touched more records
+than a step takes goes on in the next), and says `done` only once nothing
+the log held of a change behind the horizon stays in the port, so a host
+that trims to erase erases. Behind the
+horizon a page stops there; handed the host's archive as
+`archive: { ops(from, to) }`, the ops of seqs from `from` up to `to`, it
+pages behind it as far as `HISTORY_REACH` changes from the head, judged
+along the archive and the log as `archivedSeenBy` serves them.
+
+`snapshotHashStep(port, { cursor?, entries? })` takes core's `snapshotHash`
+of the graph a port holds a page of records and links at a time, handing
+back a cursor that carries the hash's state until it is `done` with the
+`hash`; `snapshotHashOf(port)` runs every step. A step refuses once the head
+moved since the hash began. The port keeps its records and links in the
+order the hash reads them (`layout.Z`); a port written before that builds
+it with `stepSnapshotOrder(port)` in steps, as a trim's are, until
+`keepsSnapshotOrder(port)`, and so does one an earlier version changed since.
+
 `store.fillFromCheckpoint({ checkpoint, incomplete?, step?, steps?, budgetMs? })`
 fills a fresh port from a memory store's checkpoint (`store.checkpoint()`)
 where the ops behind it are in the host's archive, or were written under an

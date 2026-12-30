@@ -274,14 +274,16 @@ describe.each(PORTS)("words found, and history paged, through the door a page as
     const page = socket.history({ limit: 2 });
     const ownPage = store.historyPage(reader, { limit: 2 });
     expect(page).toEqual({ ok: true, asOf: 0, ops: ownPage.ops, earlier: ownPage.earlier });
-    expect(socket.history({ before: ownPage.earlier, limit: 2 })).toEqual({ ok: true, asOf: 0, ops: store.historyPage(reader, { before: ownPage.earlier!, limit: 2 }).ops, earlier: ownPage.earlier! - 2 });
+    expect(socket.history({ before: ownPage.earlier, limit: 2 })).toEqual({ ok: true, asOf: 0, ops: store.historyPage(reader, { before: ownPage.earlier!, limit: 2 }).ops, earlier: ownPage.earlier! - 2, later: ownPage.earlier });
+    // Forward from a seq, as an export reads it: a page's `later` asks for the one after it.
+    expect(socket.history({ from: 0, limit: 2 })).toEqual({ ok: true, asOf: 0, ops: store.historyPage(reader, { from: 0, limit: 2 }).ops, later: 2 });
   });
 
   it("refuse what is not a find or a page of history, and hold a socket to its asks", () => {
     const { store } = teams(makePort());
     const socket = windowAskOf(store, { limits: { asksPerSecond: 100 } }).connect(reader);
     for (const asked of [undefined, "sweep", { words: 3 }, { words: "x".repeat(501) }, { words: "a", kinds: "task" }, { words: "a", limit: 0 }, { words: "a", from: Array.from({ length: 65 }, () => "task-a1") }, { words: "a", archived: "yes" }]) expect(socket.find(asked)).toMatchObject({ ok: false, reason: "invalid" });
-    for (const asked of ["x", { before: -1 }, { limit: 1.5 }]) expect(socket.history(asked)).toMatchObject({ ok: false, reason: "invalid" });
+    for (const asked of ["x", { before: -1 }, { from: -1 }, { from: 0.5 }, { limit: 1.5 }]) expect(socket.history(asked)).toMatchObject({ ok: false, reason: "invalid" });
     const slow = windowAskOf(store, { limits: { asksPerSecond: 4 }, now: () => 0 }).connect(reader);
     expect(slow.find({ words: "sweep" })).toMatchObject({ ok: true });
     expect(slow.find({ words: "sweep" })).toMatchObject({ ok: false, reason: "limit" });

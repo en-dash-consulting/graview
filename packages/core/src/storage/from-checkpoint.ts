@@ -1,3 +1,4 @@
+import { SNAPSHOT_ORDER_AT } from "./history-kept.js";
 import type { AnyGraphNode } from "../graph/types.js";
 import type { Epoch } from "../ops/log.js";
 import type { KeptDecline } from "../ops/tidying.js";
@@ -214,6 +215,8 @@ export function beginFill(port: StoragePort, schema: AnySchema, shape: KeptShape
   if (refused) throw new RangeError(refused);
   const pending = new Pending(port, shape);
   formatWrites(pending, shape.said);
+  // The fingerprint's order is whole once the fill is: until then a fingerprint is refused.
+  pending.delete(SNAPSHOT_ORDER_AT);
   // The log begins past 0, as a trimmed port's does, and every op written from here pins what S names: S in format 2.
   pending.put(formatKey("S"), encodeNumber(2));
   const begun: Filling = { f: said, stage: "removed", at: 0 };
@@ -296,6 +299,7 @@ export function fillStep(port: StoragePort, schema: AnySchema, shape: KeptShape,
     pending.put(CHECKPOINT_KEY, json(kept));
     pending.delete(FILLING_KEY);
     if (checkpoint.seq > 0) pending.put(HEAD_KEY, encodeNumber(checkpoint.seq));
+    pending.put(SNAPSHOT_ORDER_AT, encodeNumber(checkpoint.seq));
     const written = pending.size;
     port.batch(pending.writes(), { head: 0 });
     return { written };

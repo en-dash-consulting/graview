@@ -2042,9 +2042,9 @@
       "status": "open"
     },
     {
-      "id": "census:packages/core/src/integrity.ts#hashOf",
+      "id": "census:packages/core/src/integrity.ts#graphHash",
       "file": "packages/core/src/integrity.ts",
-      "function": "hashOf",
+      "function": "graphHash",
       "package": "core",
       "reads": {
         ".snapshot()": 1

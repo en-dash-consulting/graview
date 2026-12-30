@@ -72,6 +72,9 @@ describe("the port's conformance suite", () => {
       "core over the port lets a seat act on a record holding, in its own words, the id of a record it may not see, as the store in memory does and as one holding an id nobody holds",
       "core over the port lets a seat act on a record it sees seventy records down a chain of `follows`, as the store in memory does, and refuses one it may not see there in the words it refuses an id nobody holds",
       "core over the port finds a seat's words by the words index as the store in memory finds them, never a record or a field the seat may not see, and pages its history as the store in memory serves the seat its log",
+      "core over the port pages a seat's history at any depth, back from the head and forward from the first change, as the store in memory serves the seat its log, reading a page of the first changes in fewer rows than the changes between it and the head",
+      "a trim takes the history's moments with the log, keeping nothing of the changes behind the horizon, and the history in front of it is paged as the store in memory serves the seat its log",
+      "core over the port takes the app's fingerprint in steps of any size as core's snapshotHash of the same graph, and another once a record differs",
     ]);
   });
 

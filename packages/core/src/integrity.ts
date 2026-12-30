@@ -40,6 +40,12 @@ const byKey = (a: { key: string }, b: { key: string }) => (a.key < b.key ? -1 : 
 /** A link as its canonical form holds it. */
 const linkValue = (edge: GraphSnapshot["edges"][number]) => ({ kind: edge.kind, from: edge.from, to: edge.to, id: edge.id, data: edge.data });
 
+/** A record in the canonical form a fingerprint reads it in: when it was made and last touched left out. A graph's form is `{"edges":[…],"nodes":[…]}` of these, each array in `edgeId` and id order. */
+export const canonicalRecord = (node: GraphSnapshot["nodes"][number]): string => canonicalJson(untouched(node));
+
+/** A link in the canonical form a fingerprint reads it in. */
+export const canonicalLink = (edge: GraphSnapshot["edges"][number]): string => canonicalJson(linkValue(edge));
+
 /** The graph in the one form two equal graphs share. */
 function canonicalSnapshot(snapshot: GraphSnapshot): string {
   // When each record was made and last touched (`touched.ts`) is left out: a graph from before they were kept hashes as the same graph folded now.
@@ -131,6 +137,11 @@ export function checkpointChanges(before: GraphSnapshot | undefined, after: Grap
  * Two snapshots of the same graph hash the same whatever order their nodes,
  * edges or fields are in; a graph that differs in any record does not.
  */
+/** The fingerprint of a graph held whole, as `snapshotHash` takes it of its snapshot: the one whole read of a graph a fingerprint makes. */
+export function graphHash(graph: { snapshot(): GraphSnapshot }): string {
+  return snapshotHash(graph.snapshot());
+}
+
 export function snapshotHash(snapshot: GraphSnapshot): string {
   return `sha256:${sha256Hex(canonicalSnapshot(snapshot))}`;
 }
@@ -177,8 +188,8 @@ export function verifyFold<S extends AnySchema>(
   const validate = options.validate ?? true;
   const base = (options.base ?? { nodes: [], edges: [] }) as GraphSnapshot<NodeOfSchema<S>>;
   const actual = snapshotHash(current);
-  // A fold is judged by the hash of what it holds: the one whole read here.
-  const hashOf = (graph: { snapshot(): GraphSnapshot }): string => snapshotHash(graph.snapshot());
+  // A fold is judged by the hash of what it holds.
+  const hashOf = graphHash;
 
   const folded = Graph.from(schema, base, { validate });
   for (const [index, op] of ops.entries()) {

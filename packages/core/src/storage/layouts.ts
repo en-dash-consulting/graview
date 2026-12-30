@@ -29,6 +29,8 @@ export const INDEX_FORMATS = {
   V: 1,
   S: 2,
   N: 2,
+  H: 1,
+  Z: 1,
 } as const satisfies Record<string, number>;
 
 export type IndexName = keyof typeof INDEX_FORMATS;
@@ -60,6 +62,17 @@ function isFolded(value: IndexedValue): value is FoldedText {
 
 /** A value an F index orders by: a number (a date by its time, an amount), text in the folded order, a plain string (an external id read by prefix, a place's tile), a boolean, or none. */
 export type IndexedValue = number | string | FoldedText | boolean | null;
+
+/** A text as its UTF-16 code units, two bytes each, high byte first: bytes whose order is JavaScript's own order of the text (`<`). */
+function utf16(text: string): Uint8Array {
+  const out = new Uint8Array(text.length * 2);
+  for (let at = 0; at < text.length; at++) {
+    const unit = text.charCodeAt(at);
+    out[at * 2] = unit >> 8;
+    out[at * 2 + 1] = unit & 0xff;
+  }
+  return out;
+}
 
 /** The key of a record, holding the record. */
 const record = (id: string): Key => encodeKey(["records", id]);
@@ -317,6 +330,62 @@ export const layout = {
     all: (): readonly KeyRange[] => [prefixRange(["S"]), prefixRange(["Sk"]), prefixRange(["Ss"]), prefixRange(["Sq"]), prefixRange(["Sd"]), prefixRange(["Sr"]), prefixRange(["Sn"]), prefixRange(["Sp"])],
   },
 
+  /**
+   * H: the log's moments, record by record (Graview HQ
+   * feature:f-port-log-page-for-a-seat), so a change at any depth is judged
+   * for a seat where it stood without reading the log from it to the head.
+   * Each op writes, for each record a primitive of it adds, takes out or
+   * writes, the record as it stood just before the op (`moment`, the value
+   * `{ n?, w? }`: its fields and who wrote them, none where it was not
+   * there); for each link it makes or breaks, at both ends, the link and
+   * whether it stood just before (`link`); for a record it takes out, what
+   * the removal said of when and by whom it was made and touched
+   * (`removed`); every string shaped as an id its primitives say of a
+   * record, with the last seq that said it (`named`); the last seq that
+   * spliced its text (`spliced`); and its own seq by its id (`op`). The
+   * moments are whole from the seq `HISTORY_FROM` keeps (`history.ts`).
+   */
+  H: {
+    moment: (id: string, seq: number): Key => encodeKey(["H", id, seq]),
+    /** A record's moments from `seq` (included) on. */
+    momentsFrom: (id: string, seq: number): KeyRange => ({ from: encodeKey(["H", id, seq]), to: prefixRange(["H", id]).to }),
+    removed: (id: string, seq: number): Key => encodeKey(["Hr", id, seq]),
+    removedFrom: (id: string, seq: number): KeyRange => ({ from: encodeKey(["Hr", id, seq]), to: prefixRange(["Hr", id]).to }),
+    link: (id: string, seq: number, edge: string): Key => encodeKey(["Hl", id, seq, edge]),
+    linksFrom: (id: string, seq: number): KeyRange => ({ from: encodeKey(["Hl", id, seq]), to: prefixRange(["Hl", id]).to }),
+    named: (id: string, value: string): Key => encodeKey(["Hn", id, value]),
+    namedBy: (id: string): KeyRange => prefixRange(["Hn", id]),
+    spliced: (id: string): Key => encodeKey(["Hs", id]),
+    op: (id: string): Key => encodeKey(["Hq", id]),
+    /** One record's link moments of op `seq`. */
+    linksAt: (id: string, seq: number): KeyRange => prefixRange(["Hl", id, seq]),
+    /** A record's changes from `from` (included) to `to`. */
+    momentsBetween: (id: string, from: number, to: number): KeyRange => ({ from: encodeKey(["H", id, from]), to: encodeKey(["H", id, to]) }),
+    /** The whole record as it stood just before op `seq`, kept now and then so a record is rebuilt from the nearest, never from every change since. */
+    copy: (id: string, seq: number): Key => encodeKey(["Hc", id, seq]),
+    copiesFrom: (id: string, seq: number): KeyRange => ({ from: encodeKey(["Hc", id, seq]), to: prefixRange(["Hc", id]).to }),
+    /** How many changes, and how many bytes of them, a record's moments hold since its last copy. */
+    since: (id: string): Key => encodeKey(["Hk", id]),
+    /** What op `seq` kept its moments for, which a trim takes out with it. */
+    trail: (seq: number): Key => encodeKey(["Hx", seq]),
+    trailsBetween: (from: number, to: number): KeyRange => ({ from: encodeKey(["Hx", from]), to: encodeKey(["Hx", to]) }),
+    all: (): readonly KeyRange[] => [prefixRange(["H"]), prefixRange(["Hr"]), prefixRange(["Hl"]), prefixRange(["Hn"]), prefixRange(["Hs"]), prefixRange(["Hq"]), prefixRange(["Hx"]), prefixRange(["Hc"]), prefixRange(["Hk"])],
+  },
+
+  /**
+   * Z: the graph in the order its fingerprint reads it (`snapshotHash`,
+   * Graview HQ feature:f-port-snapshot-hash): every link by where it stands
+   * (`edgeId`), then every record by its id, each compared as JavaScript
+   * compares the text (its UTF-16 code units, written as bytes), so a hash
+   * taken a page at a time reads them in the canonical order. A link's
+   * value is the link; a record's is empty, read from `records`.
+   */
+  Z: {
+    link: (edgeKey: string): Key => encodeKey(["Z", 0, utf16(edgeKey)]),
+    record: (id: string): Key => encodeKey(["Z", 1, utf16(id)]),
+    all: (): KeyRange => prefixRange(["Z"]),
+  },
+
   /** N: counters, each value `encodeNumber(n)`. */
   N: {
     kind: (kind: string): Key => encodeKey(["N", "kind", kind]),
@@ -338,4 +407,4 @@ export const layout = {
 } as const;
 
 /** Every key prefix the layouts write, so a test can hold that no two indexes share one. */
-export const LAYOUT_PREFIXES: readonly KeyPart[] = ["meta", "records", "log", "K", "Ka", "E", "E#", "Ek", "Ek#", "Ekr#", "El", "EP", "F", "F#", "Fa", "C", "C#", "Ca", "Td", "Tp", "Tg", "Rr", "Ru", "X", "V", "Vr", "Vs", "S", "Sk", "Ss", "Sq", "Sd", "Sr", "Sn", "Sp", "N", "job"];
+export const LAYOUT_PREFIXES: readonly KeyPart[] = ["meta", "records", "log", "K", "Ka", "E", "E#", "Ek", "Ek#", "Ekr#", "El", "EP", "F", "F#", "Fa", "C", "C#", "Ca", "Td", "Tp", "Tg", "Rr", "Ru", "X", "V", "Vr", "Vs", "S", "Sk", "Ss", "Sq", "Sd", "Sr", "Sn", "Sp", "N", "job", "H", "Hr", "Hl", "Hn", "Hs", "Hq", "Hx", "Hc", "Hk", "Z"];
