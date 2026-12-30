@@ -440,10 +440,11 @@ export function compileMutation<S extends AnySchema>(
     if (minted.has(id) || !options.seesInFull || options.seesInFull()) return;
     if (!mayAsk(id)) throw new GraphError(`"${definition.name}" makes its own id here`, `Leave id out${mark ? `, or end it "${mark}"` : ""}.`);
     // Where the graph holds part of the app (a port's working set), what the rest holds or held under it is asked too.
-    if (held(id) || options.taken?.(id, true).held.has(id)) throw new GraphError(`Id "${id}" is already taken`, `"${definition.name}" was asked to make a node with that id, and the graph has or had one. Pick another, or leave id out and let the act mint one.`);
+    if (held(id)) throw new GraphError(`Id "${id}" is already taken`, `"${definition.name}" was asked to make a node with that id, and the graph has or had one. Pick another, or leave id out and let the act mint one.`);
   };
   // An id any record holds, seen or not: a minted id never lands on one.
-  const held = (id: string) => reader.has(id) || graph.has(id) || minted.has(id) || options.everHeld?.(id) === true;
+  const limitedSeat = () => options.seesInFull !== undefined && !options.seesInFull();
+  const held = (id: string) => reader.has(id) || graph.has(id) || minted.has(id) || options.everHeld?.(id) === true || (limitedSeat() && options.taken?.(id, true).held.has(id) === true);
   // Whether the seat sees a link: both its ends, the link between them, as the act reads it (`ctx.graph.out`).
   const seesLink = (link: GraphEdge): boolean => {
     const seen = options.seen ?? graph;
@@ -517,7 +518,8 @@ export function compileMutation<S extends AnySchema>(
       if (options.seen && primitive.op === "remove-edge") return void context.removeEdge(primitive.edge);
       // And a record it changes or takes out is one the seat sees, as `patchNode` and `removeNode` hold it.
       if (options.seen && (primitive.op === "patch-node" || primitive.op === "splice-text") && !reader.getNode(primitive.id)) throw new MissingRecordError(primitive.id, NO_SUCH_RECORD.change);
-      if (options.seen && primitive.op === "remove-node" && !reader.getNode(primitive.node.id)) throw new MissingRecordError(primitive.node.id, NO_SUCH_RECORD.remove);
+      if (primitive.op === "splice-text" && (typeof primitive.removed !== "string" || typeof primitive.inserted !== "string")) throw new GraphError(`"${definition.name}" made a text change that does not say what it takes out and puts in`, "A splice names both, as strings.");
+      if (options.seen && primitive.op === "remove-node") return context.removeNode(primitive.node.id);
       primitives.push(primitive);
     },
     addNode(node) {

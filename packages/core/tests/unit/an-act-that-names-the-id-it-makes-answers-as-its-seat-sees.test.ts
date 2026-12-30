@@ -106,6 +106,14 @@ const emitRemove = defineMutation("emit-remove", {
     ctx.emit({ op: "remove-node", node: { id: args.id, kind: "task" } } as never);
   },
 });
+/** A text change built from its arguments, which may leave out what it puts in. */
+const emitSplice = defineMutation("emit-splice", {
+  title: "Change a label by its op",
+  input: z.object({ id: z.string(), removed: z.string(), inserted: z.string().optional() }),
+  apply(ctx, args) {
+    ctx.emit({ op: "splice-text", id: args.id, field: "label", at: 0, removed: args.removed, inserted: args.inserted } as never);
+  },
+});
 const fileSecret = defineMutation("file-secret", {
   title: "File a secret",
   creates: ["secret"],
@@ -114,11 +122,11 @@ const fileSecret = defineMutation("file-secret", {
     ctx.addNode({ id: args.id, kind: "secret", label: args.label } as never);
   },
 });
-const MUTATIONS = [addTask, emitTask, fileTask, closeTask, setCost, moveTeam, removeTask, emitClose, emitRemove, fileSecret];
+const MUTATIONS = [addTask, emitTask, fileTask, closeTask, setCost, moveTeam, removeTask, emitClose, emitRemove, emitSplice, fileSecret];
 const policy = installation.withPolicy({
   grants: [
     { roles: ["keeper"], mutations: "*" },
-    { roles: ["reader"], mutations: ["add-task", "emit-task", "file-task", "close-task", "emit-close", "emit-remove"] },
+    { roles: ["reader"], mutations: ["add-task", "emit-task", "file-task", "close-task", "emit-close", "emit-remove", "emit-splice"] },
   ],
   sees: [
     { roles: ["keeper"], kinds: ["task", "secret", ...installation.kinds.map((kind) => kind.kind)] },
@@ -248,6 +256,28 @@ describe.each(KEPT)("an act that names the id it makes, in %s, answers as its se
     expect(inSight).not.toMatch(/^ran/);
     expect(told((kept) => kept.keep("move-team", { id: own("task-mine"), team: "b" }))).toBe(inSight);
     expect(told((kept) => kept.keep("remove-task", { id: own("task-mine") }))).toBe(inSight);
+  });
+
+  it("answers the reader the same for an id of its own handed to an act that mints, whether its task is in sight, out of it or gone", () => {
+    const told = (then: (kept: Kept) => void) => {
+      const kept = open();
+      kept.keep("add-task", { id: own("task:mine"), label: "Mine", team: "a" });
+      then(kept);
+      return answers(kept, "file-task", { id: own("task:mine"), label: "Mine again" }, reader);
+    };
+    const inSight = told(() => {});
+    expect(inSight).toMatch(/already taken/);
+    expect(told((kept) => kept.keep("move-team", { id: own("task:mine"), team: "b" }))).toBe(inSight);
+    expect(told((kept) => kept.keep("remove-task", { id: own("task:mine") }))).toBe(inSight);
+  });
+
+  it("refuses a text change that leaves out what it puts in the same way, whatever the record holds", () => {
+    const kept = open();
+    const one = (id: string, removed: string) => [kept.apply("emit-splice", { id, removed }, reader), kept.preview("emit-splice", { id, removed }, reader)].join("\n");
+    const first = one("task-a1", "");
+    expect(first).not.toMatch(/^ran/);
+    expect(one("task-a1", "zzz")).toBe(first);
+    expect(one("task-a1", "Sw")).toBe(first);
   });
 
   it("answers the reader the same for a record it may not see and one that does not exist, when an act changes it by its op", () => {
