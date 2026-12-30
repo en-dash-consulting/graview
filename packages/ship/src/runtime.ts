@@ -49,6 +49,11 @@ export { FIELDS_PATH, idsOf, idsQuery } from "./fields-path.js";
 export { heldDigestOf, type HeldBack } from "./held-digest.js";
 export { announcePresence, authoredBy, COPY_REACH, FIELDS_MOST, isClientBatch, keptOf, liveProtocol, opFormatOf, opsFor, presenceFrom, seatOfTab, serverBatchIds, visitorPresence, whoFor, wireRefusalOf } from "./live-protocol.js";
 export type { BatchClaim, CopyDropped, KeptCopy, LivePeer, LiveProtocol, LiveProtocolOptions, LiveReceived, LiveSocketState, ServedSocket, WireAnswer, WireAsked } from "./live-protocol.js";
+// The live wire over an app served through its port, on windows (Graview HQ feature:f-page-opens-on-windows, piece 6).
+export { BUSY_CODE, portLiveProtocol } from "./live/port-protocol.js";
+export type { PortLiveProtocol, PortLiveProtocolOptions, PortPeer, PortReceived, PortSocketState } from "./live/port-protocol.js";
+export { MOST_WID, WINDOWS_WIRE } from "./live/windows-wire.js";
+export type { WindowAsked, WindowClosedReason, WindowedClientMessage, WindowedServerMessage, WindowHeld, WindowQuestion, WindowSaid } from "./live/windows-wire.js";
 export { GOOGLE_TOKEN_URL, runConnections, sayReport } from "./connections.js";
 export type { ConnectionStates, ConnectionStateStore, ConnectionTokenRequest, RunConnectionsOptions, RunningConnections } from "./connections.js";
 export { openStore } from "./open-store.js";
