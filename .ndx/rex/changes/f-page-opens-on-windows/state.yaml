@@ -38,7 +38,7 @@ items:
     completedAt: "2026-12-30T12:00:00Z"
     endedAt: "2026-12-30T12:00:00Z"
     resolutionType: "code-change"
-    resolutionDetail: "Built in #PR."
+    resolutionDetail: "Built in #1225."
     lastModified: "2026-12-30T12:00:00Z"
   "b30626fc-03c1-464b-959d-89fe77338392":
     status: "completed"
