@@ -41,8 +41,9 @@ const oneLine = (text: string) =>
   text
     // Controls and line breaks are a space; what draws nothing, or turns the words around, is taken out, so what is shown is what is copied.
     .replace(/[\p{Cc}\u2028\u2029]+/gu, " ")
-    .replace(/[\p{Cf}]+/gu, "")
-    .replace(/[\p{Pi}\p{Pf}"`„‟«»‹›「」『』＂]+/gu, "")
+    .replace(/[\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]+/gu, "")
+    // Quote marks go, but an apostrophe within a word stays: “Nick’s tasks”.
+    .replace(/[\p{Pi}\p{Pf}"`„‟«»‹›「」『』＂]/gu, (mark, at: number, all: string) => (mark === "’" && /\p{L}/u.test(all[at - 1] ?? "") && /\p{L}/u.test(all[at + 1] ?? "") ? mark : ""))
     .replace(/\s+/g, " ")
     .trim();
 
@@ -54,13 +55,15 @@ export function promptName(name: string): string {
 
 /** The prompt for the person's own AI, in their words. */
 export function betterUiPrompt(about: PromptAbout): string {
-  const part = promptName(about.part);
+  const part = oneLine(about.part) ? promptName(about.part) : "";
   const page = about.page && oneLine(about.page) ? promptName(about.page) : undefined;
   const where =
     about.slot === "list"
       ? page
-        ? `the ${page} page, in its list of ${part}`
-        : `the list of ${part}`
+        ? `the ${page} page, in its list${part ? ` of ${part}` : ""}`
+        : part
+          ? `the list of ${part}`
+          : "this list"
       : about.slot === "group"
         ? page
           ? `the ${page} page, in its group ${part}`
@@ -89,6 +92,8 @@ export function promptAboutOf(ask: SectionAsk): PromptAbout {
   if (ask.part) {
     // A record's page is said by its kind ("Feature page"), never by the record's own title.
     const page = ask.part.slot === "record" || ask.part.slot === "home" || ask.part.slot === "place" ? undefined : pageTitle(ask.part.main);
+    // A group is said as its list: its heading may be another record's name or a field's value.
+    if (ask.part.slot === "group") return { part: page ?? "", slot: "list", ...(page ? { page } : {}), ...words };
     return { part: ask.part.name, slot: ask.part.slot, ...(page ? { page } : {}), ...words };
   }
   // A section of a view is said on the page it is drawn on by that page's name in the declaration, never a record's title.

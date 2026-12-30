@@ -1,5 +1,6 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { betterUiPrompt, PROMPT_NAME_MOST, promptName } from "../../src/better-prompt.js";
+import { betterUiPrompt, PROMPT_NAME_MOST, promptAboutOf, promptName } from "../../src/better-prompt.js";
 
 /*
  * BETTER UI'S PROMPT TO COPY (Graview HQ feature:f-menu-quiet-outline-and-copy-prompt)
@@ -31,5 +32,17 @@ describe("Better UI's prompt", () => {
     expect(long.length).toBe(PROMPT_NAME_MOST + 2);
     expect(long.endsWith("…”")).toBe(true);
     expect(betterUiPrompt({ page: "A\u0000B\u2028C", part: "D", slot: "list" })).toBe("Improve the UI of the “A B C” page, in its list of “D”. Make it easier to understand, and beautiful.");
+  });
+
+  it("keeps an apostrophe within a word, and what joins letters, and drops what turns the words around", () => {
+    expect(promptName("Nick’s tasks")).toBe("“Nick’s tasks”");
+    expect(promptName("a\u202eb\u200dc")).toBe("“ab\u200dc”");
+  });
+
+  it("says a group as its list, never by the group's own words, which may be another record's name", () => {
+    const main = document.createElement("main");
+    main.innerHTML = `<h2 data-graview-page-title>Tasks</h2>`;
+    const about = promptAboutOf({ part: { name: "Ada Lovelace", slot: "group", kind: "task", group: "Ada Lovelace", elements: [], main }, mode: "choose", at: 1 });
+    expect(betterUiPrompt(about)).toBe("Improve the UI of the “Tasks” page, in its list of “Tasks”. Make it easier to understand, and beautiful.");
   });
 });

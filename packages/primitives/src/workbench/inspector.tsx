@@ -383,8 +383,9 @@ function Pane({ placement }: { readonly placement: InspectorPlacement }) {
   const betterNow = useRef(better);
   betterNow.current = better;
   useEffect(() => {
+    const was = betterNow.current;
     betterHeld.current = { pointer: false, focus: false };
-    return () => betterNow.current?.hint?.(false);
+    return () => was?.hint?.(false);
   }, [menuAt, betterShown]);
   /* The field asks where Chat is there, or Better UI asks a model; Better UI as a prompt to copy alone leaves it a filter (HostAi.betterUi). */
   const fieldAsks = asks || (modes.length > 0 && betterUiOf(ai) !== "prompt");
@@ -748,7 +749,8 @@ function Pane({ placement }: { readonly placement: InspectorPlacement }) {
     if (!menuAt) return;
     if (mode === "chat") return ask(said);
     setMenuAt(null);
-    better?.open(said || undefined);
+    // Where the field is only a filter (Better UI as a prompt, no model), what was typed there is not asked of Better UI.
+    better?.open((fieldAsks && said) || undefined);
   };
   /** A suggestion taken: through its way's card, previewed there before anything lands. */
   const takeSuggested = (one: MenuSuggestion) => {
@@ -1148,7 +1150,7 @@ function Pane({ placement }: { readonly placement: InspectorPlacement }) {
                 {...(mode === "chat" ? { "data-menu-item": "ask-typed" } : {})}
                 data-menu-lit={(lit === "mode" && on) || undefined}
                 aria-pressed={on}
-                aria-label={words ? `${label}: ${words}` : label}
+                aria-label={words && fieldAsks ? `${label}: ${words}` : label}
                 // Better UI outlines the part it would change only while the pointer is on it or the keyboard in it (a finger: while it is down).
                 {...(mode === "better" && better?.hint
                   ? {

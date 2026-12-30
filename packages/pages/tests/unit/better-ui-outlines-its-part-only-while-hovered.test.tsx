@@ -3,7 +3,7 @@
 import { stubFast } from "@graview/tools/inline-ai";
 import { act } from "react";
 import { describe, expect, it } from "vitest";
-import { betterButton, openMenuOnTheList, outline, pointer, rendered, rightClick, until, wait } from "./better-ui-fixture.js";
+import { betterButton, openMenuOnTheList, outline, pointer, rendered, until, wait } from "./better-ui-fixture.js";
 
 /*
  * BETTER UI OUTLINES ITS PART ONLY WHILE HOVERED (Graview HQ
@@ -36,9 +36,10 @@ describe("Better UI's outline", () => {
 });
 
 describe("a host that says nothing of betterUi", () => {
-  it("unsaid: Better UI is today's, and needs a model", async () => {
+  it("unsaid: Better UI is today's, and needs a model", { timeout: 30_000 }, async () => {
     const host = await rendered({});
-    await rightClick(host);
+    // Opened again as Better UI's part would arrive, so its absence is not only that it had not yet arrived.
+    await openMenuOnTheList(host);
     await wait(300);
     expect(betterButton()).toBeNull();
   });
