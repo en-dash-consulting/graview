@@ -1,5 +1,5 @@
 import type { ViewProblem } from "./problems.js";
-import { choiceWords, madeByFor, citedFieldsOf, dayZoneFor, holdsValue, InvalidArguments, isRepeat, isRoomAct, isSharedSeat, isSystem, isVisitorSeat, listSeenBy, profileOf, occurrences, repeatedBy, sightMayKeep, isoToday, localeFor, offersTouches, PermissionDeniedError, roomsOpenToPrincipal, timeZoneFor, unseated, zoneFor, type AnySchema, type LinkedReader, type Policy, type Principal, type Store, touchesSaid, valuesSaid, type ViewItem, type GraphDiff } from "@graview/core";
+import { chainOf, choiceWords, madeByFor, citedFieldsOf, dayZoneFor, holdsValue, InvalidArguments, isRepeat, isRoomAct, isSharedSeat, isSystem, isVisitorSeat, listSeenBy, profileOf, occurrences, repeatedBy, sightMayKeep, isoToday, localeFor, offersTouches, PermissionDeniedError, roomsOpenToPrincipal, timeZoneFor, unseated, zoneFor, type AnySchema, type LinkedReader, type Policy, type Principal, type Store, touchesSaid, valuesSaid, type ViewItem, type GraphDiff } from "@graview/core";
 import type { GuestPictureLimits } from "./pictures.js";
 import type { Arrival, Destination } from "./links.js";
 import type { Mine } from "./mine.js";
@@ -785,13 +785,11 @@ export function createGuestHost<S extends AnySchema>(given: GuestHostOptions<S>)
    */
   const notJoined = ((): boolean => {
     if (signedOut(options.principal)) return true;
-    /* Down the whole chain of agents acting for somebody: a person on the link anywhere in it is a member's guest. */
-    let shared = false;
-    for (let seat: Principal | undefined = options.principal, depth = 0; seat && depth < 16; seat = seat.onBehalfOf as Principal | undefined, depth += 1) {
-      if (seat.linkVisitor === true) return false;
-      if ((seat as { readonly shared?: unknown }).shared === true || seat.kind === "visitor") shared = true;
-    }
-    return shared;
+    /* Down the whole chain of agents acting for somebody: a person on the link anywhere in it is a member's guest. A chain deeper than any host builds has not joined. */
+    const chain = chainOf(options.principal);
+    if (!chain) return true;
+    if (chain.some((seat) => seat.linkVisitor === true)) return false;
+    return chain.some((seat) => (seat as { readonly shared?: unknown }).shared === true || seat.kind === "visitor");
   })();
   const visitorActs = Array.isArray(options.visitorActs) ? options.visitorActs.filter((one): one is string => typeof one === "string") : options.hostActs ? [] : undefined;
   const limiter = options.limiter ?? createGuestLimiter(options.limits, options.now);

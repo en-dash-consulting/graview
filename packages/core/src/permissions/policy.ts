@@ -45,16 +45,46 @@ export const grantsEverything = (grant: Grant): boolean =>
  * for a person may do what BOTH may: its roles are the intersection of its
  * own and theirs (an agent that declared none takes the person's), and a
  * `self` grant — "you, on yours" — is about the person, not the agent. A
- * principal acting for nobody is judged as itself.
+ * chain of agents, each acting for the next, is read to its end: its roles
+ * are what every seat in it holds, and its id the person's at the end. A
+ * chain deeper than `MOST_AGENTS` holds no role. A principal acting for
+ * nobody is judged as itself.
  */
 export function actingAs(principal: Principal): Principal {
-  const person = principal.onBehalfOf;
   // Roles are a list of names, or none: a seat that says them any other way holds none.
-  if (!person) return principal.roles === undefined || Array.isArray(principal.roles) ? principal : { ...principal, roles: [] };
-  // Roles are a list of names on both sides, or none.
-  const theirs = Array.isArray(person.roles) ? person.roles : [];
-  const roles = principal.roles === undefined ? theirs : Array.isArray(principal.roles) ? principal.roles.filter((role) => theirs.includes(role)) : [];
-  return { ...principal, ...(person.id !== undefined ? { id: person.id } : {}), roles };
+  if (!principal.onBehalfOf) return principal.roles === undefined || Array.isArray(principal.roles) ? principal : { ...principal, roles: [] };
+  const seats = chainOf(principal);
+  if (!seats) return { ...principal, roles: [] };
+  const person = seats[seats.length - 1]!;
+  // Roles are a list of names on every side, or none: the person's, narrowed by each agent's own that declared any.
+  let roles: readonly string[] = Array.isArray(person.roles) ? person.roles : [];
+  for (let at = seats.length - 2; at >= 0; at -= 1) {
+    const own = seats[at]!.roles;
+    if (own === undefined) continue;
+    roles = Array.isArray(own) ? roles.filter((role) => own.includes(role)) : [];
+  }
+  return { ...principal, ...(person.id !== undefined ? { id: person.id } : {}), roles: [...roles] };
+}
+
+/** The person a seat acts as: itself, or the seat at the end of the chain of agents it acts for; undefined past `MOST_AGENTS`. */
+export const personOf = (principal: Principal): Principal | undefined => chainOf(principal)?.at(-1);
+
+/** The most seats a chain of agents is read through, the seat itself and those it acts for together: one deeper is read as one that came by the link (`anyInChain`) and holds no role (`actingAs`). */
+export const MOST_AGENTS = 16;
+
+/**
+ * A SEAT AND EVERYBODY IT ACTS FOR, each in turn to the end of the chain:
+ * the seat alone where it acts for nobody. Undefined for a chain deeper
+ * than `MOST_AGENTS` (or one that comes back to a seat in it), which every
+ * check reads as the least it could be. `onBehalfOf: null` acts for nobody.
+ */
+export function chainOf(principal: Principal): readonly Principal[] | undefined {
+  const seats: Principal[] = [];
+  for (let at: Principal | undefined | null = principal; at !== undefined && at !== null; at = at.onBehalfOf as Principal | undefined | null) {
+    if (seats.length >= MOST_AGENTS) return undefined;
+    seats.push(at);
+  }
+  return seats;
 }
 
 /** Roles as names: none where they are said as anything but a list, and only the names among them. */
@@ -74,7 +104,7 @@ export function heldRoles(by: Principal): readonly string[] {
  * HQ feature:f-seat-bounded-by-another-seat), or an agent acts for one: it
  * only looks, and runs no act.
  */
-export const isBounded = (principal: Principal | undefined): boolean => principal?.boundBy !== undefined || principal?.onBehalfOf?.boundBy !== undefined;
+export const isBounded = (principal: Principal | undefined): boolean => anyInChain(principal, (one) => one.boundBy !== undefined);
 
 /** The most seats a bounded seat is judged as, itself and its bounds together: one bounded deeper is judged as `NO_SEAT`. */
 export const MOST_BOUNDS = 8;
@@ -100,16 +130,18 @@ export function seatsOf(principal: Principal): readonly Principal[] {
   if (!isBounded(principal)) return [principal];
   const seats: Principal[] = [];
   const met = new Set<Principal>();
-  // Each bound in turn: the seat's own, and the one bounding the person an agent acts for, so neither is lost. One bound twice is judged once.
+  // Each bound in turn: the seat's own, and each bounding a seat down the chain it acts for, so none is lost. One bound twice is judged once.
   const waiting: { readonly seat: Principal; readonly within: ReadonlySet<Principal> }[] = [{ seat: principal, within: new Set() }];
   while (waiting.length > 0) {
     const { seat: at, within: above } = waiting.shift()!;
     if (met.has(at)) continue;
     if (seats.length >= MOST_BOUNDS) return [NO_SEAT];
     met.add(at);
+    const chain = chainOf(at);
+    if (!chain) return [NO_SEAT];
     seats.push(unbounded(at));
-    const path = new Set([...above, at, ...(at.onBehalfOf ? [at.onBehalfOf] : [])]);
-    for (const bound of [at.boundBy, at.onBehalfOf?.boundBy]) {
+    const path = new Set([...above, ...chain]);
+    for (const bound of chain.map((one) => one.boundBy)) {
       if (bound === undefined) continue;
       // A bound that bounds a seat it is bounded by.
       if (path.has(bound)) return [NO_SEAT];
@@ -119,23 +151,28 @@ export function seatsOf(principal: Principal): readonly Principal[] {
   return seats;
 }
 
-/** A seat without its bound: what it alone would be served. */
+/** A seat without its bound, nor any bounding a seat down the chain it acts for: what it alone would be served. A chain deeper than `MOST_AGENTS` is `NO_SEAT`. */
 export function unbounded(principal: Principal): Principal {
+  return unboundedAt(principal, 0);
+}
+
+function unboundedAt(principal: Principal, depth: number): Principal {
+  if (depth >= MOST_AGENTS) return NO_SEAT;
   const { boundBy: _bound, ...seat } = principal;
-  if (seat.onBehalfOf?.boundBy === undefined) return seat;
-  const { boundBy: _theirs, ...person } = seat.onBehalfOf;
-  return { ...seat, onBehalfOf: person };
+  const person = seat.onBehalfOf as Principal | undefined | null;
+  if (person === undefined || person === null || !isBounded(person)) return seat;
+  return { ...seat, onBehalfOf: unboundedAt(person, depth + 1) };
 }
 
 /** What every act of a bounded seat is answered with: nothing is changed by it, and a face draws nothing of the act (`Refusal.readOnly`). */
 export const boundedRefusal = (mutation: string): Refusal => ({ mutation, wouldNeed: [], message: "Nothing can be changed while you view the app as somebody else.", readOnly: true });
 
-/** The seat a principal is a visitor as: itself where it is shared or a `visitor`, or the one an agent acts for; undefined for anybody who joined. */
+/** The seat a principal is a visitor as: itself where it is shared or a `visitor`, or the first down the chain it acts for that is; `NO_SEAT` for a chain deeper than `MOST_AGENTS`; undefined for anybody who joined. */
 function visitorSeatOf(principal: Principal | undefined): Principal | undefined {
   if (!principal) return undefined;
-  if (principal.shared === true || principal.kind === "visitor") return principal;
-  const person = principal.onBehalfOf;
-  return person && (person.shared === true || person.kind === "visitor") ? person : undefined;
+  const chain = chainOf(principal);
+  if (!chain) return NO_SEAT;
+  return chain.find((one) => one.shared === true || one.kind === "visitor");
 }
 
 /** The key a visitor's names are worked out from: the host's for the one visitor behind the seat, else the id of a seat no one shares; undefined for a shared seat naming none, and for anybody who joined. */
@@ -272,11 +309,11 @@ export function makerIdOf(author: Author | Principal): string | undefined {
 export const isSharedSeat = (principal: Author | undefined): boolean => anyInChain(principal as Principal | undefined, (one) => one.shared === true);
 
 /** Whether this seat, or anybody it acts for however many agents deep, says so. */
-function anyInChain(principal: Principal | undefined, says: (one: Principal) => boolean): boolean {
-  let at = principal;
-  for (let depth = 0; at !== undefined && at !== null && depth < 16; depth += 1, at = at.onBehalfOf as Principal | undefined) if (says(at)) return true;
-  // A chain deeper than any host builds is read as one that came by the link; `onBehalfOf: null` acts for nobody.
-  return at !== undefined && at !== null;
+export function anyInChain(principal: Principal | undefined, says: (one: Principal) => boolean): boolean {
+  if (principal === undefined || principal === null) return false;
+  const chain = chainOf(principal);
+  // A chain deeper than any host builds is read as one that came by the link, and bounded.
+  return chain === undefined || chain.some(says);
 }
 
 /**
@@ -313,7 +350,8 @@ export const cameByLink = (principal: Principal | undefined): boolean => isShare
  * with, bounded by the person it acts for (`actingAs`). `MutationContext.by`.
  */
 export function actingSeat(principal: Principal): { readonly kind: string; readonly id?: string; readonly name?: string; readonly roles: readonly string[]; readonly system?: boolean; readonly visitor?: boolean; readonly visitorAsker?: string; readonly linkVisitor?: boolean; readonly person?: { readonly id?: string; readonly name?: string } } {
-  const person = principal.onBehalfOf;
+  // The person at the end of a chain of agents, as `actingAs` judges them.
+  const person = principal.onBehalfOf ? personOf(principal) : undefined;
   const asker = visitorAskerOf(principal);
   return {
     ...(visitorSeatOf(principal) ? { visitor: true } : {}),
@@ -338,9 +376,10 @@ const MOST_PROFILE_NAME = 200;
  * no id or one holding a `~` have none, and a bad id or an empty name is none.
  */
 export function profileOf(principal: Author): SeatProfile | undefined {
-  const person = principal.onBehalfOf ?? principal;
+  const person = personOf(principal as Principal);
+  if (!person) return undefined;
   const profile = person.profile;
-  if (!profile || person.kind !== "human" || person.id === undefined || person.id.includes("~") || (person as Principal).shared) return undefined;
+  if (!profile || person.kind !== "human" || person.id === undefined || person.id.includes("~") || (person as Principal).shared || isSharedSeat(principal)) return undefined;
   if (typeof profile.id !== "string" || !PROFILE_ID.test(profile.id) || typeof profile.name !== "string") return undefined;
   const name = profile.name.trim().slice(0, MOST_PROFILE_NAME);
   // A name somebody could read: spaces, zero-width and control characters alone say nothing.
@@ -414,8 +453,8 @@ export interface PersonBindings {
  * a visitor, or an agent or the system acting for nobody.
  */
 export function bindable(principal: Author): boolean {
-  const person = (principal.onBehalfOf ?? principal) as Principal;
-  return person.kind === "human" && person.shared !== true && (principal as Principal).shared !== true && seatPersonOf(principal) !== undefined;
+  const person = personOf(principal as Principal);
+  return person !== undefined && person.kind === "human" && !isSharedSeat(principal) && seatPersonOf(principal) !== undefined;
 }
 
 /**
@@ -795,7 +834,7 @@ const asksSaid = (principal: Principal, asks: ReturnType<typeof missed>): string
 const othersWhoCould = (holds: readonly string[], wouldNeed: readonly string[]): readonly string[] => wouldNeed.filter((role) => !holds.includes(role));
 
 /** Every role a refusal must not name as one that could: the person's, whose agent's own roles are only a bound on what it may do for them. */
-const heldBy = (principal: Principal): readonly string[] => (principal.onBehalfOf ? heldBy(principal.onBehalfOf) : rolesListed(principal.roles));
+const heldBy = (principal: Principal): readonly string[] => rolesListed(personOf(principal)?.roles);
 
 /** The grants of an app that declares no policy, to say a refusal from: none, so it gives no reason of a grant's. */
 const NO_GRANTS: Policy = { grants: [] };
