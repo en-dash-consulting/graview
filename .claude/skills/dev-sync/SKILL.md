@@ -138,7 +138,9 @@ Every post starts "Framework:".
 
 `git fetch`; read `HANDOFF.local.md` if present. Read this job's runs on HQ
 (`find` kind `job-run` linked by `runOf` to `job:framework-dev-sync`); the
-newest run that didn't fail gives `through`, the HQ `seq` it read up to.
+newest run that didn't fail gives `through`, the time it read HQ up to (an
+answer's `as_of.at`), and its notes the `seq` (`as_of.seq`). `through` is a
+`datetime`: never write a seq into it.
 
 **Decisions first.** Features a person decided since `through`
 (`decidedAt` after it: `go-ahead`, `not-now`, `drop-it`) are done as their
@@ -367,8 +369,8 @@ open lesson that covers it and add to it; otherwise `add-lesson` (`name`,
 `happened` with the evidence, `fix`, `cost`, `where`, `layer`),
 `lesson-for` the loops it improves and `lesson-found-while` the feature
 being built. A lesson that happened again after it was applied is
-`reopen-lesson`. Then add a `job-run` (`ran`, `through` = the `seq`
-you read up to, `outcome` ok | partial | held | nothing-new | failed,
+`reopen-lesson`. Then add a `job-run` (`ran`, `through` = the `as_of.at`
+time you read HQ up to, with its `as_of.seq` in the notes, `outcome` ok | partial | held | nothing-new | failed,
 `added`, `updated`, `heldBack`, and notes listing each item and why), and
 `edit-job` with `lastRun` and `lastResult`, and `lesson-found-in` that run
 for each lesson the pass filed or applied.
