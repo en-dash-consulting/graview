@@ -1,4 +1,4 @@
-import { everyKindSeenWhole, isFrameworkKind, isVisitorAuthor, type AnySchema, type Principal, type Store } from "@graview/core";
+import { everyKindSeenWhole, isFrameworkKind, isLinkVisitor, isSharedSeat, isVisitorAuthor, type AnySchema, type Principal, type Store } from "@graview/core";
 
 /*
  * WHETHER WHAT A VIEW IS HANDED IS WHAT EVERY MEMBER READS. Its own module:
@@ -36,4 +36,4 @@ export function keepsApart<S extends AnySchema>(store: Store<S>, manifest: { rea
 export const keptUnder = <S extends AnySchema>(store: Store<S>, manifest: { readonly name: string } & Parameters<typeof keepsApart>[1]): string => (keepsApart(store, manifest) ? `${manifest.name}:apart` : manifest.name);
 
 /** Whether whoever is looking never joined the app, and is on no link that shows them more than anybody is shown. */
-export const signedOut = (seat: Principal): boolean => (seat.shared === true || isVisitorAuthor(seat)) && seat.linkVisitor !== true && seat.onBehalfOf?.linkVisitor !== true;
+export const signedOut = (seat: Principal): boolean => (isSharedSeat(seat) || isVisitorAuthor(seat)) && !isLinkVisitor(seat);

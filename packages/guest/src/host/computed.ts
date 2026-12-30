@@ -1,5 +1,5 @@
 import type { AnySchema } from "@graview/core";
-import { computedNames, computedReach, computedValues } from "@graview/core/blocks";
+import { computedNames, computedReach, computedSays, computedValues } from "@graview/core/blocks";
 import type { ComputedOn } from "./manifest.js";
 
 /**
@@ -26,5 +26,6 @@ export function computedOn(schema: AnySchema, clock: { readonly timeZone?: strin
     return computedValues(schema, graph as never, node as never, { timeZone: clock.timeZone, ...(today ? { today } : {}), ...(linked ? { linked } : {}) }).values;
   };
   // What they can read, so a host pushes a view again only for a change that reaches it (HQ feature:f-hq-feels-laggy).
-  return Object.assign(on, { reach: (kinds: Iterable<string>) => computedReach(schema, kinds) });
+  // What each is worked out from, so a view that lists a kind's fields is handed a value only with them (`computedRead`).
+  return Object.assign(on, { reach: (kinds: Iterable<string>) => computedReach(schema, kinds), says: (kind: string, name: string) => computedSays(schema, kind, name) });
 }

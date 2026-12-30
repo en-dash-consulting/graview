@@ -41,6 +41,7 @@ import { linkedRelations, linkedRefsOf, linkedValue, MOST_WALKED, type LinkedWal
 import type { AnySchema } from "./schema/schema.js";
 import type { AnyNodeDefinition } from "./schema/types.js";
 import type { Principal } from "./permissions/types.js";
+import { personOf } from "./permissions/policy.js";
 import type { Operation } from "./ops/types.js";
 import { isAnyRecordRelation, isHostRef, isHostRelation, linkedKeyOf, linksInto, parseLinkedKey } from "./schema/linked.js";
 import { refuseHostLinksJudgedElsewhere } from "./host-links-judged.js";
@@ -541,7 +542,7 @@ function keptFar(ops: readonly Operation[], carried?: Readonly<Record<string, Ke
   for (const [batch, one] of Object.entries(carried ?? {})) kept[batch] = one;
   for (const op of ops) {
     if (!op.batch.startsWith("far:") || Object.hasOwn(kept, op.batch)) continue;
-    kept[op.batch] = { op: op.id, ...(op.author.id !== undefined ? { author: op.author.id } : {}), ...(op.author.onBehalfOf?.id !== undefined ? { for: op.author.onBehalfOf.id } : {}), ...(op.suggests !== undefined ? { suggested: true as const } : {}) };
+    kept[op.batch] = { op: op.id, ...(op.author.id !== undefined ? { author: op.author.id } : {}), ...(forOf(op.author) !== undefined ? { for: forOf(op.author)! } : {}), ...(op.suggests !== undefined ? { suggested: true as const } : {}) };
   }
   return kept;
 }
@@ -565,10 +566,13 @@ export interface FarMade {
  * compaction, from what the checkpoint kept (`Epoch.far`); undefined for a
  * batch never made here. A door that makes a key once asks this first.
  */
+/** Whom an author acted for: the person at the end of its chain of agents (`personOf`), none where it acts for nobody. */
+const forOf = (author: { readonly onBehalfOf?: unknown }): string | undefined => (author.onBehalfOf ? personOf(author as Principal)?.id : undefined);
+
 export function farMade(store: Pick<Store<AnySchema>, "log">, batch: string): FarMade | undefined {
   const ops = store.log.opsInBatch(batch);
   const first = ops[0];
-  if (first) return { op: first.id, ...(first.author.id !== undefined ? { author: first.author.id } : {}), ...(first.author.onBehalfOf?.id !== undefined ? { for: first.author.onBehalfOf.id } : {}), suggested: first.suggests !== undefined, ops };
+  if (first) return { op: first.id, ...(first.author.id !== undefined ? { author: first.author.id } : {}), ...(forOf(first.author) !== undefined ? { for: forOf(first.author)! } : {}), suggested: first.suggests !== undefined, ops };
   const far = store.log.horizonEpoch()?.far;
   const kept = far && Object.hasOwn(far, batch) ? far[batch] : undefined;
   return kept ? { op: kept.op, ...(kept.author !== undefined ? { author: kept.author } : {}), ...(kept.for !== undefined ? { for: kept.for } : {}), suggested: kept.suggested === true, ops: [] } : undefined;

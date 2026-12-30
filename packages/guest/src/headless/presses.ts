@@ -244,7 +244,7 @@ export async function checkPresses<S extends AnySchema>(context: PressCheckConte
   };
   const judged = (bound: TreeElement, typed: Readonly<Record<string, string>>) => {
     const press = pressOf(bound, typed);
-    const said = judgePress(store, manifest, context.shown, press);
+    const said = judgePress(store, principal, manifest, context.shown, press);
     if (!said.ok) return { ok: false as const, message: said.message, missing: false, press };
     const done = rehearse(said.name, said.args);
     return done.ok ? { ok: true as const, intent: done.intent, args: said.args, press } : { ...done, press };
@@ -292,7 +292,7 @@ export async function checkPresses<S extends AnySchema>(context: PressCheckConte
     }
     if (!first.ok) return found(bound, does, false, `${name} is refused: ${first.message.replace(/\.$/, "")}.`);
     /* It lands: and with each optional field the host filled emptied, as a person clears one. */
-    const mutation = store.allMutations().find((one) => one.name === (judgePress(store, manifest, context.shown, first.press) as { name?: string }).name);
+    const mutation = store.allMutations().find((one) => one.name === (judgePress(store, principal, manifest, context.shown, first.press) as { name?: string }).name);
     const shape = ((mutation?.input as { shape?: Record<string, unknown> } | undefined)?.shape ?? {}) as Record<string, unknown>;
     const clearable = first.press.fields.filter((field) => field.from && !field.chosen && Object.hasOwn(shape, field.name) && accepts(shape[field.name], undefined)).map((field) => field.name);
     if (clearable.length > 0) {

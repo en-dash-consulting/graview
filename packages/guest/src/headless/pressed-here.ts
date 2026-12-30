@@ -99,7 +99,7 @@ async function landings<S extends AnySchema>(options: Options<S>, presses: Press
     const key = `${as}|${stateOf(node)}`;
     if (tried.has(key)) continue;
     tried.add(key);
-    const judged = judgePress(store, manifest, shown, { as, record, fields: [] });
+    const judged = judgePress(store, principal, manifest, shown, { as, record, fields: [] });
     if (!judged.ok) continue;
     const call = { name: judged.name, args: judged.args };
     const label = node ? `“${labelOf(store.schema.tryDefinition(node.kind) as never, node)}”` : `“${record}”`;
@@ -110,7 +110,7 @@ async function landings<S extends AnySchema>(options: Options<S>, presses: Press
       const others = manifestActs(manifest)
         .filter((one) => one.act !== judged.name && writes.size > 0 && [...writesOf(one.act)].some((field) => writes.has(field)))
         .filter((one) => {
-          const other = judgePress(store, manifest, shown, { as: one.as ?? one.act, record, fields: [] });
+          const other = judgePress(store, principal, manifest, shown, { as: one.as ?? one.act, record, fields: [] });
           return other.ok && store.wouldChange({ name: other.name, args: other.args }, principal);
         })
         .map((one) => `“${one.as ?? one.act}”`);

@@ -1490,7 +1490,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
      * of it; whether it has yet is what this answers.
      */
     const applies = (press: Press, then: (pressed: NonNullable<GuestDomEvent["pressed"]>) => void): boolean => {
-      const judged = judgePress(options.store, manifest, shown, press);
+      const judged = judgePress(options.store, options.principal, manifest, shown, press);
       if (!judged.ok || !judged.ask) {
         const outcome = session!.pressed(judged);
         tally();

@@ -15,7 +15,7 @@ export { computedNames, computedValues, withComputed } from "./document/computed
 /** Whether a place's opening already said a group's count (`saysCount`), read from its resolved blocks (`openingSaid`). */
 export { openingSaid, saysCount } from "./document/says-count.js";
 // What a kind's computed values can read, through every kind they reach: which changes can move them (HQ feature:f-hq-feels-laggy).
-export { computedReach } from "./document/computed-values.js";
+export { computedReach, computedSays } from "./document/computed-values.js";
 export type { ComputedReach } from "./document/computed-reach.js";
 export { factNames, factValues } from "./document/fact-values.js";
 export type { ComputedRecord, ComputedValues, PlainComputed } from "./document/computed-values.js";

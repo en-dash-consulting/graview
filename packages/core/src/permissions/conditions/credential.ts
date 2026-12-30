@@ -1,4 +1,5 @@
 import { isArchived } from "../../graph/archived.js";
+import { personOf } from "../policy.js";
 import type { Policy, Principal } from "../types.js";
 import { askedOnce } from "./named.js";
 import { judgedBy, type Joined, type Judging, type SightCondition, type SightConditionSaid } from "./types.js";
@@ -6,11 +7,14 @@ import { judgedBy, type Joined, type Judging, type SightCondition, type SightCon
 /**
  * THE ID OF THE RECORD A SEAT CAME IN ON (`Principal.credential`, Graview HQ
  * feature:f-principal-names-its-grant): its own; for an agent acting for a
- * seat, that seat's alone, whatever the agent names, so acting for somebody
+ * seat, that seat's alone — the one at the end of a chain of agents —
+ * whatever the agent names, so acting for somebody
  * never reads a credential wider than theirs. Only a non-empty string.
  */
 export function credentialIdOf(principal: Principal | undefined): string | undefined {
-  const said = principal?.onBehalfOf !== undefined ? principal.onBehalfOf.credential : principal?.credential;
+  if (principal === undefined) return undefined;
+  // The seat at the end of a chain of agents, however deep: none past `MOST_AGENTS`.
+  const said = principal.onBehalfOf !== undefined ? personOf(principal)?.credential : principal.credential;
   return typeof said === "string" && said !== "" ? said : undefined;
 }
 

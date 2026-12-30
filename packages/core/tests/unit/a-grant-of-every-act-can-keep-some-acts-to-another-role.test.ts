@@ -159,6 +159,15 @@ describe("except in the declaration", () => {
     expect(codes(KEPT.policy!.grants as unknown[]).filter((code) => code.includes("except"))).toEqual([]);
   });
 
+  it("is warned of where it names an act the framework gives every seat, which no grant of the app's keeps out", () => {
+    const codes = (grants: unknown[]) => compileDocument(studio(grants)).findings.filter((f) => f.severity === "warning").map((f) => f.code);
+    for (const act of ["keep-ai-turn", "share-conversation"]) expect(codes([{ roles: ["owner"], mutations: "*" }, { roles: ["editor"], mutations: "*", except: [act] }])).toContain("check:grant-except-framework-act");
+    expect(codes([{ roles: ["owner"], mutations: "*" }, { roles: ["editor"], mutations: "*", except: ["add-persona"] }])).not.toContain("check:grant-except-framework-act");
+    // An app that declares rooms carries the framework's acts among its own: still warned of.
+    const withRooms = (grants: unknown[]) => compileDocument({ ...studio(grants), rooms: { lobby: { title: "Lobby" } } } as unknown as GraviewDocument).findings.filter((f) => f.severity === "warning").map((f) => f.code);
+    for (const act of ["post-message", "keep-ai-turn"]) expect(withRooms([{ roles: ["owner"], mutations: "*" }, { roles: ["editor"], mutations: "*", except: [act] }])).toContain("check:grant-except-framework-act");
+  });
+
   it("is added and removed by add-grant and remove-grant, and said in words", () => {
     const open = studio([{ roles: ["owner"], mutations: "*" }]);
     const added = editDocument(open, [{ op: "add-grant", roles: ["editor"], mutations: "*", except: ["add-persona"] }]);
@@ -181,6 +190,14 @@ describe("except in the declaration", () => {
     if (!kept.ok) throw new Error("not added");
     // Reworded as a studio rewrites it: removed and added again, saying no except.
     expect(editDocument(kept.document, [{ op: "remove-grant", roles: ["editor"], mutations: "*" }, { op: "add-grant", roles: ["editor"], mutations: "*", describe: "Editors" }]).ok).toBe(false);
+  });
+
+  it("follows a kind removed, and the change says which acts it no longer keeps out", () => {
+    const removed = editDocument(studio([{ roles: ["owner"], mutations: "*" }, { roles: ["editor"], mutations: "*", except: ["add-persona"] }]), [{ op: "remove-kind", kind: "persona" }]);
+    expect(removed.ok).toBe(true);
+    if (!removed.ok) return;
+    expect(removed.document.policy?.grants[1]).toEqual({ roles: ["editor"], mutations: "*" });
+    expect(removed.said.join(" ")).toMatch(/no longer keeps out "add-persona"/);
   });
 
   it("follows a kind renamed, so it keeps the same acts out", () => {

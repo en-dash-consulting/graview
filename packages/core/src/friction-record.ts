@@ -1,4 +1,6 @@
 import type { Author } from "./ops/types.js";
+import { anyInChain, isSharedSeat } from "./permissions/policy.js";
+import type { Principal } from "./permissions/types.js";
 import type { RefusalReason } from "./refused.js";
 import { seatOf } from "./seat-of.js";
 
@@ -29,11 +31,11 @@ export type FrictionDraft =
 export type FrictionSink = (draft: FrictionDraft, by: Author | undefined) => void;
 
 /** A visitor — a person who never joined, answering a form — or an agent acting for one: never recorded. */
-export const isVisitorAuthor = (author: Author | undefined): boolean => author?.kind === "visitor" || author?.onBehalfOf?.kind === "visitor";
+export const isVisitorAuthor = (author: Author | undefined): boolean => anyInChain(author as Principal | undefined, (one) => one.kind === "visitor");
 
 /** Somebody who never joined: a visitor (`isVisitorAuthor`), the seat a host serves signed-out visitors as, or an agent acting for either. Nobody in particular to keep or show what they could not do. */
 export const isSignedOutAuthor = (author: Author | undefined): boolean =>
-  isVisitorAuthor(author) || (author as { readonly shared?: unknown } | undefined)?.shared === true || (author?.onBehalfOf as { readonly shared?: unknown } | undefined)?.shared === true;
+  isVisitorAuthor(author) || isSharedSeat(author);
 
 const SINKS = new WeakMap<object, FrictionSink>();
 

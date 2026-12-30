@@ -1,5 +1,5 @@
 import type { ViewProblem } from "./problems.js";
-import { choiceWords, madeByFor, citedFieldsOf, dayZoneFor, holdsValue, InvalidArguments, isRepeat, isRoomAct, isSharedSeat, isSystem, isVisitorSeat, listSeenBy, profileOf, occurrences, repeatedBy, sightMayKeep, isoToday, localeFor, offersTouches, PermissionDeniedError, roomsOpenToPrincipal, timeZoneFor, unseated, zoneFor, type AnySchema, type LinkedReader, type Policy, type Principal, type Store, touchesSaid, valuesSaid, type ViewItem, type GraphDiff } from "@graview/core";
+import { chainOf, choiceWords, isLinkVisitor, madeByFor, citedFieldsOf, dayZoneFor, holdsValue, InvalidArguments, isRepeat, isRoomAct, isSharedSeat, isSystem, isVisitorSeat, listSeenBy, profileOf, occurrences, repeatedBy, sightMayKeep, isoToday, localeFor, offersTouches, PermissionDeniedError, roomsOpenToPrincipal, timeZoneFor, unseated, zoneFor, type AnySchema, type LinkedReader, type Policy, type Principal, type Store, touchesSaid, valuesSaid, type ViewItem, type GraphDiff } from "@graview/core";
 import type { GuestPictureLimits } from "./pictures.js";
 import type { Arrival, Destination } from "./links.js";
 import type { Mine } from "./mine.js";
@@ -8,7 +8,7 @@ import { anyText, composed, isPlain, MOST_ACT, plainCopy } from "./plain.js";
 import { beingAsked } from "./asked.js";
 import { signedOut, sightIsTotal } from "./total.js";
 import { unseenOf } from "./unseen.js";
-import { cutAllToFieldsRead, cutToFieldsRead, sealedReads } from "./reads-fields.js";
+import { computedRead, cutAllToFieldsRead, cutToFieldsRead, fieldsListed, listsFields, readsField, sealedReads } from "./reads-fields.js";
 /* The links' judging — a filter held to the kind's fields — fetched with the first navigate, so a frame's host carries none of it before. */
 /** What a view asks that moves where the page stands: nothing of it while the person is asked about a change. */
 const MOVES_THE_PAGE = new Set(["navigate", "full-screen", "deck", "leave"]);
@@ -785,13 +785,11 @@ export function createGuestHost<S extends AnySchema>(given: GuestHostOptions<S>)
    */
   const notJoined = ((): boolean => {
     if (signedOut(options.principal)) return true;
-    /* Down the whole chain of agents acting for somebody: a person on the link anywhere in it is a member's guest. */
-    let shared = false;
-    for (let seat: Principal | undefined = options.principal, depth = 0; seat && depth < 16; seat = seat.onBehalfOf as Principal | undefined, depth += 1) {
-      if (seat.linkVisitor === true) return false;
-      if ((seat as { readonly shared?: unknown }).shared === true || seat.kind === "visitor") shared = true;
-    }
-    return shared;
+    /* Down the whole chain of agents acting for somebody: a person on the link anywhere in it is a member's guest. A chain deeper than any host builds has not joined. */
+    const chain = chainOf(options.principal);
+    if (!chain) return true;
+    if (chain.some((seat) => seat.linkVisitor === true)) return false;
+    return chain.some((seat) => (seat as { readonly shared?: unknown }).shared === true || seat.kind === "visitor");
   })();
   const visitorActs = Array.isArray(options.visitorActs) ? options.visitorActs.filter((one): one is string => typeof one === "string") : options.hostActs ? [] : undefined;
   const limiter = options.limiter ?? createGuestLimiter(options.limits, options.now);
@@ -867,7 +865,7 @@ export function createGuestHost<S extends AnySchema>(given: GuestHostOptions<S>)
     const plain = (one: unknown): GuestNode => {
       const node = touches(plainNode(options.store, one));
       // Of a kind whose fields the manifest lists, only those (Graview HQ feature:f-view-declares-what-it-reads).
-      return cutToFieldsRead(options.reads, { ...node, ...(computed ? values(computed(graph, one, reader ?? NOT_READ)) : {}), ...made(node) });
+      return cutToFieldsRead(options.reads, { ...node, ...(computed ? computedRead(options.reads, options.store.schema, computed.says, String(node.kind), values(computed(graph, one, reader ?? NOT_READ))) : {}), ...made(node) });
     };
     const visible = (ids: readonly string[] | undefined) => ids?.filter((id) => graph.has(id));
     // Who is looking, as a worker view is handed them (`whoIsLooking`): no seat or account id.
@@ -1004,6 +1002,35 @@ export function createGuestHost<S extends AnySchema>(given: GuestHostOptions<S>)
     }
     return calls;
   };
+  /* An act's title, as the person reads it. */
+  const titleOf = (name: string): string => {
+    try {
+      return options.store.mutation(name).title ?? name;
+    } catch {
+      return name;
+    }
+  };
+  /*
+   * WHAT AN ACT SAYS IT DID, TO A VIEW THAT LISTS THE FIELDS IT READS: its
+   * own sentence may quote any field of a record it read to word it, so
+   * where one of those is of a kind whose fields the view lists some of,
+   * the view is told the act's title instead (`reads.fields`).
+   */
+  const intentSaid = (said: string, ops: readonly { readonly described?: readonly string[] }[], calls: readonly { readonly name: string }[]): string => {
+    if (!listsFields(options.reads)) return said;
+    const quotes = ops.some((op) =>
+      (op.described ?? []).some((entry) => {
+        const at = entry.lastIndexOf("#");
+        const kind = (options.store.graph.getNode(at > 0 ? entry.slice(0, at) : entry) as { readonly kind?: unknown } | undefined)?.kind;
+        // A record gone since is read as one whose fields it leaves some out of.
+        if (typeof kind !== "string") return true;
+        const listed = fieldsListed(options.reads, kind);
+        const stored = Object.keys(((options.store.schema.tryDefinition(kind as never) as { readonly fields?: { readonly shape?: object } } | undefined)?.fields?.shape ?? {}) as object);
+        return listed !== undefined && stored.some((field) => !readsField(options.reads, kind, field));
+      }),
+    );
+    return quotes ? titleOf(calls[0]?.name ?? "") : said;
+  };
   /* `rehearse`: whether the store would take them, nothing applied. */
   const applyCalls = (calls: readonly { name: string; args: Record<string, unknown> }[], intent?: string, rehearse = false): Outcome => {
     try {
@@ -1012,10 +1039,13 @@ export function createGuestHost<S extends AnySchema>(given: GuestHostOptions<S>)
        * principal, refuses a record they may not see before any grant is
        * read, and the op says it came through this view.
        */
-      if (rehearse) return { ok: true, intent: options.store.previewAll(calls, { author: options.principal, via }).intent };
+      if (rehearse) {
+        const rehearsed = options.store.previewAll(calls, { author: options.principal, via });
+        return { ok: true, intent: intentSaid(rehearsed.intent, rehearsed.ops, calls) };
+      }
       const result = options.store.applyAll(calls, { author: options.principal, via, ...(intent ? { intent } : {}) });
       stats.applied += 1;
-      return { ok: true, intent: result.intent };
+      return { ok: true, intent: intentSaid(result.intent, result.ops, calls) };
     } catch (error) {
       if (error instanceof PermissionDeniedError) return refused("refused", error.refusal.message);
       /* Arguments the act's own schema refused name only what was sent, never what was read: said, so a press that sent the wrong thing says what (Roadmap f-views-work-end-to-end). */
@@ -1098,7 +1128,7 @@ export function createGuestHost<S extends AnySchema>(given: GuestHostOptions<S>)
   let hostWaiting = 0;
   const left = () => refused("refused", "The page this view is on has been left.");
   /* Whoever is looking and has not joined as a member: a signed-out visitor, or a person on the link. */
-  const stranger = notJoined || options.principal.linkVisitor === true || options.principal.onBehalfOf?.linkVisitor === true;
+  const stranger = notJoined || isLinkVisitor(options.principal);
   const answeredAsked = async (name: string, asked: readonly { readonly name: string; readonly args: Record<string, unknown> }[], visitor: boolean, host: HostActs | undefined): Promise<Outcome> => {
     const total = sightIsTotal(options.store, [...kindsHanded]);
     const calls = judgeAll(total ? asked : asked.map((one) => ({ name: one.name, args: composed(one.args) })));
@@ -1154,7 +1184,8 @@ export function createGuestHost<S extends AnySchema>(given: GuestHostOptions<S>)
     if (disposed) return left();
     if (answer?.ok === true) {
       stats.applied += 1;
-      return { ok: true, intent: typeof answer.intent === "string" && answer.intent !== "" ? answer.intent.slice(0, 300) : calls[0]!.name };
+      // A host's own sentence may read any field: to a view that lists the fields it reads, the act's title.
+      return { ok: true, intent: listsFields(options.reads) ? titleOf(calls[0]!.name) : typeof answer.intent === "string" && answer.intent !== "" ? answer.intent.slice(0, 300) : calls[0]!.name };
     }
     if (resting || signal.aborted) return left();
     const reason = typeof answer?.reason === "string" && GUEST_REFUSALS.has(answer.reason) ? answer.reason : "refused";
