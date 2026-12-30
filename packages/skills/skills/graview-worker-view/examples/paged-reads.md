@@ -46,6 +46,14 @@ graview.onProps(async () => {
   in `reads.kinds`; anything else rejects with the sentence saying why, as
   does a field or relation the kind does not have, or a cursor handed for
   another ask or another person.
+- **Only the fields it lists.** `reads: { kinds: ["offer"], fields: {
+  offer: ["label", "stage"] } }` hands each offer with its id, its kind,
+  its name and those two fields, here and in the props: a computed value
+  or who made it (`createdAt`, `updatedBy`) is a field to list too. A
+  `where` or an `order` on any other field is refused, as is a field the
+  host would fill (`data-prefill`) or a file it would hand. A kind it
+  lists nothing for is handed as before. The manifest's check names a
+  kind it lists and is not handed, and a field the kind does not have.
 - **Read again on each push.** A change to a kind the view reads pushes it
   again; read in `onProps`, and what it draws stays current.
 - A headless run (`graview check`) answers from what the props hold, a

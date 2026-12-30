@@ -477,6 +477,8 @@ function build() {
     .strictObject({
       roles: z.union([some(name("role"), 1), z.literal("*")]),
       mutations: z.union([some(name("act")), z.literal("*")]),
+      /** Acts this grant does not give, though its mutations or propose name them or say "*" (Graview HQ feature:f-grants-can-deny): how an act is kept to one role while another runs every other. */
+      except: z.optional(some(name("act"), 1)),
       kinds: z.optional(z.union([z.array(name("kind")), z.literal("*")])),
       describe: z.optional(sentence),
       self: z.optional(z.boolean()),
@@ -872,7 +874,13 @@ function build() {
      * What the app says of suggestions as a whole (Roadmap f-suggestion-votes): `autoAcceptAt`, the votes for a
      * suggestion at which the app's own actor makes it. A kind's own `tidying` says what the actor may do to its records.
      */
-    tidying: z.optional(z.strictObject({ autoAcceptAt: z.optional(z.number().check(z.int(), z.minimum(1), z.maximum(10_000))) })),
+    tidying: z.optional(
+      z.strictObject({
+        autoAcceptAt: z.optional(z.number().check(z.int(), z.minimum(1), z.maximum(10_000))),
+        /** Whether a vote by somebody who came only by the app's link counts toward autoAcceptAt (Graview HQ feature:f-link-visitor-votes-and-auto-accept). Unsaid, only members' votes count; a visitor's is still kept and shown. */
+        countVisitorVotes: z.optional(z.boolean()),
+      }),
+    ),
   });
   return { FieldSpec, RecordArgSpec, EdgeSpec, ComputedSpec, MembershipSpec, HeldInSpec, KindSpec, ValueSpec, EffectSpec, ActSpec, RepairSpec, CoverSpec, RuleSpec, GrantSpec, SightSpec, PolicySpec, BrandSpec, PagesSpec, FormSpec, DocumentSpec };
 }

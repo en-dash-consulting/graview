@@ -1,6 +1,6 @@
 import type { MutationCall } from "../mutations/types.js";
 import { advisoryVoterOf, signedOutSeat, type Vote } from "../mutations/vote-suggestion.js";
-import { actingAs } from "../permissions/policy.js";
+import { actingAs, cameByLink } from "../permissions/policy.js";
 import type { Principal } from "../permissions/types.js";
 import type { Lineage } from "./lineage.js";
 import { undoneIn } from "./log.js";
@@ -141,6 +141,27 @@ export function votesIn(ops: readonly Operation[], options: { readonly advisory?
     else votes.set(who, op.vote.vote);
   }
   return standing;
+}
+
+/**
+ * THE STANDING VOTES FOR A SUGGESTION THAT COUNT TOWARD `autoAcceptAt`
+ * (Graview HQ feature:f-link-visitor-votes-and-auto-accept): who voted for
+ * it, as `votesIn` keeps each person's latest vote, leaving out each whose
+ * standing vote was cast by somebody who came only by the app's link
+ * (`cameByLink`) unless the app counts them (`countVisitors`). An advisory
+ * vote never counts.
+ */
+export function votesCountedFor(ops: readonly Operation[], suggestion: string, options: { readonly countVisitors?: boolean } = {}): readonly string[] {
+  const undone = undoneIn(ops);
+  const standing = new Map<string, boolean>();
+  for (const op of ops) {
+    if (op.vote === undefined || op.vote.suggestion !== suggestion || op.withheld || undone.has(op.id) || op.vote.advisory === true) continue;
+    const who = voterId(op.author);
+    if (who === undefined) continue;
+    if (op.vote.vote === "for" && (options.countVisitors === true || !cameByLink(op.author as Principal))) standing.set(who, true);
+    else standing.delete(who);
+  }
+  return [...standing.keys()];
 }
 
 /** For and against, counted. */

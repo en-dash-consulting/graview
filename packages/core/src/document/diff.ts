@@ -20,7 +20,7 @@ import { documentRelations } from "./relation-acts.js";
 import { sightNotices } from "./sight-notices.js";
 import { formSentences } from "./form-words.js";
 import { roomSentences } from "./room-words.js";
-import { FIRST_GRANT, FIRST_SIGHT, grantGone, grantSentence, NO_GRANT_LEFT, NO_SIGHT_LEFT, appTidyingSentence, archivesSentence, mentionableSentence, tidyingSentence, peopleSentence, sightGone, sightSentence, whoWords } from "./policy-words.js";
+import { FIRST_GRANT, FIRST_SIGHT, grantGone, grantSentence, NO_GRANT_LEFT, NO_SIGHT_LEFT, appTidyingSentence, visitorVotesSentence, archivesSentence, mentionableSentence, tidyingSentence, peopleSentence, sightGone, sightSentence, whoWords } from "./policy-words.js";
 
 /*
  * WHAT A CHANGE TO THE APP MEANS, IN WORDS — and whether data would move.
@@ -235,6 +235,8 @@ export function diffDocuments(stored: GraviewDocument, proposed: GraviewDocument
   // What the app says of suggestions as a whole: the votes at which its own actor makes one.
   const autoAccept = (doc: GraviewDocument) => (doc.tidying as { autoAcceptAt?: number } | undefined)?.autoAcceptAt;
   if (autoAccept(before) !== autoAccept(after)) sentences.push(appTidyingSentence(autoAccept(after)));
+  const visitorVotes = (doc: GraviewDocument) => (doc.tidying as { countVisitorVotes?: boolean } | undefined)?.countVisitorVotes === true;
+  if (visitorVotes(before) !== visitorVotes(after)) sentences.push(visitorVotesSentence(visitorVotes(after)));
   if (!same(before.brand?.accent, after.brand?.accent) || !same(before.brand?.ground, after.brand?.ground)) sentences.push("The app's colors change.");
   sentences.push(...brandSentences(before.brand ?? {}, after.brand ?? {}, after.name));
   // The app's money (FR-100) and its locale (FR-178), said apart from its colors.

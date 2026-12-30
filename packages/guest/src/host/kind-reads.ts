@@ -3,6 +3,7 @@ import { countKind, judgeKindAsk, kindsKeptFromSeat, orderedKind } from "@gravie
 import type { GuestCount, GuestEdge, GuestKindPage, GuestNode } from "../protocol.js";
 import { mintNonce } from "./nonce.js";
 import { kindsRead } from "./total.js";
+import { readsField, type ReadsFields } from "./reads-fields.js";
 
 /*
  * A WORKER VIEW READS A KIND A PAGE AT A TIME (`graview.kind`,
@@ -31,7 +32,7 @@ export interface KindReadsOptions<S extends AnySchema> {
   readonly principal: () => Principal;
   /** Who is looking, as the view's host keys what it keeps for them: a cursor minted for one is refused another. */
   readonly seat: () => string;
-  readonly manifest: { readonly attach: string; readonly reads?: { readonly kinds?: readonly string[]; readonly edges?: readonly string[] } };
+  readonly manifest: { readonly attach: string; readonly reads?: ReadsFields };
   /** How a record is handed the view, for one ask: its fields as the seat is served them, who made it, its computed values (`handedAs`). */
   readonly plain: () => (node: AnyGraphNode) => GuestNode;
 }
@@ -67,7 +68,13 @@ export function createKindReads<S extends AnySchema>(options: KindReadsOptions<S
   const judge = (kind: string, ask: Record<string, unknown>) => {
     const store = options.store as unknown as Store<AnySchema>;
     const principal = options.principal();
-    return { judged: judgeKindAsk(store.schema, kind, ask, kindsKeptFromSeat(store as never, principal), { policy: store.policy, principal }), seen: store.seenBy(principal) };
+    const judged = judgeKindAsk(store.schema, kind, ask, kindsKeptFromSeat(store as never, principal), { policy: store.policy, principal });
+    // A field it does not read is no field to look by or put in order by, as it is none to be handed (`reads.fields`).
+    if (judged.ok && !judged.hidden) {
+      const unread = [...judged.where.flatMap((term) => ("field" in term ? [term.field] : [])), ...judged.order.map((term) => term.field)].find((field) => !readsField(options.manifest.reads, kind, field));
+      if (unread !== undefined) return { judged: { ok: false as const, says: `This view does not read "${unread.slice(0, 64)}" of ${kind}: a view looks by and puts in order only the fields its manifest's reads.fields lists.` }, seen: store.seenBy(principal) };
+    }
+    return { judged, seen: store.seenBy(principal) };
   };
   return {
     kind(kind, ask) {

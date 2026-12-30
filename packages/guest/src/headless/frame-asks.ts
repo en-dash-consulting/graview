@@ -86,6 +86,8 @@ export async function checkFrameAsks<S extends AnySchema>(options: CheckFrameAsk
       confirm: () => Promise.resolve(true),
       showsForm: () => !isVisitorAuthor(principal),
       act: () => true,
+      /* No page here to scroll: what would scroll it says it was done. */
+      scroll: () => Promise.resolve(true),
     }),
     onHears: (events) => {
       if (events.includes("viewport")) channel.port1.postMessage({ type: "viewport", top: 0, height: 900, width: 1440 });
@@ -165,6 +167,7 @@ export async function checkFrameAsks<S extends AnySchema>(options: CheckFrameAsk
       const answer = await guest.file(found[0].id, found[1]);
       done.push(answer.ok ? { call, ok: true, says: `is handed “${answer.name}” of ${named(found[0])}, ${answer.data.byteLength.toLocaleString("en-US")} bytes.` } : { call, ok: false, says: `is refused: ${answer.message}` });
     }
+    if (asks.scrollTo) await twice("guest.scrollTo(…)", () => guest.scrollTo({ top: 0 }), () => "brings that part of the view into sight when pressed, and nothing without a press.");
     if (asks.onViewport) {
       const heard = await Promise.race([new Promise<string>((told) => guest.onViewport((one) => told(`${one.width} by ${one.height} at ${one.top}`))), new Promise<undefined>((late) => setTimeout(() => late(undefined), 1_000))]);
       done.push({ call: "guest.onViewport(…)", ok: heard !== undefined, says: heard === undefined ? "heard nothing." : `hears the window the frame is seen through (${heard} here), as the page scrolls and the window is resized.` });

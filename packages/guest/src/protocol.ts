@@ -150,6 +150,18 @@
  *
  *   host  → guest    { type: "viewport", top, height, width }        (over the port, in the frame's own pixels)
  *
+ * And a frame may ask the page to scroll to one of its own parts, as a
+ * person presses in it (`guest.scrollTo`, Graview HQ
+ * feature:f-guest-scroll-host-window): a distance from its own top, in its
+ * own pixels, never an element of the host's. The host scrolls whatever
+ * scrolls the frame — the window on a page, the panel at Nearby, the box
+ * when embedded — so that point stands at the top of what a person sees,
+ * held inside the frame's box; a frame as tall as the window scrolls
+ * itself, and is answered that there was nothing to do. With no press it
+ * is refused, and nobody is asked:
+ *
+ *   guest → host     { type: "scroll", nonce, id, top }              (over the port: bring this part of the frame into sight, from a person's press)
+ *
  * The host draws a stylesheet only as the open kit allows (host/css.ts),
  * and numbers each props push (`push`) so the runtime can say when it has
  * drawn it.
@@ -735,7 +747,7 @@ export interface HostHello {
 }
 
 /** What a frame may ask its host to do for it (HQ feature:f-frame-view-window-open-form-file). */
-export const GUEST_ASKS = ["open", "open-form", "submit-form", "file", "viewport"] as const;
+export const GUEST_ASKS = ["open", "open-form", "submit-form", "file", "viewport", "scroll"] as const;
 export type GuestAsk = (typeof GUEST_ASKS)[number];
 
 /**
@@ -1051,6 +1063,8 @@ export type GuestRequest =
   | { readonly type: "submit-form"; readonly nonce: string; readonly id: string | number; readonly form: string; readonly values: Readonly<Record<string, unknown>> }
   /** The bytes of a file the manifest's `files` names. */
   | { readonly type: "file"; readonly nonce: string; readonly id: string | number; readonly record: string; readonly field: string; readonly index?: number }
+  /** Bring a part of the frame into sight, `top` pixels below its own top (Graview HQ feature:f-guest-scroll-host-window). */
+  | { readonly type: "scroll"; readonly nonce: string; readonly id: string | number; readonly top: number }
   /** The runtime's answer to a heartbeat, with the beat it was asked. */
   | { readonly type: "heartbeat"; readonly nonce: string; readonly beat: number }
   /** An open-kit view's stylesheets, every one it gave, in order (FR-90): the host draws what the open kit allows of each. */

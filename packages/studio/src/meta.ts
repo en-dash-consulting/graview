@@ -301,6 +301,8 @@ export const grantNode = defineNode("grant", {
     visitors: z.boolean().optional(),
     /** The acts it lets these roles propose and not run, by name or "*" (Roadmap f-proposals-for-review). */
     propose: z.array(z.string()).optional(),
+    /** The acts this grant keeps from these roles, though it gives every other (`Grant.except`). */
+    except: z.array(z.string()).optional(),
     /** Only where they hold a role in the record it is on (`heldIn`, Graview HQ feature:f-sights-say-a-control-plane), kept whole as JSON. */
     heldIn: z.string().optional(),
     everyone: z.boolean(),

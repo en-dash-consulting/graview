@@ -191,6 +191,34 @@ export function checkPolicy<S extends AnySchema>(ctx: CheckContext<S>): void {
           fix: `Drop "${named}" from the grant. The host ${named === BIND_PERSON ? "binds with bindPerson" : named === BIND_OWN_RECORD ? "merges a person's own record with mergePerson" : "moves a person with rebindPerson"} (@graview/core/binding) as its own seat.`,
         });
       }
+      /*
+       * WHAT A GRANT KEEPS OUT (Graview HQ feature:f-grants-can-deny): an act
+       * it would give otherwise, by its own name. One no mutation declares
+       * keeps nothing out, so the grant still gives the act it meant to keep.
+       */
+      for (const name of grant.except ?? []) {
+        if (!mutations.has(name) && !GRANTED_STORE_ACTS.has(name) && !(AI_ROOM_ACTS as readonly string[]).includes(name)) {
+          const near = nearestAct(name, mutations.keys());
+          add({
+            severity: "error",
+            code: "grant-except-unknown-act",
+            where: "policy.grants",
+            message: `Keeps out "${name}", which no mutation declares, so the grant keeps nothing out.`,
+            fix: near ? `Did you mean "${near}"? Name it as it is spelled.` : `Name an act the app has, or drop it from except.`,
+          });
+          continue;
+        }
+        const gives = (list: Grant["mutations"] | undefined) => list === "*" || (list ?? []).includes(name);
+        if (!gives(grant.mutations) && !gives(grant.propose)) {
+          add({
+            severity: "warning",
+            code: "grant-except-gives-nothing",
+            where: "policy.grants",
+            message: `Keeps out "${name}", which the grant does not give anyway.`,
+            fix: `Drop "${name}" from except.`,
+          });
+        }
+      }
       if (grant.mutations === "*") continue;
       for (const name of grant.mutations) {
         // The framework's acts for every app's conversations with the AI are the store's (`keep-ai-turn`, …).

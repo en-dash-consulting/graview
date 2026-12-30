@@ -88,7 +88,9 @@ export function grantBody(document: GraviewDocument, grant: GrantWords): string 
   const runs = grant.mutations === "*" ? "do anything" : grant.mutations.length > 0 ? listed(grant.mutations.map((act) => actWords(document, act))) : "";
   // And what they may propose, which somebody who may run it accepts (Roadmap f-proposals-for-review).
   const proposes = grant.propose === undefined ? "" : `propose ${grant.propose === "*" ? "anything" : listed(grant.propose.map((act) => actWords(document, act)))} for review`;
-  const acts = [runs, proposes].filter(Boolean).join(" and ");
+  // And what it keeps out of those, which another grant may still give (Graview HQ feature:f-grants-can-deny).
+  const except = grant.except && grant.except.length > 0 ? ` but ${listed(grant.except.map((act) => actWords(document, act)), "or")}` : "";
+  const acts = `${[runs, proposes].filter(Boolean).join(" and ")}${except}`;
   // A grant naming no kind gives nothing (the policy matches no kind against it), and says so rather than reading as a grant on every kind.
   const kinds = !Array.isArray(grant.kinds) ? "" : grant.kinds.length > 0 ? ` on ${listed(grant.kinds.map((kind) => pluralWords(document.kinds, kind)))}` : " on no kind, so on nothing";
   const person = peopleKinds(document.kinds)[0];
@@ -236,6 +238,12 @@ export function appTidyingSentence(autoAcceptAt: number | undefined, already = f
   if (autoAcceptAt === undefined) return already ? "A suggestion already waited for somebody who may decide, however many voted for it." : "A suggestion now waits for somebody who may decide, however many vote for it.";
   const people = autoAcceptAt === 1 ? "one person" : `${autoAcceptAt} people`;
   return already ? `The app already made a suggestion on its own once ${people} voted for it.` : `The app makes a suggestion on its own once ${people} ${autoAcceptAt === 1 ? "votes" : "vote"} for it.`;
+}
+
+/** Whether the votes of people who came only by the app's link count toward a suggestion being made, said (Graview HQ feature:f-link-visitor-votes-and-auto-accept). */
+export function visitorVotesSentence(counts: boolean, already = false): string {
+  if (counts) return already ? "Votes from people who came by the app's link already counted toward a suggestion being made." : "Votes from people who came by the app's link now count toward a suggestion being made.";
+  return already ? "Only members' votes already counted toward a suggestion being made; votes from people who came by the link are shown." : "Only members' votes now count toward a suggestion being made; votes from people who came by the link are still shown.";
 }
 
 /** Said where a stored document declared "visitor" among its roles and is read without it (Graview HQ feature:f-visitor-grant-is-not-a-role). */
