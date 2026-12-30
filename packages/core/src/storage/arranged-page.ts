@@ -3,6 +3,7 @@ import { arrangeable, throughEdges, withWorkedOut, type Arrangement, type Arrang
 import { admitArrangement, compareSortValues, sortsOf, sortValuesOf } from "../arranging.js";
 import { listGroup, listOpening, orderListGroups } from "../kind-list.js";
 import { TOUCHED_MOMENTS } from "../graph/touched.js";
+import { EMPTY_GRAPH } from "../document/template.js";
 import { shownList } from "../shown-list.js";
 import type { AnySchema } from "../schema/schema.js";
 import type { KindList } from "../views/types.js";
@@ -146,7 +147,8 @@ const MOST_CURSOR_KEY = 600;
 /** The records a declared arrangement reads, and nothing else: a sort or a group by a stored field reads the record alone. */
 function graphOver(shown: readonly ArrangedEntry[]): ArrangeGraph {
   const byId = new Map(shown.map((one) => [one.node.id, one.node as unknown as ArrangeNode]));
-  return { getNode: (id) => byId.get(id), allNodes: () => [...byId.values()], out: () => [], in: () => [] };
+  // Nothing a stored sort or group works out walks the graph: it is the empty one, with the served records to look up.
+  return { ...EMPTY_GRAPH, getNode: (id: string) => byId.get(id) } as unknown as ArrangeGraph;
 }
 
 /** A sort value as a cursor keeps it: one held, or none for a value the record does not hold, which sorts apart from a value held as null. */
