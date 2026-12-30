@@ -223,8 +223,8 @@ landing page is not a pull request's to write: the release step
 touches `docs/site/index.html` or the sitemap just because it added tests.
 A bundle budget raise is a file of its own in `scripts/budget-raises/`
 (see `scripts/lib/bundle-budget.mjs`), never an edit to an entry's numbers,
-and from 0.2.5 the batch writes it, never a build's PR: on a pull request into main whose head is
-not `batch/*`, CI sets `GRAVIEW_BUDGET=warn`, so a byte ceiling it is over
+and from 0.2.5 the batch writes it, never a build's PR: on a pull request into main or into a `batch/*`
+branch whose head is not `batch/*`, CI sets `GRAVIEW_BUDGET=warn`, so a byte ceiling it is over
 is a warning in the job's summary and an annotation, not a failure; on a
 push to main too, whose job summary lists every entry over its ceiling, so
 main is not red on bytes between a build's merge and the batch's raise. The
