@@ -81,7 +81,7 @@ function region(store: Store<never>, trusted?: (event: Event) => boolean) {
       reader.heard(event, at);
       const press = reader.press(event, at, root);
       if (!press) return;
-      return { pressed: { as: press.as, ...session.pressed(judgePress(store, manifest, shownTo(store), press)) } };
+      return { pressed: { as: press.as, ...session.pressed(judgePress(store, erin, manifest, shownTo(store), press)) } };
     },
   });
   const form = element("fieldset", {}, [
@@ -120,7 +120,7 @@ describe("sights on: what a view read cannot be written where somebody else read
   it("refuses an act its manifest does not name, however it is asked", () => {
     const store = sighted();
     expect(judgeCodeAct(store, manifest, "add-note", { label: SECRET })).toMatchObject({ ok: false, reason: "undeclared" });
-    expect(judgePress(store, manifest, shownTo(store as never), { as: "add-note", fields: [] })).toMatchObject({ ok: false, reason: "undeclared" });
+    expect(judgePress(store, erin, manifest, shownTo(store as never), { as: "add-note", fields: [] })).toMatchObject({ ok: false, reason: "undeclared" });
   });
 
   it("refuses a press whose argument the view computed: the button's own data is not read, so the act has nothing to say", () => {
@@ -186,7 +186,7 @@ describe("sights on: what a view read cannot be written where somebody else read
 
   it("refuses a press bound to a record the view was not shown", () => {
     const store = sighted();
-    expect(judgePress(store, manifest, shownTo(store as never), { as: "set-summary", record: "party:open-set", fields: [{ name: "summary", value: "x", typed: true, empty: false }] })).toMatchObject({ ok: false, reason: "unbound" });
+    expect(judgePress(store, erin, manifest, shownTo(store as never), { as: "set-summary", record: "party:open-set", fields: [{ name: "summary", value: "x", typed: true, empty: false }] })).toMatchObject({ ok: false, reason: "unbound" });
   });
 
   it("does nothing for a click the browser did not see a person make", () => {
@@ -223,7 +223,7 @@ describe("sights on: what a view read cannot be written where somebody else read
 
   it("fills a press's constants from the manifest, never from the view", () => {
     const store = sighted();
-    expect(judgePress(store, manifest, shownTo(store as never), { as: "recommend", record: "package:full", fields: [{ name: "standing", value: "later", typed: true, empty: false }] })).toEqual({ ok: true, name: "set-standing", args: { packageId: "package:full", standing: "recommended" } });
+    expect(judgePress(store, erin, manifest, shownTo(store as never), { as: "recommend", record: "package:full", fields: [{ name: "standing", value: "later", typed: true, empty: false }] })).toEqual({ ok: true, name: "set-standing", args: { packageId: "package:full", standing: "recommended" } });
   });
 
   it("holds presses to the view's allowance", () => {
@@ -287,7 +287,7 @@ describe("sights on: a person's pick carries no word of the view's", () => {
         reader.heard(event, at);
         const press = reader.press(event, at, root);
         if (!press) return;
-        return { pressed: { as: press.as, ...session.pressed(judgePress(store, picking, shown, press)) } };
+        return { pressed: { as: press.as, ...session.pressed(judgePress(store, erin, picking, shown, press)) } };
       },
     });
     drawing.apply([[INSERT, "~", element("fieldset", {}, [...fields, element("button", { "data-act": act, "data-record": record }, [text("Save")])]), 0]]);

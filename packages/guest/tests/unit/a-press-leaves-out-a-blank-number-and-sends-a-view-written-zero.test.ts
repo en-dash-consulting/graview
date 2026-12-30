@@ -19,7 +19,7 @@ import type { PressedField } from "../../src/host/writes.js";
 const store = () => new Store({ schema: placementApp.schema, mutations: placementApp.mutations ?? [], policy: placementApp.policy!, snapshot: structuredClone(placementSeed) as never }) as unknown as Store<AnySchema>;
 const manifest = ECONOMICS_MANIFEST as unknown as WorkerViewManifest;
 const shown = new Set(["placement:rhea", "placement:omar"]);
-const press = (fields: PressedField[]) => judgePress(store(), manifest, shown, { as: "set-economics", record: "placement:omar", fields });
+const press = (fields: PressedField[]) => judgePress(store(), kit, manifest, shown, { as: "set-economics", record: "placement:omar", fields });
 const filled = (name: string, value: string) => ({ record: "placement:omar", field: name, value });
 
 describe("a press with a number field in it", () => {

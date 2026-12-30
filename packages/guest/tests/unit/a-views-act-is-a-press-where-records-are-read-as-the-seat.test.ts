@@ -216,7 +216,7 @@ function pressed(store: Store<AnySchema>, field: Readonly<Record<string, string>
   reader.heard(moved, input);
   const click = new MouseEvent("click", { bubbles: true });
   const press = reader.press(click, button, root);
-  return { input, judged: judgePress(store, manifest, new Set(["workshop:1"]), press!) };
+  return { input, judged: judgePress(store, ANA, manifest, new Set(["workshop:1"]), press!) };
 }
 
 describe("a slider, a number and a date", () => {
@@ -273,7 +273,7 @@ describe("a field the view fills", () => {
     const typed = new Event("input");
     reader.heard(typed, field);
     const press = reader.press(new MouseEvent("click"), shadow.querySelector("button")!, shadow.querySelector("fieldset")!.parentElement ?? shadow.querySelector("fieldset")!);
-    expect(judgePress(storeOf(true), manifest, new Set(["workshop:1"]), press!)).toMatchObject({ ok: false, reason: "untyped" });
+    expect(judgePress(storeOf(true), ANA, manifest, new Set(["workshop:1"]), press!)).toMatchObject({ ok: false, reason: "untyped" });
   });
 });
 

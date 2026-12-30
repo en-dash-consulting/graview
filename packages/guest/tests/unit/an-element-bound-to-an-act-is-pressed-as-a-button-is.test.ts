@@ -51,7 +51,7 @@ function region() {
       const press = reader.press(event, at, root);
       if (!press) return;
       if (event.type === "keydown") event.preventDefault();
-      const outcome = session.pressed(judgePress(s, manifest, shown, press));
+      const outcome = session.pressed(judgePress(s, sam, manifest, shown, press));
       pressed.push(`${press.as}:${outcome.ok ? "ok" : outcome.message}`);
       return { pressed: { as: press.as, ...outcome } };
     },
