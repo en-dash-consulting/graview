@@ -5,6 +5,7 @@ import { inverseOf } from "./ops/inverse.js";
 import type { Operation } from "./ops/types.js";
 import type { AnySchema, NodeOfSchema } from "./schema/schema.js";
 import { sha256Hex } from "./sha256.js";
+import { withMomentsNamed } from "./moment-from-before.js";
 
 /**
  * A FOLD HAS A FINGERPRINT (FR-20).
@@ -192,16 +193,20 @@ export function verifyFold<S extends AnySchema>(
   const hashOf = graphHash;
 
   /*
-   * Each op lands as the log's own fold lands it (`OperationLog.fold`): an
-   * op an older declaration accepted and this one does not — a date and
-   * time an earlier version took (`moment-from-before.ts`) — is held as
-   * written, not a log that does not fold. One that cannot apply at all
-   * still is.
+   * An op refused as a write is a log that does not fold — but for a date
+   * and time an earlier version took (`moment-from-before.ts`), which is
+   * how the store holds it: an op whose only refusal is one folds as
+   * written. Judged by the op with a moment in its place, so an op refused
+   * for anything else still does not fold.
    */
+  const shapeOf = (kind: string) => (schema.tryDefinition(kind)?.fields as { shape?: Record<string, unknown> } | undefined)?.shape;
   const apply = (graph: Graph<S>, primitives: Operation["primitives"]): void => {
     try {
       graph.applyPrimitives(primitives);
-    } catch {
+    } catch (error) {
+      const named = validate ? withMomentsNamed(shapeOf, (id) => graph.getNode(id)?.kind, primitives) : undefined;
+      if (!named) throw error;
+      graph.preview(named);
       graph.applyPrimitives(primitives, { restoring: true });
     }
   };
@@ -231,7 +236,7 @@ export function verifyFold<S extends AnySchema>(
   const backwardAt = (k: number): string | undefined => {
     try {
       const graph = Graph.from(schema, current as GraphSnapshot<NodeOfSchema<S>>, { validate });
-      for (let i = ops.length - 1; i > k; i--) apply(graph, inverseOf(ops[i]!));
+      for (let i = ops.length - 1; i > k; i--) graph.applyPrimitives(inverseOf(ops[i]!));
       return hashOf(graph);
     } catch {
       return undefined;

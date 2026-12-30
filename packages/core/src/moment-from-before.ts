@@ -1,5 +1,6 @@
 import { isMoment } from "./days.js";
 import { storedAsWritten } from "./document/expr/written.js";
+import type { Primitive } from "./graph/primitives.js";
 
 /*
  * A DATE AND TIME AN EARLIER VERSION TOOK (Graview HQ
@@ -32,3 +33,37 @@ export const momentOrNone = (value: unknown): unknown => (typeof value === "stri
 
 /** A field's value as a list reads it, for its sort, filter and groups: a date and time field's as `momentOrNone` reads it, any other's as it is. */
 export const readAsField = (schema: unknown, value: unknown): unknown => (checksMoment(schema) ? momentOrNone(value) : value);
+
+/** A moment that stands in for one from before, to judge the rest of a write without it (`withMomentsNamed`). */
+const STAND_IN = "2000-01-01";
+
+/**
+ * A write's primitives with each date and time an earlier version took
+ * written as a moment instead, or undefined where they hold none: what
+ * `verifyFold` judges an op by when the op itself is refused, so an op
+ * that wrote one then folds as written, and an op refused for anything
+ * else still does not.
+ */
+export function withMomentsNamed(
+  shapeOf: (kind: string) => Readonly<Record<string, unknown>> | undefined,
+  kindOf: (id: string) => string | undefined,
+  primitives: readonly Primitive[],
+): Primitive[] | undefined {
+  let named = false;
+  const name = (kind: string | undefined, fields: Readonly<Record<string, unknown>>): Record<string, unknown> => {
+    const shape = kind === undefined ? undefined : shapeOf(kind);
+    const out: Record<string, unknown> = { ...fields };
+    for (const [field, value] of Object.entries(fields)) {
+      if (!shape || !Object.hasOwn(shape, field) || !momentFromBefore(value) || !checksMoment(shape[field])) continue;
+      out[field] = STAND_IN;
+      named = true;
+    }
+    return out;
+  };
+  const written = primitives.map((primitive): Primitive => {
+    if (primitive.op === "add-node") return { ...primitive, node: name(primitive.node.kind, primitive.node) as typeof primitive.node };
+    if (primitive.op === "patch-node") return { ...primitive, after: name(kindOf(primitive.id), primitive.after) };
+    return primitive;
+  });
+  return named ? written : undefined;
+}

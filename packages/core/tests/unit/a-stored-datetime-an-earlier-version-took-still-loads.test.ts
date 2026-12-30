@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { compileDocument } from "../../src/check.js";
-import { Graph, repairPlan, seenBy, snapshotHash, Store, validateGraph, type AnySchema, type GraphSnapshot, type Policy, type Principal } from "../../src/index.js";
+import { Graph, repairPlan, seenBy, snapshotHash, Store, validateGraph, type AnySchema, type Author, type GraphSnapshot, type Operation, type Policy, type Principal } from "../../src/index.js";
 import { computedValues } from "../../src/document/computed-values.js";
 import { arrange } from "../../src/arrange.js";
 import { readDateTime } from "../../src/import/index.js";
@@ -98,6 +98,30 @@ describe("a stored graph holding one", () => {
     ]);
     // The status is cleared alone: the date and time from before does not make the record unfixable.
     expect(findings[1]!.repair).toMatchObject({ action: "clear", primitives: [{ op: "patch-node", after: { status: expect.anything() } }] });
+  });
+});
+
+describe("a log that wrote one", () => {
+  const author: Author = { kind: "human", id: "pat", name: "Pat" };
+  const op = (seq: number, primitives: Operation["primitives"]): Operation => ({ id: `op-${seq}`, seq, batch: `b-${seq}`, author, intent: "Change", mutation: null, primitives, reads: [], writes: [], at: `2026-10-0${seq + 1}T09:00:00.000Z` });
+  const logged = (status: string) => [
+    op(0, [{ op: "add-node", node: { id: "job-run:old", kind: "job-run", name: "Old", through: OLD } as never }]),
+    op(1, [{ op: "patch-node", id: "job-run:old", before: {}, after: { notes: "checked" } }]),
+    op(2, [{ op: "add-node", node: { id: "job-run:later", kind: "job-run", name: "Later" } as never }]),
+    op(3, [{ op: "patch-node", id: "job-run:later", before: {}, after: { through: OLD, status } }]),
+  ];
+
+  it("folds and verifies as written, to the same hash", () => {
+    const held = new Store({ schema: app.schema, mutations: app.mutations, log: logged("done") } as never) as unknown as Store<AnySchema>;
+    expect(held.graph.getNode("job-run:old")).toMatchObject({ through: OLD, notes: "checked" });
+    expect(held.graph.getNode("job-run:later")).toMatchObject({ through: OLD, status: "done" });
+    expect(held.verify()).toEqual({ ok: true, hash: snapshotHash(held.snapshot()) });
+    expect(snapshotHash(held.log.fold(app.schema).snapshot())).toBe(snapshotHash(held.snapshot()));
+  });
+
+  it("still does not verify where an op beside it was refused for anything else", () => {
+    const held = new Store({ schema: app.schema, mutations: app.mutations, log: logged("lost") } as never) as unknown as Store<AnySchema>;
+    expect(held.verify()).toMatchObject({ ok: false, reason: expect.stringContaining('op "op-3"') });
   });
 });
 
