@@ -106,11 +106,19 @@ import { FIRST_GRANT, FIRST_SIGHT, VISITOR_UNDECLARED, grantBody, grantGone, gra
 import { own, plainData } from "../own.js";
 import { navFindings, navSentences } from "../nav-findings.js";
 
-/** A grant with these acts, gone from the app, gone from what it keeps out too (`except`): none left, it keeps nothing out. */
-function withoutExcepted(grant: Doc, gone: readonly string[]): Doc {
+/** What a change took out of the grants' `except`, said with it (`Editor.sayExceptsDropped`): the acts, and whether a grant was left keeping none out. */
+interface ExceptsDropped {
+  readonly acts: string[];
+  emptied: boolean;
+}
+
+/** A grant with these acts, gone from the app, gone from what it keeps out too (`except`): none left, it keeps nothing out. Each act taken out is told to `dropped`. */
+function withoutExcepted(grant: Doc, gone: readonly string[], dropped: ExceptsDropped): Doc {
   if (!Array.isArray(grant.except) || !grant.except.some((act: string) => gone.includes(act))) return grant;
+  for (const act of grant.except as string[]) if (gone.includes(act) && !dropped.acts.includes(act)) dropped.acts.push(act);
   const except = grant.except.filter((act: string) => !gone.includes(act));
   if (except.length > 0) return { ...grant, except };
+  dropped.emptied = true;
   const { except: _except, ...rest } = grant;
   return rest;
 }
@@ -915,6 +923,8 @@ const asSentence = (words: string): string => `${words.charAt(0).toUpperCase()}$
 
 class Editor {
   readonly said: string[] = [];
+  /** What this edit took out of the grants' `except`, said once it is done (`sayExceptsDropped`). */
+  private readonly exceptsDropped: ExceptsDropped = { acts: [], emptied: false };
   /** The agent tools this change renames or reshapes: a model that listed them before calls what is gone. */
   readonly toolsMoved = new Set<string>();
   readonly findings: Finding[] = [];
@@ -1192,6 +1202,15 @@ class Editor {
   /** A shape's refusals, each at its path: a key it does not take, said by name. */
   private refuse(i: number, issues: readonly { readonly path: readonly PropertyKey[]; readonly code: string; readonly message: string; readonly keys?: readonly string[] }[], what: string): void {
     for (const issue of issues) this.fail(i, issue.path.map(String).join("."), issue.keys ? `${issue.keys.map((k) => `"${k}"`).join(", ")} ${issue.keys.length === 1 ? "is" : "are"} not part of ${what}` : issue.message);
+  }
+
+  /** Say what the last edit took out of the grants' `except`: an act gone from the app is kept out by none, and a grant left keeping none out gives every act it names. */
+  sayExceptsDropped(): void {
+    const { acts, emptied } = this.exceptsDropped;
+    if (acts.length === 0) return;
+    this.said.push(`A grant no longer keeps out ${listOf(acts.map((act) => `"${act}"`))}, which ${acts.length === 1 ? "is" : "are"} gone with this change${emptied ? "; a grant left keeping no act out gives every act it names" : ""}.`);
+    acts.length = 0;
+    this.exceptsDropped.emptied = false;
   }
 
   apply(i: number, edit: Record<string, unknown>) {
@@ -3451,7 +3470,7 @@ class Editor {
         const kinds = Array.isArray(g.kinds) ? g.kinds.filter((k: string) => k !== kind) : g.kinds;
         const mutations = Array.isArray(g.mutations) ? g.mutations.filter((m: string) => !derived.includes(m) || this.doc.acts?.[m]) : g.mutations;
         if ((Array.isArray(g.kinds) && g.kinds.length > 0 && kinds.length === 0) || (Array.isArray(mutations) && mutations.length === 0)) return [];
-        return [withoutExcepted({ ...g, ...(kinds !== undefined ? { kinds } : {}), mutations }, derived.filter((m) => !this.doc.acts?.[m]))];
+        return [withoutExcepted({ ...g, ...(kinds !== undefined ? { kinds } : {}), mutations }, derived.filter((m) => !this.doc.acts?.[m]), this.exceptsDropped)];
       });
     }
     if (this.doc.policy?.sees) {
@@ -3915,9 +3934,9 @@ class Editor {
     const acts = RELATION_ACTS.map((act) => relationActName(act, kind, relation)).filter((name) => !this.doc.acts?.[name]);
     if (this.doc.policy) {
       this.doc.policy.grants = this.doc.policy.grants.flatMap((g: Doc) => {
-        if (!Array.isArray(g.mutations) || !g.mutations.some((m: string) => acts.includes(m))) return [withoutExcepted(g, acts)];
+        if (!Array.isArray(g.mutations) || !g.mutations.some((m: string) => acts.includes(m))) return [withoutExcepted(g, acts, this.exceptsDropped)];
         const mutations = g.mutations.filter((m: string) => !acts.includes(m));
-        return mutations.length === 0 ? [] : [withoutExcepted({ ...g, mutations }, acts)];
+        return mutations.length === 0 ? [] : [withoutExcepted({ ...g, mutations }, acts, this.exceptsDropped)];
       });
     }
     delete this.doc.kinds[kind].edges[relation];
@@ -3957,7 +3976,7 @@ class Editor {
     if (Object.keys(this.doc.acts).length === 0) delete this.doc.acts;
     if (this.doc.policy) {
       this.doc.policy.grants = this.doc.policy.grants
-        .map((g: Doc) => withoutExcepted(Array.isArray(g.mutations) ? { ...g, mutations: g.mutations.filter((m: string) => m !== act) } : g, [act]))
+        .map((g: Doc) => withoutExcepted(Array.isArray(g.mutations) ? { ...g, mutations: g.mutations.filter((m: string) => m !== act) } : g, [act], this.exceptsDropped))
         .filter((g: Doc) => g.mutations === "*" || g.mutations.length > 0);
     }
     for (const [name, rule] of Object.entries(this.doc.rules ?? {}) as [string, Doc][]) {
@@ -4944,6 +4963,7 @@ export function editDocument(document: GraviewDocument, edits: readonly unknown[
     if (editor.findings.length > 0) return;
     if (!isObject(raw)) return editor.findings.push(error("edit", `edits.${i}`, 'an edit is an object like {"op": "add-field", "kind": "vendor", "field": "deposit", "type": "number"}'));
     editor.apply(i, raw);
+    editor.sayExceptsDropped();
     // A table this edit made or replaced is read by name too, by the edits after it.
     keepNamesByName(editor.doc);
   });
