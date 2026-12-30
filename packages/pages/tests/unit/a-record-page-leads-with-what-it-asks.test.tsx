@@ -136,6 +136,27 @@ describe("a record's page, read", () => {
     await done();
   });
 
+  it("offers the act that ties a relation behind the closed fold among the page's acts, and only there", async () => {
+    const { host, done } = await opened(MAKER, "/features/f-wait");
+    const offered = () => [...host.querySelectorAll<HTMLElement>("[data-affordance]")].filter((one) => one.textContent?.includes("Needs another feature first"));
+    // The relation's row waits behind "More fields"; tying this feature to another is still one press on the page.
+    expect(host.querySelector('[data-testid="record-fields"] [data-graview-relation="dependsOn"][data-graview-direction="out"]')).toBeNull();
+    expect(offered()).toHaveLength(1);
+    // Opened, the row is drawn with its own way to add one, and the act is not offered a second time.
+    await act(async () => fold(host)!.click());
+    expect(host.querySelector('[data-graview-empty-fields] [data-graview-relation="dependsOn"][data-graview-direction="out"]')).not.toBeNull();
+    expect(offered()).toHaveLength(0);
+    await act(async () => fold(host)!.click());
+    expect(offered()).toHaveLength(1);
+    await done();
+  });
+
+  it("does not offer the act a reader may not take", async () => {
+    const { host, done } = await opened(READER, "/features/f-wait");
+    expect([...host.querySelectorAll<HTMLElement>("[data-affordance]")].some((one) => one.textContent?.includes("Needs another feature first"))).toBe(false);
+    await done();
+  });
+
   it("offers a reader nothing to fill in", async () => {
     const { host, done } = await opened(READER, "/features/f-wait");
     expect(fold(host)).toBeNull();

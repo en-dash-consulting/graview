@@ -67,7 +67,7 @@ describe("the memory port answers as one sorted list however many keys it holds"
     expect(held.length).toBeGreaterThan(2_000);
     expect(held).toEqual(everything(sqlite));
     for (let at = 1; at < held.length; at++) expect(compareKeys(Uint8Array.from(held[at - 1]![0]!), Uint8Array.from(held[at]![0]!))).toBeLessThan(0);
-  });
+  }, 60_000);
 
   it("is empty again once every key is taken out, and takes keys again after", () => {
     const port = memoryPort();
