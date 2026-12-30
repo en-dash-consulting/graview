@@ -444,6 +444,8 @@ const MOST_FIND_NAMES = 64;
 /** What one find, and one page of history, spends of a socket's asks: each reads as many asks would. */
 const FIND_COST = 4 * ASKED_A_TOKEN;
 const HISTORY_COST = 2 * ASKED_A_TOKEN;
+/** How many changes back from the head a page of history may begin for each ask more it spends. */
+const HISTORY_DEPTH_A_TOKEN = 1_000;
 const INVALID_FIND = `This is not something a find can be asked: words, of at most ${MOST_WORDS} characters, and at most ${MOST_FIND_NAMES} kinds and records named.`;
 const INVALID_HISTORY = "This is not a page of history that can be asked for: where it ends, as a change's place in the log, and how many changes it holds.";
 
@@ -1390,9 +1392,11 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
         history(asked) {
           return atOneInstant(() => {
             if (socket.ended) return ended();
-            const spent = spendAsks(socket, costOf(HISTORY_COST));
-            if (spent) return spent;
             const ask = historyAskOf(asked);
+            // A page further back reads the log back to it from now: it costs as far as it reaches.
+            const depth = ask?.before === undefined ? 0 : Math.max(0, store.head - ask.before);
+            const spent = spendAsks(socket, costOf(HISTORY_COST + Math.floor(depth / HISTORY_DEPTH_A_TOKEN) * ASKED_A_TOKEN));
+            if (spent) return spent;
             if (!ask) return refused("invalid", INVALID_HISTORY);
             let page: PortHistoryPage;
             try {

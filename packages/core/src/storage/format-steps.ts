@@ -1,5 +1,5 @@
 import { isArchived } from "../graph/archived.js";
-import { bytesOf, decodeRecord, decodeTotals, dropFarEnds, wordsKept, WORDS_KEY, EVERY_NAMES, EVERY_NAMES_COUNT, EVERY_VAL, farSide, fieldEntries, fieldsKept, goneKey, idShaped, json, keepFarEnds, KEPT_INDEXES, linksOf, makerKept, makerKey, namingKept, Pending, rebuildCursorKey, rebuildReadKey, text, unkeptKey, type KeptShape, type LinkDirection } from "./kept.js";
+import { bytesOf, decodeRecord, decodeTotals, dropFarEnds, wordsKept, WORDS_KEY, EVERY_NAMES, EVERY_NAMES_COUNT, EVERY_VAL, farSide, fieldEntries, fieldsKept, goneKey, idShaped, json, keepFarEnds, KEPT_INDEXES, linksOf, makerKept, makerKey, namingKept, Pending, rebuildCursorKey, rebuildReadKey, rebuildUnderKey, text, unkeptKey, type KeptShape, type LinkDirection } from "./kept.js";
 import { splitShape } from "./port-shape.js";
 import { decodeKey, decodeNumber, encodeNumber, prefixRange, type Bytes, type Key, type KeyRange } from "./key.js";
 import { INDEX_FORMATS, layout, type IndexName } from "./layouts.js";
@@ -226,6 +226,8 @@ export function stepIndexRebuild(store: SteppedStore, { limit: asked, wallMs = S
   const port = store.port;
   // Nothing is built over a port while a change to the app holds its writes.
   holdMigrationWritesOver(port);
+  // What turns on the port's formats read afresh: another store over the same port may have built an index since this one last read them.
+  store.formatsMoved();
   // The formats read once: the index and its path are those of one reading.
   const formats = store.formats();
   const left = indexesToRebuild(store, formats);
@@ -236,10 +238,14 @@ export function stepIndexRebuild(store: SteppedStore, { limit: asked, wallMs = S
   const limit = asked ?? Math.max(1, Math.floor(STEP_ROWS / (steps.perEntry ?? 1)));
   const started = now();
   const head = keptHead(port);
-  const [cursor, readBefore] = port.get([rebuildCursorKey(index), rebuildReadKey(index)]);
+  const [cursor, readBefore, buildingUnder] = port.get([rebuildCursorKey(index), rebuildReadKey(index), rebuildUnderKey(index)]);
+  // What the steps build under (`KeptShape.wordsSaid`): steps begun under another declaration's are begun again, cleared first.
+  const under = steps.clears ? (store.shape.wordsSaid ?? "") : undefined;
+  const begun = cursor !== undefined || readBefore !== undefined;
+  const otherwise = begun && under !== undefined && (buildingUnder === undefined ? "" : text(buildingUnder)) !== under;
   // A part that may hold what no record holds now is cleared first, in a step of its own: what the steps build reads nothing of what it held.
-  if (steps.clears && cursor === undefined && readBefore === undefined && steps.added.some((range) => [...port.scan({ ...range, limit: 1 })].length > 0)) {
-    port.batch([...steps.added.map((range): Write => ({ deleteRange: range })), { put: rebuildReadKey(index), value: encodeNumber(0) }], { head });
+  if (steps.clears && (otherwise || (!begun && steps.added.some((range) => [...port.scan({ ...range, limit: 1 })].length > 0)))) {
+    port.batch([...steps.added.map((range): Write => ({ deleteRange: range })), { delete: rebuildCursorKey(index) }, { put: rebuildReadKey(index), value: encodeNumber(0) }, { put: rebuildUnderKey(index), value: bytesOf(under!) }], { head });
     store.formatsMoved();
     return { index, read: 0, done: false, left: indexesToRebuild(store) };
   }
@@ -250,8 +256,8 @@ export function stepIndexRebuild(store: SteppedStore, { limit: asked, wallMs = S
   const { read, last, done } = readInSteps(port, steps.over, from, { limit, wallMs, now, started, spent: (read) => read }, (key, value) => writes.push(...steps.entry(pending, key, value)));
   const total = (readBefore === undefined ? 0 : decodeNumber(readBefore)) + read;
   writes.push(...pending.writes());
-  if (done) writes.push({ put: formatKey(index), value: encodeNumber(INDEX_FORMATS[index]) }, ...(steps.finish?.(store.shape) ?? []), { delete: rebuildCursorKey(index) }, { delete: rebuildReadKey(index) });
-  else if (last !== undefined) writes.push({ put: rebuildCursorKey(index), value: last }, { put: rebuildReadKey(index), value: encodeNumber(total) });
+  if (done) writes.push({ put: formatKey(index), value: encodeNumber(INDEX_FORMATS[index]) }, ...(steps.finish?.(store.shape) ?? []), { delete: rebuildCursorKey(index) }, { delete: rebuildReadKey(index) }, { delete: rebuildUnderKey(index) });
+  else if (last !== undefined) writes.push({ put: rebuildCursorKey(index), value: last }, { put: rebuildReadKey(index), value: encodeNumber(total) }, ...(under !== undefined ? [{ put: rebuildUnderKey(index), value: bytesOf(under) }] : []));
   port.batch(writes, { head });
   store.formatsMoved();
   // One stepper at a time is what a host runs; two side by side write the same entries, and a cursor one leaves behind after the other finished names a format no later build reads.
@@ -302,7 +308,8 @@ export function readInSteps(port: Pick<StoragePort, "scan">, over: KeyRange, fro
  */
 export function holdIndexesBuilt(store: SteppedStore, { retryAfter = STEP_WALL_MS }: { readonly retryAfter?: number } = {}): void {
   const formats = store.formats();
-  const index = indexesToRebuild(store, formats)[0];
+  // Not T: a find reads the kinds' records themselves until T is built, as the memory store does.
+  const index = indexesToRebuild(store, formats).find((one) => one !== "T");
   if (index !== undefined) throw notReady(store, index, formats, retryAfter);
 }
 
@@ -384,11 +391,11 @@ function choiceKinds(kinds: ReturnType<typeof splitShape>["kinds"]): ReadonlyMap
 }
 
 /** @internal The parts of the kept indexes a port kept under `from` builds again to be kept under `to`, in the order they are built: none where the two are one. */
-export function shapePartsBetween(from: string | undefined, to: KeptShape): readonly ShapePart[] {
+export function shapePartsBetween(from: string | undefined, to: KeptShape, wordsFrom?: string): readonly ShapePart[] {
   // A port with no shape kept holds nothing yet (a port written before shapes were kept is refused before a change is applied).
   if (from === undefined) return [];
-  // T: every record's words, whatever else changed. How a record reads (its label, its display, a field's kind) is the declaration's, which no shape says whole: a change to the app may change any of it.
-  const words: ShapePart[] = to.words !== undefined ? [...layout.T.all().map((range): ShapePart => ({ does: "clear", range })), { does: "read", over: EVERY_RECORD, perEntry: WORDS_A_RECORD, entry: (pending, _key, value) => wordsKept(pending, decodeRecord(value)) }] : [];
+  // T: every record's words, where what they were written under (`wordsFrom`, read where T is built) is not what the app after reads them by.
+  const words: ShapePart[] = to.words !== undefined && wordsFrom !== to.wordsSaid ? [...layout.T.all().map((range): ShapePart => ({ does: "clear", range })), { does: "read", over: EVERY_RECORD, perEntry: WORDS_A_RECORD, entry: (pending, _key, value) => wordsKept(pending, decodeRecord(value)) }] : [];
   if (from === to.said) return words;
   const a = splitShape(from);
   const b = splitShape(to.said);
@@ -472,7 +479,8 @@ export function shapePartsBetween(from: string | undefined, to: KeptShape): read
  * so it is never in the batch that clears. A step writes nothing itself.
  */
 export function stepShapeRebuild(port: StoragePort, { from, to, cursor = {} }: { readonly from: string | undefined; readonly to: KeptShape; readonly cursor?: ShapeCursor }, { limit = STEP_ROWS, wallMs = STEP_WALL_MS, now = Date.now }: { readonly limit?: number; readonly wallMs?: number; readonly now?: () => number } = {}): ShapeRebuildStep {
-  const parts = shapePartsBetween(from, to);
+  const [wordsAt, tAt] = port.get([WORDS_KEY, formatKey("T")]);
+  const parts = shapePartsBetween(from, to, wordsAt !== undefined && tAt !== undefined && decodeNumber(tAt) === INDEX_FORMATS.T ? text(wordsAt) : undefined);
   const started = now();
   const pending = new Pending(port, to);
   const cleared: Write[] = [];

@@ -37,8 +37,9 @@ import { resolveModules } from "../modules.js";
 import { readsPublished } from "../publish.js";
 import { bytesWords, DEFAULT_LIMITS, jsonBytes, LimitError, limitsOf, type AppLimits, type LimitsUsage } from "../limits.js";
 import { PORT_SEARCH, touchWeights } from "../search.js";
-import { FIND_BUDGET, portSearchReader, type PortFindAsk, type PortFound, type PortHistoryAsk, type PortHistoryPage } from "./port-find.js";
+import { FIND_BUDGET, keysIn, POSTINGS_MOST, portSearchReader, type PortFindAsk, type PortFound, type PortHistoryAsk, type PortHistoryPage } from "./port-find.js";
 import { isPlaceless } from "../rooms/kind.js";
+import { WORDS_SAID } from "../words-said.js";
 import type { ArrangeGraph } from "../arrangement.js";
 import type { Archived } from "../graph/archived.js";
 import { describeArg } from "../mutations/arg-shape.js";
@@ -530,9 +531,9 @@ function wordsPrintOf(schema: AnySchema): string {
   const kinds = [...(schema.kinds as readonly string[])].sort().map((kind) => {
     const definition = schema.tryDefinition(kind) as { readonly label?: unknown; readonly display?: unknown; readonly fields?: { readonly shape?: Record<string, unknown> } } | undefined;
     const fields = Object.entries(definition?.fields?.shape ?? {}).map(([field, declared]) => [field, said(describeArg(declared as never))]);
-    // A compiled label says the template it renders (`said`); a label written as a function, its text.
-    const label = definition?.label as { readonly said?: unknown } | undefined;
-    return [kind, label?.said !== undefined ? said(label.said) : String(label ?? ""), said(definition?.display ?? null), fields];
+    // A compiled kind says what its records are read by (`WORDS_SAID`); a kind written in code, its label and display as written.
+    const compiled = definition ? WORDS_SAID.get(definition) : undefined;
+    return compiled !== undefined ? [kind, compiled] : [kind, String(definition?.label ?? ""), said(definition?.display ?? null), fields];
   });
   return JSON.stringify([WORDS_READ, kinds]);
 }
@@ -1003,20 +1004,25 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const seated = seatedIn(this.judging as never, seat);
     const off = isSystem(seated) ? NO_KINDS : this.turnedOff();
     const keeps = (kind: string) => isPlaceless(schema.tryDefinition(kind)) || off.has(kind) || this.leadFor(seat, kind).by === "nothing";
-    const budget = Math.max(1, Math.floor(ask.budget ?? FIND_BUDGET));
+    const budget = Math.max(1, Math.floor(ask.budget !== undefined && Number.isFinite(ask.budget) ? ask.budget : FIND_BUDGET));
     let spent = 0;
+    let readOfT = 0;
     const purse = {
-      spend: () => ++spent <= budget,
+      spend: () => readOfT <= POSTINGS_MOST && ++spent <= budget,
+      read: () => ++readOfT <= POSTINGS_MOST,
       get out() {
-        return spent > budget;
+        return spent > budget || readOfT > POSTINGS_MOST;
       },
     };
-    const byWords = this.wordsBuilt();
+    const built = this.wordsBuilt();
+    // T is read for a kind only where nothing of it is kept from the seat: every record (K leads), and every field.
+    const partial = isSystem(seated) ? NO_KINDS : partialKinds(this.policy);
+    const byWords = (kind: string): boolean => built && !partial.has(kind) && this.leadFor(seat, kind).by === "K";
     const ids = (kind: string, archived: Archived): Iterable<string> => {
       const ranges = archived === false || !this.keepsAside() ? [layout.K.ofKind(kind)] : archived === true ? [layout.K.asideOfKind(kind)] : [layout.K.ofKind(kind), layout.K.asideOfKind(kind)];
-      const port = this.port;
+      const scan = (range: KeyRange, limit: number) => this.port.scan({ ...range, limit });
       return (function* () {
-        for (const range of ranges) for (const [key] of port.scan({ ...range, limit: Number.MAX_SAFE_INTEGER })) yield decodeKey(key).at(-1) as string;
+        for (const range of ranges) for (const key of keysIn(scan, range)) yield decodeKey(key).at(-1) as string;
       })();
     };
     const servedOf = (record: KeptRecord): AnyGraphNode | undefined => (this.seesId(seat, record.node.id) ? this.served(seat, record.node, record.wrote) : undefined);
@@ -1072,7 +1078,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       from,
       more: () => purse.spend(),
     });
-    return { ...found, asOf, byWords };
+    return { ...found, asOf, byWords: built && /[\p{L}\p{N}]/u.test(found.words) && found.searched.kinds.some(byWords) };
   }
 
   /**
@@ -1093,15 +1099,22 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     this.seam("history");
     const head = this.head;
     const floor = Math.max(this.horizon, head - HISTORY_REACH);
-    const most = Math.max(1, Math.min(Math.floor(ask.limit ?? this.limitsHeld.historyPage), this.limitsHeld.historyPage));
-    const to = Math.max(floor, Math.min(head, Math.floor(ask.before ?? head)));
+    const asked = (value: number | undefined, unasked: number): number => (value !== undefined && Number.isFinite(value) ? Math.floor(value) : unasked);
+    const most = Math.max(1, Math.min(asked(ask.limit, this.limitsHeld.historyPage), this.limitsHeld.historyPage));
+    const to = Math.max(floor, Math.min(head, asked(ask.before, head)));
     const from = Math.max(floor, to - most);
     const done = (ops: readonly Operation[]): PortHistoryPage => ({ ops, asOf: head, horizon: this.horizon, reached: floor, ...(from > floor ? { earlier: from } : {}) });
     if (from >= to) return done([]);
     const seated = seatedIn(this.judging as never, seat);
     const judged = this.judged as Parameters<typeof hidesFrom>[0];
-    // A seat from whom nothing is kept is served each change as it is (FR-67), but which visitor did what.
-    if (!hidesFrom(judged, seated)) return done(visitorsApart(seat, this.opsBetween(from, to)));
+    /*
+     * A seat from whom nothing is kept is served each change as it is (FR-67), but which visitor did what.
+     * Whether a message was ever said, or a seat ever bound, is the whole log's to say, which the port does not hold:
+     * where the app has talk or people, each change is judged, as a seat from whom something may be kept.
+     */
+    const definitions = (this.options.app.schema as AnySchema).definitions as readonly { readonly kind: string; readonly people?: boolean }[];
+    const mayHaveKept = definitions.some((definition) => definition.people === true || definition.kind === MESSAGE_KIND);
+    if (!hidesFrom(judged, seated) && !mayHaveKept) return done(visitorsApart(seat, this.opsBetween(from, to)));
     /*
      * ALONG THE LOG BACK FROM NOW (`serveAlong`): each change judged where it
      * stood, so the walk reads from the page's first change to the head; and
@@ -1111,15 +1124,25 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     let walkFrom = Math.max(floor, from - UNDO_LOOKBACK);
     let walked = this.opsBetween(walkFrom, head);
     for (;;) {
-      const ids = new Set(walked.map((op) => op.id));
-      const missing = walked.slice(from - walkFrom, to - walkFrom).some((op) => op.undoes !== undefined && !ids.has(op.undoes));
+      const byId = new Map(walked.map((op) => [op.id, op]));
+      // Down the chain an undo takes back, as `undoesFollow` walks it.
+      const reaches = (op: Operation): boolean => {
+        for (let at = op.undoes, hops = 0; at !== undefined && hops < walked.length; hops++) {
+          const target = byId.get(at);
+          if (!target) return false;
+          at = target.undoes;
+        }
+        return true;
+      };
+      const missing = walked.slice(from - walkFrom, to - walkFrom).some((op) => !reaches(op));
       if (!missing || walkFrom === floor) break;
       const back = Math.max(floor, walkFrom - UNDO_LOOKBACK * 4);
       walked = [...this.opsBetween(back, walkFrom), ...walked];
       walkFrom = back;
     }
     const lens = this.historyLens(seat, seated, walked, head);
-    return done(visitorsApart(seat, redact(walked, lens).slice(from - walkFrom, to - walkFrom)));
+    // The page's changes judged, the walk read along the timeline behind them.
+    return done(visitorsApart(seat, redact(walked.slice(from - walkFrom, to - walkFrom), lens)));
   }
 
   /** The log's changes from `from` to `to`, in order. */
@@ -1165,7 +1188,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
           by = who ?? undefined;
           any = true;
         }
-        return any || written.c === undefined ? by : undefined;
+        // Kept from before then, or none kept at all: who wrote it then, or nobody this port knows.
+        return any ? by : undefined;
       },
     };
     const kindOf = (id: string): string | undefined => {

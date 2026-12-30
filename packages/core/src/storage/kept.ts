@@ -41,6 +41,8 @@ export const rebuildCursorKey = (index: IndexName, format: number = INDEX_FORMAT
 
 /** @internal How many entries the steps of an index have read so far. */
 export const rebuildReadKey = (index: IndexName, format: number = INDEX_FORMATS[index]): Key => encodeKey(["meta", "rebuilt-read", index, format]);
+/** What a part built in steps is being built under, where what it holds turns on the declaration (T, `KeptShape.wordsSaid`): steps begun under another are begun again. */
+export const rebuildUnderKey = (index: IndexName, format: number = INDEX_FORMATS[index]): Key => encodeKey(["meta", "rebuilt-under", index, format]);
 
 /** The indexes this slice maintains, and so the formats it writes. */
 export const KEPT_INDEXES: readonly IndexName[] = ["records", "log", "K", "C", "E", "F", "T", "S", "N"];

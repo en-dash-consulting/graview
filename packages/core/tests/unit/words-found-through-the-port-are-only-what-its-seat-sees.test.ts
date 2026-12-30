@@ -134,7 +134,8 @@ describe.each(PORTS)("words found through %s", (_, makePort) => {
     for (const seat of [keeper, reader])
       for (const query of QUERIES) {
         const found = store.find(seat, query, { from: ["task-a1"] });
-        expect(found.byWords, query).toBe(true);
+        // T is read for the keeper, who sees every task and field; for the reader, whose sight keeps some, each task is read itself.
+        expect(found.byWords, query).toBe(seat === keeper && /\w/.test(found.words));
         expect(said(found), `${seat.roles![0]}: "${query}"`).toEqual(said(search(memory, query, { principal: seat, from: ["task-a1"] })));
       }
   });
@@ -181,9 +182,9 @@ describe.each(PORTS)("words found through %s", (_, makePort) => {
     expect(steps).toBeGreaterThan(2);
     expect(wordsOf(port)).toEqual(reference);
     for (const query of QUERIES) {
-      const found = store.find(reader, query);
-      expect(found.byWords).toBe(true);
-      expect(said(found), query).toEqual(said(search(memory, query, { principal: reader })));
+      const found = store.find(keeper, query);
+      expect(found.byWords).toBe(/\w/.test(found.words));
+      expect(said(found), query).toEqual(said(search(memory, query, { principal: keeper })));
     }
   });
 
@@ -199,14 +200,48 @@ describe.each(PORTS)("words found through %s", (_, makePort) => {
       { put: WORDS_KEY, value: new TextEncoder().encode("[0]") },
     ]);
     store.formatsMoved();
-    expect(store.find(reader, "stray").byWords).toBe(false);
+    expect(store.find(keeper, "stray").byWords).toBe(false);
     expect(said(store.find(reader, "stray"))).toEqual(said(search(memory, "stray", { principal: reader })));
     expect(store.find(reader, "stray").matched).toEqual([]);
     let steps = 0;
     while (indexesToRebuild(store).includes("T") && steps++ < 100) stepIndexRebuild(store, { limit: 4 });
     expect(wordsOf(port)).toEqual(reference);
-    expect(store.find(reader, "stray").byWords).toBe(true);
+    expect(store.find(keeper, "stray").byWords).toBe(true);
     expect(store.find(reader, "stray").matched).toEqual([]);
+  });
+
+  it("build the words index again from the start where the app's words change while its steps go on", () => {
+    const { port } = teams(makePort());
+    // T kept under the app before, stale under a third: its steps begun under the one, then the app changed to the other.
+    const relabeled = (prefix: string) => {
+      const kind = defineNode("task", { ...task, label: new Function("node", `return ${JSON.stringify(prefix)} + " " + node.label`) as never });
+      return defineApp({ name: "teams", schema: createSchema([kind, secret, ...installation.kinds]), mutations: [...MUTATIONS, ...installation.mutations] as never, policy });
+    };
+    const open = (prefix: string) => openPortStore<AnySchema>({ port, app: relabeled(prefix) as never, now: () => NOW });
+    const first = open("Job");
+    expect(indexesToRebuild(first)).toContain("T");
+    stepIndexRebuild(first, { limit: 1 });
+    stepIndexRebuild(first, { limit: 1 });
+    const second = open("Chore");
+    let steps = 0;
+    while (indexesToRebuild(second).includes("T") && steps++ < 100) stepIndexRebuild(second, { limit: 2 });
+    const fresh = memoryPort();
+    teams(fresh);
+    const rebuilt = open("Chore");
+    const freshStore = openPortStore<AnySchema>({ port: fresh, app: relabeled("Chore") as never, now: () => NOW });
+    while (indexesToRebuild(freshStore).includes("T")) stepIndexRebuild(freshStore);
+    expect(wordsOf(port)).toEqual(wordsOf(fresh));
+    expect(rebuilt.find(keeper, "chore").total).toBe(4);
+    expect(rebuilt.find(keeper, "job").total).toBe(0);
+  });
+
+  it("answer a reader alike, budget and all, whatever words the records it may not see hold", () => {
+    const plain = teams(makePort());
+    const telling = teams(makePort());
+    telling.act("add-task", { id: "task-b2", label: "Layoff list", team: "b", memo: "Layoff sweep" });
+    plain.act("add-task", { id: "task-b2", label: "Quiet list", team: "b", memo: "Nothing here" });
+    for (const query of ["layoff", "layoff sweep", "sweep", "layof", "lay"])
+      for (const budget of [1, 2, 3, 5, 8, 100]) expect(said(telling.store.find(reader, query, { budget })), `${query}, ${budget}`).toEqual(said(plain.store.find(reader, query, { budget })));
   });
 
   it("say where they stopped once their budget is spent, and match nothing past it", () => {
