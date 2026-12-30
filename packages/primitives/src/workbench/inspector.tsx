@@ -727,6 +727,15 @@ function Pane({ placement }: { readonly placement: InspectorPlacement }) {
     setMenuAt(null);
     openQuickAsk(aiDesk, { pointed: { on: menuAt.on, about: selection, field: menuAt.field, place: menuAt.place }, ...(asked ? { asked } : {}), returnTo: back, ...(from ? { from } : {}) });
   };
+  /* Whether the pointer is on Better UI's button and whether the keyboard is in it: its part is outlined while either is. */
+  const betterHeld = useRef({ pointer: false, focus: false });
+  useEffect(() => {
+    betterHeld.current = { pointer: false, focus: false };
+  }, [menuAt]);
+  const hintBetter = (how: "pointer" | "focus", on: boolean) => {
+    betterHeld.current[how] = on;
+    better?.hint?.(betterHeld.current.pointer || betterHeld.current.focus);
+  };
   /** A way to ask, pressed: Chat asks the quick ask (the words, or nothing yet); Better UI opens its card (the words asked at once, or to choose). */
   const runMode = (mode: "chat" | "better", said = words) => {
     if (!menuAt) return;
@@ -1133,6 +1142,15 @@ function Pane({ placement }: { readonly placement: InspectorPlacement }) {
                 data-menu-lit={(lit === "mode" && on) || undefined}
                 aria-pressed={on}
                 aria-label={words ? `${label}: ${words}` : label}
+                // Better UI outlines the part it would change only while the pointer is on it or the keyboard in it (a finger: while it is down).
+                {...(mode === "better" && better?.hint
+                  ? {
+                      onPointerEnter: () => hintBetter("pointer", true),
+                      onPointerLeave: () => hintBetter("pointer", false),
+                      onFocus: () => hintBetter("focus", true),
+                      onBlur: () => hintBetter("focus", false),
+                    }
+                  : {})}
                 onClick={() => runMode(mode)}
                 onKeyDown={(event) => {
                   if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;

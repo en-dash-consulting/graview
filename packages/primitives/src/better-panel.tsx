@@ -66,7 +66,7 @@ const WIDE = 372;
 const DRAWER = 1100;
 
 /** How the panel stands: docked beside the page, a drawer over its right side where the window is narrow, a sheet from the bottom on a phone. */
-type Dock = "side" | "drawer" | "sheet";
+export type Dock = "side" | "drawer" | "sheet";
 const dockOf = (): Dock => (typeof innerWidth !== "number" || innerWidth >= DRAWER ? "side" : innerWidth >= PHONE ? "drawer" : "sheet");
 
 /** The app's bar along the top of the window: the shell's, else a header that spans it. */
@@ -95,7 +95,7 @@ function contentOf(bar: Element | null): HTMLElement | null {
  * bottom with room left below the page. Followed each frame: a bar that
  * scrolls away leaves the panel the window's full height.
  */
-function useDock(panel: React.RefObject<HTMLElement | null>): Dock {
+export function useDock(panel: React.RefObject<HTMLElement | null>): Dock {
   const [dock, setDock] = useState<Dock>(dockOf);
   useLayoutEffect(() => {
     const body = document.body.style;
@@ -354,3 +354,6 @@ const FIELD: CSSProperties = { flex: "1 1 auto", minWidth: 0, minHeight: 34, pad
 const SWITCH: CSSProperties = { display: "inline-flex", border: "1px solid var(--graview-edge)", borderRadius: 999, padding: 2 };
 const SWITCH_ON: CSSProperties = { ...BUTTON, minHeight: 28, borderRadius: 999, border: "none", color: "var(--graview-accent-ink, #fff)", background: "var(--graview-accent)" };
 const SWITCH_OFF: CSSProperties = { ...BUTTON, minHeight: 28, borderRadius: 999, border: "none", color: "var(--graview-ink)", background: "transparent" };
+
+/** The panel's own look, for another panel Better UI opens beside the page (`better-prompt.tsx`). */
+export const PANEL_LOOK = { SIDE, DRAWER_STYLE, SHEET, HEAD, ICON, QUIET_LINE, ROW, PRIMARY, QUIET } as const;

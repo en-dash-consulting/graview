@@ -18,7 +18,7 @@
  * back; and a seat the host says may not change views is offered none of it.
  *
  * Claims (docs/section.json):
- *   aSectionUnderTheCursorNamesTheMenuAndIsOutlined
+ *   aSectionUnderTheCursorNamesTheMenuAndIsOutlinedOnlyWhileBetterUiIsHovered
  *   justDoItRevisesOnlyThatSectionAndShowsADraft
  *   describedChangesReviseThatSection
  *   aHighlightedAreaNamesWhatItCovers
@@ -28,6 +28,7 @@
  *   aDraftThatFailsTheSameWayTwiceOffersKeepAnywayOrStop
  *   keepThenOneUndoRestoresTheView
  *   aSeatThatMayNotChangeViewsIsNotOffered
+ *   asAPromptBetterUiOpensAPromptToCopyAndAsksNoModel
  *   aRevisionIsToldWithHowItEndedAndCanBeRated
  */
 import { createServer } from "node:http";
@@ -146,6 +147,8 @@ async function serveHost() {
         import { memoryTold } from "@graview/core/told";
         import tasks from ${JSON.stringify(TASKS)};
         const visitor = new URLSearchParams(location.search).get("visitor") === "1";
+        // Better UI as a prompt to copy into the person's own AI, where the address asks (HostAi.betterUi).
+        const prompt = new URLSearchParams(location.search).get("prompt") === "1";
         const compiled = compileDocumentWithoutCheck(tasks, { today: () => "2026-09-01" });
         if (!compiled.ok) throw new Error("the document did not compile");
         const keptViews = withMemoryRevisions(memoryViews({ may: { views: !visitor, declared: false } }));
@@ -167,7 +170,7 @@ async function serveHost() {
           studio: false,
           routing: "address",
           basePath: "${BASE}/",
-          ai: { ...window.__sectionAi, told: (window.__told = memoryTold()) },
+          ai: { ...window.__sectionAi, ...(prompt ? { betterUi: "prompt" } : {}), told: (window.__told = memoryTold()) },
         });
         window.__handle.drawn().then(() => { window.__ready = true; });
       `,
@@ -287,9 +290,14 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   await ready(page);
 
-  reach("aSectionUnderTheCursorNamesTheMenuAndIsOutlined");
+  reach("aSectionUnderTheCursorNamesTheMenuAndIsOutlinedOnlyWhileBetterUiIsHovered");
   {
     await openMenuOn(page, "Doing");
+    // Open, the menu outlines nothing: the outline is Better UI's, drawn while its button is hovered or holds the keyboard.
+    await page.waitForTimeout(300);
+    const atOpen = await page.$('[data-testid="section-outline"]');
+    await page.hover('[data-testid="context-menu"] [data-menu-mode="better"]');
+    await page.waitForSelector('[data-testid="section-outline"]', { timeout: 5_000 }).catch(() => null);
     const seen = await page.evaluate(() => {
       const menu = document.querySelector('[data-testid="context-menu"]');
       const outline = document.querySelector('[data-testid="section-outline"]');
@@ -305,10 +313,16 @@ try {
       };
     });
     await shot(page, "menu-on-a-section");
+    // The pointer off Better UI, onto the menu's field: the outline goes.
+    await page.hover('[data-testid="context-menu"] [data-testid="menu-type"]');
+    await page.waitForSelector('[data-testid="section-outline"]', { state: "detached", timeout: 5_000 }).catch(() => null);
+    const afterLeaving = await page.$('[data-testid="section-outline"]');
     const around = seen.outline && Math.abs(seen.outline.left - (seen.section.left - 3)) <= 2 && Math.abs(seen.outline.width - (seen.section.width + 6)) <= 2 && Math.abs(seen.outline.height - (seen.section.height + 6)) <= 2;
-    report.checks.aSectionUnderTheCursorNamesTheMenuAndIsOutlined = {
+    report.checks.aSectionUnderTheCursorNamesTheMenuAndIsOutlinedOnlyWhileBetterUiIsHovered = {
       ...seen,
-      ok: seen.title === "Doing" && seen.modes.join() === "chat,better" && seen.field === "Tell Graview what you want…" && around === true,
+      outlinedAtOpen: atOpen !== null,
+      outlinedAfterLeaving: afterLeaving !== null,
+      ok: seen.title === "Doing" && seen.modes.join() === "chat,better" && seen.field === "Tell Graview what you want…" && atOpen === null && around === true && afterLeaving === null,
     };
     await page.keyboard.press("Escape");
   }
@@ -641,6 +655,38 @@ try {
     await shot(visitor, "visitor-menu");
     report.checks.aSeatThatMayNotChangeViewsIsNotOffered = { ...seen, ok: seen.title === "Doing" && seen.offered === false && !seen.rows.some((row) => row?.startsWith("section-")) };
     await visitor.close();
+  }
+
+  reach("asAPromptBetterUiOpensAPromptToCopyAndAsksNoModel");
+  {
+    const prompting = await context.newPage();
+    prompting.on("pageerror", (error) => errors.push(error.message));
+    await ready(prompting, "?prompt=1");
+    await openMenuOn(prompting, "Doing");
+    await prompting.click(`${MENU} [data-menu-mode="better"]`);
+    await prompting.waitForSelector('[data-testid="better-prompt-panel"]', { timeout: 10_000 });
+    const seen = await prompting.evaluate(() => {
+      const panel = document.querySelector('[data-testid="better-prompt-panel"]');
+      return {
+        prompt: panel?.querySelector('[data-testid="better-prompt"]')?.textContent ?? null,
+        soon: panel?.querySelector('[data-testid="better-prompt-soon"]')?.textContent ?? null,
+        agentPanel: document.querySelector('[data-testid="better-panel"]') !== null,
+        asked: window.__sectionPrompts.length,
+      };
+    });
+    await prompting.click('[data-testid="better-prompt-copy"]');
+    await prompting.waitForTimeout(300);
+    const copy = await prompting.textContent('[data-testid="better-prompt-copy"]');
+    const said = await prompting.textContent('[data-testid="better-prompt-panel"] [role="status"]');
+    await shot(prompting, "better-ui-as-a-prompt");
+    report.checks.asAPromptBetterUiOpensAPromptToCopyAndAsksNoModel = {
+      ...seen,
+      copy,
+      said,
+      // Copied, or said plainly where this engine's page may not write to the clipboard.
+      ok: /^Improve the UI of (the “[^”]+” page, in its section|the section) “Doing”\. Make it easier to understand, and beautiful\.$/.test(seen.prompt ?? "") && seen.soon === "Inline AI is coming soon." && !seen.agentPanel && seen.asked === 0 && (copy === "Copied" || /Couldn't copy/.test(said ?? "")),
+    };
+    await prompting.close();
   }
 
   reach.done();

@@ -125,7 +125,12 @@ reading the spec, is offered as a new design (a worker view), judged
 against the page before it is shown; `?drawn=built-in` still reaches the
 page the app draws. A host lends `composeChange`, `onProposeChange` and
 `onDraftChange` for the first and `KeptViews.fork` for the second
-(`checkViewForkHost` checks it).
+(`checkViewForkHost` checks it). The host says what Better UI does with
+`ai.betterUi`: `"inline"` (unsaid) is all of the above; `"prompt"` makes
+its panel a prompt naming the page and the part, to copy into the
+person's own AI, no model asked and none needed; `"off"` takes the
+button away. The part is outlined only while Better UI is hovered or
+focused.
 
 ## Then find out whether it worked
 

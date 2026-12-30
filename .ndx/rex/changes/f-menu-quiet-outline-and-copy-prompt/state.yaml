@@ -1,0 +1,10 @@
+schema: "rex/v2"
+items:
+  "7548a082-9087-4f9e-a21a-253bb862240b":
+    status: "completed"
+    startedAt: "2026-12-30T04:08:00Z"
+    completedAt: "2026-12-30T05:00:00Z"
+    endedAt: "2026-12-30T05:00:00Z"
+    resolutionType: "code-change"
+    resolutionDetail: "Built in the pull request into batch/0-4-15."
+    lastModified: "2026-12-30T05:00:00Z"
