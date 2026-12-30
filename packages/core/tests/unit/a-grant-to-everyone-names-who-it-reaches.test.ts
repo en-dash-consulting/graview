@@ -52,6 +52,8 @@ const storeOf = (policy: Policy) =>
     mutations: mutations as never,
     policy,
     now: () => "2026-12-22T12:00:00.000Z",
+    // Every seat marks the ids it may ask for ".m": a seat that sees only its own notes makes one only under an id of its own.
+    seatMarks: () => "m",
     snapshot: { nodes: [{ id: "notice:open", kind: "notice", label: "Open on Sunday" }] as never, edges: [] },
   });
 const jotCall = (id: string) => ({ name: "jot", args: { id, label: id } });
@@ -70,8 +72,8 @@ describe("a grant to everyone", () => {
     expect(store.permittedMutations(seat).map((one) => one.name)).not.toContain("jot");
     expect(() => store.apply(jotCall("note:v"), { author: keyed("one") })).toThrow(/Not permitted/);
     const said = storeOf(toEveryone({ visitors: true }));
-    said.apply(jotCall("note:v"), { author: keyed("one") });
-    expect(said.graph.getNode("note:v")).toBeDefined();
+    said.apply(jotCall("note:v.m"), { author: keyed("one") });
+    expect(said.graph.getNode("note:v.m")).toBeDefined();
   });
 
   it("of every act is every act for people signed in", () => {
@@ -84,21 +86,21 @@ describe("a grant to everyone", () => {
 describe("what is somebody's own", () => {
   const filled = () => {
     const store = storeOf(toEveryone({ visitors: true }));
-    store.apply(jotCall("note:one"), { author: keyed("one") });
-    store.apply(jotCall("note:two"), { author: keyed("two") });
-    store.apply(jotCall("note:ann"), { author: ann });
+    store.apply(jotCall("note:one.m"), { author: keyed("one") });
+    store.apply(jotCall("note:two.m"), { author: keyed("two") });
+    store.apply(jotCall("note:ann.m"), { author: ann });
     return store;
   };
 
   it("is a signed-in person's, by an own sight", () => {
     const store = filled();
     for (const one of [seat, keyed("one"), keyed("two"), agentFor(keyed("one"))]) {
-      expect(store.sees(one, "note:one")).toBe(false);
-      expect(store.sees(one, "note:two")).toBe(false);
+      expect(store.sees(one, "note:one.m")).toBe(false);
+      expect(store.sees(one, "note:two.m")).toBe(false);
       expect(store.seenBy(one).graph.nodesOfKind("note")).toEqual([]);
     }
-    expect(store.sees(ann, "note:ann")).toBe(true);
-    expect(store.sees(ann, "note:one")).toBe(false);
+    expect(store.sees(ann, "note:ann.m")).toBe(true);
+    expect(store.sees(ann, "note:one.m")).toBe(false);
     expect(store.sees(seat, "notice:open")).toBe(true);
   });
 
@@ -109,13 +111,13 @@ describe("what is somebody's own", () => {
   });
 
   it("is read alike in a store served through a port", () => {
-    const port = openPortStore({ port: memoryPort(), app: { schema, mutations: mutations as never, policy: toEveryone({ visitors: true }) }, now: () => "2026-12-22T12:00:00.000Z" });
-    port.apply(jotCall("note:one"), { author: keyed("one") });
-    port.apply(jotCall("note:two"), { author: keyed("two") });
-    port.apply(jotCall("note:ann"), { author: ann });
+    const port = openPortStore({ port: memoryPort(), app: { schema, mutations: mutations as never, policy: toEveryone({ visitors: true }) }, now: () => "2026-12-22T12:00:00.000Z", seatMarks: () => "m" });
+    port.apply(jotCall("note:one.m"), { author: keyed("one") });
+    port.apply(jotCall("note:two.m"), { author: keyed("two") });
+    port.apply(jotCall("note:ann.m"), { author: ann });
     expect(port.listPage(keyed("one"), { kind: "note", limit: 10 }).items).toEqual([]);
-    expect(port.seesRecord(keyed("two"), port.node("note:two")!)).toBe(false);
-    expect(port.listPage(ann, { kind: "note", limit: 10 }).items.map((one) => one.id)).toEqual(["note:ann"]);
+    expect(port.seesRecord(keyed("two"), port.node("note:two.m")!)).toBe(false);
+    expect(port.listPage(ann, { kind: "note", limit: 10 }).items.map((one) => one.id)).toEqual(["note:ann.m"]);
   });
 });
 
@@ -169,8 +171,8 @@ describe("the visitor seat elsewhere", () => {
   it("reads another app's records as the visitor seat there too", async () => {
     const { readLinkedRecord } = await import("../../src/linked.js");
     const store = storeOf(toEveryone({ visitors: true }));
-    store.apply(jotCall("note:one"), { author: keyed("one") });
-    const ref = { address: "notes", kind: "note", id: "note:one" };
+    store.apply(jotCall("note:one.m"), { author: keyed("one") });
+    const ref = { address: "notes", kind: "note", id: "note:one.m" };
     expect(readLinkedRecord(store, ref, keyed("two"))).toBeNull();
     expect(readLinkedRecord(store, ref, { kind: "human", id: "anonymous", roles: [], shared: true })).toBeNull();
   });

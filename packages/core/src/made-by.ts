@@ -1,6 +1,6 @@
 import { authorKindOf, type Author, type Operation } from "./ops/types.js";
 import { isWithheld } from "./ops/withheld.js";
-import { actingAs, isSystem, makerIdOf, profileOf, visitorMeOf } from "./permissions/policy.js";
+import { actingAs, isSharedSeat, isSystem, makerIdOf, personOf, profileOf, visitorMeOf } from "./permissions/policy.js";
 import { recordsOf, scopedSight, sightReaches, type RecordedLog } from "./permissions/sight.js";
 import type { Policy, Principal } from "./permissions/types.js";
 
@@ -73,7 +73,8 @@ const EMAIL = /[^\s@]@[^\s@]/;
 
 /** The name of who made a record, as the seat is told its maker, or none a view may be handed. */
 function makerName(author: Author): string | undefined {
-  const person = author.onBehalfOf ?? author;
+  const person = personOf(author as Principal);
+  if (!person) return undefined;
   const kind = authorKindOf(person);
   // The app itself — a rule, the system, a sync — is nobody a view says "sent by".
   if (kind !== "human" && kind !== "visitor" && kind !== "agent") return undefined;
@@ -103,7 +104,7 @@ function seesKindWhole(store: MadeByStore, principal: Principal, kind: string): 
  */
 export function madeByFor(store: MadeByStore, principal: Principal): (node: { readonly id: string; readonly kind: string }) => MadeBy {
   // The host's own seat made nothing of its own; on a seat no one person holds, the one visitor its host names made what they made (`makerIdOf`).
-  const me = isSystem(principal) ? undefined : principal.shared || principal.onBehalfOf?.shared ? visitorMeOf(principal) : makerIdOf(principal);
+  const me = isSystem(principal) ? undefined : principal.shared || isSharedSeat(principal) ? visitorMeOf(principal) : makerIdOf(principal);
   const records = recordsOf(store.log);
   /*
    * A MAKER ONLY WHERE THE SEAT SEES EVERY RECORD OF THE KIND: one shown

@@ -1,5 +1,5 @@
 import type { GuestViewport } from "../protocol.js";
-import { scrollerOf, stuckOver } from "./stuck.js";
+import { frameScrollerOf, scrollersOf, stuckOver } from "./stuck.js";
 
 /*
  * THE WINDOW A FRAME IS SEEN THROUGH (HQ
@@ -32,28 +32,31 @@ export interface WatchedViewport {
 
 /** The least a frame as tall as the window stands: a window shorter than this scrolls the page. */
 const LEAST_HEIGHT = 160;
-/** Taller than any window: what the frame stands at for the moment its scroller is looked for. */
-const TALL = 100_000;
 
 export function watchViewport(window: Window & typeof globalThis, options: WatchViewportOptions): WatchedViewport {
   const { iframe, fits } = options;
   const root = window.document.documentElement;
   let holder: Node | null | undefined;
   let scroller: Element | undefined;
+  let boxes: readonly Element[] = [];
+  let resized = true;
   /*
    * A box of the page's is what scrolls the frame only once the frame is
-   * taller than it, and a frame that fits it is not: so it is looked for
-   * with the frame made tall, once for each place the frame stands, or its
-   * height would go from the box's to the window's and back.
+   * taller than it, and a frame that fits it — as tall as the window, or
+   * sized to what it is told of it — is not: so it is looked for with the
+   * frame made tall (`frameScrollerOf`), and again only where the frame
+   * stands elsewhere, the boxes that might scroll it are others (the page
+   * gone beside the city, as Nearby's panel), or the window was resized;
+   * or its height would go from the box's to the window's and back.
    */
   const scrolledBy = (): Element | undefined => {
-    if (!fits) return scrollerOf(window, iframe);
-    if (holder === iframe.parentNode && (!scroller || scroller.isConnected)) return scroller;
+    const now = scrollersOf(window, iframe);
+    const same = now.length === boxes.length && now.every((one, at) => one === boxes[at]);
+    if (!resized && same && holder === iframe.parentNode && (!scroller || scroller.isConnected)) return scroller;
+    resized = false;
     holder = iframe.parentNode;
-    const { height } = iframe.style;
-    iframe.style.height = `${TALL}px`;
-    scroller = scrollerOf(window, iframe);
-    iframe.style.height = height;
+    boxes = now;
+    scroller = now.length === 0 ? undefined : frameScrollerOf(window, iframe);
     return scroller;
   };
   /* What of the page is seen, in the window's own pixels. */
@@ -97,7 +100,11 @@ export function watchViewport(window: Window & typeof globalThis, options: Watch
     if (due === 0 && !disposed) due = window.requestAnimationFrame(look);
   };
   window.addEventListener("scroll", soon, { capture: true, passive: true });
-  window.addEventListener("resize", soon, { passive: true });
+  const resize = () => {
+    resized = true;
+    soon();
+  };
+  window.addEventListener("resize", resize, { passive: true });
   /* What is above it grew, or it did. */
   const sized = typeof window.ResizeObserver === "function" ? new window.ResizeObserver(soon) : undefined;
   sized?.observe(iframe);
@@ -114,7 +121,36 @@ export function watchViewport(window: Window & typeof globalThis, options: Watch
       if (due !== 0) window.cancelAnimationFrame(due);
       sized?.disconnect();
       window.removeEventListener("scroll", soon, { capture: true });
-      window.removeEventListener("resize", soon);
+      window.removeEventListener("resize", resize);
     },
   };
+}
+
+/**
+ * BRING A PART OF A FRAME INTO SIGHT (Graview HQ
+ * feature:f-guest-scroll-host-window): scroll what scrolls the frame — the
+ * window, Nearby's panel, the box it is embedded in (`frameScrollerOf`) —
+ * so the point `top` of the frame's own pixels below its top stands at the
+ * top of what is seen, under what the host holds stuck there. The point is
+ * held inside the frame's box, so the frame moves the page only to a part
+ * of itself. A frame as tall as the window (`fits`) scrolls itself: there
+ * is nothing to do. Says whether it was done.
+ */
+export function bringIntoView(window: Window & typeof globalThis, iframe: HTMLIFrameElement, top: number, fits: boolean): boolean {
+  if (fits) return true;
+  if (!iframe.isConnected) return false;
+  const box = iframe.getBoundingClientRect();
+  /* A frame drawn smaller or larger than it is (a scaled place) names its own pixels. */
+  const scale = iframe.offsetWidth > 0 ? box.width / iframe.offsetWidth || 1 : 1;
+  const scroller = frameScrollerOf(window, iframe);
+  const area = scroller?.getBoundingClientRect();
+  const seenTop = stuckOver(window, iframe, Math.max(0, area?.top ?? 0));
+  const seenHeight = Math.max(0, Math.min(window.innerHeight || 0, area?.bottom ?? Infinity) - seenTop) / scale;
+  /* No further than leaves the frame filling what is seen: the page's own parts are never scrolled under the person's pointer in its place. */
+  const within = Math.max(0, Math.min(Math.round(top), Math.max(0, iframe.offsetHeight - seenHeight)));
+  const by = box.top + within * scale - seenTop;
+  if (Math.abs(by) < 0.5) return true;
+  const behavior: ScrollBehavior = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "instant" : "auto";
+  (scroller ?? window).scrollBy({ top: by, behavior });
+  return true;
 }

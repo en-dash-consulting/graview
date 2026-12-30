@@ -50,6 +50,8 @@ const storeOf = (kept: boolean) => {
       ...(kept ? { sees: [{ roles: "*", kinds: ["note"] }, { roles: ["owner"], kinds: ["secret"] }] } : {}),
     },
     now: () => "2026-12-27T12:00:00.000Z",
+    // Every seat marks the ids it may ask for ".m": a member, who sees no secret, makes a note only under an id of its own.
+    seatMarks: () => "m",
     snapshot: { nodes: [{ id: "note:one", kind: "note", label: "One" }, { id: "secret:one", kind: "secret", label: KEPT }] as never, edges: [] },
   });
   if (kept) store.applyPrimitives([{ op: "patch-node", id: "note:one", before: {}, after: { label: "One" } }], { author: visitor as never });
@@ -206,7 +208,7 @@ describe.each([
     expect(() => (view.modules.disabledMutations as Set<string>).clear()).toThrow(TypeError);
     expect(view.modules.disabledMutations.has("jot")).toBe(false);
     expect(store.modules.disabledMutations.has("jot")).toBe(false);
-    expect(view.permits({ name: "jot", args: { id: "note:two", label: "Two" } } as never).ok).toBe(true);
+    expect(view.permits({ name: "jot", args: { id: "note:two.m", label: "Two" } } as never).ok).toBe(true);
     // And who the store acts as by default.
     const by = (view as unknown as { readonly by?: Principal }).by;
     if (by !== undefined && typeof by === "object") expect(() => ((by as unknown as Record<string, unknown>)["roles"] = ["owner"])).toThrow();
@@ -308,8 +310,8 @@ describe.each([
     expect(() => (view.schema.kinds as string[]).push("ghost")).toThrow(TypeError);
     (view.allInvariants() as unknown[]).push({ name: "never", check: () => [] });
     expect(store.allInvariants()).toHaveLength(0);
-    view.apply({ name: "jot", args: { id: "note:two", label: "Two" } } as never);
-    expect(store.graph.getNode("note:two")).toMatchObject({ kind: "note" });
+    view.apply({ name: "jot", args: { id: "note:two.m", label: "Two" } } as never);
+    expect(store.graph.getNode("note:two.m")).toMatchObject({ kind: "note" });
     expect(store.graph.getNode("secret:two")).toBeUndefined();
   });
 });

@@ -1,4 +1,5 @@
 import type { Primitive } from "./primitives.js";
+import { MOST_AGENTS } from "../permissions/policy.js";
 
 /**
  * WHEN A RECORD WAS MADE AND LAST TOUCHED, AND BY WHOM (Graview HQ
@@ -112,9 +113,21 @@ interface TouchingAuthor {
   readonly onBehalfOf?: TouchingAuthor;
 }
 
+/** The seat at the end of a chain of agents: the author itself where it acts for nobody; undefined past `MOST_AGENTS`. */
+function endOf(author: TouchingAuthor): TouchingAuthor | undefined {
+  let at = author;
+  for (let depth = 1; at.onBehalfOf; depth += 1) {
+    if (depth >= MOST_AGENTS) return undefined;
+    at = at.onBehalfOf;
+  }
+  return at;
+}
+
 /** Who an op's author is, as `createdBy` and `updatedBy` keep it. */
 export function toucherOf(author: TouchingAuthor): string {
-  const person = author.onBehalfOf ?? author;
+  // The person at the end of a chain of agents, however deep; past any host's, nobody's.
+  const person = endOf(author);
+  if (person === undefined) return author.kind;
   const account = person.id ?? author.id;
   if (account === undefined || account.includes("~")) return author.kind;
   const profile = person.kind === "human" ? person.profile?.id : undefined;

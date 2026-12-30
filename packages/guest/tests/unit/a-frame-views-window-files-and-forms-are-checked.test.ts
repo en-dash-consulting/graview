@@ -47,7 +47,7 @@ const page = `<!doctype html><script>
 
 describe("graview view check of a frame's page", () => {
   it("finds each call the page makes of its guest, and none of anything else's", () => {
-    expect(asksIn(page)).toEqual({ open: ["site"], openForm: ["coming"], submitForm: ["coming"], file: ["prices"], onViewport: true, any: true });
+    expect(asksIn(page)).toEqual({ open: ["site"], openForm: ["coming"], submitForm: ["coming"], file: ["prices"], onViewport: true, scrollTo: false, any: true });
     expect(asksIn('<script>window.open("x"); zip.file("a", "b")</script>').any).toBe(false);
   });
 

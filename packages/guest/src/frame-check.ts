@@ -1,4 +1,6 @@
 import { actsFromFrame, facesNotLentToFrames, frameFaceFix, frameFaceNotLentSentence } from "@graview/core/check";
+import { computedSays } from "@graview/core/blocks";
+import { computedUnread, fieldsListed, readsField } from "./host/reads-fields.js";
 import { checkFrameView, checkFrameViewAlone, FRAME_VIEW_OPTIONS, unknownFrameOptions, type FrameViewManifest } from "./host/manifest.js";
 import { kindsRead, sightIsTotal } from "./host/total.js";
 import { asksForWebgl } from "./headless/asks-in-page.js";
@@ -6,7 +8,7 @@ import { asksForWebgl } from "./headless/asks-in-page.js";
 /** Something a frame view's check warns of: kept all the same. */
 export interface FrameViewWarning {
   /** A face the app lends by its family alone, a manifest key no frame view has, or an act the person confirms first. */
-  readonly code: "frame-face-not-lent" | "frame-option-unknown" | "frame-acts-confirmed" | "frame-webgl-no-poster";
+  readonly code: "frame-face-not-lent" | "frame-option-unknown" | "frame-acts-confirmed" | "frame-webgl-no-poster" | "frame-reads-computed-unread";
   readonly family?: string;
   readonly option?: string;
   readonly message: string;
@@ -28,6 +30,36 @@ const unread = (manifest: unknown): readonly FrameViewWarning[] =>
   }));
 
 /**
+ * EACH COMPUTED VALUE THE VIEW LISTS AND IS NOT HANDED (`computedUnread`):
+ * worked out from a field it does not list, so handed it would say that
+ * field. Said with the fields it is worked out from that the view leaves out.
+ */
+function computedUnreadWarnings(manifest: FrameViewManifest, schema: Parameters<typeof checkFrameView>[1]["schema"]): readonly FrameViewWarning[] {
+  const reads = manifest?.reads;
+  const fields = reads?.fields;
+  if (fields === undefined || fields === null || typeof fields !== "object") return [];
+  const says = (kind: string, name: string) => computedSays(schema, kind, name);
+  const kinds = Object.keys(fields);
+  return kinds.flatMap((kind) =>
+    [...computedUnread(reads, schema, says, kind)].map((name) => {
+      const from = [...(says(kind, name) ?? [])].filter((one) => one !== name && kinds.some((other) => hasField(schema, other, one) && !readsField(reads, other, one)));
+      const leftOut = [...(fieldsListed(reads, kind) ?? [])].filter((one) => one !== name && (says(kind, name)?.has(one) ?? false) && computedUnread(reads, schema, says, kind).has(one));
+      const why = [...from, ...leftOut];
+      return {
+        code: "frame-reads-computed-unread" as const,
+        message: `The view lists "${name}" of ${kind}, which is worked out from ${why.length > 0 ? why.map((one) => `"${one}"`).join(", ") : "what cannot be told"}${from.length > 0 ? ", which it does not list" : ""}, so it is not handed "${name}".`,
+        fix: from.length > 0 ? `List ${from.map((one) => `"${one}"`).join(", ")} in reads.fields too, or take "${name}" out.` : `Take "${name}" out of reads.fields, or list what it is worked out from.`,
+      };
+    }),
+  );
+}
+
+const hasField = (schema: Parameters<typeof checkFrameView>[1]["schema"], kind: string, field: string): boolean => {
+  const definition = schema.tryDefinition(kind as never) as { readonly fields?: { readonly shape?: object }; readonly computed?: object } | undefined;
+  return Object.hasOwn(definition?.fields?.shape ?? {}, field) || Object.hasOwn(definition?.computed ?? {}, field);
+};
+
+/**
  * A FRAME VIEW, CHECKED (HQ f-view-served-font-weights-and-frames): what is
  * wrong with its manifest (`checkFrameView`, a host keeps none that says
  * anything), and, warned, each face the app lends by its family alone,
@@ -44,6 +76,7 @@ export function frameViewCheck(manifest: FrameViewManifest, store: Parameters<ty
     warnings: [
       ...facesNotLentToFrames(fonts).map(({ family }) => ({ code: "frame-face-not-lent" as const, family, message: frameFaceNotLentSentence(family, [name]), fix: `${frameFaceFix(family)}.` })),
       ...unread(manifest),
+      ...computedUnreadWarnings(manifest, store.schema),
       ...(page !== undefined && actsFromFrame(page) && !sightIsTotal(store, kindsRead(manifest))
         ? [{ code: "frame-acts-confirmed" as const, message: `"${name}" asks for acts (guest.act), and in this app some records are read only by some members, so the person confirms each one in the host's dialog, which shows the act and its values, before it applies.`, fix: 'Ask for an act from a button the person presses, once, and read its answer: "declined" where they said no. Or draw it as a script view, whose data-act buttons apply at the press.' }]
         : []),

@@ -7,6 +7,7 @@
  */
 import type { Author } from "./ops/types.js";
 import type { Principal } from "./permissions/types.js";
+import { actingAs, isLinkVisitor, isSharedSeat, NO_SEAT, personOf } from "./permissions/policy.js";
 
 // ── the shape ───────────────────────────────────────────────────────────────
 
@@ -137,17 +138,19 @@ export interface SubscriptionStore {
   onChange?(listener: () => void): () => void;
 }
 
-/** The person a subscription belongs to, by id: the person an agent acts for. */
+/** The person a subscription belongs to, by id: the person at the end of the chain of agents acting for them, with the roles the chain acts with (`actingAs`). */
 export function subscriberOf(principal: Principal): Principal {
-  const person = principal.onBehalfOf ?? principal;
+  // Past `MOST_AGENTS`, the seat that sees nothing.
+  const person = personOf(principal) ?? NO_SEAT;
+  const roles = principal.onBehalfOf ? actingAs(principal).roles : person.roles;
   return {
     kind: person.kind,
     ...(person.id !== undefined ? { id: person.id } : {}),
     ...(person.name !== undefined ? { name: person.name } : {}),
-    ...(person.roles !== undefined ? { roles: person.roles } : {}),
-    // A signed-out visitor, or one on a link, stays one where its subscription is judged.
-    ...(person.shared === true ? { shared: true as const } : {}),
-    ...(person.linkVisitor === true ? { linkVisitor: true as const } : {}),
+    ...(roles !== undefined ? { roles } : {}),
+    // A signed-out visitor, or one on a link, anywhere in the chain stays one where its subscription is judged.
+    ...(isSharedSeat(principal) ? { shared: true as const } : {}),
+    ...(isLinkVisitor(principal) ? { linkVisitor: true as const } : {}),
     ...(person.visitorKey !== undefined ? { visitorKey: person.visitorKey } : {}),
   };
 }

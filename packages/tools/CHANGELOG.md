@@ -1,5 +1,38 @@
 # @graview/tools
 
+## 0.4.14
+
+### Patch Changes
+
+- 38e6c03: A grant can keep some acts to another role: `{ roles: ["assistant"], mutations: "*", except: ["pick-player", "drop-player"] }` gives the assistant every act but those two, which a grant to the head coach still gives. `except` narrows that grant alone, its `propose` too, and an act it names, derived or declared, is neither run nor offered by it. A role whose grant excepts any act is not one that may do everything: it does not keep the declaration, its seat is not an editor's, and a change by anybody but the owner that adds, drops or narrows an `except` is the owner's to make. `graview check` refuses an act it does not declare (`grant-except-unknown-act`) and warns of one the grant does not give (`grant-except-gives-nothing`); `add-grant` and `remove-grant` take it (a `remove-grant` that says no `except` removes only a grant that keeps nothing out), the studio carries it, a rename carries it, and the policy's words say it ("may do anything but …"). The `graview-permissions` skill says how.
+  
+  Compatibility: additive. `Grant.except`, `grantNames` and `grantsEverything` are new on `@graview/core`, the document's grant takes `except`, and the check codes `grant-except-unknown-act` and `grant-except-gives-nothing` are new. A host that reads `grant.mutations === "*"` as a role that may do everything asks `grantsEverything(grant)` instead.
+- 6fb1bdd: Security and reliability fixes to how a view's press is judged, to how a seat that acts for another is judged, and to the computed values and sentences a view that lists the fields it reads is handed. `graview check` warns of a grant whose `except` names an act the framework gives every seat it lets in, such as a room's or a conversation with the AI's, which no grant of the app's keeps out (`grant-except-framework-act`). A change that removes a kind or an act says which acts a grant no longer keeps out. `graview view check` warns of a computed value a frame view lists in `reads.fields` without the fields it is worked out from (`frame-reads-computed-unread`).
+  
+  Compatibility: additive. `chainOf`, `personOf`, `anyInChain` and `MOST_AGENTS` are new on `@graview/core`, `computedSays` on `@graview/core/blocks`, and `ComputedOn.says` on `@graview/guest/host/views`; the check codes `grant-except-framework-act` and `frame-reads-computed-unread` are new. A `ComputedOn` a host builds itself rather than with `computedOn` says `says`, or a view that lists a kind's fields is handed none of that kind's computed values.
+- df8db48: Every act reads one instant, wherever it runs. A plain store now holds the instant an `apply`, `applyAll`, `preview`, `previewAll` or `applyPrimitives` began at for that change alone, as a port's working set already did: its acts' `$today`, `$now` and `now()`, the values a kind that follows what it changed works out, and the day its rules are judged on are read once, so a change that crosses midnight no longer stamps two days. `ApplyOptions.at` (and `PortStore.applyAll`'s `at`) hands a change the instant it is made at, and a workflow's act steps are made at the run's own instant (the moment it was asked to run as if at, or the one it began at), so what they stamp is the day the run's `$today` says.
+  
+  Compatibility: `ApplyOptions` and `PortStore.applyAll` take an optional `at` (milliseconds since the epoch). It moves what a change stamps and the day an act's own condition reads; the app's invariants are still judged on the store's own day, and each op's time is still the store's clock. Inside one change in a plain store, `$now` and `now()` are the instant the change began rather than the clock as each value was stamped, and a workflow's acts on its own app stamp the run's instant rather than the wall clock's; an act a step asks of another app, and a suggestion accepted later, stamp when that app makes it. A change a page sends to a server is still made at the server's clock.
+- 8ad942c: Security and reliability fixes to what a refusal tells a seat.
+  
+  Compatibility: a seat that does not see every record makes a record only under an id the act mints (`ctx.freshId`) or one ending in its own mark that no record holds or held, as an id asked for beside an act's arguments already was; an act that makes one under an id of its own input (`ctx.addNode({ id: args.id })`), or one it works out itself, is refused for such a seat as `"<act>" makes its own id here`. Mint the id with `ctx.freshId`, and let a caller ask for one beside the act's arguments. A seat that sees every record, an owner among them, and the host's own system are answered as before. What an act emits (`ctx.emit`) is judged as its other changes are. `graview check` warns of an act whose input takes the id it makes, run by such a role (`act-takes-its-records-id`). A refusal over the app's limits is said in one of two fixed sentences, `OVER_THE_APPS_LIMITS` and `LARGER_THAN_ONE_CHANGE` (new on `@graview/core`), by `refusalOf`, `graview serve`'s socket and HTTP, the agent's tools, a visitor's form and a workflow's writes; a host logs the `LimitError` itself for its numbers. New on `@graview/core`: `sentenceToSeat`, the sentence a seat is told of an error.
+- Updated dependencies [38e6c03]
+- Updated dependencies [1d08ab1]
+- Updated dependencies [6becb4c]
+- Updated dependencies [9a68395]
+- Updated dependencies [915d1dc]
+- Updated dependencies [6fb1bdd]
+- Updated dependencies [80ae110]
+- Updated dependencies [38e6c03]
+- Updated dependencies [d754b79]
+- Updated dependencies [d754b79]
+- Updated dependencies [df8db48]
+- Updated dependencies [d754b79]
+- Updated dependencies [38e6c03]
+- Updated dependencies [8ad942c]
+  - @graview/core@0.4.14
+  - @graview/ship@0.4.14
+
 ## 0.4.13
 
 ### Patch Changes

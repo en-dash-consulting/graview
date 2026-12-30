@@ -1,0 +1,10 @@
+schema: "rex/v2"
+items:
+  "247e69fe-110f-4f20-b841-7df6f821dddd":
+    status: "completed"
+    startedAt: "2026-12-29T20:31:00Z"
+    completedAt: "2026-12-29T21:30:00Z"
+    endedAt: "2026-12-29T21:30:00Z"
+    resolutionType: "code-change"
+    resolutionDetail: "Built in #1206."
+    lastModified: "2026-12-29T21:30:00Z"

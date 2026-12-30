@@ -1,0 +1,184 @@
+import { TOUCHED_FIELDS } from "@graview/core";
+import type { GuestNode } from "../protocol.js";
+
+/*
+ * THE FIELDS A VIEW READS (Graview HQ feature:f-view-declares-what-it-reads).
+ *
+ * A manifest's `reads.fields` lists, for a kind it is handed, the fields it
+ * reads of that kind's records: `{ "task": ["title", "status"] }`. A record
+ * of a kind it lists is handed with those fields and nothing else of what
+ * it holds — its id, its kind and its name (`label`, as the host labels it
+ * from what the seat sees) always — and a computed value, who made or last
+ * changed it (`createdAt`, `updatedBy`, …) is a field to list like any.
+ * A kind it does not list is handed as the seat sees it, whole, as before.
+ * Whatever the view asks of a record — a page of a kind by `where` or
+ * `order`, a field the host fills in, a file or a link to open — is judged
+ * by the same list. It narrows the seat's sight and never widens it: the
+ * record it cuts is the one the seat is served.
+ *
+ * Pure, and imports nothing that draws: a worker view's host, a frame's
+ * and the headless check judge by it alike.
+ */
+
+/** What a manifest says it reads, `fields` among it. */
+export interface ReadsFields {
+  readonly kinds?: readonly string[];
+  readonly edges?: readonly string[];
+  readonly fields?: Readonly<Record<string, readonly string[]>>;
+}
+
+/** What every record is handed with, whatever its kind's list says: what it is, and what it is called. */
+const ALWAYS = new Set(["id", "kind", "label"]);
+
+/**
+ * The fields a manifest lists for a kind, or undefined where it lists none
+ * for that kind (handed whole). A list said as anything but names is read
+ * as listing none of them: what cannot be read hands nothing.
+ */
+export function fieldsListed(reads: ReadsFields | undefined, kind: string): ReadonlySet<string> | undefined {
+  const fields = (reads as { readonly fields?: unknown } | undefined)?.fields;
+  if (fields === undefined) return undefined;
+  // A `fields` that is no plain object of lists hands no kind any field.
+  if (!isPlainObject(fields)) return new Set();
+  if (!Object.hasOwn(fields, kind)) return undefined;
+  const listed = (fields as Record<string, unknown>)[kind];
+  return new Set(Array.isArray(listed) ? listed.filter((one): one is string => typeof one === "string") : []);
+}
+
+/** Whether a view reads this field of a kind's records: always where it lists none for the kind, else only one it lists, and every record's id, kind and name. */
+export function readsField(reads: ReadsFields | undefined, kind: string, field: string): boolean {
+  if (ALWAYS.has(field)) return true;
+  const listed = fieldsListed(reads, kind);
+  return listed === undefined || listed.has(field);
+}
+
+/** Whether a manifest lists fields of any kind at all: where none, nothing is cut. */
+export const listsFields = (reads: ReadsFields | undefined): boolean => (reads as { readonly fields?: unknown } | undefined)?.fields !== undefined;
+
+/**
+ * A RECORD AS A VIEW THAT LISTS ITS FIELDS IS HANDED IT: its id, its kind,
+ * its name, what the host says of it to every view (`$mine`, `$by`), and of
+ * what it holds only the fields listed for its kind. The record itself
+ * where its kind lists none.
+ */
+export function cutToFieldsRead<N extends GuestNode>(reads: ReadsFields | undefined, node: N): N {
+  if (!listsFields(reads) || typeof node !== "object" || node === null) return node;
+  const listed = fieldsListed(reads, String(node.kind));
+  if (listed === undefined) return node;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(node)) if (ALWAYS.has(key) || key === "$mine" || key === "$by" || listed.has(key)) out[key] = value;
+  return out as N;
+}
+
+/** Each of these records cut to what the view reads (`cutToFieldsRead`). */
+export const cutAllToFieldsRead = <N extends GuestNode>(reads: ReadsFields | undefined, nodes: readonly N[]): N[] => (listsFields(reads) ? nodes.map((node) => cutToFieldsRead(reads, node)) : [...nodes]);
+
+const isPlainObject = (said: unknown): said is Record<string, unknown> => {
+  if (typeof said !== "object" || said === null || Array.isArray(said)) return false;
+  const proto = Object.getPrototypeOf(said);
+  return proto === Object.prototype || proto === null;
+};
+
+/** What a `fields` is read as when it names a kind the view is not handed, or is no plain object: every kind cut to what it is. */
+const EVERY_KIND_CUT = Object.freeze([]) as unknown as Readonly<Record<string, readonly string[]>>;
+
+/**
+ * THE READS A HOST JUDGES BY, FAILING CLOSED. A `fields` that names a kind
+ * not among those the view may be handed (a kind misspelled, or one renamed
+ * and not carried), or that is no plain object of lists of names, would
+ * otherwise leave the kind it meant handed whole; it is read instead as
+ * cutting every kind to its id, kind and name. A host that mounts a view
+ * its check never judged (a frame) reads by this.
+ */
+export function sealedReads<R extends ReadsFields | undefined>(kinds: Iterable<string>, reads: R): R {
+  const fields = (reads as { readonly fields?: unknown } | undefined)?.fields;
+  if (fields === undefined) return reads;
+  const known = new Set(kinds);
+  const sound = isPlainObject(fields) && Object.entries(fields).every(([kind, list]) => known.has(kind) && Array.isArray(list) && list.every((one) => typeof one === "string"));
+  return sound ? reads : ({ ...reads, fields: EVERY_KIND_CUT } as R);
+}
+
+/** Every name one computed value of a kind says (`computedSays`, `@graview/core/blocks`): the fields it is worked out from among them. `undefined` where that cannot be told. */
+export type ComputedSays = (kind: string, name: string) => ReadonlySet<string> | undefined;
+
+/** The kinds as a view's reads are judged against: each kind's stored fields and computed values. */
+interface KindsDeclared {
+  tryDefinition(kind: never): unknown;
+}
+
+const NONE: ReadonlySet<string> = new Set();
+const UNREAD = new WeakMap<object, WeakMap<object, Map<string, ReadonlySet<string>>>>();
+
+/**
+ * THE COMPUTED VALUES A VIEW LISTS AND IS NOT HANDED (`reads.fields`). A
+ * value worked out from a field says that field, so a computed value the
+ * view lists is handed only where it lists every field the value is worked
+ * out from: of the value's own kind, and of any kind whose fields it lists.
+ * So is a value of a kind it lists nothing for, handed whole, that says a
+ * field of a kind it lists. One worked out from a value left out is left
+ * out too, and one whose expression cannot be read, or with nothing to read
+ * it by (`says`), is left out. Empty where the view lists no fields at all.
+ */
+export function computedUnread(reads: ReadsFields | undefined, schema: KindsDeclared, says: ComputedSays | undefined, kind: string): ReadonlySet<string> {
+  if (!listsFields(reads)) return NONE;
+  const bySchema = UNREAD.get(schema) ?? new WeakMap<object, Map<string, ReadonlySet<string>>>();
+  UNREAD.set(schema, bySchema);
+  const key = reads as object;
+  let byKind = bySchema.get(key);
+  if (!byKind) bySchema.set(key, (byKind = new Map()));
+  // Kept by what it reads with as well: a host with no reader says none.
+  const cacheKey = `${says ? "" : "\u0000"}${kind}`;
+  const known = byKind.get(cacheKey);
+  if (known) return known;
+  const unread = everyComputedUnread(reads, schema, says, kind);
+  for (const [one, names] of unread) byKind.set(`${says ? "" : "\u0000"}${one}`, names);
+  const out = unread.get(kind) ?? NONE;
+  byKind.set(cacheKey, out);
+  return out;
+}
+
+/** Each kind's computed values a view lists, which say a field of a listed kind it does not read: worked out for every listed kind together, so a value worked out from another kind's left out is left out too. */
+function everyComputedUnread(reads: ReadsFields | undefined, schema: KindsDeclared, says: ComputedSays | undefined, asked: string): Map<string, Set<string>> {
+  const fields = (reads?.fields ?? {}) as Readonly<Record<string, unknown>>;
+  const kinds = isPlainObject(fields) ? Object.keys(fields) : [];
+  // The kind asked of too, where it lists nothing for it: its values are judged against the kinds it lists.
+  const judged = kinds.includes(asked) ? kinds : [...kinds, asked];
+  const declared = new Map<string, { readonly stored: ReadonlySet<string>; readonly computed: ReadonlySet<string> }>();
+  for (const kind of judged) {
+    const definition = schema.tryDefinition(kind as never) as { readonly fields?: { readonly shape?: object }; readonly computed?: object } | undefined;
+    // Who made or last changed a record is a field to list like any (`TOUCHED_FIELDS`).
+    declared.set(kind, { stored: new Set([...Object.keys(definition?.fields?.shape ?? {}), ...TOUCHED_FIELDS]), computed: new Set(Object.keys(definition?.computed ?? {})) });
+  }
+  const cut = new Map<string, Set<string>>(judged.map((kind) => [kind, new Set<string>()]));
+  // A name some listed kind holds as a field or a value, which the view does not read of it, or reads as a value left out.
+  const unreadName = (name: string): boolean =>
+    !ALWAYS.has(name) &&
+    kinds.some((kind) => {
+      const shape = declared.get(kind)!;
+      if (!shape.stored.has(name) && !shape.computed.has(name)) return false;
+      return !readsField(reads, kind, name) || cut.get(kind)!.has(name);
+    });
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const kind of judged) {
+      // Those it lists of a kind it lists fields of; every one of a kind it is handed whole.
+      const listed = fieldsListed(reads, kind) ?? declared.get(kind)!.computed;
+      for (const name of listed) {
+        if (!declared.get(kind)!.computed.has(name) || cut.get(kind)!.has(name)) continue;
+        const named = says?.(kind, name);
+        if (named === undefined || [...named].some((one) => one !== name && unreadName(one))) {
+          cut.get(kind)!.add(name);
+          changed = true;
+        }
+      }
+    }
+  }
+  return cut;
+}
+
+/** A record's computed values as a view that lists its kind's fields is handed them: those it lists and may be handed (`computedUnread`). */
+export function computedRead<V extends Readonly<Record<string, unknown>>>(reads: ReadsFields | undefined, schema: KindsDeclared, says: ComputedSays | undefined, kind: string, values: V): V {
+  const unread = computedUnread(reads, schema, says, kind);
+  if (unread.size === 0) return values;
+  return Object.fromEntries(Object.entries(values).filter(([name]) => !unread.has(name))) as V;
+}

@@ -91,6 +91,16 @@ export interface Guest {
    * do (`Object.fromEntries(new FormData(form))`).
    */
   submitForm(form: string, values: Readonly<Record<string, unknown>>): Promise<GuestFormSent>;
+  /**
+   * BRING ONE OF ITS OWN PARTS INTO SIGHT (Graview HQ
+   * feature:f-guest-scroll-host-window), as a person presses: an element of
+   * the frame's page, or a distance from its top in its own pixels. Where
+   * the frame's page scrolls inside itself it is scrolled there first; the
+   * host then scrolls whatever scrolls the frame — the window, the panel at
+   * Nearby, the box it is embedded in — so that part stands at the top of
+   * what is seen. With nothing pressed, nothing moves (`no-press`).
+   */
+  scrollTo(to: Element | { readonly top: number }): Promise<GuestOpened>;
   /** The bytes of a file a record holds, where the view's manifest names the field (`files: ["dataset.source"]`): an `ArrayBuffer` of the frame's own. */
   file(record: string, field: string, index?: number): Promise<GuestFileHanded>;
   /** Ask for a height, in CSS pixels. */
@@ -151,8 +161,8 @@ export function openGuest(
   };
 
   /* An ask a host older than it would drop unread is answered here, so it is never waited on for good. */
-  type Ask = Extract<Unsent, { type: "open" | "open-form" | "submit-form" | "file" }>;
-  const isAsk = (request: Unsent): request is Ask => request.type === "open" || request.type === "open-form" || request.type === "submit-form" || request.type === "file";
+  type Ask = Extract<Unsent, { type: "open" | "open-form" | "submit-form" | "file" | "scroll" }>;
+  const isAsk = (request: Unsent): request is Ask => request.type === "open" || request.type === "open-form" || request.type === "submit-form" || request.type === "file" || request.type === "scroll";
   const notTaken = (request: Ask) => {
     asking.get(request.id)?.({ ok: false, reason: "unsupported", message: "The page this view is drawn on does not do this for a view." });
     asking.delete(request.id);
@@ -286,6 +296,21 @@ export function openGuest(
     openForm: (form) => ask((id) => ({ type: "open-form", id, form })),
     submitForm: (form, values) => ask((id) => ({ type: "submit-form", id, form, values })),
     file: (record, field, index) => ask((id) => ({ type: "file", id, record, field, ...(index !== undefined ? { index } : {}) })),
+    scrollTo(to) {
+      const page = (globalThis as { document?: Document }).document;
+      const own = (globalThis as { scrollY?: number; scrollTo?: (x: number, y: number) => void });
+      const element = to as Element;
+      /* Where it stands on its own page, from that page's top. */
+      let top = typeof element?.getBoundingClientRect === "function" ? element.getBoundingClientRect().top + (own.scrollY ?? 0) : Number((to as { top?: unknown })?.top);
+      if (!Number.isFinite(top)) return Promise.resolve({ ok: false, reason: "malformed", message: "A part of the view is brought into sight by an element of its page, or { top } in its own pixels." });
+      /* A page that scrolls inside itself goes there itself first: what is left is the frame's own distance from its top. */
+      const scroller = page?.scrollingElement;
+      if (scroller && scroller.scrollHeight > scroller.clientHeight + 1 && typeof own.scrollTo === "function") {
+        own.scrollTo(0, Math.max(0, top));
+        top -= own.scrollY ?? 0;
+      }
+      return ask((id) => ({ type: "scroll", id, top: Math.round(top) }));
+    },
     size(height) {
       send({ type: "size", height });
     },

@@ -30,7 +30,7 @@ const NAMED = ["kinds", "acts", "computed", "rules"] as const;
 const KIND_WORDS = ["noun", "plural", "aliases", "description", "figure", "page"];
 const ACT_WORDS = ["title", "description", "fromTheOtherEnd"];
 /** What a kind or an act says of who may reach it, wherever it is: the owner's to change on any of them. */
-const KIND_HOLDS = ["people", "membership", "credential", "persona", "content", "tidying", "archives", "host", "derives", "renamedFrom"];
+const KIND_HOLDS = ["people", "membership", "credential", "persona", "mentionable", "content", "tidying", "archives", "host", "derives", "renamedFrom"];
 const ACT_HOLDS = ["host", "by"];
 /** What says nothing of the parts it names. */
 const QUIET = new Set(["workflows", "forms", "policy", "roles", "format", "formatVersion", "address"]);
@@ -144,7 +144,7 @@ const namesOutsider = (doc: Doc, roles: unknown): boolean => Array.isArray(roles
 /** What each role reaches, worked out once a judgment. */
 let REACHES = new WeakMap<Doc, Map<string, boolean>>();
 
-/** Whether a role alone — `"*"`, a member who holds none — reaches everything: runs every act on every kind, and sees whole each kind any sight shows. Never a visitor's role, nor one a visitors' form runs as. */
+/** Whether a role alone — `"*"`, a member who holds none — reaches everything: runs every act on every kind (by a grant that excepts none, `except`), and sees whole each kind any sight shows. Never a visitor's role, nor one a visitors' form runs as. */
 function reachesEverything(doc: Doc, role: string): boolean {
   const memo = REACHES.get(doc) ?? new Map<string, boolean>();
   REACHES.set(doc, memo);
@@ -158,7 +158,7 @@ function reachesEverything(doc: Doc, role: string): boolean {
 function reachesAllAs(doc: Doc, role: string): boolean {
   const policy = part(doc, "policy");
   const forRole = (one: Doc) => one["roles"] === "*" || (role !== "*" && Array.isArray(one["roles"]) && (one["roles"] as unknown[]).includes(role));
-  const runsAll = listOf(policy["grants"]).some((grant) => forRole(grant) && grant["mutations"] === "*" && (grant["kinds"] === undefined || grant["kinds"] === "*") && !grant["self"] && !grant["ownEnd"] && grant["heldIn"] === undefined);
+  const runsAll = listOf(policy["grants"]).some((grant) => forRole(grant) && grant["mutations"] === "*" && grant["except"] === undefined && (grant["kinds"] === undefined || grant["kinds"] === "*") && !grant["self"] && !grant["ownEnd"] && grant["heldIn"] === undefined);
   if (!runsAll) return false;
   const sights = listOf(policy["sees"]);
   if (sights.length === 0) return true;
@@ -424,7 +424,7 @@ function spellingWork(doc: unknown): number {
   let given = Object.keys(part(doc, "acts")).length;
   for (const spec of Object.values(kinds)) given += 12 + 4 * Object.keys(isDoc(spec) ? part(spec, "edges") : {}).length;
   let said = 0;
-  for (const grant of listOf(part(doc, "policy")["grants"])) if (Array.isArray(grant["mutations"])) said += grant["mutations"].length;
+  for (const grant of listOf(part(doc, "policy")["grants"])) for (const key of ["mutations", "except"]) if (Array.isArray(grant[key])) said += (grant[key] as unknown[]).length;
   for (const rule of Object.values(part(doc, "rules"))) if (isDoc(rule) && Array.isArray(rule["repairs"])) said += rule["repairs"].length;
   // Read by each act's words once (`actsSpelledAsGiven`): what is said and what is given, each once.
   return said + given;
@@ -511,6 +511,8 @@ function beyondMembers(was: Doc, now: Doc, by: Principal): ChangeBeyondItsMaker[
   const visitors = (doc: Doc) => canonicalize([...listOf(part(doc, "policy")["grants"]), ...listOf(part(doc, "policy")["sees"])].filter((one) => reachesOut(doc, one)));
   if (out.length === 0 && visitors(was) !== visitors(now)) out.push({ code: "change-beyond-its-maker", path: "policy", why: ownersOnly("what people who come by the app's link may do", "they only read") });
   if (canonicalize(part(was, "pages")["site"] ?? null) !== canonicalize(part(now, "pages")["site"] ?? null)) out.push({ code: "change-beyond-its-maker", path: "pages.site", why: ownersOnly("who is shown the app's own face", "it says who is a visitor") });
+  // Whether the votes of people who came by the link count toward a suggestion being made: what they may do.
+  if (canonicalize(part(was, "tidying")["countVisitorVotes"] ?? null) !== canonicalize(part(now, "tidying")["countVisitorVotes"] ?? null)) out.push({ code: "change-beyond-its-maker", path: "tidying.countVisitorVotes", why: ownersOnly("whether the votes of people who come by the app's link count", "they only read") });
   const then = part(was, "workflows");
   for (const [name, workflow] of Object.entries(part(now, "workflows"))) {
     if (!isDoc(workflow)) continue;

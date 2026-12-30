@@ -2,7 +2,7 @@ import type { GraviewApp } from "../app.js";
 import type { AnySchema } from "../schema/schema.js";
 import { ownerRolesOfFolded, unfoldedApp } from "./kind.js";
 import type { Policy, Principal } from "../permissions/types.js";
-import { accountAsker, actingAs, isLinkVisitor, isSystem, rolesListed, servedAsker, visitorAskerOf } from "../permissions/policy.js";
+import { accountAsker, actingAs, personOf, isLinkVisitor, isSystem, isVisitorSeat, rolesListed, servedAsker, visitorAskerOf } from "../permissions/policy.js";
 import type { TalkSettings } from "./talk-shape.js";
 import { isFrameworkRoom, mayReadRoom, MESSAGE_KIND, roomKey, rolesMayPostIn, type AppRooms, type MessageRecord, type RoomDeclaration } from "./shape.js";
 import { own, nameTable, plainData } from "../own.js";
@@ -53,9 +53,8 @@ export function mayPostIn(room: RoomDeclaration, roles: readonly string[] | unde
   return rolesMayPostIn(room, roles);
 }
 
-/** Whether a seat is somebody who never joined the app: a visitor, the shared signed-out seat, or an agent acting for either. */
-export const isVisitorPrincipal = (seat: Principal | undefined): boolean =>
-  seat !== undefined && (seat.kind === "visitor" || seat.shared === true || seat.onBehalfOf?.kind === "visitor" || seat.onBehalfOf?.shared === true);
+/** Whether a seat is somebody who never joined the app: a visitor, the shared signed-out seat, or a chain of agents acting for either (`isVisitorSeat`). */
+export const isVisitorPrincipal = (seat: Principal | undefined): boolean => isVisitorSeat(seat);
 
 /** Whether Talk holds a seat to its visitor limits (`talk.visitors`): a visitor (`isVisitorPrincipal`), or a person on a link who is not a member (`Principal.linkVisitor`). */
 export const talksAsVisitor = (seat: Principal | undefined): boolean => isVisitorPrincipal(seat) || isLinkVisitor(seat);
@@ -132,7 +131,7 @@ export function mayReadShared(message: Pick<MessageRecord, "asker" | "shared">, 
 }
 
 /** Whom an agent reader acts for: its person's id, whose own conversations it reads. */
-const actingFor = (reader: TalkSeat | Principal): string | undefined => ("kind" in reader && typeof reader.kind === "string" ? accountAsker((reader as Principal).onBehalfOf?.id) : undefined);
+const actingFor = (reader: TalkSeat | Principal): string | undefined => ("kind" in reader && typeof reader.kind === "string" ? accountAsker((reader as Principal).onBehalfOf ? personOf(reader as Principal)?.id : undefined) : undefined);
 
 /** Whether a reader is kept from some conversation shared with the app's editors (`mayReadShared`). */
 const keptFromShared = (reader: TalkSeat | Principal, editors: readonly string[] | "*"): boolean => {

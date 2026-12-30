@@ -2,7 +2,7 @@ import { heldBehindOf } from "../ops/held-behind.js";
 import type { GraphEdge } from "../graph/types.js";
 import type { Epoch, LogReading } from "../ops/log.js";
 import type { Operation } from "../ops/types.js";
-import { actingAs, boundPersonOf, rolesListed, grantsTo, isBounded, isLinkVisitor, isSystem, isVisitorSeat, makerIdOf, seatsOf } from "./policy.js";
+import { actingAs, anyInChain, boundPersonOf, rolesListed, grantsTo, isBounded, isLinkVisitor, isSystem, isVisitorSeat, makerIdOf, seatsOf } from "./policy.js";
 import type { SeatLens } from "../ops/withheld.js";
 import type { Policy, Principal, Sight } from "./types.js";
 import type { AnySchema } from "../schema/schema.js";
@@ -92,6 +92,8 @@ export const FIELD_SIGHT: {
   lens?: (lens: SeatLens, store: Judged, principal: Principal) => SeatLens;
   /** The fields one seat may not see, record by record; undefined when it sees every one. */
   keptFrom?: (store: Judged, principal: Principal) => FieldsKept | undefined;
+  /** A seat's lens made to keep the fields `kept` says, record by record, where no store in memory judges them: an app served through its port (`PortStore.historyPage`). */
+  keeping?: (lens: SeatLens, kept: FieldsKept, getNode: (id: string) => { readonly id: string; readonly kind: string } | undefined) => SeatLens;
   /** A policy whose sights name a place field, widened to name its point with it (`place-points.ts`). */
   points?: <P extends Policy>(policy: P | undefined, schema: AnySchema) => P | undefined;
   /** A seat's view of a store as that seat is served it, however the view was reached: the store's `seenBy`, a view's own, or the store a view is judged on. */
@@ -239,8 +241,7 @@ export function ownerBoundKinds(policy: Pick<Policy, "sees"> | undefined): Reado
  */
 export const holdsOwner = (principal: Principal): boolean => {
   if (isSystem(principal)) return false;
-  for (let seat: Principal | undefined = principal; seat; seat = seat.onBehalfOf) if (rolesListed(seat.roles).includes(OWNER_ROLE)) return true;
-  return false;
+  return anyInChain(principal, (seat) => rolesListed(seat.roles).includes(OWNER_ROLE));
 };
 
 /** Whether the owner's binding holds this seat on a kind: the kind binds the owner, and the seat is the owner. */

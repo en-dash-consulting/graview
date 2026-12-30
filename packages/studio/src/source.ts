@@ -2,7 +2,7 @@ import type { AnyMutationDefinition, GraphEdge, GraphSnapshot, AnySchema, Gravie
 import { VISITOR_SEAT } from "@graview/core";
 import { isMarkdownField } from "@graview/core/words";
 import { fieldTypeOf } from "./from-declaration.js";
-import { computedFor, pageWhile, uniqueWithinOf } from "./to-declaration.js";
+import { computedFor, exceptNow, pageWhile, uniqueWithinOf } from "./to-declaration.js";
 import type { FieldType } from "./meta.js";
 import { helpersUsed, printZod, type ZodUses } from "./zod-source.js";
 import { heldInOf, membershipOf, sightHeld } from "./sight-held.js";
@@ -664,6 +664,7 @@ export function declarationFiles(snapshot: GraphSnapshot | Reading, options: Sou
           ...(bool(g, "ownEnd") ? ["ownEnd: true"] : []),
           ...(typeof g["visitors"] === "boolean" ? [`visitors: ${g["visitors"]}`] : []),
           ...(list(g, "propose")?.length ? [`propose: ${list(g, "propose")!.includes("*") ? '"*"' : `[${list(g, "propose")!.map(q).join(", ")}]`}`] : []),
+          ...(list(g, "except")?.length ? [`except: [${exceptNow(read, list(g, "except")!).map(q).join(", ")}]`] : []),
           ...(str(g, "heldIn") !== undefined ? [`heldIn: ${printedTests(heldInOf(str(g, "heldIn")))}`] : []),
         ];
         return `    { ${parts.join(", ")} },`;

@@ -1,4 +1,4 @@
-import { roomsOfferedIn, roomsOpenToPrincipal, type AnySchema, type Primitive, type Principal, type Store } from "@graview/core";
+import { sentenceToSeat, roomsOfferedIn, roomsOpenToPrincipal, type AnySchema, type Primitive, type Principal, type Store } from "@graview/core";
 import { mutationToolSchema } from "@graview/core/json-schema";
 import { linkedRecordsOver } from "@graview/core/linked";
 import { suggest } from "@graview/core/tidying";
@@ -58,7 +58,7 @@ function touched(primitives: readonly Primitive[]): { made?: string[]; changed?:
   return { ...(made.size > 0 ? { made: [...made] } : {}), ...(changed.size > 0 ? { changed: [...changed] } : {}) };
 }
 
-const said = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+const said = (error: unknown): string => sentenceToSeat(error);
 
 /** `FarApps` over stores this process holds, by address: what `runWorkflow({ farApps })` is handed by a host holding both apps. */
 export function farAppsOver(homes: Readonly<Record<string, FarHome>>): FarApps {

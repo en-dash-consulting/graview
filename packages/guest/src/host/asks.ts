@@ -27,6 +27,8 @@ const MOST_VALUES = 64_000;
 const MOST_FIELDS = 200;
 /** What a file that could not be read counts as, of a minute's bytes, at the least. */
 const LEAST_UNREAD = 100_000;
+/** How long after one scroll a press the page cannot place for sure may scroll again. */
+const UNSURE_SCROLL_MS = 1_000;
 /** The most files a frame may be waiting for at once. */
 const MOST_WAITING = 50;
 
@@ -64,6 +66,15 @@ export interface GuestAsksOptions {
   readonly log?: () => readonly Operation[];
   /** One of the frame's allowance of acts. */
   readonly act: () => boolean;
+  /**
+   * Scroll what scrolls the frame so the point `top` pixels below its own
+   * top stands at the top of what is seen (`guest.scrollTo`, Graview HQ
+   * feature:f-guest-scroll-host-window). Without it, a scroll is refused
+   * `unsupported`.
+   */
+  readonly scroll?: (top: number) => Promise<boolean>;
+  /** Whether the page may move now: no dialog stands over it, and the frame is on it. */
+  readonly mayMove?: () => boolean;
   readonly now?: () => number;
 }
 
@@ -313,9 +324,34 @@ export function createGuestAsks(options: GuestAsksOptions): (ask: FrameAsk, by: 
     return mine;
   };
 
+  /*
+   * A PART OF ITSELF BROUGHT INTO SIGHT: from a person's press in the frame,
+   * and never put to them, since a scroll changes nothing and the dialog an
+   * opening is put to them in is no place for one. With no press it is
+   * refused, quietly; the host scrolls only what scrolls this frame, to a
+   * point inside its own box.
+   */
+  const scroll = async (ask: FrameAsk, by: AskedBy): Promise<GuestOpened> => {
+    const top = ask["top"];
+    if (typeof top !== "number" || !Number.isFinite(top) || Math.abs(top) > 1_000_000) return no("malformed", "A part of the view is brought into sight by its distance from the view's top, in its own pixels.");
+    if (!options.scroll) return no("unsupported", "This page scrolls nothing for a view.");
+    const pressed = await options.press.take();
+    if (by.signal.aborted) return no("refused", GONE);
+    if (pressed === "no") return no("no-press", "Nothing was pressed in the view, so the page was not scrolled.");
+    /* A press the page cannot place for sure (one a moment ago answered already) moves the page once a second at most: a tour's next step, not a shaking page. */
+    if (pressed === "unsure") {
+      if (now() - lastUnsure < UNSURE_SCROLL_MS) return no("rate-limited", "The page was scrolled for this view a moment ago.");
+      lastUnsure = now();
+    }
+    if (options.mayMove && !options.mayMove()) return no("rate-limited", "Something is waiting for your answer, so the page was not scrolled.");
+    return (await options.scroll(top)) ? { ok: true } : no("failed", "The page could not be scrolled there.");
+  };
+  let lastUnsure = -Infinity;
+
   return async (ask, by) => {
     if (ask.type === "file") return file(ask, by);
     if (!options.act()) return no("rate-limited", "The view asked for too much at once; this was not done.");
+    if (ask.type === "scroll") return scroll(ask, by);
     if (ask.type === "open") return open(ask, by);
     if (ask.type === "open-form") return openForm(ask, by);
     return submitForm(ask, by);

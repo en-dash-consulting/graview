@@ -14,14 +14,14 @@ import type { Principal } from "../permissions/types.js";
 import type { TalkSwitch } from "../rooms/talk-shape.js";
 import type { FileValue } from "../schema/files.js";
 import { scopedGroups, sharedGroupsSaid, type ScopedValue, type SharedGroupOf, type SharedValueKeep } from "../unique.js";
-import { indexesToRebuild, STEP_ROWS, STEP_WALL_MS, stepShapeRebuild, type ShapeCursor } from "./format-steps.js";
-import { bytesOf, decodeRecord, decodeTotals, json, parsed, Pending, SHAPE_KEY, text, writeOp, type KeptShape } from "./kept.js";
-import { compareKeys, decodeKey, encodeKey, prefixRange, type Bytes, type Key, type KeyPart, type KeyRange } from "./key.js";
-import { layout } from "./layouts.js";
+import { indexesToRebuild, rebuildCursorKey, rebuildReadKey, STEP_ROWS, STEP_WALL_MS, stepShapeRebuild, type ShapeCursor } from "./format-steps.js";
+import { bytesOf, decodeRecord, decodeTotals, json, parsed, Pending, rebuildUnderKey, SHAPE_KEY, text, WORDS_KEY, writeOp, type KeptShape } from "./kept.js";
+import { compareKeys, decodeKey, encodeKey, encodeNumber, prefixRange, type Bytes, type Key, type KeyPart, type KeyRange } from "./key.js";
+import { INDEX_FORMATS, layout } from "./layouts.js";
 import { logStartOf } from "./log-horizon.js";
 import { MIGRATED_KEY, MIGRATION_KEY, toldProgress, type Migrated, type MigrationPhase } from "./migration-hold.js";
 import { PortNotReady } from "./not-ready.js";
-import { HEAD_KEY, keptHead, type StoragePort, type Write } from "./port.js";
+import { formatKey, HEAD_KEY, keptHead, type StoragePort, type Write } from "./port.js";
 import { PortStore } from "./port-store.js";
 import { findTargetsIn } from "./suggestions-kept.js";
 
@@ -998,7 +998,9 @@ function applyingStep(port: StoragePort, was: Marker, hooks: Partial<PortMigrati
     const meta = hooks.flipMeta?.(finished) ?? [];
     const swept = sweepWrites(port, limit);
     const marker: Marker = { ...withoutHold(was), phase: "flipped", stage: "sweep", cursor: {}, finished, taken };
-    port.batch([{ put: SHAPE_KEY, value: bytesOf(shape.said) }, { put: MIGRATED_KEY, value: json({ ...finished, ...(was.beforePrint !== undefined ? { beforePrint: was.beforePrint } : {}), ...(was.afterPrint !== undefined ? { afterPrint: was.afterPrint } : {}), ...(was.beforeShape !== undefined ? { beforeShape: was.beforeShape } : {}) } satisfies Migrated) }, ...meta, ...swept.writes, ...(swept.done ? [] : [{ put: MIGRATION_KEY, value: json(marker) }])], { head });
+    // T was built again under the words the app after reads, where they differ (`shapePartsBetween`): kept as built.
+    const words: Write[] = shape.wordsSaid === undefined ? [] : [{ put: WORDS_KEY, value: bytesOf(shape.wordsSaid) }, { put: formatKey("T"), value: encodeNumber(INDEX_FORMATS.T) }, { delete: rebuildCursorKey("T") }, { delete: rebuildReadKey("T") }, { delete: rebuildUnderKey("T") }];
+    port.batch([{ put: SHAPE_KEY, value: bytesOf(shape.said) }, ...words, { put: MIGRATED_KEY, value: json({ ...finished, ...(was.beforePrint !== undefined ? { beforePrint: was.beforePrint } : {}), ...(was.afterPrint !== undefined ? { afterPrint: was.afterPrint } : {}), ...(was.beforeShape !== undefined ? { beforeShape: was.beforeShape } : {}) } satisfies Migrated) }, ...meta, ...swept.writes, ...(swept.done ? [] : [{ put: MIGRATION_KEY, value: json(marker) }])], { head });
     return { ...progressOf(marker, swept.read), ...(swept.done ? { swept: true as const } : {}) };
   }
 

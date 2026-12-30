@@ -1,4 +1,4 @@
-import { accountAsker, isVisitorSeat, servedAsker, visitorAskerOf, type Principal } from "@graview/core";
+import { accountAsker, isLinkVisitor, isVisitorSeat, servedAsker, visitorAskerOf, type Principal } from "@graview/core";
 
 /**
  * WHOM A READER'S OWN CONVERSATIONS ARE KEPT UNDER (Graview HQ
@@ -8,8 +8,7 @@ import { accountAsker, isVisitorSeat, servedAsker, visitorAskerOf, type Principa
  */
 export function askerOfReader(principal: Principal | undefined): string | undefined {
   if (!principal) return undefined;
-  const visitor = principal.shared === true || principal.kind === "visitor" || principal.onBehalfOf?.shared === true || principal.onBehalfOf?.kind === "visitor";
-  return visitor ? visitorAskerOf(principal) : accountAsker(principal.id);
+  return isVisitorSeat(principal) ? visitorAskerOf(principal) : accountAsker(principal.id);
 }
 
 /**
@@ -24,8 +23,7 @@ export function readsSharedTalk(shared: string | undefined, principal: Principal
   if (shared === "everyone") return true;
   if (shared !== "editors") return false;
   if (!principal) return true;
-  const visitor = principal.shared === true || principal.kind === "visitor" || principal.onBehalfOf?.shared === true || principal.onBehalfOf?.kind === "visitor";
-  return !visitor && principal.linkVisitor !== true && principal.onBehalfOf?.linkVisitor !== true;
+  return !isVisitorSeat(principal) && !isLinkVisitor(principal);
 }
 
 /** The messages a reader is served: the store's view of them where it serves seats (`seenBy`), so its sight says whose editors a conversation is shared with; else the graph as handed. */

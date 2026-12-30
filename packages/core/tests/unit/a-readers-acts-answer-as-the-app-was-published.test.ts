@@ -60,7 +60,7 @@ const policy = {
 
 /** One note published as "One"; after the publish, "One" renamed "One again" and "Two" added, neither published. */
 function drafted(now?: () => string) {
-  const store = new Store<AnySchema>({ schema: schema as never, mutations: [add, rename, stamp, size] as never, policy, publishing, ...(now ? { now } : {}), snapshot: { nodes: [{ id: "note:one", kind: "note", label: "One" }], edges: [] } as never });
+  const store = new Store<AnySchema>({ schema: schema as never, mutations: [add, rename, stamp, size] as never, policy, publishing, seatMarks: () => "m", ...(now ? { now } : {}), snapshot: { nodes: [{ id: "note:one", kind: "note", label: "One" }], edges: [] } as never });
   store.apply({ name: PUBLISH, args: {} }, { author: editor });
   const draft = () => {
     store.apply({ name: "rename-note", args: { id: "note:one", label: "One again" } }, { author: editor });
@@ -130,18 +130,22 @@ describe("a reader's acts answer as the app was published", () => {
   it("refuses a change the head would make otherwise in the words of any change that came too late", () => {
     const { store, draft } = drafted();
     const view = store.seenBy(reader);
-    // Before anything waits to be published, "note:two" is free.
-    const free = refusal(() => store.seenBy(editor).preview({ name: "add-note", args: { id: "note:two", label: "Mine" } }, undefined, { author: editor }));
+    // An id of the reader's own (ending in its mark, ".m" here), free before anything waits to be published.
+    const mine = "note:mine.m";
+    const free = refusal(() => store.seenBy(editor).preview({ name: "add-note", args: { id: mine, label: "Mine" } }, undefined, { author: editor }));
     expect(free).toBeUndefined();
     draft();
-    const taken = refusal(() => view.apply({ name: "add-note", args: { id: "note:two", label: "Mine" } }, { author: reader }));
+    store.apply({ name: "add-note", args: { id: mine, label: "Two" } }, { author: editor });
+    const taken = refusal(() => view.apply({ name: "add-note", args: { id: mine, label: "Mine" } }, { author: reader }));
     expect(taken).toBeDefined();
-    expect(taken).not.toMatch(/duplicate|note:two|Two/i);
+    expect(taken).not.toMatch(/duplicate|note:mine|Two/i);
+    // An id not its own is refused whatever holds it.
+    expect(refusal(() => view.apply({ name: "add-note", args: { id: "note:two", label: "Mine" } }, { author: reader }))).toBe(refusal(() => view.apply({ name: "add-note", args: { id: "note:nobody", label: "Mine" } }, { author: reader })));
     // The same words as for a record the head changed under a call that would do otherwise.
     const late = refusal(() => view.apply(renamed("One again"), { author: reader }));
     expect(late).toBe(taken);
     expect(label(store, "note:one")).toBe("One again");
-    expect(store.graph.getNode("note:two")).toMatchObject({ label: "Two" });
+    expect(store.graph.getNode(mine)).toMatchObject({ label: "Two" });
   });
 
   it("refuses a record only the head holds as one nobody holds", () => {

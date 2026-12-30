@@ -1,4 +1,4 @@
-import type { AnySchema, MutationCall, Primitive, Principal, Store } from "@graview/core";
+import { sentenceToSeat, type AnySchema, type MutationCall, type Primitive, type Principal, type Store } from "@graview/core";
 import { askLinks, FAR_BATCH, farMade, type FarMade } from "@graview/core/linked";
 import { suggest, suggestions, withdrawSuggestion } from "@graview/core/tidying";
 import type { FarActAnswer, FarApp, FarApps, FarOrigin, FarReached } from "@graview/tools/workflows";
@@ -216,7 +216,8 @@ export async function actInApp(store: Store<AnySchema>, seat: Principal, write: 
     const result = store.applyAll(calls, { ...options, [FAR_BATCH]: batch!, links });
     return { as: "applied", ...touched(result.primitives), ...(result.ops[0] ? { op: result.ops[0].id } : {}), ...(result.batch ? { batch: result.batch } : {}) };
   } catch (error) {
-    return { as: "refused", error: error instanceof Error ? error.message : String(error) };
+    // Said as every seat is told a refusal: over the app's limits, never its totals.
+    return { as: "refused", error: sentenceToSeat(error) };
   }
 }
 
@@ -273,7 +274,8 @@ function undoInApp(store: Store<AnySchema>, batches: readonly string[], as: FarW
     const last = withdrawn.map((op) => withdrawSuggestion(store, op, options)).at(-1) ?? undone;
     return { as: "applied", ...touched(undone?.primitives ?? []), ...(last?.ops[0] ? { op: last.ops[0].id } : {}), ...(last?.batch ? { batch: last.batch } : {}) };
   } catch (error) {
-    return { as: "refused", error: error instanceof Error ? error.message : String(error) };
+    // Said as every seat is told a refusal: over the app's limits, never its totals.
+    return { as: "refused", error: sentenceToSeat(error) };
   }
 }
 

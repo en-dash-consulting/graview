@@ -5,7 +5,7 @@ import type { GraviewApp } from "../app.js";
 import { defineMutation } from "../mutations/define-mutation.js";
 import { refTo } from "../mutations/node-ref.js";
 import type { ActingSeat, AnyMutationDefinition, MutationContext } from "../mutations/types.js";
-import { accountAsker, actingSeat, rolesListed, rolesSaid, servedAsker, visitorShaped } from "../permissions/policy.js";
+import { accountAsker, actingSeat, grantsEverything, rolesListed, rolesSaid, servedAsker, visitorShaped } from "../permissions/policy.js";
 import { membersOnly, OWNER_ROLE } from "../permissions/sight.js";
 import type { Grant, Policy, Principal, Sight } from "../permissions/types.js";
 import { ActRefusal } from "../refused.js";
@@ -814,7 +814,7 @@ function framework<T extends object>(part: T): T {
  */
 export function editorRolesOf(policy: Policy | undefined): readonly string[] | "*" {
   if (!policy) return "*";
-  const whole = policy.grants.filter((grant) => !FRAMEWORK.has(grant) && grant.mutations === "*" && !grant.self && !grant.ownEnd && !grant.heldIn && (grant.kinds === undefined || grant.kinds === "*"));
+  const whole = policy.grants.filter((grant) => !FRAMEWORK.has(grant) && grantsEverything(grant));
   if (whole.some((grant) => grant.roles === "*")) return "*";
   return [...new Set(whole.flatMap((grant) => grant.roles as readonly string[]))];
 }

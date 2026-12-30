@@ -1,6 +1,7 @@
 import { choiceWords, isFrameworkKind, isoToday, type AnySchema, type Principal, type Store } from "@graview/core";
 import type { ManifestAct, WorkerViewManifest } from "./manifest.js";
 import { refKindsOf } from "./marks.js";
+import { readsField } from "./reads-fields.js";
 import { clicksItself, focusable, isKeyControl, isPress, takesRole } from "./pressable.js";
 import { plainNode } from "./session.js";
 import { declaredValues, entryFor, kindsRead, refuse, sightIsTotal, type FieldBounds, type Judged, type Prefilled, type Press, type PressedField } from "./writes.js";
@@ -534,8 +535,14 @@ export function fillPrefills(
   }
 }
 
+/** The graph a seat is served, as a press reads it. */
+interface ServedGraph {
+  getNode(id: string): unknown;
+  out(id: string, relation: string): readonly { readonly id: string }[];
+}
+
 /** An act the viewer's press asked for: its arguments from the bound record, the manifest and what the viewer typed. */
-export function judgePress<S extends AnySchema>(store: Store<S>, manifest: WorkerViewManifest, shown: ReadonlySet<string>, press: Press): Judged {
+export function judgePress<S extends AnySchema>(store: Store<S>, principal: Principal, manifest: WorkerViewManifest, shown: ReadonlySet<string>, press: Press): Judged {
   const entry = entryFor(manifest, press.as);
   if (!entry) return refuse("undeclared", `This view may not ask for “${press.as}”: its manifest does not name it.`);
   const mutation = store.allMutations().find((one) => one.name === entry.act);
@@ -555,6 +562,8 @@ export function judgePress<S extends AnySchema>(store: Store<S>, manifest: Worke
   const shape = (mutation.input as { shape?: Record<string, unknown> } | undefined)?.shape ?? {};
   const declared = new Set(Object.keys(shape));
   const total = sightIsTotal(store, kindsRead(manifest));
+  /* What the seat is served: a record's value is read as they see it, never as the store keeps it. */
+  const served = store.seenBy(principal).graph;
   const seen = new Set<string>();
   let ask: true | undefined;
   for (const field of press.fields) {
@@ -590,7 +599,7 @@ export function judgePress<S extends AnySchema>(store: Store<S>, manifest: Worke
       if (!from.options!.includes(String(field.value))) return refuse("untyped", `“${field.name}” holds a value the host did not offer, so it was not sent.`);
       /* Untouched since it was filled: what the record holds now, never the copy it was filled with, which another seat may have changed since. */
       /* What it holds now goes only where it is among what the host offered: a link since made to a record the view was not shown is not sent. */
-      const now = String(field.value) === from.value ? heldNow(store, from) : field.value;
+      const now = String(field.value) === from.value ? heldNow(served, from) : field.value;
       if (now === undefined || !from.options!.includes(String(now))) continue;
       args[field.name] = declaredValues(arg)?.find((one) => String(one) === String(now)) ?? now;
     } else if (field.typed && field.chosen) {
@@ -604,12 +613,12 @@ export function judgePress<S extends AnySchema>(store: Store<S>, manifest: Worke
       return refuse("untyped", `“${field.name}” was filled in from a record for an act that writes it back there, not for this one, so it was not sent.`);
     else if (field.typed && field.from && String(field.value) === field.from.value)
       /* Filled and untouched since: the record's value as it is now, never the copy it was filled with, which another seat may have changed since. */
-      args[field.name] = (store.graph.getNode(field.from.record) as Record<string, unknown> | undefined)?.[field.name] ?? field.value;
+      args[field.name] = (served.getNode(field.from.record) as Record<string, unknown> | undefined)?.[field.name] ?? field.value;
     else if (field.typed) args[field.name] = asNumber(arg, field.value);
     else if (!field.empty) {
       /* A default the view wrote (value="0"): sent where it can carry nothing the view read (`viewDefault`). */
       const value = asNumber(arg, field.value);
-      if (viewDefault(store, arg, value, press.record !== undefined && writesBack(store, entry, press.record, field.name) ? press.record : undefined, field.name)) args[field.name] = value;
+      if (viewDefault(served, manifest, arg, value, press.record !== undefined && writesBack(store, entry, press.record, field.name) ? press.record : undefined, field.name)) args[field.name] = value;
       else if (field.chosen) return refuse("untyped", `“${field.name}” was filled in by the view, not typed by you, so it was not sent: a select the host fills from the record says data-prefill with the field or relation it shows, and draws no options.`);
       else return refuse("untyped", `“${field.name}” was filled in by the view, not typed by you, so it was not sent.`);
     }
@@ -664,13 +673,17 @@ function declaredDefault(schema: unknown): { readonly value: unknown } | undefin
  * The argument's schema must take it, as ever. Any other words the view
  * wrote stay the view's, and a press carrying them is refused.
  */
-function viewDefault<S extends AnySchema>(store: Store<S>, arg: unknown, value: string | number | boolean, record: string | undefined, name: string): boolean {
+function viewDefault(served: ServedGraph, manifest: WorkerViewManifest, arg: unknown, value: string | number | boolean, record: string | undefined, name: string): boolean {
   if (!accepts(arg, value)) return false;
   if (value === 0 || value === false || value === "0") return true;
   const declared = declaredDefault(arg);
   if (declared && Object.is(declared.value, value)) return true;
   if (record === undefined) return false;
-  const held = (store.graph.getNode(record) as Record<string, unknown> | undefined)?.[name];
+  // As the seat is served it: a field its sight keeps holds nothing a press can match.
+  const node = served.getNode(record) as Record<string, unknown> | undefined;
+  // Held to what the view reads: a field it does not read is none whose value its words may match (`reads.fields`).
+  if (!node || !readsField(manifest.reads, String(node["kind"]), name)) return false;
+  const held = node[name];
   return held !== undefined && held !== null && String(held) === String(value);
 }
 
@@ -743,6 +756,8 @@ export function prefillOf<S extends AnySchema>(
   if (store.isDeferred?.(asked.record, asked.field)) return undefined;
   const node = store.seenBy(principal).graph.getNode(asked.record) as Record<string, unknown> | undefined;
   if (!node) return undefined;
+  // A field the view does not read is none the host fills for it (`reads.fields`, Graview HQ feature:f-view-declares-what-it-reads).
+  if (!readsField(manifest.reads, String(node["kind"]), asked.field)) return undefined;
   const writable = asked.acts.some((as) => {
     const entry = entryFor(manifest, as);
     if (!entry || !writesBack(store, entry, asked.record, asked.field)) return false;
@@ -817,9 +832,9 @@ export function linksBack<S extends AnySchema>(store: Store<S>, entry: ManifestA
 const own = <T>(table: Readonly<Record<string, T>>, key: string): T | undefined => (Object.hasOwn(table, key) ? table[key] : undefined);
 
 /** What a record holds now where a select was filled from it: its one link of the relation, or the field's value. */
-function heldNow<S extends AnySchema>(store: Store<S>, from: Prefilled): unknown {
-  if (from.relation) return store.graph.out(from.record, from.field)[0]?.id;
-  const value = (store.graph.getNode(from.record) as Record<string, unknown> | undefined)?.[from.field];
+function heldNow(served: ServedGraph, from: Prefilled): unknown {
+  if (from.relation) return served.out(from.record, from.field)[0]?.id;
+  const value = (served.getNode(from.record) as Record<string, unknown> | undefined)?.[from.field];
   return value === null ? undefined : value;
 }
 
@@ -835,6 +850,8 @@ export function selectPrefillOf<S extends AnySchema>(
   const seen = store.seenBy(principal).graph;
   const node = seen.getNode(asked.record) as (Record<string, unknown> & { readonly kind: string }) | undefined;
   if (!node) return undefined;
+  // A field the view does not read is none the host fills for it (`reads.fields`).
+  if (!readsField(manifest.reads, node.kind, asked.field) && Object.hasOwn((store.schema.tryDefinition(node.kind)?.fields as { shape?: Record<string, unknown> } | undefined)?.shape ?? {}, asked.field)) return undefined;
   const runs = (entry: ManifestAct) => {
     const subject = store.allMutations().find((one) => one.name === entry.act)!.subject!;
     return store.permits({ name: entry.act, args: { [subject.arg]: asked.record } }, principal).ok;

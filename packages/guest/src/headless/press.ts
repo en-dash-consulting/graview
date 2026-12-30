@@ -204,7 +204,7 @@ export function judgeHeadlessPress<S extends AnySchema>(pressed: NonNullable<Hea
       const recordAt = up(bound, root, (one) => one.getAttribute("data-record") !== null)?.getAttribute("data-record") ?? undefined;
       const scope = up(bound, root, (one) => one.localName === "fieldset" || one.getAttribute("role") === "group") ?? root;
       const press: Press = { as, ...(recordAt !== undefined ? { record: recordAt } : {}), fields: fieldsOf(scope, recordAt, context) };
-      const judged = judgePress(context.store, context.manifest, context.shown, press);
+      const judged = judgePress(context.store, context.principal, context.manifest, context.shown, press);
       if (!judged.ok) out.act = { as, ok: false, reason: judged.reason, message: judged.message };
       else {
         try {

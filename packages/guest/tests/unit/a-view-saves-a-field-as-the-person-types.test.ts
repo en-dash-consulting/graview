@@ -77,7 +77,7 @@ function region(s: Store<AnySchema>, principal = nick, form = sheet()) {
     trusted,
     timers: time.timers,
     save: (press, field) => {
-      const outcome = session.pressed(judgePress(s, manifest, shown, press));
+      const outcome = session.pressed(judgePress(s, principal, manifest, shown, press));
       told.push({ type: "dom-event", target: drawing!.renderer.idOf(field)!, event: "acted", pressed: { as: press.as, ...outcome } });
     },
   });
@@ -90,7 +90,7 @@ function region(s: Store<AnySchema>, principal = nick, form = sheet()) {
       saver.heard(event, at, root);
       const press = reader.press(event, at, root);
       if (!press) return;
-      return { pressed: { as: press.as, ...session.pressed(judgePress(s, manifest, shown, press)) } };
+      return { pressed: { as: press.as, ...session.pressed(judgePress(s, principal, manifest, shown, press)) } };
     },
   });
   drawing.apply([[INSERT, "~", form, 0]]);

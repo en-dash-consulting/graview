@@ -23,7 +23,7 @@ export const INDEX_FORMATS = {
   EP: 1,
   F: 3,
   C: 2,
-  T: 1,
+  T: 2,
   R: 1,
   X: 1,
   V: 1,
@@ -222,19 +222,24 @@ export const layout = {
 
   /**
    * T: a term dictionary and posting lists per (kind, field), so a seat that
-   * may not see a field never reads its words (D12). The dictionary entry's
-   * value is the term's count of records; a posting is a record holding it.
+   * may not see a field never reads its words (D12). A posting is a record
+   * holding the term, by its id; the dictionary keeps each term some
+   * record of the kind's field holds, while one does. Every value is empty.
+   * Format 2 is the first written (Graview HQ feature:f-port-words-search);
+   * a port written before it keeps none, and is built in steps.
    */
   T: {
     term: (kind: string, field: string, term: string): Key => encodeKey(["Td", kind, field, term]),
     /** Terms from `prefix` on, for whole words, prefixes and near words. */
     terms: (kind: string, field: string, prefix = ""): KeyRange => stringPrefixRange(["Td", kind, field], prefix),
-    posting: (kind: string, field: string, term: string, rank: string, id: string): Key => encodeKey(["Tp", kind, field, term, rank, id]),
+    posting: (kind: string, field: string, term: string, id: string): Key => encodeKey(["Tp", kind, field, term, id]),
+    /** Every posting of the terms from `prefix` on, in term order and by id within one: what a word typed as the start of one reads. */
+    postingsFrom: (kind: string, field: string, prefix: string): KeyRange => stringPrefixRange(["Tp", kind, field], prefix),
     postings: (kind: string, field: string, term: string): KeyRange => prefixRange(["Tp", kind, field, term]),
     /** A kind that declares `search: "parts"` keeps trigrams (D12). */
     trigram: (kind: string, field: string, trigram: string, rank: string, id: string): Key => encodeKey(["Tg", kind, field, trigram, rank, id]),
     trigrams: (kind: string, field: string, trigram: string): KeyRange => prefixRange(["Tg", kind, field, trigram]),
-    all: (): readonly KeyRange[] => [prefixRange(["Td"]), prefixRange(["Tp"]), prefixRange(["Tg"])],
+    allWords: (): readonly KeyRange[] => [prefixRange(["Td"]), prefixRange(["Tp"]), prefixRange(["Tg"])],
   },
 
   /** R: a record's rank (the value is the rank as UTF-8), and a kind's records in the order they last changed. */

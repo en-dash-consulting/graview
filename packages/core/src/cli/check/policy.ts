@@ -1,4 +1,5 @@
-import { AI_ROOM_ACTS } from "../../rooms/shape.js";
+import { AI_ROOM_ACTS, isFrameworkActName, ROOM_ACTS } from "../../rooms/shape.js";
+import { PERSONA_ACTS } from "../../rooms/persona-acts.js";
 import { OFFERED, permits, rolesOf } from "../../permissions/policy.js";
 import { THEMSELVES } from "./people.js";
 import { derivedVia } from "../../mutations/derive-edits.js";
@@ -50,6 +51,8 @@ import { checkCredentials } from "./credentials.js";
  */
 const GRANTED_STORE_ACTS: ReadonlySet<string> = new Set([KEEP_LINK, TYPE_TEXT]);
 const UNGRANTED_STORE_ACTS: ReadonlySet<string> = new Set([VOTE_SUGGESTION, PROPOSE_CHANGES, PUBLISH]);
+/** The acts the framework's own grant gives (`ROOMS_GRANT`): a room's, a conversation with the AI's, a persona's, and any in its own form (`graview:<name>`). */
+const frameworkGiven = (name: string): boolean => (AI_ROOM_ACTS as readonly string[]).includes(name) || (ROOM_ACTS as readonly string[]).includes(name) || (PERSONA_ACTS as readonly string[]).includes(name) || isFrameworkActName(name);
 
 export function checkPolicy<S extends AnySchema>(ctx: CheckContext<S>): void {
   const { app, kinds, declaredMutations, mutations, add } = ctx;
@@ -190,6 +193,46 @@ export function checkPolicy<S extends AnySchema>(ctx: CheckContext<S>): void {
           message: `${bindingUngranted(named)}.`,
           fix: `Drop "${named}" from the grant. The host ${named === BIND_PERSON ? "binds with bindPerson" : named === BIND_OWN_RECORD ? "merges a person's own record with mergePerson" : "moves a person with rebindPerson"} (@graview/core/binding) as its own seat.`,
         });
+      }
+      /*
+       * WHAT A GRANT KEEPS OUT (Graview HQ feature:f-grants-can-deny): an act
+       * it would give otherwise, by its own name. One no mutation declares
+       * keeps nothing out, so the grant still gives the act it meant to keep.
+       */
+      for (const name of grant.except ?? []) {
+        /* An act the framework gives every seat it lets in, by a grant of its own: one of the app's grants keeping it out keeps nothing out. */
+        // An app's own act by such a name (a document that held one before it was reserved) is its grants' to keep out.
+        if (frameworkGiven(name) && (!mutations.has(name) || isRoomsOwn(mutations.get(name)))) {
+          add({
+            severity: "warning",
+            code: "grant-except-framework-act",
+            where: "policy.grants",
+            message: `Keeps out "${name}", which the framework gives every seat it lets in, by a grant of its own, so this keeps nothing out.`,
+            fix: `Drop "${name}" from except. Who may talk in a room is said on the room (talk); every seat keeps its own conversations with the AI.`,
+          });
+          continue;
+        }
+        if (!mutations.has(name) && !GRANTED_STORE_ACTS.has(name)) {
+          const near = nearestAct(name, mutations.keys());
+          add({
+            severity: "error",
+            code: "grant-except-unknown-act",
+            where: "policy.grants",
+            message: `Keeps out "${name}", which no mutation declares, so the grant keeps nothing out.`,
+            fix: near ? `Did you mean "${near}"? Name it as it is spelled.` : `Name an act the app has, or drop it from except.`,
+          });
+          continue;
+        }
+        const gives = (list: Grant["mutations"] | undefined) => list === "*" || (list ?? []).includes(name);
+        if (!gives(grant.mutations) && !gives(grant.propose)) {
+          add({
+            severity: "warning",
+            code: "grant-except-gives-nothing",
+            where: "policy.grants",
+            message: `Keeps out "${name}", which the grant does not give anyway.`,
+            fix: `Drop "${name}" from except.`,
+          });
+        }
       }
       if (grant.mutations === "*") continue;
       for (const name of grant.mutations) {

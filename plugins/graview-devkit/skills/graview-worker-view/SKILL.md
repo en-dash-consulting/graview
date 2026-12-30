@@ -27,7 +27,7 @@ Every view comes with a manifest the host enforces:
 - `name` is lower-case letters, digits and hyphens. Acts are recorded `via: "view:<name>"`.
 - `title` makes it a named place, with the slug `placeSlug(title)` (`"the-packages"`).
 - `attach` is a kind, or `"home"` for the front page's body (cardinality `many`).
-- `reads` lists the other kinds and the edges it is shown. Nothing else is handed to it. A view of one reading an edge from its kind to its kind (rock `becomes` rock) is handed the records linked to it. An edge to a kind it is not handed brings nothing, and the check says so.
+- `reads` lists the other kinds and the edges it is shown. Nothing else is handed to it. `fields: { offer: ["label", "stage"] }` hands an offer with only those (and its id and name): `examples/paged-reads.md`. A view of one reading an edge from its kind to its kind (rock `becomes` rock) is handed the records linked to it. An edge to a kind it is not handed brings nothing, and the check says so.
 - `acts` lists the acts it may ask for, by name. An entry with `as` and `constants` is another name for the same act with arguments the view cannot change.
 - A view of one record (`cardinality: "one"`) is drawn above the kind's page blocks and the record's own fields, which stay editable. `replaces: "page"` draws it alone, and the page blocks never (`graview-view-specs`). On a view of many, it is its kind's list page (`/<plural>`).
 - `gestures: true` hears wheels, drags and pinches (`examples/gestures.md`). How tall and wide it draws — `flows`, `scene`, `bleed`, `heading`, `create` — is `graview-view-drawing`'s.

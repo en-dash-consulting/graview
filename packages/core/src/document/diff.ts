@@ -18,7 +18,9 @@ import type { HostView, KindList } from "../views/types.js";
 import { derivedActsOf, RELATION_ACTS, relationActName } from "../mutations/derived-names.js";
 import { documentRelations } from "./relation-acts.js";
 import { sightNotices } from "./sight-notices.js";
-import { FIRST_GRANT, FIRST_SIGHT, grantGone, grantSentence, NO_GRANT_LEFT, NO_SIGHT_LEFT, appTidyingSentence, archivesSentence, tidyingSentence, peopleSentence, sightGone, sightSentence, whoWords } from "./policy-words.js";
+import { formSentences } from "./form-words.js";
+import { roomSentences } from "./room-words.js";
+import { FIRST_GRANT, FIRST_SIGHT, grantGone, grantSentence, NO_GRANT_LEFT, NO_SIGHT_LEFT, appTidyingSentence, visitorVotesSentence, archivesSentence, mentionableSentence, tidyingSentence, peopleSentence, sightGone, sightSentence, whoWords } from "./policy-words.js";
 
 /*
  * WHAT A CHANGE TO THE APP MEANS, IN WORDS — and whether data would move.
@@ -48,6 +50,8 @@ export interface DocumentDiff {
    * was handed, or each was carried (`editDocument`'s `views`).
    */
   readonly brokenViews: readonly BrokenView[];
+  /** The rooms the change takes away, by id (Graview HQ feature:f-rooms-edit-ops-and-diff): what was said in each goes with it. */
+  readonly removedRooms: readonly string[];
   readonly unchanged: boolean;
 }
 
@@ -208,6 +212,7 @@ export function diffDocuments(stored: GraviewDocument, proposed: GraviewDocument
     const wasRoles = Object.fromEntries(Object.entries(was.fieldRoles ?? {}).map(([role, field]) => [role, movedTo.get(field) ?? field]).filter(([, field]) => Object.hasOwn(now.fields, field!)));
     if (!same(wasRoles, now.fieldRoles ?? {})) sentences.push(`Which of ${withArticle(kind)}'s fields is its time, its author or a lens's role changes.`);
     if (!was.people !== !now.people) sentences.push(peopleSentence(after.kinds, continues.get(kind) ?? kind, now.people === true));
+    if (!was.mentionable !== !now.mentionable) sentences.push(mentionableSentence(after.kinds, continues.get(kind) ?? kind, now.mentionable === true));
     if ((was.archives === false) !== (now.archives === false)) sentences.push(archivesSentence(after.kinds, continues.get(kind) ?? kind, now.archives !== false));
     // What it follows (Roadmap f-keep-linked).
     if (!same(was.derives, now.derives)) sentences.push(derivesSentence(continues.get(kind) ?? kind, now.derives));
@@ -230,6 +235,8 @@ export function diffDocuments(stored: GraviewDocument, proposed: GraviewDocument
   // What the app says of suggestions as a whole: the votes at which its own actor makes one.
   const autoAccept = (doc: GraviewDocument) => (doc.tidying as { autoAcceptAt?: number } | undefined)?.autoAcceptAt;
   if (autoAccept(before) !== autoAccept(after)) sentences.push(appTidyingSentence(autoAccept(after)));
+  const visitorVotes = (doc: GraviewDocument) => (doc.tidying as { countVisitorVotes?: boolean } | undefined)?.countVisitorVotes === true;
+  if (visitorVotes(before) !== visitorVotes(after)) sentences.push(visitorVotesSentence(visitorVotes(after)));
   if (!same(before.brand?.accent, after.brand?.accent) || !same(before.brand?.ground, after.brand?.ground)) sentences.push("The app's colors change.");
   sentences.push(...brandSentences(before.brand ?? {}, after.brand ?? {}, after.name));
   // The app's money (FR-100) and its locale (FR-178), said apart from its colors.
@@ -246,6 +253,10 @@ export function diffDocuments(stored: GraviewDocument, proposed: GraviewDocument
   sentences.push(...lensSentences(pictures(before), pictures(after)));
   sentences.push(...pagesSentences(before.pages, after.pages, after.kinds, viewsOfDocument(before) as unknown as ViewItem[], viewsOfDocument(after) as unknown as ViewItem[]));
   sentences.push(...workflowSentences(before.workflows, after.workflows));
+  // The visitors' forms and the rooms, however the change was made (Graview HQ feature:f-visitor-form-has-its-own-edit, feature:f-rooms-edit-ops-and-diff).
+  sentences.push(...formSentences(before.forms, after.forms, after.acts, before.acts));
+  const rooms = roomSentences(before.rooms, after.rooms);
+  sentences.push(...rooms.sentences);
   for (const k of ["modules", "settings"] as const) if (!same(before[k], after[k])) sentences.push(`The app's ${k} change.`);
 
   const brokenViews = (options.views ?? []).flatMap((view) => {
@@ -254,8 +265,8 @@ export function diffDocuments(stored: GraviewDocument, proposed: GraviewDocument
   });
   for (const view of brokenViews) sentences.push(`The view "${view.title ?? view.name}" reads ${listed(view.reads)}, which this change takes away: its manifest would no longer fit the app.`);
 
-  const breaking = removedKinds.length + removedFields.length + retypedFields.length + droppedOptions.length + removedEdges.length + newlyRequired.length + narrowedRanges.length + brokenViews.length > 0;
-  return { sentences, breaking, removedKinds, removedFields, retypedFields, droppedOptions, removedEdges, newlyRequired, narrowedRanges, brokenViews, unchanged: sentences.length === 0 };
+  const breaking = removedKinds.length + removedFields.length + retypedFields.length + droppedOptions.length + removedEdges.length + newlyRequired.length + narrowedRanges.length + brokenViews.length + rooms.removed.length > 0;
+  return { sentences, breaking, removedKinds, removedFields, retypedFields, droppedOptions, removedEdges, newlyRequired, narrowedRanges, brokenViews, removedRooms: rooms.removed, unchanged: sentences.length === 0 };
 }
 
 /**

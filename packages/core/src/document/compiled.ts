@@ -51,6 +51,7 @@ import { rememberDocument } from "./remembered.js";
 import { isRecord, respellDocument } from "./respell.js";
 import { asFormat2 } from "./upgrade-to-2.js";
 import { moneyOf } from "./brand.js";
+import { WORDS_SAID } from "../words-said.js";
 import { markAmount } from "../schema/amount-mark.js";
 import { DATE_VALUE, ISO_DAY, isMoment, isoToday, TIME_OF_DAY } from "../days.js";
 import type { HomeView, ViewSpecsByKind } from "./views.js";
@@ -572,7 +573,7 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
     // What the definition says as the document says it, where it is said.
     const fieldAliases = Object.entries(spec.fields).flatMap(([n, f]) => (f.aliases ? [[n, f.aliases] as const] : []));
     const said = <K extends "plural" | "noun" | "aliases" | "description" | "figure" | "fieldRoles" | "lifecycle" | "people" | "mentionable" | "persona">(key: K) => (spec[key] ? { [key]: spec[key] } : {});
-    return defineNode(kind, {
+    const definition = defineNode(kind, {
       fields: z.object(shape) as never,
       edges: edgeDecls,
       ...said("plural"),
@@ -607,6 +608,9 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
       // What it follows (Roadmap f-keep-linked): each value read standing on the source, `to` this record; the store keeps them in step.
       ...(plan.kinds[kind]?.derives ? { derives: following(plan.kinds[kind].derives) } : {}),
     } as never);
+    // What its records are read by, as words: what a port's words index is kept under.
+    WORDS_SAID.set(definition as object, JSON.stringify([spec, money ?? null]));
+    return definition;
   });
   const schema = createSchema(definitions as never, document.computed);
 

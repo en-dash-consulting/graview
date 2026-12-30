@@ -9,7 +9,8 @@ import { confirmsWith } from "./confirming.js";
 import { createMine, keptForTheVisit, viewerOf, visitOf } from "./mine.js";
 import { storedFilesOf } from "./marks.js";
 import { retryingImport } from "@graview/core/retry";
-import type { GuestDeck, GuestDomEvent, GuestPlace, GuestProps, GuestTheme } from "../protocol.js";
+import type { GuestDeck, GuestDomEvent, GuestNode, GuestPlace, GuestProps, GuestTheme } from "../protocol.js";
+import { cutToFieldsRead } from "./reads-fields.js";
 import { hereRefusal, SEAT_PLACE } from "../here.js";
 import { keepsApart, keptUnder, sightIsTotal, signedOut, kindsRead } from "./total.js";
 import { changeReaches } from "./reaches.js";
@@ -1402,8 +1403,9 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
   const fileOnShown = (href: string): FileValue | undefined => {
     const graph = options.store.seenBy(options.principal).graph;
     for (const id of shown) {
-      const node = graph.getNode(id) as Record<string, unknown> | undefined;
-      for (const value of Object.values(node ?? {})) for (const file of storedFilesOf(value)) if (file.href === href) return file;
+      // Of a field the view reads alone (`reads.fields`).
+      const node = graph.getNode(id) as GuestNode | undefined;
+      for (const value of Object.values(node ? cutToFieldsRead(options.manifest.reads, node) : {})) for (const file of storedFilesOf(value)) if (file.href === href) return file;
     }
     return undefined;
   };
@@ -1416,7 +1418,11 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
           shadow,
           idOf: (one) => drawing?.renderer.idOf(one),
           send,
-          record: (id) => (shown.has(id) ? (options.store.seenBy(options.principal).graph.getNode(id) as Readonly<Record<string, unknown>> | undefined) : undefined),
+          // A record as the view reads it: of a kind whose fields it lists, only those (`reads.fields`).
+          record: (id) => {
+            const found = shown.has(id) ? (options.store.seenBy(options.principal).graph.getNode(id) as GuestNode | undefined) : undefined;
+            return found ? (cutToFieldsRead(options.manifest.reads, found) as Readonly<Record<string, unknown>>) : undefined;
+          },
           ...(options.file ? { file: options.file } : {}),
           onProblem: (said, problem) => {
             port?.postMessage({ type: "notice", text: said });
@@ -1484,7 +1490,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
      * of it; whether it has yet is what this answers.
      */
     const applies = (press: Press, then: (pressed: NonNullable<GuestDomEvent["pressed"]>) => void): boolean => {
-      const judged = judgePress(options.store, manifest, shown, press);
+      const judged = judgePress(options.store, options.principal, manifest, shown, press);
       if (!judged.ok || !judged.ask) {
         const outcome = session!.pressed(judged);
         tally();
@@ -1779,7 +1785,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
     principal: () => options.principal,
     seat: () => viewerOf(options.principal),
     manifest,
-    plain: () => handedAs(options.store, options.principal, { ...(computed ? { computed } : {}), ...(options.linked?.() ? { linked: options.linked()! } : {}) }),
+    plain: () => handedAs(options.store, options.principal, { ...(computed ? { computed } : {}), ...(options.linked?.() ? { linked: options.linked()! } : {}) }, undefined, manifest.reads),
   });
   const inBatch = <T,>(read: () => T): T => {
     let made: T | undefined;

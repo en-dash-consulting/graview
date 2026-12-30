@@ -129,14 +129,33 @@ export const RULES_METHODS = {
    * day; where it has none, each rule written in the rule language still
    * reads the clock for itself, and only what is kept is held.
    */
-  holdRulesDay<S extends AnySchema>(this: Store<S>, day?: NonNullable<Store<S>["heldRulesDay"]>): NonNullable<Store<S>["heldRulesDay"]> {
+  holdRulesDay<S extends AnySchema>(this: Store<S>, day?: NonNullable<Store<S>["heldRulesDay"]>, at: number = Date.now()): NonNullable<Store<S>["heldRulesDay"]> {
     this.heldRulesDay = undefined;
     // A day held already (an act's earlier run) is held again as it was: its rules' day, and the instant an act's own day is read at.
-    const at = Date.now();
     const today = this.today();
     const held = day ?? { days: today ?? this.rulesDay(this.allInvariants()), today, at };
     this.heldRulesDay = held;
     return held;
+  },
+
+  /**
+   * ONE ACT READS ONE INSTANT, WHEREVER IT RUNS (Graview HQ
+   * feature:f-held-day-everywhere): `run` with a day held at `at` (else
+   * the clock as it begins), so its `$today`, `$now`, `now()` and the
+   * values of every kind that follows what it changed are read once,
+   * however long it takes, and its rules are judged on the one day the
+   * store held as it began (its own day, never `at`'s). A day held already
+   * (an act on a port's working set, a gesture this one is part of, one a
+   * listener makes as it hears it) is the one read, and stays held after.
+   */
+  heldOver<S extends AnySchema, T>(this: Store<S>, at: number | undefined, run: () => T): T {
+    if (this.heldRulesDay !== undefined) return run();
+    this.holdRulesDay(undefined, at !== undefined && Number.isFinite(at) ? at : Date.now());
+    try {
+      return run();
+    } finally {
+      this.heldRulesDay = undefined;
+    }
   },
 
   /** What `evaluate` said, as a store answers it: each repair saying what it still asks for, and what the seat is not told of or has not arrived taken out. */
@@ -273,4 +292,4 @@ export const RULES_METHODS = {
       ...this.servedLacking(),
     });
   },
-} satisfies Pick<Store<AnySchema>, "invariantEnabled" | "judging" | "tick" | "stamped" | "violations" | "asAnswered" | "judgesWhereReached" | "keptRules" | "rulesDay" | "holdRulesDay" | "keptFor" | "checking" | "checkingWith" | "stillChecking" | "sweep" | "asking" | "requiredOf" | "findings">;
+} satisfies Pick<Store<AnySchema>, "invariantEnabled" | "judging" | "tick" | "stamped" | "violations" | "asAnswered" | "judgesWhereReached" | "keptRules" | "rulesDay" | "holdRulesDay" | "heldOver" | "keptFor" | "checking" | "checkingWith" | "stillChecking" | "sweep" | "asking" | "requiredOf" | "findings">;

@@ -65,7 +65,7 @@ describe("the seat's own person", () => {
     new Store<AnySchema>({
       schema: camp as unknown as AnySchema,
       mutations: [jot, join] as never,
-      policy: { grants: [{ roles: ["camper"], mutations: ["jot"] }, { roles: ["lead"], mutations: "*" }], sees: [{ roles: ["camper", "lead"], kinds: ["explorer"] }] },
+      policy: { grants: [{ roles: ["camper"], mutations: ["jot"] }, { roles: ["lead"], mutations: "*" }], sees: [{ roles: ["camper", "lead"], kinds: ["explorer"] }, { roles: ["lead"], kinds: ["note"] }] },
       snapshot: { nodes: [], edges: [] },
     });
   const mia: Principal = { kind: "human", id: "user:mia", roles: ["camper"], profile: { id: "prf_mia", name: "Mia" } };

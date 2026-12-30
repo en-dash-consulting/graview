@@ -643,6 +643,7 @@ export function breakingOf(base: GraviewDocument, edit: DocumentEdit): string | 
   if (edit.op === "remove-kind" && kind) return `All ${base.kinds[kind] ? traitPluralOf(base, kind) : kind} records go, with their links.`;
   if (edit.op === "remove-field" && kind && typeof edit["field"] === "string") return `${capital(kind)}'s ${edit["field"]} values go.`;
   if (edit.op === "remove-relation" && kind && typeof edit["relation"] === "string") return `The ${kind} → ${edit["relation"]} links go.`;
+  if (edit.op === "remove-room" && typeof edit["room"] === "string") return `What was said in the room ${edit["room"]} goes.`;
   return undefined;
 }
 

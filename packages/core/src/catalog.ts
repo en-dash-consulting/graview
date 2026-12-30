@@ -32,7 +32,7 @@ import type { AnyMutationDefinition, MutationCall } from "./mutations/types.js";
 import { ASKS_ROOM, DESIGN_ROOM, KEEP_AI_TURN, MESSAGE_KIND, SETTLE_AI_TURN } from "./rooms/shape.js";
 import { authorKindOf, type Author, type AuthorKind, type Batch } from "./ops/types.js";
 import { isWithheld } from "./ops/withheld.js";
-import { accountAsker, actingAs, isSharedSeat, isSystem, profileOf, seatPersonOf, servedAsker, visitorAskerOf } from "./permissions/policy.js";
+import { accountAsker, actingAs, isSharedSeat, personOf, isSystem, profileOf, seatPersonOf, servedAsker, visitorAskerOf } from "./permissions/policy.js";
 import { editorRolesOf } from "./rooms/kind.js";
 import { mayReadAiTurn, mayReadShared } from "./rooms/read.js";
 import { everBound, namedAuthors, seatLens, touchesSaid } from "./seen.js";
@@ -1071,7 +1071,7 @@ export function interactionsOf(graph: { nodesOfKind(kind: string): readonly unkn
   const out: AiInteraction[] = [];
   const editors = reader ? editorRolesOf(reader.policy) : "*";
   // The seat signed-out visitors share, naming no visitor, asked nothing that is anybody's.
-  const asker = reader ? (visitorAskerOf(reader.principal) ?? (isSharedSeat(reader.principal) ? undefined : accountAsker(reader.principal.onBehalfOf?.id ?? reader.principal.id))) : undefined;
+  const asker = reader ? (visitorAskerOf(reader.principal) ?? (isSharedSeat(reader.principal) ? undefined : accountAsker(reader.principal.onBehalfOf ? personOf(reader.principal)?.id : reader.principal.id))) : undefined;
   for (const said of answersOf(graph).values()) {
     if (!said.entry) continue;
     if (reader && !isSystem(reader.principal) && !(mayReadAiTurn(said as never, asker) && mayReadShared(said, reader.principal, editors))) continue;

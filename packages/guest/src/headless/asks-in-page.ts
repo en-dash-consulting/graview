@@ -14,6 +14,8 @@ export interface AsksIn {
   /** The field each `file` names. */
   readonly file: readonly (string | undefined)[];
   readonly onViewport: boolean;
+  /** Whether it asks for a part of itself to be brought into sight (`guest.scrollTo`). */
+  readonly scrollTo: boolean;
   readonly any: boolean;
 }
 
@@ -32,7 +34,8 @@ export function asksIn(page: string): AsksIn {
   const openForm = after("openForm").map(first);
   const submitForm = after("submitForm").map(first);
   const onViewport = after("onViewport").length > 0;
-  return { open: once(open), openForm: once(openForm), submitForm: once(submitForm), file: once(file), onViewport, any: onViewport || [open, file, openForm, submitForm].some((all) => all.length > 0) };
+  const scrollTo = after("scrollTo").length > 0;
+  return { open: once(open), openForm: once(openForm), submitForm: once(submitForm), file: once(file), onViewport, scrollTo, any: onViewport || scrollTo || [open, file, openForm, submitForm].some((all) => all.length > 0) };
 }
 
 /**

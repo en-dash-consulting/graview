@@ -15,7 +15,7 @@
   "oracleTest": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts",
   "counts": {
     "design": 88,
-    "census": 407,
+    "census": 408,
     "heldByTheOracle": 9
   },
   "rows": [
@@ -2812,16 +2812,28 @@
       "status": "open"
     },
     {
-      "id": "census:packages/core/src/search.ts#search",
+      "id": "census:packages/core/src/search.ts#records",
       "file": "packages/core/src/search.ts",
-      "function": "search",
+      "function": "records",
       "package": "core",
       "reads": {
-        "log.all()": 1,
         "nodesOfKind(": 1
       },
-      "design": "core.search",
-      "oracle": "tests/every-surface-answers-the-same-over-a-store-rebuilt-from-its-log.test.ts › search",
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/search.ts#touched",
+      "file": "packages/core/src/search.ts",
+      "function": "touched",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
       "source": "census",
       "status": "open"
     },

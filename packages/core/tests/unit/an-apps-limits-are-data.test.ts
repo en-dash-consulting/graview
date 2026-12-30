@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { bindSchema, createSchema, defineNode, HOST_WINDOW_MOST, Store, z, type AnySchema } from "../../src/index.js";
 import { DEFAULT_LIMITS, holdToLimits, isHeldToLimits, jsonBytes, LimitError, limitsHeldBy, limitsOf, limitsUsage, usageWords } from "../../src/limits.js";
-import { refusalOf } from "../../src/refusal.js";
+import { LARGER_THAN_ONE_CHANGE, refusalOf } from "../../src/refusal.js";
 import { untouched } from "../../src/graph/touched.js";
 import { describeApp } from "../../src/check.js";
 import { defineApp } from "../../src/app.js";
@@ -74,7 +74,8 @@ describe("an app's limits are data", () => {
     expect(refused).toBeInstanceOf(LimitError);
     expect(refused).toMatchObject({ code: "perOp.primitives", limit: 3, at: 4 });
     expect((refused as Error).message).toBe("One change may make 3 changes to records and links, and this one makes 4. Nothing was changed; make it in smaller parts.");
-    expect(refusalOf(refused)).toEqual({ reason: "limit", sentence: (refused as Error).message });
+    // A seat is told it in one sentence, with none of the app's totals; the message is the host's to log.
+    expect(refusalOf(refused)).toEqual({ reason: "limit", sentence: LARGER_THAN_ONE_CHANGE });
     expect(standing(store)).toEqual(was);
     expect(heard).toBe(0);
     // Within the limit, the same act is kept.
@@ -190,7 +191,7 @@ describe("an app's limits are data", () => {
   });
 
   it("lets a host's tier stand over every default it names and keeps the rest", () => {
-    const tier = { records: 1, graphBytes: 2, tailOps: 3, tailBytes: 4, perOp: { primitives: 5, bytes: 6 }, seatWindow: 7, historyPage: 8, copyReach: 9, fieldsPage: 10, pastCut: 11, migrationReplans: 12, windowsPerSocket: 13, windowsPerSeat: 14, windowsPerApp: 15, windowsForVisitors: 18, windowOpensPerSecond: 16, windowPage: 17 };
+    const tier = { records: 1, graphBytes: 2, tailOps: 3, tailBytes: 4, perOp: { primitives: 5, bytes: 6 }, seatWindow: 7, historyPage: 8, copyReach: 9, fieldsPage: 10, pastCut: 11, migrationReplans: 12, windowsPerSocket: 13, windowsPerSeat: 14, windowsPerApp: 15, windowsForVisitors: 18, windowOpensPerSecond: 16, windowPage: 17, recordNeighbors: 19, asksPerSecond: 20 };
     expect(limitsOf(tier)).toEqual(tier);
     // Every limit the shape has is one a tier can name.
     expect(Object.keys(limitsOf(tier)).sort()).toEqual(Object.keys(DEFAULT_LIMITS).sort());

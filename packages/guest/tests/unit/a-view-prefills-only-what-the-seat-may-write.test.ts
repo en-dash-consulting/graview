@@ -94,7 +94,7 @@ function region(s: Store<AnySchema>, principal = nick, form = element("fieldset"
       reader.heard(event, at);
       const press = reader.press(event, at, root);
       if (!press) return;
-      return { pressed: { as: press.as, ...session.pressed(judgePress(s, manifest, shown, press)) } };
+      return { pressed: { as: press.as, ...session.pressed(judgePress(s, principal, manifest, shown, press)) } };
     },
   });
   const done = new WeakSet<Element>();
