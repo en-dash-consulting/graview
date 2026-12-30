@@ -40,6 +40,7 @@ import { PORT_SEARCH, touchWeights } from "../search.js";
 import { FIND_BUDGET, keysIn, POSTINGS_MOST, portSearchReader, type PortFindAsk, type PortFound, type PortHistoryAsk, type PortHistoryPage } from "./port-find.js";
 import { isPlaceless } from "../rooms/kind.js";
 import { WORDS_SAID } from "../words-said.js";
+import { EMPTY_GRAPH } from "../document/template.js";
 import type { ArrangeGraph } from "../arrangement.js";
 import type { Archived } from "../graph/archived.js";
 import { describeArg } from "../mutations/arg-shape.js";
@@ -1070,8 +1071,9 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       return shown ? [shown] : [];
     });
     const conditionGraph: ArrangeGraph = {
+      // A condition reads a record and its links, never every record.
+      ...EMPTY_GRAPH,
       getNode: (id) => shownOf(id) as never,
-      allNodes: () => [],
       out: (id, kind) => (shownOf(id) ? (live(this.ends(id, "out", kind)) as never) : []),
       in: (id, kind) => (shownOf(id) ? (live(this.ends(id, "in", kind)) as never) : []),
     };

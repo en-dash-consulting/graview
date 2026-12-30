@@ -787,8 +787,8 @@ export interface SearchReader {
   readonly records: (kind: string, archived: Archived, words: readonly string[]) => Iterable<SearchedNode | undefined>;
   /** More records of a kind that may be near the words, read only when the exact hits are few: a reader that does not hand every record to `records` hands those here. */
   readonly nearRecords?: (kind: string, archived: Archived, words: readonly string[]) => Iterable<SearchedNode | undefined>;
-  /** The graph a condition on a link reads, as the seat is served it: asked only when a condition is. */
-  readonly conditionGraph: () => ArrangeGraph;
+  /** The graph a condition reads; where one reads a link (`onLinks`), as the seat is served it: asked only when a condition is. */
+  readonly conditionGraph: (onLinks: boolean) => ArrangeGraph;
   /** A record as the seat is served it: what two hits of one name are told apart by. */
   readonly served: (id: string) => SearchedNode | undefined;
   readonly invariants: () => readonly { readonly name: string; readonly label?: string; readonly scope: "graph" | { readonly kind: string } }[];
@@ -834,7 +834,7 @@ function storeReader<S extends AnySchema>(store: Store<S>, principal: Principal)
       }
     },
     // A condition on a link reads the far records as this seat is served them: none it may not see, no field it may not read.
-    conditionGraph: () => ((sightedOf() || servedOf() ? servedOf() || store.seenBy(principal).graph : store.graph) as unknown as ArrangeGraph),
+    conditionGraph: (onLinks) => ((onLinks && (sightedOf() || servedOf()) ? servedOf() || store.seenBy(principal).graph : store.graph) as unknown as ArrangeGraph),
     served: (id) => ((servedOf() || store.graph).getNode(id) as unknown as SearchedNode | undefined),
     invariants: () => store.allInvariants(),
     acts: (subject, words, kinds) => (kinds.includes(String(store.graph.getNode(subject)?.kind)) ? actsOn(store, subject, words, { principal }) : []),
@@ -894,7 +894,7 @@ function searchThrough(reader: SearchReader, query: string, options: SearchOptio
   // The same words mean the same thing in a search box and in a list page's filter.
   const at = (path: string) => addressOf(path, options.basePath === undefined ? {} : { basePath: options.basePath });
   let ctxHeld: ArrangeContext | undefined;
-  const ctx = (): ArrangeContext => (ctxHeld ??= { schema, graph: fieldConditions.length > 0 ? reader.conditionGraph() : EMPTY_GRAPH, flagged, ...(today ? { today } : {}), ...(reader.timeZone ? { timeZone: reader.timeZone } : {}) });
+  const ctx = (): ArrangeContext => (ctxHeld ??= { schema, graph: reader.conditionGraph(fieldConditions.length > 0), flagged, ...(today ? { today } : {}), ...(reader.timeZone ? { timeZone: reader.timeZone } : {}) });
 
   const ranked: Ranked[] = [];
   const byKind = nameTable<number>();
@@ -1160,8 +1160,6 @@ function searchThrough(reader: SearchReader, query: string, options: SearchOptio
   return { ...first, later };
 }
 
-/** The graph no condition reads: what a search asks with when none was said. */
-const EMPTY_GRAPH: ArrangeGraph = { getNode: () => undefined, allNodes: () => [], out: () => [], in: () => [] };
 
 /**
  * WHAT CAN BE DONE ABOUT IT: the acts a seat may run on one record, as

@@ -151,7 +151,7 @@ export const FORMAT_PATHS: Readonly<Partial<Record<IndexName, Readonly<Record<nu
         ...ASIDE_FROM_RECORDS((pending, _key, value) => {
           wordsKept(pending, decodeRecord(value));
           return [];
-        }, [...layout.T.all()]),
+        }, [...layout.T.allWords()]),
         clears: true,
         perEntry: WORDS_A_RECORD,
         finish: (shape) => (shape.wordsSaid === undefined ? [] : [{ put: WORDS_KEY, value: bytesOf(shape.wordsSaid) }]),
@@ -395,7 +395,7 @@ export function shapePartsBetween(from: string | undefined, to: KeptShape, words
   // A port with no shape kept holds nothing yet (a port written before shapes were kept is refused before a change is applied).
   if (from === undefined) return [];
   // T: every record's words, where what they were written under (`wordsFrom`, read where T is built) is not what the app after reads them by.
-  const words: ShapePart[] = to.words !== undefined && wordsFrom !== to.wordsSaid ? [...layout.T.all().map((range): ShapePart => ({ does: "clear", range })), { does: "read", over: EVERY_RECORD, perEntry: WORDS_A_RECORD, entry: (pending, _key, value) => wordsKept(pending, decodeRecord(value)) }] : [];
+  const words: ShapePart[] = to.words !== undefined && wordsFrom !== to.wordsSaid ? [...layout.T.allWords().map((range): ShapePart => ({ does: "clear", range })), { does: "read", over: EVERY_RECORD, perEntry: WORDS_A_RECORD, entry: (pending, _key, value) => wordsKept(pending, decodeRecord(value)) }] : [];
   if (from === to.said) return words;
   const a = splitShape(from);
   const b = splitShape(to.said);

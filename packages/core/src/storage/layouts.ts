@@ -239,7 +239,7 @@ export const layout = {
     /** A kind that declares `search: "parts"` keeps trigrams (D12). */
     trigram: (kind: string, field: string, trigram: string, rank: string, id: string): Key => encodeKey(["Tg", kind, field, trigram, rank, id]),
     trigrams: (kind: string, field: string, trigram: string): KeyRange => prefixRange(["Tg", kind, field, trigram]),
-    all: (): readonly KeyRange[] => [prefixRange(["Td"]), prefixRange(["Tp"]), prefixRange(["Tg"])],
+    allWords: (): readonly KeyRange[] => [prefixRange(["Td"]), prefixRange(["Tp"]), prefixRange(["Tg"])],
   },
 
   /** R: a record's rank (the value is the rank as UTF-8), and a kind's records in the order they last changed. */

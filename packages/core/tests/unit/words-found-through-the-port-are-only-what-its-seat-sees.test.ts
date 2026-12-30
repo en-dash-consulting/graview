@@ -168,7 +168,7 @@ describe.each(PORTS)("words found through %s", (_, makePort) => {
     const { store, memory, port } = teams(makePort());
     const reference = wordsOf(port);
     // A port written before T: none of it, and its format unsaid.
-    port.batch([...layout.T.all().map((range) => ({ deleteRange: range })), { delete: formatKey("T") }]);
+    port.batch([...layout.T.allWords().map((range) => ({ deleteRange: range })), { delete: formatKey("T") }]);
     store.formatsMoved();
     expect(indexesToRebuild(store)).toContain("T");
     for (const seat of [keeper, reader])
@@ -290,5 +290,5 @@ describe.each(PORTS)("words found, and history paged, through the door a page as
 
 /** Every entry of the words index T. */
 function wordsOf(port: StoragePort): string[] {
-  return layout.T.all().flatMap((range) => [...port.scan({ ...range, limit: Number.MAX_SAFE_INTEGER })].map(([key]) => JSON.stringify(decodeKey(key))));
+  return layout.T.allWords().flatMap((range) => [...port.scan({ ...range, limit: Number.MAX_SAFE_INTEGER })].map(([key]) => JSON.stringify(decodeKey(key))));
 }

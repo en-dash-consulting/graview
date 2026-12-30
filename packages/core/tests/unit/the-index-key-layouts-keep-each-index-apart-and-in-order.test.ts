@@ -72,7 +72,7 @@ describe("the index key layouts", () => {
       EP: [layout.EP.all()],
       F: [layout.F.all(), layout.F.counts(), layout.F.allAside()],
       C: [layout.C.all(), layout.C.counts(), layout.C.allAside()],
-      T: layout.T.all(),
+      T: layout.T.allWords(),
       R: layout.R.all(),
       X: [layout.X.all()],
       V: layout.V.all(),
