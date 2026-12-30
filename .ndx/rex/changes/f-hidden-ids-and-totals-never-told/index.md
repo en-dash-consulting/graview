@@ -10,6 +10,7 @@ acceptanceCriteria:
   - "The keeper and the system are answered as before (unit)"
   - "A change over the app's limits is said in one sentence by refusalOf, the socket, HTTP, the agent's tools and the hub's far write (unit)"
   - "A change since on a record is said in one sentence (unit)"
+  - "What an act emits is answered as its other changes are, for a record the seat may not see and one that does not exist (unit)"
   - "graview check warns of an act that takes the id it makes from its arguments, run by a role that does not see every record (unit)"
 priority: "high"
 tags:

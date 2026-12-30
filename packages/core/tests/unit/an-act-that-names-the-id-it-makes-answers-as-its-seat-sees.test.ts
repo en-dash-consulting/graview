@@ -4,6 +4,7 @@ import { createSchema, declareInstallation, defineApp, defineMutation, defineNod
 import { checkApp } from "../../src/check.js";
 import { LimitError } from "../../src/limits.js";
 import { mayRun } from "../../src/seat.js";
+import { failureWords } from "../../src/mutations/words.js";
 import { memoryPort } from "../../src/storage/memory.js";
 import { ChangedSince, openPortStore, ReadsPastItsWorkingSet, type PortStore } from "../../src/storage/port-store.js";
 import { sqlitePort } from "../../src/storage/sqlite-port.js";
@@ -90,6 +91,21 @@ const removeTask = defineMutation("remove-task", {
     ctx.removeNode(args.id);
   },
 });
+/** Changes and takes out a record by the ops it emits. */
+const emitClose = defineMutation("emit-close", {
+  title: "Close by its op",
+  input: z.object({ id: z.string() }),
+  apply(ctx, args) {
+    ctx.emit({ op: "patch-node", id: args.id, before: {}, after: { status: "closed" } } as never);
+  },
+});
+const emitRemove = defineMutation("emit-remove", {
+  title: "Take out by its op",
+  input: z.object({ id: z.string() }),
+  apply(ctx, args) {
+    ctx.emit({ op: "remove-node", node: { id: args.id, kind: "task" } } as never);
+  },
+});
 const fileSecret = defineMutation("file-secret", {
   title: "File a secret",
   creates: ["secret"],
@@ -98,11 +114,11 @@ const fileSecret = defineMutation("file-secret", {
     ctx.addNode({ id: args.id, kind: "secret", label: args.label } as never);
   },
 });
-const MUTATIONS = [addTask, emitTask, fileTask, closeTask, setCost, moveTeam, removeTask, fileSecret];
+const MUTATIONS = [addTask, emitTask, fileTask, closeTask, setCost, moveTeam, removeTask, emitClose, emitRemove, fileSecret];
 const policy = installation.withPolicy({
   grants: [
     { roles: ["keeper"], mutations: "*" },
-    { roles: ["reader"], mutations: ["add-task", "emit-task", "file-task", "close-task"] },
+    { roles: ["reader"], mutations: ["add-task", "emit-task", "file-task", "close-task", "emit-close", "emit-remove"] },
   ],
   sees: [
     { roles: ["keeper"], kinds: ["task", "secret", ...installation.kinds.map((kind) => kind.kind)] },
@@ -234,6 +250,18 @@ describe.each(KEPT)("an act that names the id it makes, in %s, answers as its se
     expect(told((kept) => kept.keep("remove-task", { id: own("task-mine") }))).toBe(inSight);
   });
 
+  it("answers the reader the same for a record it may not see and one that does not exist, when an act changes it by its op", () => {
+    const kept = open();
+    for (const name of ["emit-close", "emit-remove"]) {
+      const nobody = answers(kept, name, { id: "task-nobody" }, reader);
+      expect(nobody).not.toMatch(/^ran/);
+      expect(answers(kept, name, { id: "task-b1" }, reader)).toBe(nobody);
+      expect(answers(kept, name, { id: "secret-vault" }, reader)).toBe(nobody);
+    }
+    expect(kept.apply("emit-close", { id: "task-a1" }, reader)).toBe("ran");
+    expect(kept.apply("emit-close", { id: "task-b1" }, keeper)).toBe("ran");
+  });
+
   it("answers the keeper and the system as before: a held id is taken, a free one is made", () => {
     const kept = open();
     for (const author of [keeper, system]) {
@@ -279,6 +307,10 @@ describe("what a seat is told of a refusal", () => {
     const whole = new ReadsPastItsWorkingSet("close-task", []);
     expect(refusalOf(named).sentence).toBe(refusalOf(whole).sentence);
     expect(sentenceToSeat(named)).not.toContain("secret");
+  });
+
+  it("says a change over the app's limits so in the words a form or a list of acts is told", () => {
+    expect(failureWords(schema as never, [], new LimitError("records", 3, 4))).toBe(OVER_THE_APPS_LIMITS);
   });
 
   it("says any other error in its own words", () => {

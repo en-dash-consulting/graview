@@ -33,7 +33,7 @@
  * when the inline AI is first opened: a page whose reader never right-
  * clicks carries none of it.
  */
-import { argumentsTaken, labelOf, pluralOf, recordFriction, whenFilled, type AnySchema, type AppPurpose, type Author, type MutationCall, type Principal, type Store } from "@graview/core";
+import { argumentsTaken, labelOf, sentenceToSeat, pluralOf, recordFriction, whenFilled, type AnySchema, type AppPurpose, type Author, type MutationCall, type Principal, type Store } from "@graview/core";
 import {
   aiContextOf,
   catalogOf,
@@ -1085,7 +1085,7 @@ export function acceptGhost<S extends AnySchema>(store: Store<S>, ghost: Ghost, 
     if (!batch) return { ok: false, refused: "That changes nothing now." };
     return { ok: true, batch, accepted: chosen.map((proposal) => proposal.id) };
   } catch (error) {
-    return { ok: false, refused: error instanceof Error ? error.message : String(error) };
+    return { ok: false, refused: sentenceToSeat(error) };
   }
 }
 

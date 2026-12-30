@@ -515,6 +515,9 @@ export function compileMutation<S extends AnySchema>(
       // A link emitted by a seat that does not see everything is judged as one made or taken out by `addEdge` and `removeEdge`.
       if (options.seen && primitive.op === "add-edge") return context.addEdge(primitive.edge);
       if (options.seen && primitive.op === "remove-edge") return void context.removeEdge(primitive.edge);
+      // And a record it changes or takes out is one the seat sees, as `patchNode` and `removeNode` hold it.
+      if (options.seen && (primitive.op === "patch-node" || primitive.op === "splice-text") && !reader.getNode(primitive.id)) throw new MissingRecordError(primitive.id, NO_SUCH_RECORD.change);
+      if (options.seen && primitive.op === "remove-node" && !reader.getNode(primitive.node.id)) throw new MissingRecordError(primitive.node.id, NO_SUCH_RECORD.remove);
       primitives.push(primitive);
     },
     addNode(node) {
