@@ -8,7 +8,7 @@ import { anyText, composed, isPlain, MOST_ACT, plainCopy } from "./plain.js";
 import { beingAsked } from "./asked.js";
 import { signedOut, sightIsTotal } from "./total.js";
 import { unseenOf } from "./unseen.js";
-import { computedRead, cutAllToFieldsRead, cutToFieldsRead, fieldsListed, listsFields, readsField, sealedReads } from "./reads-fields.js";
+import { computedRead, cutAllToFieldsRead, cutToFieldsRead, fieldsListed, listsFields, readsField, sealedReads, type ReadsFields } from "./reads-fields.js";
 /* The links' judging — a filter held to the kind's fields — fetched with the first navigate, so a frame's host carries none of it before. */
 /** What a view asks that moves where the page stands: nothing of it while the person is asked about a change. */
 const MOVES_THE_PAGE = new Set(["navigate", "full-screen", "deck", "leave"]);
@@ -580,7 +580,7 @@ export function plainNode<S extends AnySchema>(store: Store<S>, node: unknown): 
  * record, only their own name. Never an account's or a seat's id: a
  * signed-out visitor, a form's visitor and a system seat are handed none.
  */
-export function whoIsLooking<S extends AnySchema>(store: Store<S>, principal: Principal, graph: { getNode(id: string): unknown } = store.seenBy(principal).graph): GuestProps["me"] {
+export function whoIsLooking<S extends AnySchema>(store: Store<S>, principal: Principal, graph: { getNode(id: string): unknown } = store.seenBy(principal).graph, reads?: ReadsFields): GuestProps["me"] {
   if (isSharedSeat(principal) || isVisitorSeat(principal) || isSystem(principal)) return undefined;
   const profile = profileOf(principal);
   const myId = store.personOf(principal);
@@ -601,7 +601,7 @@ export function whoIsLooking<S extends AnySchema>(store: Store<S>, principal: Pr
     return name !== undefined ? { ...id, name } : "id" in id ? id : undefined;
   }
   const myRecord = myId !== undefined ? (graph.getNode(myId) as { readonly id: string; readonly kind: string } | undefined) : undefined;
-  if (myRecord && (store.schema.tryDefinition(myRecord.kind) as { people?: boolean } | undefined)?.people) return { id: myRecord.id, name: plainNode(store, myRecord).label ?? myRecord.id };
+  if (myRecord && (store.schema.tryDefinition(myRecord.kind) as { people?: boolean } | undefined)?.people) return { id: myRecord.id, name: labelAsRead(store, reads, myRecord) ?? myRecord.id };
   const name = person.kind === "human" ? said(person.name) : undefined;
   return name !== undefined ? { name } : undefined;
 }
@@ -632,6 +632,37 @@ function said<S extends AnySchema>(store: Store<S>, copy: GuestNode & Record<str
   const definition = store.schema.tryDefinition(copy.kind) as { label?: (node: never) => string } | undefined;
   const own = copy["label"];
   return { ...copy, label: definition?.label ? definition.label(copy as never) : typeof own === "string" && own.length > 0 ? own : copy.id };
+}
+
+/**
+ * A RECORD'S NAME AS A VIEW THAT LISTS ITS KIND'S FIELDS READS IT
+ * (`reads.fields`): worked out by the kind's own label from the fields the
+ * view lists alone, as it is from the fields a seat is served, so a name
+ * says nothing the view is not handed. A field it does not list reads as
+ * one the record does not hold. The name every view is handed
+ * (`plainNode`) where it lists none of the kind's fields, or the kind has
+ * no label of its own.
+ */
+export function labelAsRead<S extends AnySchema>(store: Store<S>, reads: ReadsFields | undefined, node: unknown, plain: GuestNode = plainNode(store, node)): string | undefined {
+  const listed = fieldsListed(reads, String(plain.kind));
+  const definition = store.schema.tryDefinition(plain.kind) as { label?: (node: never) => string } | undefined;
+  if (listed === undefined || !definition?.label || typeof node !== "object" || node === null) return plain.label;
+  // Each field as the view is handed it, who made or touched it said as a view is told it; a field called `label` as the record holds it, which its handed name stands in for.
+  const held = unseated(node) as Readonly<Record<string, unknown>>;
+  const read: Record<string, unknown> = { id: plain.id, kind: plain.kind };
+  for (const field of listed) {
+    const from = field === "label" ? held : (plain as Readonly<Record<string, unknown>>);
+    if (field !== "id" && field !== "kind" && Object.hasOwn(from, field)) read[field] = from[field];
+  }
+  const named = definition.label(read as never);
+  return typeof named === "string" && named.trim() !== "" ? named : plain.id;
+}
+
+/** A record as a view that lists its kind's fields is handed it: cut to them (`cutToFieldsRead`), and named from them (`labelAsRead`). */
+export function handedAsRead<S extends AnySchema>(store: Store<S>, reads: ReadsFields | undefined, node: unknown, handed: GuestNode): GuestNode {
+  const cut = cutToFieldsRead(reads, handed);
+  if (!listsFields(reads) || fieldsListed(reads, String(handed.kind)) === undefined) return cut;
+  return { ...cut, label: labelAsRead(store, reads, node, handed) };
 }
 
 /** How many heights in a row may track the one last given, after the first that set the pattern, before a guest is held. */
@@ -867,12 +898,12 @@ export function createGuestHost<S extends AnySchema>(given: GuestHostOptions<S>)
     const plain = (one: unknown): GuestNode => {
       const node = touches(plainNode(options.store, one));
       // Of a kind whose fields the manifest lists, only those (Graview HQ feature:f-view-declares-what-it-reads).
-      return cutToFieldsRead(options.reads, { ...node, ...(computed ? computedRead(options.reads, options.store.schema, computed.says, String(node.kind), values(computed(graph, one, reader ?? NOT_READ))) : {}), ...made(node) });
+      return handedAsRead(options.store, options.reads, one, { ...node, ...(computed ? computedRead(options.reads, options.store.schema, computed.says, String(node.kind), values(computed(graph, one, reader ?? NOT_READ))) : {}), ...made(node) });
     };
     const visible = (ids: readonly string[] | undefined) => ids?.filter((id) => graph.has(id));
     // Who is looking, as a worker view is handed them (`whoIsLooking`): no seat or account id.
     const me = () => {
-      const one = whoIsLooking(options.store, options.principal, graph);
+      const one = whoIsLooking(options.store, options.principal, graph, options.reads);
       return one ? { me: one } : {};
     };
     // A room act only where a room admits the seat (`roomsOpenToPrincipal`): never a button the store refuses.

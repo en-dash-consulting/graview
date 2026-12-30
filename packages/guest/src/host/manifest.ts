@@ -5,11 +5,11 @@ import { fileFieldKind } from "./marks.js";
 import type { GuestAct, GuestEdge, GuestNode, GuestPlace, GuestProps, GuestTheme } from "../protocol.js";
 import type { GuestPictures } from "./pictures.js";
 import { thumbRefusal } from "./picture-thumb.js";
-import { choicesOf, citesFor, occurrencesFor, plainNode, readAcross, whoIsLooking, type GuestViewInput } from "./session.js";
+import { choicesOf, citesFor, handedAsRead, occurrencesFor, plainNode, readAcross, whoIsLooking, type GuestViewInput } from "./session.js";
 import { linkedHanded, NOT_READ } from "./linked-handed.js";
 import { APP_IMAGE } from "./poster.js";
 import { unseenOf, viewKinds } from "./unseen.js";
-import { computedRead, cutAllToFieldsRead, cutToFieldsRead, listsFields, readsField, type ComputedSays, type ReadsFields } from "./reads-fields.js";
+import { computedRead, cutAllToFieldsRead, listsFields, readsField, type ComputedSays, type ReadsFields } from "./reads-fields.js";
 
 /*
  * A WORKER VIEW IS A PLACE, WITH A MANIFEST THE HOST ENFORCES (FR-91).
@@ -1144,7 +1144,7 @@ export function workerViewPage<S extends AnySchema>(store: Store<S>, principal: 
   const far = linkedHanded(store.schema, cutAllToFieldsRead(manifest.reads, [...own, ...listed.values()] as GuestNode[]), new Set(manifest.reads?.edges ?? []), given.linked);
   edges.push(...far.edges);
   /* Who is looking, as `$me` reads them (`whoIsLooking`, a frame's too). */
-  const me = whoIsLooking(store, principal, graph);
+  const me = whoIsLooking(store, principal, graph, manifest.reads);
   const props: GuestProps = {
     view: manifest.name,
     ...(own[0] ? { node: plain(own[0]) } : {}),
@@ -1199,7 +1199,7 @@ export function handedAs<S extends AnySchema>(store: Store<S>, principal: Princi
     const node = touches(plainNode(store, one));
     // Of a kind whose fields the manifest lists, only those (`reads.fields`, Graview HQ feature:f-view-declares-what-it-reads).
     // A computed value is handed only with the fields it is worked out from (`computedRead`).
-    return cutToFieldsRead(reads, { ...node, ...(computed ? computedRead(reads, store.schema, computed.says, String(node.kind), values(computed(graph, one, reader))) : {}), ...made(node) } as GuestNode);
+    return handedAsRead(store, reads, one, { ...node, ...(computed ? computedRead(reads, store.schema, computed.says, String(node.kind), values(computed(graph, one, reader))) : {}), ...made(node) } as GuestNode);
   };
 }
 

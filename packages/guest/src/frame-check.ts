@@ -1,6 +1,6 @@
 import { actsFromFrame, facesNotLentToFrames, frameFaceFix, frameFaceNotLentSentence } from "@graview/core/check";
 import { computedSays } from "@graview/core/blocks";
-import { computedUnread, fieldsListed, readsField } from "./host/reads-fields.js";
+import { computedUnread, fieldsListed, labelUnread, readsField } from "./host/reads-fields.js";
 import { checkFrameView, checkFrameViewAlone, FRAME_VIEW_OPTIONS, unknownFrameOptions, type FrameViewManifest } from "./host/manifest.js";
 import { kindsRead, sightIsTotal } from "./host/total.js";
 import { asksForWebgl } from "./headless/asks-in-page.js";
@@ -8,7 +8,7 @@ import { asksForWebgl } from "./headless/asks-in-page.js";
 /** Something a frame view's check warns of: kept all the same. */
 export interface FrameViewWarning {
   /** A face the app lends by its family alone, a manifest key no frame view has, or an act the person confirms first. */
-  readonly code: "frame-face-not-lent" | "frame-option-unknown" | "frame-acts-confirmed" | "frame-webgl-no-poster" | "frame-reads-computed-unread";
+  readonly code: "frame-face-not-lent" | "frame-option-unknown" | "frame-acts-confirmed" | "frame-webgl-no-poster" | "frame-reads-computed-unread" | "frame-reads-label-unread";
   readonly family?: string;
   readonly option?: string;
   readonly message: string;
@@ -54,6 +54,29 @@ function computedUnreadWarnings(manifest: FrameViewManifest, schema: Parameters<
   );
 }
 
+/**
+ * EACH KIND WHOSE NAME IS WORKED OUT FROM A FIELD THE VIEW DOES NOT LIST
+ * (`labelUnread`): its records are handed a name worked out from the fields
+ * it lists alone, which reads otherwise than the app's own pages do.
+ */
+function labelUnreadWarnings(manifest: FrameViewManifest, schema: Parameters<typeof checkFrameView>[1]["schema"]): readonly FrameViewWarning[] {
+  const fields = manifest?.reads?.fields;
+  if (fields === undefined || fields === null || typeof fields !== "object") return [];
+  return Object.keys(fields).flatMap((kind) => {
+    const definition = schema.tryDefinition(kind as never);
+    const left = definition ? labelUnread(manifest.reads, definition, kind).filter((field) => hasField(schema, kind, field)) : [];
+    if (left.length === 0) return [];
+    const said = left.map((one) => `"${one}"`).join(", ");
+    return [
+      {
+        code: "frame-reads-label-unread" as const,
+        message: `A ${kind}'s name is worked out from ${said}, which the view does not list, so each ${kind} is handed a name worked out without ${left.length === 1 ? "it" : "them"}.`,
+        fix: `List ${said} in reads.fields too, or draw each ${kind} by the fields the view lists.`,
+      },
+    ];
+  });
+}
+
 const hasField = (schema: Parameters<typeof checkFrameView>[1]["schema"], kind: string, field: string): boolean => {
   const definition = schema.tryDefinition(kind as never) as { readonly fields?: { readonly shape?: object }; readonly computed?: object } | undefined;
   return Object.hasOwn(definition?.fields?.shape ?? {}, field) || Object.hasOwn(definition?.computed ?? {}, field);
@@ -77,6 +100,7 @@ export function frameViewCheck(manifest: FrameViewManifest, store: Parameters<ty
       ...facesNotLentToFrames(fonts).map(({ family }) => ({ code: "frame-face-not-lent" as const, family, message: frameFaceNotLentSentence(family, [name]), fix: `${frameFaceFix(family)}.` })),
       ...unread(manifest),
       ...computedUnreadWarnings(manifest, store.schema),
+      ...labelUnreadWarnings(manifest, store.schema),
       ...(page !== undefined && actsFromFrame(page) && !sightIsTotal(store, kindsRead(manifest))
         ? [{ code: "frame-acts-confirmed" as const, message: `"${name}" asks for acts (guest.act), and in this app some records are read only by some members, so the person confirms each one in the host's dialog, which shows the act and its values, before it applies.`, fix: 'Ask for an act from a button the person presses, once, and read its answer: "declined" where they said no. Or draw it as a script view, whose data-act buttons apply at the press.' }]
         : []),

@@ -279,6 +279,7 @@ export {
   MOST_AGENTS,
   chainOf,
   chainMade,
+  boundsMade,
   personOf,
   personKeyOf,
   anyInChain,

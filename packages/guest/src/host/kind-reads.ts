@@ -3,7 +3,7 @@ import { countKind, judgeKindAsk, kindsKeptFromSeat, orderedKind } from "@gravie
 import type { GuestCount, GuestEdge, GuestKindPage, GuestNode } from "../protocol.js";
 import { mintNonce } from "./nonce.js";
 import { kindsRead } from "./total.js";
-import { readsField, type ReadsFields } from "./reads-fields.js";
+import { fieldsListed, readsField, type ReadsFields } from "./reads-fields.js";
 
 /*
  * A WORKER VIEW READS A KIND A PAGE AT A TIME (`graview.kind`,
@@ -60,6 +60,21 @@ const handedAlong = (cursor: Minted): ReadonlySet<string> => {
 
 const asked = (ask: unknown): Record<string, unknown> => (ask && typeof ask === "object" && !Array.isArray(ask) ? (ask as Record<string, unknown>) : {});
 
+/**
+ * Whether `label` names, for this ask, a field the view does not read: a
+ * kind named by a label of its own that also keeps a field called `label`,
+ * which a view listing the kind's fields is handed only where it lists it.
+ * Its records' names are handed whole; what is put in order by `label` is
+ * the field.
+ */
+function storedLabelUnread(schema: AnySchema, reads: ReadsFields | undefined, kind: string, field: string): boolean {
+  if (field !== "label") return false;
+  const listed = fieldsListed(reads, kind);
+  if (listed === undefined || listed.has("label")) return false;
+  const definition = schema.tryDefinition(kind as never) as { readonly label?: unknown; readonly fields?: { readonly shape?: object } } | undefined;
+  return typeof definition?.label === "function" && Object.hasOwn(definition.fields?.shape ?? {}, "label");
+}
+
 export function createKindReads<S extends AnySchema>(options: KindReadsOptions<S>): KindReads {
   const minted = new Map<string, Minted>();
   const readable = new Set(kindsRead(options.manifest));
@@ -71,7 +86,7 @@ export function createKindReads<S extends AnySchema>(options: KindReadsOptions<S
     const judged = judgeKindAsk(store.schema, kind, ask, kindsKeptFromSeat(store as never, principal), { policy: store.policy, principal });
     // A field it does not read is no field to look by or put in order by, as it is none to be handed (`reads.fields`).
     if (judged.ok && !judged.hidden) {
-      const unread = [...judged.where.flatMap((term) => ("field" in term ? [term.field] : [])), ...judged.order.map((term) => term.field)].find((field) => !readsField(options.manifest.reads, kind, field));
+      const unread = [...judged.where.flatMap((term) => ("field" in term ? [term.field] : [])), ...judged.order.map((term) => term.field)].find((field) => !readsField(options.manifest.reads, kind, field) || storedLabelUnread(store.schema, options.manifest.reads, kind, field));
       if (unread !== undefined) return { judged: { ok: false as const, says: `This view does not read "${unread.slice(0, 64)}" of ${kind}: a view looks by and puts in order only the fields its manifest's reads.fields lists.` }, seen: store.seenBy(principal) };
     }
     return { judged, seen: store.seenBy(principal) };
