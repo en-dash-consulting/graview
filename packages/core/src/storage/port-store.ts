@@ -49,7 +49,7 @@ import { reachOf, type RankedReach, type ReachContext } from "./sight-reach.js";
 import { formatPathOf, notReady } from "./format-steps.js";
 import { comparePortShapes, type PortShapeCompared } from "./port-shape.js";
 import { INDEX_FORMATS as layoutFormats, layout, type IndexedValue, type IndexName, type LinkDirection } from "./layouts.js";
-import { formatsOf, keptHead, type ScanRange, type StoragePort, type Write } from "./port.js";
+import { formatsOf, HEAD_KEY, keptHead, type ScanRange, type StoragePort, type Write } from "./port.js";
 import { logStartOf } from "./log-start.js";
 import { keptDeclinesOf } from "./declines-kept.js";
 import { CHECKPOINT_KEY, FILLING_KEY, fillingOf, keptCheckpointOf, type KeptCheckpoint } from "./fill-kept.js";
@@ -485,6 +485,8 @@ export const NO_KINDS: ReadonlySet<string> = new Set();
 const PEOPLE_ASKED_BY = "allNodes";
 const exactly = (key: Key): KeyRange => ({ from: key, to: Uint8Array.from([...key, 0]) });
 export const within = (key: Key, range: KeyRange): boolean => compareKeys(key, range.from) >= 0 && compareKeys(key, range.to) < 0;
+const EVERY_RECORD: KeyRange = prefixRange(["records"]);
+const EVERY_GONE: KeyRange = prefixRange(["meta", "gone"]);
 /** The first key past every key that begins with `key`. */
 export const past = (key: Key): Key => Uint8Array.from([...key, 0xff]);
 
@@ -2108,7 +2110,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       }
       if (pending.size > 0) {
         this.port.batch(pending.writes(), { head });
-        this.kept = keptHead(this.port);
+        // Committed held to the head it read: the head now is the one the group wrote, or that one.
+        this.kept = pending.number(HEAD_KEY);
         this.afterCommit(pending);
       }
       for (const { at, ops } of made) results[start + at] = { ok: true, ops, seq: ops.at(-1)?.seq ?? head };
@@ -2143,7 +2146,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       if (by.batch !== undefined && ops.length > 0) pending.put(namedBatchKey(by.batch), json({ a: ops[0]!.author, f: ops[0]!.seq, t: ops.at(-1)!.seq }));
       if (pending.size > 0) {
         this.port.batch(pending.writes(), { head });
-        this.kept = keptHead(this.port);
+        // Committed held to the head it read: the head now is the one the group wrote, or that one.
+        this.kept = pending.number(HEAD_KEY);
         this.afterCommit(pending);
       }
       return { ok: true, ops, seq: ops.at(-1)?.seq ?? head };
@@ -2251,7 +2255,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       writeOp(pending, op);
     }
     this.port.batch(pending.writes(), { head });
-    this.kept = keptHead(this.port);
+    // Committed held to the head it read: the head now is the one the group wrote.
+    this.kept = pending.number(HEAD_KEY);
     this.afterCommit(pending);
   }
 
@@ -2424,10 +2429,10 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       this.leads.clear();
     }
     for (const key of keys) {
-      const tuple = decodeKey(key);
-      if (tuple[0] === "records") this.forget(tuple[1] as string);
+      // Only a record's key and a gone id's are read: the rest of what a commit writes is passed over undecoded.
+      if (within(key, EVERY_RECORD)) this.forget(decodeKey(key)[1] as string);
       // An id taken out, or added again: what it was is read afresh.
-      else if (tuple[0] === "meta" && tuple[1] === "gone") this.gone.delete(tuple[2] as string);
+      else if (within(key, EVERY_GONE)) this.gone.delete(decodeKey(key)[2] as string);
     }
     // The windows open on this store, told of the commit (`portWindows`, `@graview/core/storage/windows`): none where the host never opened one.
     this.committedKeys?.(keys);
