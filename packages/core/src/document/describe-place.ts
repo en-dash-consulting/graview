@@ -263,7 +263,7 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
       if (page) parts.push(...say(resolved(record, { slot: "page" }), 1, `views.${record.kind}.page`));
       const read = (definition as { computed?: object } | undefined)?.computed ? withComputed(schema, graph, record, { today, timeZone: app.brand?.timeZone, locale: app.brand?.locale }) : record;
       // In the order and the groups its page declares (FR-148), each value as stored: a draft's paragraphs kept (FR-146).
-      for (const section of pageSections(definition, readableFields(read as Record<string, unknown>, definition, { said: [title], locale: app.brand?.locale, timeZone: app.brand?.timeZone, who: whoIn(graph as never, schema) }))) {
+      for (const section of pageSections(definition, readableFields(read as Record<string, unknown>, definition, { said: [title], page: true, locale: app.brand?.locale, timeZone: app.brand?.timeZone, who: whoIn(graph as never, schema) }))) {
         if (section.title) parts.push({ t: "heading", level: 2, text: section.title });
         for (const field of section.fields) parts.push({ t: "field", label: field.label, text: field.value, ...(field.long ? { long: true as const } : {}), ...(field.markdown ? { markdown: true as const } : {}), ...(field.files && field.files.length > 0 ? { files: field.files } : {}) });
       }

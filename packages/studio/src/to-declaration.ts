@@ -110,10 +110,11 @@ export type ComputedWritten = string | { readonly expr: string; readonly label?:
 /** A kind's page (FR-148), of the fields it still has: a group left with none goes, and no page when nothing is left. */
 export function pageWhile(page: PageFields | undefined, here: (field: string) => boolean): PageFields | undefined {
   if (!page) return undefined;
+  const lead = (page.lead ?? []).filter(here);
   const fields = (page.fields ?? []).filter(here);
   const groups = (page.groups ?? []).map((group) => ({ title: group.title, fields: group.fields.filter(here) })).filter((group) => group.fields.length > 0);
-  if (fields.length === 0 && groups.length === 0) return undefined;
-  return { ...(fields.length > 0 ? { fields } : {}), ...(groups.length > 0 ? { groups } : {}) };
+  if (lead.length === 0 && fields.length === 0 && groups.length === 0) return undefined;
+  return { ...(lead.length > 0 ? { lead } : {}), ...(fields.length > 0 ? { fields } : {}), ...(groups.length > 0 ? { groups } : {}) };
 }
 
 export function computedFor(graph: { in(to: string, kind: string): readonly ({ readonly id: string } & Record<string, unknown>)[] }, kind: { readonly id: string }): Record<string, ComputedWritten> | undefined {

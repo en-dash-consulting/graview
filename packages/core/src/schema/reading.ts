@@ -179,6 +179,15 @@ export function readableFields(
      */
     readonly blanks?: readonly string[];
     /**
+     * READ AS THE RECORD'S PAGE READS IT (Graview HQ
+     * feature:f-record-page-leads-with-what-it-asks): a worked-out value
+     * with nothing in it — 0, empty, none — is given no row unless the
+     * kind's page names it. HQ's feature page said "Requests behind it 0",
+     * "Paired halves 0", "Docket order 0", a row each. A list, a
+     * spreadsheet or a seat's answer still reads the 0.
+     */
+    readonly page?: boolean;
+    /**
      * WHO MADE OR LAST TOUCHED A RECORD, AS A PERSON (`createdBy`,
      * `updatedBy`, where a glance or a page names one): the record of the
      * people kind it names, by its label, else "someone" — never the seat's
@@ -241,6 +250,8 @@ export function readableFields(
     if (isTouchedField(key) && !chosen.includes(key)) continue;
     // A computed field kept off what a record says of itself (FR-217): still worked out for a sort, a rule or a view.
     if (workedOutHidden(definition, key)) continue;
+    // Worked out to nothing, on a page that does not name it: no row of its own.
+    if (options.page && !chosen.includes(key) && isWorkedOut(definition, key) && workedOutToNothing(node[key])) continue;
     /*
      * A BLANK THE PAGE MAY FILL IS AN EMPTY SLOT where the field stands, so a
      * new record's allocation is set from its own page; a blank nothing here
@@ -416,9 +427,20 @@ function declaredOrder(definition: AnyNodeDefinition | undefined): readonly stri
   return [...Object.keys(shape ?? {}), ...Object.keys((definition as { computed?: object } | undefined)?.computed ?? {})];
 }
 
-/** Every field a page names, in the order it names them: its first fields, then each group's. */
+/** Every field a page names, in the order it names them: what leads it, its first fields, then each group's. */
 function pageOrder(page: PageFields | undefined): readonly string[] {
-  return [...(page?.fields ?? []), ...(page?.groups ?? []).flatMap((group) => group.fields)];
+  return [...(page?.lead ?? []), ...(page?.fields ?? []), ...(page?.groups ?? []).flatMap((group) => group.fields)];
+}
+
+/** Whether a field is one the kind works out (`computed`), not one it keeps. */
+function isWorkedOut(definition: AnyNodeDefinition | undefined, key: string): boolean {
+  const computed = (definition as { computed?: object } | undefined)?.computed;
+  return computed !== undefined && Object.hasOwn(computed, key);
+}
+
+/** A worked-out value that says nothing: 0, an empty string or list, none. */
+function workedOutToNothing(value: unknown): boolean {
+  return value === undefined || value === null || value === 0 || (typeof value === "string" && (value.trim() === "" || value.trim().toLowerCase() === "none")) || (Array.isArray(value) && value.length === 0);
 }
 
 /** What a string field may hold beyond which it is prose: a document's `string` holds 500, its `text` 20,000. */
@@ -456,11 +478,19 @@ export interface FieldSection<F extends { readonly key: string } = ReadableField
  * A RECORD'S FACTS, IN THE SECTIONS ITS PAGE DECLARES (FR-148).
  *
  * `fields` are read as `readableFields` ordered them. Unsaid, one untitled
- * section of all of them. With `display.page`, its `fields` first, untitled;
- * each of its `groups` under its title; and what neither names under
- * "Details" when there are groups, else after the first fields. A section
- * with nothing to show is left out.
+ * section of all of them. With `display.page`, what leads it (`lead`) and
+ * its `fields` first, untitled; each of its `groups` under its title; and
+ * what none names under "Details" when there are groups, else after the
+ * first fields. A section with nothing to show is left out.
+ *
+ * WHAT THE PAGE DOES NOT NAME JOINS A GROUP OF THAT TITLE (Graview HQ
+ * feature:f-record-page-leads-with-what-it-asks): HQ's feature page has a
+ * group called "Details", and the rest fell under a second "Details" a
+ * screen further down. A page never draws two headings of one name.
  */
+/** The heading what a page's groups do not name falls under. */
+const REST_TITLE = "Details";
+
 export function pageSections<F extends { readonly key: string }>(definition: AnyNodeDefinition | undefined, fields: readonly F[]): readonly FieldSection<F>[] {
   const page = definition?.display?.page;
   const groups = page?.groups ?? [];
@@ -468,10 +498,11 @@ export function pageSections<F extends { readonly key: string }>(definition: Any
   const named = new Set(pageOrder(page));
   const pick = (keys: readonly string[]) => keys.flatMap((key) => (byKey.has(key) ? [byKey.get(key)!] : []));
   const rest = fields.filter((field) => !named.has(field.key));
+  const details = groups.findIndex((group) => group.title.trim().toLowerCase() === REST_TITLE.toLowerCase());
   const sections: FieldSection<F>[] = [
-    { fields: [...pick(page?.fields ?? []), ...(groups.length > 0 ? [] : rest)] },
-    ...groups.map((group) => ({ title: group.title, fields: pick(group.fields) })),
-    ...(groups.length > 0 ? [{ title: "Details", fields: rest }] : []),
+    { fields: [...pick([...(page?.lead ?? []), ...(page?.fields ?? [])]), ...(groups.length > 0 ? [] : rest)] },
+    ...groups.map((group, at) => ({ title: group.title, fields: [...pick(group.fields), ...(at === details ? rest : [])] })),
+    ...(groups.length > 0 && details < 0 ? [{ title: REST_TITLE, fields: rest }] : []),
   ];
   return sections.filter((section) => section.fields.length > 0);
 }

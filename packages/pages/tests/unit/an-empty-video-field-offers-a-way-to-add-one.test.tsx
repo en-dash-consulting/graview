@@ -34,6 +34,9 @@ async function page(files: HostFiles) {
   await act(async () => root.render(<PagesApp context={context} initialPath={recordPath(store.schema, "moment", "moment:harbor")} />));
   const until = async <T,>(read: () => T | null | undefined): Promise<T | undefined> => {
     for (let tries = 0; tries < 200; tries++) {
+      // An empty field waits behind the facts' fold (Graview HQ feature:f-record-page-leads-with-what-it-asks): opened, as someone filling it in would.
+      const fold = host.querySelector<HTMLButtonElement>('[data-testid="record-empty-fields"][aria-expanded="false"]');
+      if (fold) await act(async () => fold.click());
       const found = read();
       if (found) return found;
       await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));

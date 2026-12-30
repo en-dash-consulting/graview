@@ -153,6 +153,9 @@ describe("on the record's page", () => {
     expect(host.querySelector("[data-testid='record-actions'] [role='toolbar']")?.getAttribute("aria-orientation")).toBe("vertical");
     // The finished switch, the empty date's way in and the heading's rename stand among the facts.
     expect(host.querySelector('[data-testid="record-fields"] [role="switch"][data-graview-field="done"]')).not.toBeNull();
+    // The empty date waits behind the facts' fold (Graview HQ feature:f-record-page-leads-with-what-it-asks), its way in one press away.
+    expect(host.querySelector('[data-graview-blank-fact="due"]')).toBeNull();
+    await act(async () => host.querySelector<HTMLButtonElement>('[data-testid="record-empty-fields"]')!.click());
     expect(host.querySelector('[data-graview-blank-fact="due"] button')?.textContent).toBe("Pick a day");
     expect(host.querySelector('[data-graview-page-title] [data-graview-editable="relabel"]')).not.toBeNull();
     await done();

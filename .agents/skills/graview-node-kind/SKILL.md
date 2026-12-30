@@ -127,8 +127,13 @@ data; `fieldRoles` for the timeline); `apps/seedbed/src/domain/schema.ts` (a
   imported by this value (`graview-sight/examples/unique-and-sight.md`).
 - **`display.page`** when a record should not read in declared order:
   `page: { fields: ["subject", "draft"], groups: [{ title: "Schedule",
-  fields: ["due"] }] }` puts those first, the rest under "Details" (a
-  document's `kinds.<kind>.page`; `{ op: "set-page-fields" }`). A string
+  fields: ["due"] }] }` puts those first, the rest under "Details" (or in
+  your own group called that), a document's `kinds.<kind>.page`;
+  `{ op: "set-page-fields" }`. `lead: ["waitingFor"]` puts what a record
+  asks of its reader above everything, only where it is set; don't put
+  such a field in `fields`, where an unset one is an empty prompt on every
+  record. Empty fields sit behind "More fields" for whoever may fill
+  them, and a computed 0 is no row unless the page names it. A string
   allowed past 500 characters (`.max(5000)`, a `text`) is prose: full
   width, paragraphs and lists kept, edited in a text area.
 - **`lifecycle`** when members expire — `{ field: "status", retired:

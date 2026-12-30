@@ -57,6 +57,9 @@ async function opened(principal: Principal, path = "/placements/p4") {
 describe("a blank fact on a record's page", () => {
   it("is an empty slot where an act the seat may run writes it, and filling it sets it", async () => {
     const { store, host, done } = await opened(STAFFER);
+    // Behind the facts' one fold (Graview HQ feature:f-record-page-leads-with-what-it-asks): none drawn until it is opened.
+    expect(host.querySelector("[data-graview-blank-fact]")).toBeNull();
+    await act(async () => host.querySelector<HTMLButtonElement>('[data-testid="record-empty-fields"]')!.click());
     const slot = host.querySelector<HTMLButtonElement>('[data-graview-blank-fact="allocation"] button[data-graview-blank]');
     expect(slot).not.toBeNull();
     expect(slot!.getAttribute("aria-label")).toBe("Add allocation");
@@ -74,7 +77,7 @@ describe("a blank fact on a record's page", () => {
     });
     await act(async () => box.closest("form")!.requestSubmit());
     expect((store.graph.getNode("p4") as { allocation?: number }).allocation).toBe(60);
-    // Filled, it is a fact like any other: no longer a slot.
+    // Filled, it is a fact like any other: no longer a slot, and still where it was filled while the fold is open.
     expect(host.querySelector('[data-graview-blank-fact="allocation"]')).toBeNull();
     expect(host.querySelector('[data-graview-field="allocation"]')?.textContent).toBe("60");
     await done();
@@ -82,6 +85,7 @@ describe("a blank fact on a record's page", () => {
 
   it("stays hidden where no act writes it", async () => {
     const { host, done } = await opened(STAFFER);
+    await act(async () => host.querySelector<HTMLButtonElement>('[data-testid="record-empty-fields"]')!.click());
     expect(host.querySelector('[data-graview-blank-fact="source"]')).toBeNull();
     expect(host.querySelector('[data-testid="record-fields"]')?.textContent ?? "").not.toContain("Source");
     await done();
@@ -93,6 +97,7 @@ describe("a blank fact on a record's page", () => {
     expect(host.querySelector("[data-graview-page-title]")?.textContent).toContain("Placement 4");
     expect(host.querySelector("[data-graview-blank-fact]")).toBeNull();
     expect(host.querySelector("[data-graview-blank]")).toBeNull();
+    expect(host.querySelector('[data-testid="record-empty-fields"]')).toBeNull();
     await done();
   });
 
