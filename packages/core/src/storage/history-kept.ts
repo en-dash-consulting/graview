@@ -68,14 +68,15 @@ export type KeptChange = readonly ["a"] | readonly ["r", AnyGraphNode] | readonl
 interface KeptTrail {
   readonly seq: number;
   readonly ids: Set<string>;
-  readonly named: Set<string>;
+  /** Each record and string it said, once: keyed by both as JSON, so a pair is kept once however often the op says it. */
+  readonly named: Map<string, readonly [string, string]>;
   readonly spliced: Set<string>;
   readonly op: string;
 }
 const trails = new WeakMap<Pending, KeptTrail>();
 const trailOf = (pending: Pending, seq: number, op = ""): KeptTrail => {
   let trail = trails.get(pending);
-  if (!trail || trail.seq !== seq) trails.set(pending, (trail = { seq, ids: new Set(), named: new Set(), spliced: new Set(), op }));
+  if (!trail || trail.seq !== seq) trails.set(pending, (trail = { seq, ids: new Set(), named: new Map(), spliced: new Set(), op }));
   return trail;
 };
 
@@ -101,21 +102,23 @@ export function namedStrings(value: unknown, into: Set<string>): Set<string> {
   return into;
 }
 
-const json = (value: unknown): Uint8Array => new TextEncoder().encode(JSON.stringify(value));
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+const json = (value: unknown): Uint8Array => encoder.encode(JSON.stringify(value));
 
 /** What an op's primitives keep of the moment before it: written before the primitives are. */
 export function keepMoments(pending: Pending, op: Operation): void {
   const seq = op.seq;
-  const at = pending.get(HISTORY_AT);
-  if (pending.get(HISTORY_FROM) === undefined || at === undefined || decodeNumber(at) !== seq) pending.put(HISTORY_FROM, encodeNumber(seq));
+  // The three marks every op moves, read in one read of the port by its group's first op.
+  const [from, at, ordered] = pending.getMany([HISTORY_FROM, HISTORY_AT, SNAPSHOT_ORDER_AT]);
+  if (from === undefined || at === undefined || decodeNumber(at) !== seq) pending.put(HISTORY_FROM, encodeNumber(seq));
   pending.put(HISTORY_AT, encodeNumber(seq + 1));
   // The fingerprint's order, kept whole only while every op since it was whole kept it: else it is built again (`stepSnapshotOrder`).
-  const ordered = pending.get(SNAPSHOT_ORDER_AT);
   if (ordered !== undefined && decodeNumber(ordered) === seq) pending.put(SNAPSHOT_ORDER_AT, encodeNumber(seq + 1));
   else if (ordered !== undefined) pending.delete(SNAPSHOT_ORDER_AT);
   pending.put(layout.H.op(op.id), encodeNumber(seq));
   // A trail of its own, whatever an op written at this seq and refused before it left.
-  const trail: KeptTrail = { seq, ids: new Set(), named: new Set(), spliced: new Set(), op: op.id };
+  const trail: KeptTrail = { seq, ids: new Set(), named: new Map(), spliced: new Set(), op: op.id };
   trails.set(pending, trail);
   // What a version of a record says, but its own id, its kind and its fields' names, which the port never takes to name a record (`requiredStrings`).
   const named = (id: string, value: object) => {
@@ -124,7 +127,7 @@ export function keepMoments(pending: Pending, op: Operation): void {
     said.delete(id);
     for (const one of said) {
       pending.put(layout.H.named(id, one), encodeNumber(seq));
-      trail.named.add(JSON.stringify([id, one]));
+      trail.named.set(JSON.stringify([id, one]), [id, one]);
     }
   };
   // Each record's changes in this op, and who wrote what they touch before it: the writers as the record held them before its first change here.
@@ -190,7 +193,7 @@ export function keepMoments(pending: Pending, op: Operation): void {
     if (!before) continue;
     const record = pending.get(layout.records.entry(id));
     const held = pending.get(layout.H.since(id));
-    const since = held === undefined ? { c: 0, b: 0 } : (JSON.parse(new TextDecoder().decode(held)) as { c: number; b: number });
+    const since = held === undefined ? { c: 0, b: 0 } : (JSON.parse(decoder.decode(held)) as { c: number; b: number });
     const now = { c: since.c + 1, b: since.b + kept.length };
     if (record !== undefined && (now.b >= record.length || now.c >= COPY_EVERY)) {
       pending.put(layout.H.copy(id, seq), json({ n: before.node, ...(before.wrote ? { w: before.wrote } : {}) }));
@@ -213,7 +216,7 @@ export function keepTrail(pending: Pending, seq: number): void {
   const trail = trails.get(pending);
   if (!trail || trail.seq !== seq) return;
   trails.delete(pending);
-  pending.put(layout.H.trail(seq), json({ i: [...trail.ids], n: [...trail.named].map((one) => JSON.parse(one) as [string, string]), s: [...trail.spliced], q: trail.op }));
+  pending.put(layout.H.trail(seq), json({ i: [...trail.ids], n: [...trail.named.values()], s: [...trail.spliced], q: trail.op }));
 }
 
 /** Where taking out the moments of the trimmed ops stopped inside one op's trail: its seq, and how many of its parts are out. */
@@ -231,7 +234,7 @@ export function forgetStep(port: StoragePort, head: number, below: number, most:
   const writes: Write[] = [];
   const said: Key[] = [];
   const kept = port.get([FORGETTING_KEY])[0];
-  let resume = kept === undefined ? undefined : (JSON.parse(new TextDecoder().decode(kept)) as { readonly seq: number; readonly at: number });
+  let resume = kept === undefined ? undefined : (JSON.parse(decoder.decode(kept)) as { readonly seq: number; readonly at: number });
   let parts = 0;
   let more = false;
   for (const [key, value] of port.scan({ ...layout.H.trailsBetween(0, below), limit: Math.max(1, most) })) {
@@ -240,7 +243,7 @@ export function forgetStep(port: StoragePort, head: number, below: number, most:
       break;
     }
     const seq = decodeKey(key)[1] as number;
-    const trail = JSON.parse(new TextDecoder().decode(value)) as { readonly i: readonly string[]; readonly n: readonly (readonly [string, string])[]; readonly s: readonly string[]; readonly q: string };
+    const trail = JSON.parse(decoder.decode(value)) as { readonly i: readonly string[]; readonly n: readonly (readonly [string, string])[]; readonly s: readonly string[]; readonly q: string };
     const all = [...trail.i.map((id) => ["i", id] as const), ...trail.n.map(([id, one]) => ["n", id, one] as const), ...trail.s.map((id) => ["s", id] as const)];
     let at = resume?.seq === seq ? resume.at : 0;
     resume = undefined;

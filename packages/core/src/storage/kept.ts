@@ -277,26 +277,43 @@ export class Pending {
     readonly shape?: KeptShape,
   ) {}
 
+  /**
+   * What the group read of the port by key, as committed: a group's batch is held to the head it read, so what it read
+   * stands until it commits, and a key read again (a record its op's moments, its primitives and its stamps each read)
+   * is read once. What the group writes is read from `held` before it.
+   */
+  private readonly committed = new Map<string, Bytes | undefined>();
+
   get(key: Key): Bytes | undefined {
-    const held = this.held.get(hexOf(key));
+    const hex = hexOf(key);
+    const held = this.held.get(hex);
     if (held) return held.value ?? undefined;
+    if (this.committed.has(hex)) return this.committed.get(hex);
     this.read++;
-    return this.port.get([key])[0];
+    const value = this.port.get([key])[0];
+    this.committed.set(hex, value);
+    return value;
   }
 
   /** The value at each key, as committed and as written since, in the order asked: what the group has not written, in one read of the port. */
   getMany(keys: readonly Key[]): (Bytes | undefined)[] {
     const found: (Bytes | undefined)[] = [];
     const unread: number[] = [];
-    keys.forEach((key, at) => {
-      const held = this.held.get(hexOf(key));
+    const hexes = keys.map(hexOf);
+    keys.forEach((_, at) => {
+      const hex = hexes[at]!;
+      const held = this.held.get(hex);
       if (held) found[at] = held.value ?? undefined;
+      else if (this.committed.has(hex)) found[at] = this.committed.get(hex);
       else unread.push(at);
     });
     if (unread.length > 0) {
       this.read++;
       const read = this.port.get(unread.map((at) => keys[at]!));
-      unread.forEach((at, index) => (found[at] = read[index]));
+      unread.forEach((at, index) => {
+        found[at] = read[index];
+        this.committed.set(hexes[at]!, read[index]);
+      });
     }
     return Array.from({ length: keys.length }, (_, at) => found[at]);
   }

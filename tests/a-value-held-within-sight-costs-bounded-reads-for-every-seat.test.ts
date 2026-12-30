@@ -245,7 +245,7 @@ describe("a sight that follows a record the seat reaches by its own or a where c
   beforeAll(() => {
     few = crowded(100);
     most = crowded(10_000);
-  }, 1_200_000);
+  }, 600_000);
 
   for (const seat of ["follower", "watcher"] as const) {
     it(`${seat === "follower" ? "the topics the seat made" : "the topics watched"}: a name ten thousand unseen labels hold reads as many as where a hundred do, and the labels about its topics, set aside or not, still refuse theirs`, () => {
