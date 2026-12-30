@@ -174,6 +174,20 @@ handed: `hostLinksJudgedByServer`, a page's own store's. Under `publishing: { mo
 what was published, is refused rather than served the head: the port keeps
 the head alone.
 
+`store.applyAll(acts, { author, via?, batch? })` and `store.undo(batches,
+{ author, via?, batch? })` take what the change came through (`via`, the
+host's word, recorded on each op) and a batch its asker names. A page names
+the batch each of its changes lands in, so one it sends again after the
+answer was lost is answered as it was made rather than made twice: the port
+keeps the name beside its ops in its meta, `store.namedBatch(batch)` answers
+who made it and the ops of it the log still keeps, and a second gesture
+under a name the port holds is refused (`BatchNamedRefused`) with nothing
+written. The name is let go of with its ops when the log is trimmed past
+them. A host that lets pages name batches hands the port batch ids of its
+own that no page can name (`serverBatchIds()` from `@graview/ship`), as
+`portLiveProtocol`, which accepts only `batch:<tag>:<n>` and
+`undo:<tag>:<n>` from a page, expects.
+
 `store.undo(batches, { author })` takes a change back as the memory store's
 own undo does, on a store of the act's size whose log is the port's from
 core's undo horizon to the head: what the seat may do now judges it, over the

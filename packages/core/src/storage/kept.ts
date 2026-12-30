@@ -83,6 +83,8 @@ const RANK_KEY = encodeKey(["meta", "rank"]);
 const LINK_KEY = encodeKey(["meta", "link"]);
 /** Whom a seat was bound to before the checkpoint a port was filled from, where no record it held binds it (`Epoch.bound`), until a record binds it again. */
 export const boundBeforeKey = (seat: string): Key => encodeKey(["meta", "bound-before", seat]);
+/** Where the port keeps a batch an asker named (`PortGestureOptions.batch`): who made it, and the seqs of its ops; taken out with them when the log is trimmed past them. */
+export const namedBatchKey = (batch: string): Key => encodeKey(["meta", "batch", batch]);
 /** Who wrote the fields of a record taken out, kept until it is added again (`KeptRecord.wrote`). */
 export const wroteGoneKey = (id: string): Key => encodeKey(["meta", "wrote", id]);
 

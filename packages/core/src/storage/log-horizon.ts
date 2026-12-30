@@ -2,7 +2,7 @@ import type { Operation } from "../ops/types.js";
 import { decodeKey, decodeNumber, encodeKey, encodeNumber, type Key, type KeyRange } from "./key.js";
 import { formatKey, type StoragePort, type Write } from "./port.js";
 import { layout } from "./layouts.js";
-import { decodeTotals, encodeTotals, json, MODULES_KEY, parsed } from "./kept.js";
+import { decodeTotals, encodeTotals, json, MODULES_KEY, namedBatchKey, parsed } from "./kept.js";
 import { heldOp } from "./suggestions-kept.js";
 import { LOG_START_KEY, type LogStart } from "./log-start.js";
 
@@ -238,6 +238,7 @@ export function trimStep(port: StoragePort, head: number, start: LogStart, to: n
   let bytes = 0;
   let deleted = 0;
   let last: Operation | undefined;
+  const forgotten = new Set<string>();
   const close = (at: number): void => {
     if (run !== undefined && at > run) writes.push({ deleteRange: layout.log.between(run, at) });
     run = undefined;
@@ -260,6 +261,12 @@ export function trimStep(port: StoragePort, head: number, start: LogStart, to: n
     run ??= seq;
     bytes += value.length;
     deleted++;
+    // A batch an asker named goes with its ops: the step never ends inside a gesture.
+    const batch = parsed<Operation>(value).batch;
+    if (batch !== undefined && !forgotten.has(batch)) {
+      forgotten.add(batch);
+      writes.push({ delete: namedBatchKey(batch) });
+    }
   }
   close(end);
   if (keepsTotals && bytes > 0) {

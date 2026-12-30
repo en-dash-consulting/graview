@@ -1,5 +1,5 @@
 import type { AnyGraphNode, RefusalReason } from "@graview/core";
-import type { Count } from "@graview/core/storage";
+import type { Count, SeatPageGroup } from "@graview/core/storage";
 import type { RecordLinks, WindowFound, WindowHistory, WindowMayRun, WindowPreview } from "@graview/core/storage/windows";
 
 /*
@@ -96,9 +96,16 @@ export type WindowedClientMessage =
    * answer the page offered them on, as it was handed; a record changed
    * after it is refused `conflict`, never run on what the seat was not shown.
    */
-  | { readonly t: "call"; readonly cid: string; readonly calls: readonly { readonly name: string; readonly args?: Readonly<Record<string, unknown>> }[]; readonly since?: string }
-  /** Takes back batches this seat made. */
-  | { readonly t: "undo"; readonly cid: string; readonly batches: readonly string[] };
+  | {
+      readonly t: "call";
+      readonly cid: string;
+      readonly calls: readonly { readonly name: string; readonly args?: Readonly<Record<string, unknown>> }[];
+      readonly since?: string;
+      /** The batch the page names for it (`batch:<tag>:<n>`): sent again after its answer was lost, it is answered with what it made the first time, never made twice. */
+      readonly batch?: string;
+    }
+  /** Takes back batches this seat made; `batch` (`undo:<tag>:<n>`) as a call's. */
+  | { readonly t: "undo"; readonly cid: string; readonly batches: readonly string[]; readonly batch?: string };
 
 /** What a window is sent: its first page, a page caught up, a `more`, or a change that reached it. */
 export interface WindowSaid {
@@ -122,8 +129,8 @@ export interface WindowSaid {
   readonly cursor?: string;
   /** The read was cut under its budget: more the seat sees may lie past it. */
   readonly partly?: true;
-  /** A list in its declared arrangement: its groups, each counted as the seat sees it. */
-  readonly groups?: readonly unknown[];
+  /** A list in its declared arrangement: its groups in order, each counted as the seat sees it, and how many of this page's records are in each. */
+  readonly groups?: readonly SeatPageGroup[];
   readonly unsorted?: true;
   readonly ungrouped?: true;
   /** A list in its declared arrangement whose cursor names no place on it now: the window holds nothing, and the page opens it again from its start. */
@@ -147,6 +154,8 @@ export type WindowedServerMessage =
       readonly build?: string;
       /** The host holds the app and takes no changes for now, in its own words (FR-66). */
       readonly held?: string;
+      /** Who this socket is answered as, as a short digest and nothing a page can read: a page that held windows for another seat lets go of everything before it opens them again. */
+      readonly seat?: string;
       /** The limits a page keeps to, so it closes its least recently drawn window before asking past them. */
       readonly limits: { readonly windowsPerSocket: number; readonly windowPage: number; readonly recordNeighbors: number; readonly windowOpensPerSecond: number; readonly asksPerSecond: number };
     }

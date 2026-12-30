@@ -3,6 +3,7 @@ import type { AppLimitsTier } from "@graview/core/limits";
 import { ChangedSince, type PortAct, type PortStore } from "@graview/core/storage";
 import { windowAskOf, type RecordWindowCaughtUp, type RecordWindowPage, type RecordWindowTold, type WindowCaughtUp, type WindowAsk, type WindowLimits, type WindowPage, type WindowRefused, type WindowSocket, type WindowTold } from "@graview/core/storage/windows";
 import { bytesOf, LIVE_WIRE, type Limit } from "../live.js";
+import { authoredBy, isClientBatch } from "./batches.js";
 import { SEAT_LOST, SEAT_LOST_CODE } from "./sockets.js";
 import { MOST_WID, WINDOWS_WIRE, type WindowClosedReason, type WindowedServerMessage, type WindowSaid } from "./windows-wire.js";
 
@@ -62,6 +63,8 @@ export interface PortSocketState {
   readonly socket?: string;
   /** Who the socket's windows were last opened for, as a short digest: set by the protocol and kept by the host, so a seat that changed while the host slept is said `reset`. */
   seatKey?: string;
+  /** Told `reset` and not yet said hello again: set by the protocol and kept by the host, so a change sent before the page heard it is not made after a wake. */
+  resetOwed?: true;
 }
 
 /**
@@ -298,10 +301,16 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
       // Already closing.
     }
   };
+  const wasReset = {
+    has: (peer: PortPeer): boolean => peer.resetOwed === true,
+    add: (peer: PortPeer): void => void (peer.resetOwed = true),
+    delete: (peer: PortPeer): void => void delete peer.resetOwed,
+  };
   /** The seat changed under a socket: every window closed, and the page told before anything else is sent. */
   const reset = (peer: PortPeer, connection: Connection): void => {
     end(peer, connection);
     if (connections.get(peer) === connection) connections.delete(peer);
+    wasReset.add(peer);
     say(peer, { t: "reset", sentence: RESEATED });
   };
   /**
@@ -402,7 +411,10 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
    */
   const rejoin = (peer: PortPeer, key: string): void => {
     known.add(peer);
-    if (peer.seatKey !== undefined && peer.seatKey !== digestOf(key)) say(peer, { t: "reset", sentence: RESEATED });
+    if (peer.seatKey !== undefined && peer.seatKey !== digestOf(key)) {
+      wasReset.add(peer);
+      say(peer, { t: "reset", sentence: RESEATED });
+    }
     say(peer, { t: "resubscribe" });
   };
 
@@ -469,8 +481,9 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
     const asked = message["window"];
     const heldRaw = message["held"];
     const partRaw = message["part"];
-    const part = partRaw === undefined ? undefined : typeof partRaw === "number" && Number.isInteger(partRaw) && partRaw >= 0 && partRaw < MOST_PARTS ? partRaw : -1;
+    const part = partRaw === undefined ? undefined : typeof partRaw === "number" && Number.isInteger(partRaw) && partRaw >= 0 ? partRaw : -1;
     if (part === -1) return say(peer, { t: "closed", wid, reason: "invalid", sentence: "A window's part is a whole number from 0." });
+    if (part !== undefined && part >= MOST_PARTS) return say(peer, { t: "closed", wid, part, reason: "limit", sentence: "This list holds as many pages as one window may: open it again from where the page is." });
     const held = heldRaw === undefined ? undefined : isRecord(heldRaw) ? { from: heldRaw["from"], held: heldRaw["ids"] } : null;
     if (held === null) return say(peer, { t: "closed", wid, ...(part !== undefined ? { part } : {}), reason: "invalid", sentence: "What a window held is the asOf it had and the ids it drew." });
     if (!isRecord(asked) || (asked["window"] !== "list" && asked["window"] !== "record")) return say(peer, { t: "closed", wid, ...(part !== undefined ? { part } : {}), reason: "invalid", sentence: "A window is a list of a kind or a record and its links." });
@@ -604,6 +617,23 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
       say(peer, { t: "refused", cid, reason: "invalid", sentence: `An undo names at most ${MOST_CALLS} batches this page made.` });
       return {};
     }
+    // The batch the page names, so a change sent again after its answer was lost is answered as it was made (FR-49): only ever the shape a page may name.
+    const named = message["batch"];
+    if (named !== undefined && !isClientBatch(named)) {
+      say(peer, { t: "refused", cid, reason: "invalid", sentence: "A change names its batch as batch:<tag>:<n>, or an undo as undo:<tag>:<n>." });
+      return {};
+    }
+    const batch = named as string | undefined;
+    /** Made already under the batch it names: answered as it was, by its own seat alone; true where this answered it. */
+    const answeredBefore = (): boolean => {
+      if (batch === undefined) return false;
+      const made = store.namedBatch(batch);
+      if (!made) return false;
+      if (!authoredBy(made.author, seat)) say(peer, { t: "refused", cid, reason: "invalid", sentence: "That batch is not this page's: a change names a batch of its own." });
+      else say(peer, { t: "ack", cid, batch, made: madeFor(seat, held, made.ops) });
+      return true;
+    };
+    if (answeredBefore()) return {};
     // Offered on an answer: read as that answer's instant only where this socket's seat was handed it.
     let since: number | undefined;
     if (!undo && message["since"] !== undefined) {
@@ -641,10 +671,13 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
       }
     }
     const acts: PortAct[] = (calls ?? []).map((call) => ({ name: call.name, args: call.args, ...(since !== undefined ? { ifUnchangedSince: since } : {}) }));
+    // Sent twice while the host's limit was asked: the first is the one made, and this is answered as it.
+    if (answeredBefore()) return {};
+    const by = { author: seat, via: peer.via, ...(batch !== undefined ? { batch } : {}) };
     let result;
     try {
       // Every window the change reaches is told as it commits, down each socket, before this answers.
-      result = undo ? store.undo(batches as string[], { author: seat }) : store.applyAll(acts, { author: seat });
+      result = undo ? store.undo(batches as string[], by) : store.applyAll(acts, by);
     } catch (error) {
       result = { ok: false as const, error: error as Error };
     }
@@ -657,8 +690,8 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
       }
       return {};
     }
-    const batch = result.ops[0]?.batch;
-    say(peer, { t: "ack", cid, ...(batch !== undefined ? { batch } : {}), made: madeFor(seat, held, result.ops) });
+    const landedIn = result.ops[0]?.batch ?? batch;
+    say(peer, { t: "ack", cid, ...(landedIn !== undefined ? { batch: landedIn } : {}), made: madeFor(seat, held, result.ops) });
     return result.ops.length > 0 ? { landed: result.ops } : {};
   };
 
@@ -718,6 +751,7 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
             connections.delete(peer);
           }
           known.add(peer);
+          wasReset.delete(peer);
           delete peer.seatKey;
           peer.windows = WINDOWS_WIRE;
           if (typeof message["build"] === "string" && message["build"].length > 0) peer.build = message["build"].slice(0, 64);
@@ -731,6 +765,7 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
             version: options.version ?? 1,
             ...(build ? { build } : {}),
             ...(typeof holding === "string" && holding.length > 0 ? { held: holding } : {}),
+            seat: digestOf(keyOf(seat, held)),
             limits: { windowsPerSocket: door.limits.windowsPerSocket, windowPage: door.limits.windowPage, recordNeighbors: door.limits.recordNeighbors, windowOpensPerSecond: door.limits.windowOpensPerSecond, asksPerSecond: door.limits.asksPerSecond },
           });
           return {};
@@ -786,6 +821,11 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
             return {};
           }
           default:
+            // Sent before the page heard its seat changed: not made as the seat it is now.
+            if (wasReset.has(peer)) {
+              if (isId(message["cid"])) say(peer, { t: "refused", cid: message["cid"], reason: "unavailable", sentence: RESEATED });
+              return {};
+            }
             return await change(peer, seat, held, connection, message, text);
         }
       } catch (error) {
@@ -824,6 +864,7 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
       if (connection) end(peer, connection);
       connections.delete(peer);
       known.delete(peer);
+      wasReset.delete(peer);
     },
     close() {
       door.close();
