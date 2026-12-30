@@ -9,12 +9,18 @@
  * that moved it paid twice — so the 0.2.4 batch needed five raises more,
  * and #608, #612 and #614 each went red on a budget before anything else.
  *
- * So a pull request that is not a batch, into main, runs with
- * `GRAVIEW_BUDGET=warn` (ci.yml): a byte ceiling it is over is said — the
+ * So a pull request that is not a batch, into main or into a `batch/*`
+ * branch, runs with `GRAVIEW_BUDGET=warn` (ci.yml): a byte ceiling it is over is said — the
  * entry, the bytes over minified and gzipped — as a warning in the job's
  * summary and as an annotation, and does not fail. The raise is written
  * once, on the `batch/*` branch, for what the branches add together, and
  * there a byte ceiling fails as it always has.
+ *
+ * A build's pull request into a batch warns as one into main does (Nick,
+ * 2026-12-30): while it failed on bytes every build into a batch was red,
+ * and a red that mattered (a typecheck, a test) went unseen among them. A
+ * pull request into a batch that fails now is broken, and is not merged
+ * until it passes or its failure is said safe on it.
  *
  * A push to main warns too (Nick, 2026-12-23). A build's pull request
  * merges with its bytes over by design, so main went red on bytes after

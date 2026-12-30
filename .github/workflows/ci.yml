@@ -30,7 +30,7 @@ concurrency:
 # (scripts/lib/budget-mode.mjs). Each job says the overs it measured in its
 # own summary (scripts/budget-report.mjs), on main as on a pull request.
 env:
-  GRAVIEW_BUDGET: ${{ ((github.event_name == 'pull_request' && github.base_ref == 'main' && !startsWith(github.head_ref, 'batch/') && !startsWith(github.head_ref, 'changeset-release/')) || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && 'warn' || 'fail' }}
+  GRAVIEW_BUDGET: ${{ ((github.event_name == 'pull_request' && (github.base_ref == 'main' || startsWith(github.base_ref, 'batch/')) && !startsWith(github.head_ref, 'batch/') && !startsWith(github.head_ref, 'changeset-release/')) || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && 'warn' || 'fail' }}
 
 jobs:
   # SIDE BY SIDE, NOT ONE AFTER ANOTHER. One runner taking every step in turn
