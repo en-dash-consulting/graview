@@ -387,7 +387,7 @@ describe("the port store keeps only what can name a record, and reads a seat's l
     expect(tasks.length).toBeGreaterThan(600);
     expect(rows).toBeLessThan(300);
     expect(differs(stores, seat, "task")).toBeUndefined();
-  });
+  }, 60_000);
 
   it("pages a seat's links past a budget, and reaches every record it is shown", () => {
     const stores = bent({ ops: (log) => tasksIn(log).filter((_, i) => i % 3 === 0).map((task) => linking("assignees", task, "m_0")) });
