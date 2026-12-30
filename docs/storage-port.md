@@ -202,21 +202,32 @@ a page of its history, newest first back from `before` (the head unless
 said) or oldest first on from `from`, as an export reads it, each change
 judged for the seat where it stood, as the memory store serves the seat its
 log (`logSeenBy`). Each change the port commits also keeps its moments
-(`layout.H`): every record it touches as it stood just before it, the links
-it made or broke, the ids each version since has said, and its seq by its
-id. So a page is judged by key at any depth, reading a few rows a record it
-touches and never the log between it and the head; `store.momentsFrom()`
-says the first change kept so, and a port written before them pages back
-`HISTORY_REACH` changes from the head, and a change an earlier version
-wrote begins the moments again from the next. Every change keeps its place, so a
-page is as long as asked wherever the log holds it, and `earlier` and
-`later` are seqs alone; a page is held to the app's `historyPage`, and one
-that would read more than 20,000 rows, 64 more for each record or link its
-changes touch that the seat sees and 4 for any other, is refused. Behind the
-horizon, hand the host's archive as `archive: { ops(from, to) }`, the ops of
-seqs from `from` up to `to`, and the pages there are judged as
-`archivedSeenBy` serves them; without it a page stops at the horizon.
-Trimming the log keeps the moments.
+(`layout.H`): what it changed of each record it touches, enough to take it
+back (a patch's values before it, a splice as it was made, a record it took
+out), who had written what it touched, the links it made or broke, the ids
+each version since has said, and its seq by its id; and now and then a copy
+of a record as it stood, once its changes since the last copy hold as many
+bytes as it does or 1,024 of them. So a change costs about
+what it changed, a keystroke into a long text about the keystroke, and a
+record as it stood is rebuilt back from the nearest copy, reading at most a
+copy's worth of changes. A page is judged by key at any depth, reading a few
+rows a record it touches and never the log between it and the head;
+`store.momentsFrom()` says the first change kept so, and a port written
+before them pages back `HISTORY_REACH` changes from the head, and a change
+an earlier version wrote begins the moments again from the next. Every
+change keeps its place, so a page is as long as asked wherever the log
+holds it, and `earlier` and `later` are seqs alone; a page is held to the
+app's `historyPage`, and one that would read more than 20,000 rows, 1,088 more
+for each record or link its changes touch that the seat sees and 4 for any
+other, is refused. `trimLog` takes the moments of the changes it trims after
+them, in bounded steps of their own (a change that touched more records
+than a step takes goes on in the next), and says `done` only once nothing
+the log held of a change behind the horizon stays in the port, so a host
+that trims to erase erases. Behind the
+horizon a page stops there; handed the host's archive as
+`archive: { ops(from, to) }`, the ops of seqs from `from` up to `to`, it
+pages behind it as far as `HISTORY_REACH` changes from the head, judged
+along the archive and the log as `archivedSeenBy` serves them.
 
 `snapshotHashStep(port, { cursor?, entries? })` takes core's `snapshotHash`
 of the graph a port holds a page of records and links at a time, handing

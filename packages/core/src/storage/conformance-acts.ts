@@ -11,6 +11,7 @@ import { snapshotHashOf } from "./snapshot-hash.js";
 import { memoryPort } from "./memory.js";
 import { openPortStore, type PortStore, type PortStoreOptions } from "./port-store.js";
 import type { StoragePort } from "./port.js";
+import { decodeKey, decodeNumber, prefixRange } from "./key.js";
 
 /**
  * ACTS ON RECORDS SEEN AT A DISTANCE, OVER THE HOST'S PORT (Graview HQ
@@ -117,7 +118,7 @@ export interface DistanceStores {
 }
 
 /** The app seeded alike in memory and through `port`, with `depth` steps below each task; `busy` more tasks in each project; the port opened with `options`. */
-export function distanceStores(port: StoragePort = memoryPort(), depth: number = DISTANCE_DEPTH, busy = 0, options: Pick<PortStoreOptions, "actBytes"> = {}): DistanceStores {
+export function distanceStores(port: StoragePort = memoryPort(), depth: number = DISTANCE_DEPTH, busy = 0, options: Pick<PortStoreOptions, "actBytes" | "undoHorizon"> = {}): DistanceStores {
   const compiled = compileDocumentWithoutCheck(distanceDocument());
   if (!compiled.ok) throw new Error(`The distance app does not compile: ${JSON.stringify(compiled.findings)}`);
   const app = compiled.app as GraviewApp<AnySchema>;
@@ -311,6 +312,51 @@ export function pagesHistoryAtAnyDepth(makePort: () => StoragePort, later = 400)
   const rows = stores.port.rows.read - read;
   if (page.ops.length !== 2) return `the page before seq ${deep} held ${page.ops.length} changes, not 2`;
   if (rows >= later) return `the page of the first changes read ${rows} rows, as many as the ${later} changes between it and the head: the port read the log back from the head`;
+  return undefined;
+}
+
+/** The families the history's moments are kept in (`layout.H`). */
+const HISTORY_FAMILIES = ["H", "Hr", "Hl", "Hn", "Hs", "Hq", "Hx", "Hc", "Hk"] as const;
+
+/** How many of the history's moments a port keeps of changes before `seq`, in any of their families. */
+export function historyKeptBefore(port: StoragePort, seq: number): number {
+  let kept = 0;
+  // Each family's keys, read a family at a time by its prefix: a count a test asks for, never a read a page makes.
+  for (const family of HISTORY_FAMILIES)
+    for (const [key, value] of port.scan({ ...prefixRange([family]), limit: Number.MAX_SAFE_INTEGER })) {
+      const tuple = decodeKey(key);
+      const family = tuple[0];
+      const at = family === "Hx" ? tuple[1] : family === "Hq" || family === "Hn" || family === "Hs" ? decodeNumber(value) : tuple[2];
+      if (typeof at === "number" && at < seq) kept++;
+    }
+  return kept;
+}
+
+/**
+ * A TRIM TAKES THE HISTORY WITH THE LOG (Graview HQ
+ * feature:f-port-log-page-for-a-seat): once the log is trimmed, the port
+ * keeps nothing of the changes behind its horizon, and the changes in front
+ * of it are paged as the store in memory serves them.
+ */
+export function trimsHistoryWithTheLog(makePort: () => StoragePort): string | undefined {
+  const stores = distanceStores(makePort(), DISTANCE_DEPTH, 0, { undoHorizon: { keepOps: 0, keepDays: 0 } });
+  const system: Principal = { kind: "system" };
+  for (let n = 0; n < 60; n++) {
+    const done = stores.memory.apply({ name: n % 3 === 0 ? "rename-task" : "rename-desk", args: { id: n % 3 === 0 ? "task_seen" : n % 2 === 0 ? "desk_hidden" : "desk_seen", title: `Named-${n}` } as never }, { author: system });
+    stores.port.commitOps(done.ops as readonly Operation[]);
+  }
+  const below = stores.port.head - 20;
+  stores.port.trimLog({ below, archived: below, steps: 1_000 });
+  const horizon = stores.port.horizon;
+  if (horizon < below) return `the trim stopped at seq ${horizon}, short of ${below}`;
+  const kept = historyKeptBefore(stores.port.port, horizon);
+  if (kept > 0) return `the port kept ${kept} rows of the history's moments behind its horizon at seq ${horizon}`;
+  for (const seat of [DISTANCE_GUEST, system]) {
+    const page = stores.port.historyPage(seat, { from: 0, limit: 50 });
+    if (page.ops[0]?.seq !== horizon || page.reached !== horizon) return `a page asked from seq 0 began at seq ${page.ops[0]?.seq}, reaching ${page.reached}, not at the horizon at seq ${horizon}`;
+    const served = JSON.stringify(logSeenBy(stores.memory, seat).slice(horizon));
+    if (JSON.stringify(page.ops) !== served) return `the history in front of the horizon, paged as ${seat.id ?? seat.kind}, was not the log the store in memory serves the seat`;
+  }
   return undefined;
 }
 

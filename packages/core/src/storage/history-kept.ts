@@ -1,9 +1,10 @@
 import { edgeId, type AnyGraphNode, type GraphEdge } from "../graph/types.js";
 import { TOUCHED_FIELDS } from "../graph/touched.js";
 import type { Operation } from "../ops/types.js";
-import { decodeNumber, encodeKey, encodeNumber, type Key } from "./key.js";
+import { decodeKey, decodeNumber, encodeKey, encodeNumber, type Key } from "./key.js";
 import { layout } from "./layouts.js";
 import type { Pending, Wrote } from "./kept.js";
+import type { StoragePort, Write } from "./port.js";
 
 /*
  * WHAT THE PORT KEEPS OF THE LOG'S MOMENTS (Graview HQ
@@ -49,11 +50,34 @@ export const HISTORY_AT: Key = encodeKey(["meta", "history-at"]);
 /** The head the order a fingerprint reads (`layout.Z`) is whole at: written where it is whole, moved on by each op that keeps it. */
 export const SNAPSHOT_ORDER_AT: Key = encodeKey(["meta", "z-at"]);
 
-/** A record as it stood just before an op: absent `n` where it was not there. */
+/**
+ * What an op changed of one record, enough to take it back: each of its primitives on the record, in order, said as its
+ * inverse needs it (an addition alone; a removal with the record it took out; a patch's values before it; a splice
+ * whole, which keeps the text it removed), and who had written each field it touched before it (`0`: nobody).
+ * So a moment costs what the op changed, never the record's size, and the record as it stood is rebuilt back from now.
+ */
 export interface KeptMoment {
-  readonly n?: AnyGraphNode;
-  readonly w?: Wrote;
+  readonly p: readonly KeptChange[];
+  readonly w?: Readonly<Record<string, Wrote[string] | 0>>;
+  /** Who had written the record before the op, whole: kept where the op made or took out the record. */
+  readonly W?: Wrote;
 }
+export type KeptChange = readonly ["a"] | readonly ["r", AnyGraphNode] | readonly ["p", Readonly<Record<string, unknown>>] | readonly ["s", string, number, string, string];
+
+/** What each op kept of its moments under keys that do not hold its seq, and every record and link end it kept them for: what a trim takes out with it (`layout.H.trail`). */
+interface KeptTrail {
+  readonly seq: number;
+  readonly ids: Set<string>;
+  readonly named: Set<string>;
+  readonly spliced: Set<string>;
+  readonly op: string;
+}
+const trails = new WeakMap<Pending, KeptTrail>();
+const trailOf = (pending: Pending, seq: number, op = ""): KeptTrail => {
+  let trail = trails.get(pending);
+  if (!trail || trail.seq !== seq) trails.set(pending, (trail = { seq, ids: new Set(), named: new Set(), spliced: new Set(), op }));
+  return trail;
+};
 
 /** Whether a string can name a record: the port keeps no other (`idShaped`, `kept.ts`). */
 const idShaped = (value: string): boolean => value.length >= 1 && value.length <= 200 && /^[^\s\p{Cc}]+$/u.test(value);
@@ -90,41 +114,154 @@ export function keepMoments(pending: Pending, op: Operation): void {
   if (ordered !== undefined && decodeNumber(ordered) === seq) pending.put(SNAPSHOT_ORDER_AT, encodeNumber(seq + 1));
   else if (ordered !== undefined) pending.delete(SNAPSHOT_ORDER_AT);
   pending.put(layout.H.op(op.id), encodeNumber(seq));
-  const held = new Set<string>();
+  // A trail of its own, whatever an op written at this seq and refused before it left.
+  const trail: KeptTrail = { seq, ids: new Set(), named: new Set(), spliced: new Set(), op: op.id };
+  trails.set(pending, trail);
   // What a version of a record says, but its own id, its kind and its fields' names, which the port never takes to name a record (`requiredStrings`).
   const named = (id: string, value: object) => {
     const said = new Set<string>();
     for (const [field, one] of Object.entries(value)) if (field !== "id" && field !== "kind") namedStrings(one, said);
     said.delete(id);
-    for (const one of said) pending.put(layout.H.named(id, one), encodeNumber(seq));
+    for (const one of said) {
+      pending.put(layout.H.named(id, one), encodeNumber(seq));
+      trail.named.add(JSON.stringify([id, one]));
+    }
+  };
+  // Each record's changes in this op, and who wrote what they touch before it: the writers as the record held them before its first change here.
+  const moments = new Map<string, { readonly p: KeptChange[]; readonly w: Record<string, Wrote[string] | 0>; readonly before: Wrote | undefined; there: AnyGraphNode | undefined; whole: boolean }>();
+  const momentOf = (id: string) => {
+    let moment = moments.get(id);
+    if (!moment) {
+      const record = pending.record(id);
+      moments.set(id, (moment = { p: [], w: {}, before: record?.wrote, there: record?.node, whole: false }));
+    }
+    return moment;
+  };
+  const wroteBefore = (moment: { readonly w: Record<string, Wrote[string] | 0>; readonly before: Wrote | undefined }, field: string) => {
+    if (!(field in moment.w)) moment.w[field] = moment.before?.[field] ?? 0;
   };
   for (const primitive of op.primitives) {
     const id = primitive.op === "add-node" || primitive.op === "remove-node" ? primitive.node.id : primitive.op === "patch-node" || primitive.op === "splice-text" ? primitive.id : undefined;
     if (id === undefined) continue;
-    if (!held.has(id)) {
-      held.add(id);
-      const record = pending.record(id);
-      pending.put(layout.H.moment(id, seq), json(record ? ({ n: record.node, ...(record.wrote ? { w: record.wrote } : {}) } satisfies KeptMoment) : {}));
-    }
+    trail.ids.add(id);
+    const moment = momentOf(id);
     switch (primitive.op) {
+      // A record made or taken out keeps who wrote it whole before the op (`W`), which its taking back puts back as it was; each is taken back to what stood before it, as the port held it.
       case "add-node":
+        moment.p.push(moment.there ? ["r", moment.there] : ["a"]);
+        moment.there = primitive.node;
+        moment.whole = true;
         named(id, primitive.node);
         break;
       case "remove-node": {
+        moment.p.push(moment.there ? ["r", moment.there] : ["a"]);
+        moment.there = undefined;
+        moment.whole = true;
         named(id, primitive.node);
         const node = primitive.node as Record<string, unknown>;
         if (pending.get(layout.H.removed(id, seq)) === undefined) pending.put(layout.H.removed(id, seq), json(Object.fromEntries(TOUCHED_FIELDS.filter((field) => node[field] !== undefined).map((field) => [field, node[field]]))));
         break;
       }
       case "patch-node":
+        moment.p.push(["p", primitive.before]);
+        for (const field of Object.keys(primitive.after)) wroteBefore(moment, field);
         named(id, primitive.before);
         named(id, primitive.after);
         break;
       case "splice-text":
+        moment.p.push(["s", primitive.field, primitive.at, primitive.removed, primitive.inserted]);
+        wroteBefore(moment, primitive.field);
         pending.put(layout.H.spliced(id), encodeNumber(seq));
+        trail.spliced.add(id);
         break;
     }
   }
+  for (const [id, moment] of moments) {
+    const kept = json((moment.whole ? { p: moment.p, W: moment.before ?? {} } : { p: moment.p, ...(Object.keys(moment.w).length > 0 ? { w: moment.w } : {}) }) satisfies KeptMoment);
+    pending.put(layout.H.moment(id, seq), kept);
+    // A record taken out keeps no count: made again, its count begins again.
+    if (!moment.there) {
+      pending.delete(layout.H.since(id));
+      continue;
+    }
+    // Now and then the whole record as it stood, once its changes since the last copy hold as many bytes as it does, or COPY_EVERY of them: a record is rebuilt from the nearest copy, and copies cost no more than the changes did.
+    const before = pending.record(id);
+    // A record that was not there before has nothing to copy: its count begins with the first change after.
+    if (!before) continue;
+    const record = pending.get(layout.records.entry(id));
+    const held = pending.get(layout.H.since(id));
+    const since = held === undefined ? { c: 0, b: 0 } : (JSON.parse(new TextDecoder().decode(held)) as { c: number; b: number });
+    const now = { c: since.c + 1, b: since.b + kept.length };
+    if (record !== undefined && (now.b >= record.length || now.c >= COPY_EVERY)) {
+      pending.put(layout.H.copy(id, seq), json({ n: before.node, ...(before.wrote ? { w: before.wrote } : {}) }));
+      pending.put(layout.H.since(id), json({ c: 0, b: 0 }));
+    } else pending.put(layout.H.since(id), json(now));
+  }
+}
+
+/** The most changes a record's moments hold between two copies of it: what rebuilding it as it stood reads at most. */
+export const COPY_EVERY = 1_024;
+
+/** A whole record as a copy keeps it: as it stood just before the op whose seq it is kept under. */
+export interface KeptCopy {
+  readonly n: AnyGraphNode;
+  readonly w?: Wrote;
+}
+
+/** What op `seq` kept of its moments, written once its primitives are: what a trim reads to take them out with it. */
+export function keepTrail(pending: Pending, seq: number): void {
+  const trail = trails.get(pending);
+  if (!trail || trail.seq !== seq) return;
+  trails.delete(pending);
+  pending.put(layout.H.trail(seq), json({ i: [...trail.ids], n: [...trail.named].map((one) => JSON.parse(one) as [string, string]), s: [...trail.spliced], q: trail.op }));
+}
+
+/** Where taking out the moments of the trimmed ops stopped inside one op's trail: its seq, and how many of its parts are out. */
+const FORGETTING_KEY: Key = encodeKey(["meta", "history-forgetting"]);
+
+/**
+ * ONE STEP OF TAKING OUT THE MOMENTS OF THE CHANGES BEHIND THE HORIZON (`below`, where the log begins once trimmed):
+ * at most `most` parts of their trails, oldest first, in one batch held to the head: what each change kept under its
+ * seq, its links' moments at every end, its id, and what it last said or spliced where no change since said it again.
+ * An op that touched more records than a step takes goes on in the next, from where the port's meta says it stopped.
+ * Past values do not outlive the log; nothing in front of the horizon reads a row behind it, so the steps may follow
+ * the trim's. Answers whether every change behind `below` is forgotten.
+ */
+export function forgetStep(port: StoragePort, head: number, below: number, most: number): boolean {
+  const writes: Write[] = [];
+  const said: Key[] = [];
+  const kept = port.get([FORGETTING_KEY])[0];
+  let resume = kept === undefined ? undefined : (JSON.parse(new TextDecoder().decode(kept)) as { readonly seq: number; readonly at: number });
+  let parts = 0;
+  let more = false;
+  for (const [key, value] of port.scan({ ...layout.H.trailsBetween(0, below), limit: Math.max(1, most) })) {
+    if (parts >= most) {
+      more = true;
+      break;
+    }
+    const seq = decodeKey(key)[1] as number;
+    const trail = JSON.parse(new TextDecoder().decode(value)) as { readonly i: readonly string[]; readonly n: readonly (readonly [string, string])[]; readonly s: readonly string[]; readonly q: string };
+    const all = [...trail.i.map((id) => ["i", id] as const), ...trail.n.map(([id, one]) => ["n", id, one] as const), ...trail.s.map((id) => ["s", id] as const)];
+    let at = resume?.seq === seq ? resume.at : 0;
+    resume = undefined;
+    for (; at < all.length && parts < most; at++, parts++) {
+      const part = all[at]!;
+      if (part[0] === "i") writes.push({ delete: layout.H.moment(part[1], seq) }, { delete: layout.H.copy(part[1], seq) }, { delete: layout.H.removed(part[1], seq) }, { deleteRange: layout.H.linksAt(part[1], seq) });
+      else said.push(part[0] === "n" ? layout.H.named(part[1], part[2]) : layout.H.spliced(part[1]));
+    }
+    if (at < all.length) {
+      writes.push({ put: FORGETTING_KEY, value: json({ seq, at }) });
+      more = true;
+      break;
+    }
+    writes.push({ delete: layout.H.op(trail.q) }, { delete: key }, { delete: FORGETTING_KEY });
+    parts++;
+  }
+  // Only where it was last said or spliced behind the horizon: a later change that said it again keeps its own.
+  const last = said.length > 0 ? port.get(said) : [];
+  for (const [at, value] of last.entries()) if (value !== undefined && decodeNumber(value) < below) writes.push({ delete: said[at]! });
+  if (writes.length > 0) port.batch(writes, { head });
+  return !more && [...port.scan({ ...layout.H.trailsBetween(0, below), limit: 1 })].length === 0;
 }
 
 /** A link made or broken by op `seq`, at both its ends: whether it stood before the op, the first time the op touches it. */
@@ -134,7 +271,9 @@ export function keepLinkMoment(pending: Pending, seq: number, edge: GraphEdge, s
   const held = linkPlaces.get(pending);
   const place = held?.seq === seq ? held.place + 1 : 1;
   linkPlaces.set(pending, { seq, place });
+  const trail = trailOf(pending, seq);
   for (const end of new Set([edge.from, edge.to])) {
+    trail.ids.add(end);
     const key = layout.H.link(end, seq, at);
     if (pending.get(key) === undefined) pending.put(key, json({ e: edge, b: stood ? 1 : 0, i: place }));
   }

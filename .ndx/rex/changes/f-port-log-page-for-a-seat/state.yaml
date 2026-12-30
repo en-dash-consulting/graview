@@ -6,5 +6,5 @@ items:
     completedAt: "2026-12-30T06:45:00Z"
     endedAt: "2026-12-30T06:45:00Z"
     resolutionType: "code-change"
-    resolutionDetail: "Built in the pull request into batch/0-4-15 from feat/port-log-page-and-hash."
+    resolutionDetail: "Built in #1221."
     lastModified: "2026-12-30T06:45:00Z"

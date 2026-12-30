@@ -12,7 +12,7 @@ import { compareKeys, decodeKey, decodeNumber, encodeKey, encodeNumber, prefixRa
 import { indexedPart, scopedOf } from "./field-index.js";
 import { layout, type IndexName, INDEX_FORMATS, type LinkDirection } from "./layouts.js";
 import { keepForSuggestions } from "./suggestions-kept.js";
-import { keepLinkMoment, keepLinkOrder, keepMoments, keepRecordOrder, SNAPSHOT_ORDER_AT } from "./history-kept.js";
+import { keepLinkMoment, keepLinkOrder, keepMoments, keepRecordOrder, keepTrail, SNAPSHOT_ORDER_AT } from "./history-kept.js";
 import { keepForKeptDeclines } from "./declines-kept.js";
 import { formatKey, HEAD_KEY, keptHead, type StoragePort, type Write } from "./port.js";
 
@@ -517,6 +517,7 @@ export function writeOp(pending: Pending, op: Operation): void {
   };
   keepMoments(pending, op);
   for (const primitive of op.primitives) writePrimitive(pending, op, primitive, touch, touchedKinds);
+  keepTrail(pending, seq);
   stampOp(pending, op);
   for (const kind of touchedKinds) pending.put(layout.N.changed(kind), encodeNumber(seq));
   if (op.enabledModules !== undefined) pending.put(MODULES_KEY, json(op.enabledModules));

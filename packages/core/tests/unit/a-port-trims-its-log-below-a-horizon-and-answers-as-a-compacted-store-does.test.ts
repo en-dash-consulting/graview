@@ -171,8 +171,10 @@ function recorded(port: StoragePort, failing: ReadonlySet<number> = new Set()): 
 const logDeleted = (writes: readonly Write[]): number =>
   writes.reduce((sum, write) => {
     if (!("deleteRange" in write)) return sum;
-    const [from, to] = [decodeKey(write.deleteRange.from), decodeKey(write.deleteRange.to)];
-    return from[0] === "log" ? sum + ((to[1] as number) - (from[1] as number)) : sum;
+    // Only the log's: a range of another index may end past every key it writes (the moments a trim takes with the log).
+    const from = decodeKey(write.deleteRange.from);
+    if (from[0] !== "log") return sum;
+    return sum + ((decodeKey(write.deleteRange.to)[1] as number) - (from[1] as number));
   }, 0);
 
 const PORTS: readonly [string, () => StoragePort][] = [

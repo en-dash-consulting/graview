@@ -357,7 +357,19 @@ export const layout = {
     namedBy: (id: string): KeyRange => prefixRange(["Hn", id]),
     spliced: (id: string): Key => encodeKey(["Hs", id]),
     op: (id: string): Key => encodeKey(["Hq", id]),
-    all: (): readonly KeyRange[] => [prefixRange(["H"]), prefixRange(["Hr"]), prefixRange(["Hl"]), prefixRange(["Hn"]), prefixRange(["Hs"]), prefixRange(["Hq"])],
+    /** One record's link moments of op `seq`. */
+    linksAt: (id: string, seq: number): KeyRange => prefixRange(["Hl", id, seq]),
+    /** A record's changes from `from` (included) to `to`. */
+    momentsBetween: (id: string, from: number, to: number): KeyRange => ({ from: encodeKey(["H", id, from]), to: encodeKey(["H", id, to]) }),
+    /** The whole record as it stood just before op `seq`, kept now and then so a record is rebuilt from the nearest, never from every change since. */
+    copy: (id: string, seq: number): Key => encodeKey(["Hc", id, seq]),
+    copiesFrom: (id: string, seq: number): KeyRange => ({ from: encodeKey(["Hc", id, seq]), to: prefixRange(["Hc", id]).to }),
+    /** How many changes, and how many bytes of them, a record's moments hold since its last copy. */
+    since: (id: string): Key => encodeKey(["Hk", id]),
+    /** What op `seq` kept its moments for, which a trim takes out with it. */
+    trail: (seq: number): Key => encodeKey(["Hx", seq]),
+    trailsBetween: (from: number, to: number): KeyRange => ({ from: encodeKey(["Hx", from]), to: encodeKey(["Hx", to]) }),
+    all: (): readonly KeyRange[] => [prefixRange(["H"]), prefixRange(["Hr"]), prefixRange(["Hl"]), prefixRange(["Hn"]), prefixRange(["Hs"]), prefixRange(["Hq"]), prefixRange(["Hx"]), prefixRange(["Hc"]), prefixRange(["Hk"])],
   },
 
   /**
@@ -395,4 +407,4 @@ export const layout = {
 } as const;
 
 /** Every key prefix the layouts write, so a test can hold that no two indexes share one. */
-export const LAYOUT_PREFIXES: readonly KeyPart[] = ["meta", "records", "log", "K", "Ka", "E", "E#", "Ek", "Ek#", "Ekr#", "El", "EP", "F", "F#", "Fa", "C", "C#", "Ca", "Td", "Tp", "Tg", "Rr", "Ru", "X", "V", "Vr", "Vs", "S", "Sk", "Ss", "Sq", "Sd", "Sr", "Sn", "Sp", "N", "job", "H", "Hr", "Hl", "Hn", "Hs", "Hq", "Z"];
+export const LAYOUT_PREFIXES: readonly KeyPart[] = ["meta", "records", "log", "K", "Ka", "E", "E#", "Ek", "Ek#", "Ekr#", "El", "EP", "F", "F#", "Fa", "C", "C#", "Ca", "Td", "Tp", "Tg", "Rr", "Ru", "X", "V", "Vr", "Vs", "S", "Sk", "Ss", "Sq", "Sd", "Sr", "Sn", "Sp", "N", "job", "H", "Hr", "Hl", "Hn", "Hs", "Hq", "Hx", "Hc", "Hk", "Z"];
