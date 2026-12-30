@@ -4,6 +4,7 @@ import { formatKey, type StoragePort, type Write } from "./port.js";
 import { layout } from "./layouts.js";
 import { decodeTotals, encodeTotals, json, MODULES_KEY, namedBatchKey, parsed } from "./kept.js";
 import { heldOp } from "./suggestions-kept.js";
+import { LOG_START_KEY, type LogStart } from "./log-start.js";
 
 /*
  * THE PORT'S LOG TRIMMED BELOW A HORIZON (Graview HQ
@@ -24,12 +25,6 @@ import { heldOp } from "./suggestions-kept.js";
  * the ops around it go.
  */
 
-/** Where the log begins once trimmed: its seq, and the time and gesture of the op just before it, as a checkpoint says when it was made. */
-export interface LogStart {
-  readonly seq: number;
-  readonly at?: string;
-  readonly batch?: string;
-}
 
 /** What `PortStore.trimLog` is asked: where the host would have the log begin, and how far its archive reaches. */
 export interface LogTrimAsk {
@@ -73,8 +68,6 @@ export interface LogTrimmed {
   readonly kept: number;
 }
 
-/** Where the log begins, kept with the first trim. */
-export const LOG_START_KEY: Key = encodeKey(["meta", "log-start"]);
 
 /** Where the modules the log last said are being read back from, for a port written before it kept them under their key: the seq to read down from. */
 const MODULES_READ_KEY: Key = encodeKey(["meta", "modules-read"]);
@@ -119,11 +112,6 @@ export const LOG_TRIM_STEPS = 20;
 /** The wall time one call takes steps for, unless asked. */
 export const LOG_TRIM_BUDGET_MS = 1_000;
 
-/** Where the port's log begins: seq 0 where it was never trimmed. */
-export function logStartOf(port: Pick<StoragePort, "get">): LogStart {
-  const kept = port.get([LOG_START_KEY])[0];
-  return kept === undefined ? { seq: 0 } : parsed<LogStart>(kept);
-}
 
 /** The ask's numbers, held to whole seqs: one that is not refuses the trim before anything is read. */
 export function checkedAsk(ask: LogTrimAsk): { readonly below: number; readonly archived: number; readonly pins: readonly number[]; readonly step: number; readonly steps: number; readonly budgetMs: number } {

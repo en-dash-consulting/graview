@@ -5,6 +5,7 @@ import { labelOf, Store, type AnySchema, type Operation, type Principal } from "
 import { search } from "../../src/search.js";
 import { memoryPort } from "../../src/storage/memory.js";
 import { openPortStore, type PortStore } from "../../src/storage/port-store.js";
+import { find } from "../../src/storage/history.js";
 import { coach, MUTATIONS, parent, policy, schema } from "../support/hidden-phones.js";
 
 /**
@@ -52,7 +53,7 @@ function namesTold(phone: string, seat: Principal) {
     port: {
       listed: (port.listPage(seat, { kind: "contact", limit: 50 }).items as readonly { id: string; kind: string }[]).map(named),
       shown: named(port.shownTo(seat, "contact:doc") as never),
-      found: port.find(seat, "Doc").hits.flatMap((hit) => ("label" in hit ? [hit.label] : [])),
+      found: find(port, seat, "Doc").hits.flatMap((hit) => ("label" in hit ? [hit.label] : [])),
     },
   };
 }

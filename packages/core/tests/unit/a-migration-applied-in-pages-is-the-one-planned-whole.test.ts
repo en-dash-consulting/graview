@@ -16,6 +16,8 @@ import { comparePortShapes, portShapeOf } from "../../src/storage/port-shape.js"
 import { migrationWorld, type MigrationWorld } from "../support/migration-worlds.js";
 import { canonical, fold } from "../support/unseen-worlds.js";
 import { ACKNOWLEDGED, compiled, copied, differsFromFresh, entries, freshFromLog, inMemory, inSqlite, keptCanonical, keptGraph, logOf, seeded, stepWith, throwingBatch, type App, type Hazards, type Kept } from "../support/port-migrations.js";
+import { propose, voteSuggestion } from "../../src/storage/suggestions.js";
+import { portWindows } from "../../src/storage/windows.js";
 
 /*
  * A MIGRATION APPLIED IN PAGES OVER A PORT IS THE ONE PLANNED WHOLE (Cloud
@@ -45,16 +47,16 @@ const NOT_READY = (store: PortStore, kind: string): (() => unknown)[] => [
   () => store.applyAll([{ name: "anything", args: {} }], { author: OWNER }),
   () => store.undo("seed", { author: OWNER }),
   () => store.commitOps([{ id: "late", seq: store.head, batch: "late", author: { kind: "system" }, intent: "Late", mutation: null, primitives: [], reads: [], writes: [], at: "2026-12-02T00:00:00.000Z" } as Operation]),
-  () => store.propose([{ name: "anything", args: {} }], { author: OWNER }),
-  () => store.voteSuggestion("anything", true as never, { author: OWNER }),
+  () => propose(store, [{ name: "anything", args: {} }], { author: OWNER }),
+  () => voteSuggestion(store, "anything", true as never, { author: OWNER }),
 ];
 
 const READS = (store: PortStore, kind: string): (() => unknown)[] => [
   () => store.listPage(OWNER, { kind, limit: 5 }),
   () => store.countSeen(OWNER, kind),
   () => store.node("anything"),
-  () => store.openWindow(OWNER, { kind, limit: 5 }),
-  () => store.catchUp(OWNER, { kind, limit: 5 }, { from: 0, held: [] }),
+  () => portWindows(store).openWindow(OWNER, { kind, limit: 5 }),
+  () => portWindows(store).catchUp(OWNER, { kind, limit: 5 }, { from: 0, held: [] }),
   () => store.scanKind(kind, { reason: "list", limit: 5 } as never),
   () => store.countKind(kind, { reason: "list" } as never),
   () => store.edgesOf("anything", { reason: "list", limit: 5, direction: "out" } as never),

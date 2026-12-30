@@ -5,6 +5,7 @@ import { createMemoryAdapter, Store, type AnySchema, type GraviewApp, type Princ
 import { compileDocument } from "@graview/core/check";
 import { sayFindings, serializeCompiled } from "@graview/core/compiled";
 import { openPortStore, sqlitePort, type PortStore } from "@graview/core/storage";
+import { portWindows } from "@graview/core/storage/windows";
 import type { AppLimitsTier } from "@graview/core/limits";
 import { seatFromHeaders, SEAT_HEADERS } from "./handler.js";
 import { LIVE_PATH, type LiveConnection, type LiveSocket } from "./live.js";
@@ -112,7 +113,7 @@ export async function servePortPreview(options: PortPreviewOptions): Promise<Por
   // Every clock-held sight turned on a timer, as a host calls it.
   const clock = setInterval(() => {
     try {
-      store.followClock();
+      portWindows(store).followClock();
     } catch (error) {
       console.error(error);
     }

@@ -5,6 +5,7 @@ import { nextFlipOf } from "../../src/permissions/conditions/time.js";
 import { memoryPort } from "../../src/storage/memory.js";
 import { openPortStore, type PortStore } from "../../src/storage/port-store.js";
 import { sqlitePort } from "../../src/storage/sqlite-port.js";
+import { portWindows } from "../../src/storage/windows.js";
 
 /*
  * A SEAT SERVED THROUGH THE PORT IS JUDGED ON THE APP'S DAY. A sight whose
@@ -128,8 +129,8 @@ describe("a seat served through the port is judged on the app's day", () => {
           for (let step = 0; step + 1 < INSTANTS.length; step++) {
             const clock = { at: INSTANTS[step]! };
             const { memory, port } = opened(zone, makePort, clock);
-            const windows = (["shift", "pass"] as const).map((kind) => ({ kind, window: port.openWindow(staff, { kind, limit: 50 }) }));
-            const held = (port as unknown as { held: Map<string, { readonly flipAt: number }> }).held;
+            const windows = (["shift", "pass"] as const).map((kind) => ({ kind, window: portWindows(port).openWindow(staff, { kind, limit: 50 }) }));
+            const held = (portWindows(port) as unknown as { held: Map<string, { readonly flipAt: number }> }).held;
             const where = `from ${new Date(clock.at).toISOString()}, runtime in ${runtime}`;
             // The instant the port's open lists next turn at, all together, as the memory store says the seat's answers next flip.
             expect(Math.min(...[...held.values()].map((one) => one.flipAt)), where).toBe(memory.nextSightFlip() ?? Infinity);
@@ -141,7 +142,7 @@ describe("a seat served through the port is judged on the app's day", () => {
             }
             // The clock moves to the next instant; each open list is read again where it turned.
             clock.at = INSTANTS[step + 1]!;
-            port.followClock();
+            portWindows(port).followClock();
             for (const { kind, window } of windows) {
               const inMemory = memory.seenBy(staff).graph.nodesOfKind(kind as never) as unknown as readonly { readonly id: string }[];
               expect(ids(window.page.items), `${kind} ${where} to ${new Date(clock.at).toISOString()}`).toEqual(ids(inMemory));

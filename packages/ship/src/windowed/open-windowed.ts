@@ -1,5 +1,6 @@
 import { WIRE_PROTOCOL, type AnyGraphNode, type Principal, type RefusalReason } from "@graview/core";
-import type { Count, WindowFound, WindowHistory, WindowMayRun, WindowPreview } from "@graview/core/storage";
+import type { Count } from "@graview/core/storage";
+import type { WindowFound, WindowHistory, WindowMayRun, WindowPreview } from "@graview/core/storage/windows";
 import { LIVE_PATH, LIVE_SUBPROTOCOL, LIVE_WIRE } from "../live.js";
 import { mintTag } from "../live/batches.js";
 import type { LiveSocketLike, RemoteBackoff } from "../remote.js";

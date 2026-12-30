@@ -237,6 +237,38 @@
       "types": "./dist/storage/index.d.ts",
       "default": "./dist/storage/index.js"
     },
+    "./storage/windows": {
+      "types": "./dist/storage/windows.d.ts",
+      "default": "./dist/storage/windows.js"
+    },
+    "./storage/history": {
+      "types": "./dist/storage/history.d.ts",
+      "default": "./dist/storage/history.js"
+    },
+    "./storage/preview": {
+      "types": "./dist/storage/preview.d.ts",
+      "default": "./dist/storage/preview.js"
+    },
+    "./storage/suggestions": {
+      "types": "./dist/storage/suggestions.d.ts",
+      "default": "./dist/storage/suggestions.js"
+    },
+    "./storage/fill": {
+      "types": "./dist/storage/fill.d.ts",
+      "default": "./dist/storage/fill.js"
+    },
+    "./storage/trim": {
+      "types": "./dist/storage/trim.d.ts",
+      "default": "./dist/storage/trim.js"
+    },
+    "./storage/migrate": {
+      "types": "./dist/storage/migrate.d.ts",
+      "default": "./dist/storage/migrate.js"
+    },
+    "./storage/rebuild": {
+      "types": "./dist/storage/rebuild.d.ts",
+      "default": "./dist/storage/rebuild.js"
+    },
     "./storage/conformance": {
       "types": "./dist/storage/conformance.d.ts",
       "default": "./dist/storage/conformance.js"

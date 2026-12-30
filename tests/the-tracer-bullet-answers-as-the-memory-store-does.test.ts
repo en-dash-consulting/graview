@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AnySchema, Principal, Store } from "@graview/core";
-import type { Cursor, PortStore, SeatPage, WindowUpdate } from "@graview/core/storage";
+import type { Cursor, PortStore, SeatPage } from "@graview/core/storage";
+import { portWindows, type WindowUpdate } from "@graview/core/storage/windows";
 import { compare, largeApp } from "./large-apps/oracle.js";
 import { actOnBoth, PORTS, seats, servedByMemory, twoStores, type TwoStores } from "./large-apps/port.js";
 
@@ -202,8 +203,8 @@ describe("0.4.0's tracer bullet: one kind through the storage port", () => {
         for (const kind of ["task", "project", "comment"]) {
           const ask = { kind, limit: 20 };
           const updates: WindowUpdate[] = [];
-          const stop = stores.port.onWindow((update) => updates.push(update));
-          const window = stores.port.openWindow(watcher, ask);
+          const stop = portWindows(stores.port).onWindow((update) => updates.push(update));
+          const window = portWindows(stores.port).openWindow(watcher, ask);
           const wholeBefore = servedByMemory(stores.memory, watcher, kind).length;
           const before = servedByMemory(stores.memory, watcher, kind).slice(0, 20);
           const opened = compare(window.page.items, before);
@@ -244,7 +245,7 @@ describe("0.4.0's tracer bullet: one kind through the storage port", () => {
             if (differsTold) found.push(`${name}, ${kind}, told ${id}: ${differsTold}`);
           }
           // A catch-up from the seq the page was held at answers the same, and the records held that the acts touched, as they are served now.
-          const caught = stores.port.catchUp(watcher, ask, { from: heldAt, held });
+          const caught = portWindows(stores.port).catchUp(watcher, ask, { from: heldAt, held });
           const differsCaught =
             compare(caught.entered, expected.entered) ??
             compare(caught.left, expected.left) ??
@@ -252,7 +253,7 @@ describe("0.4.0's tracer bullet: one kind through the storage port", () => {
             compare(caught.changed, afterPage.filter((node) => held.includes(node.id) && touched.has(node.id)));
           if (differsCaught) found.push(`${name}, ${kind}, catch-up: ${differsCaught}`);
           stop();
-          stores.port.closeWindow(window.id);
+          portWindows(stores.port).closeWindow(window.id);
         }
       }
       expect(found).toEqual([]);
@@ -263,8 +264,8 @@ describe("0.4.0's tracer bullet: one kind through the storage port", () => {
     const stores = twoStores(app, 400, PORTS["memoryPort"]!());
     const seat = seats();
     const updates: WindowUpdate[] = [];
-    stores.port.onWindow((update) => updates.push(update));
-    stores.port.openWindow(seat["staffA"]!, { kind: "task", limit: 10 });
+    portWindows(stores.port).onWindow((update) => updates.push(update));
+    portWindows(stores.port).openWindow(seat["staffA"]!, { kind: "task", limit: 10 });
     const hidden = servedByMemory(stores.memory, seat["admin"]!, "task").map((node) => node.id).find((id) => !servedByMemory(stores.memory, seat["staffA"]!, "task").some((node) => node.id === id))!;
     expect(stores.port.apply({ name: "rename-task", args: { id: hidden, title: "Nobody else sees this" } }, { author: seat["admin"]! }).ok).toBe(true);
     expect(updates).toEqual([]);

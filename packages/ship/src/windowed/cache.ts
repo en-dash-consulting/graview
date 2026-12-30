@@ -1,5 +1,6 @@
 import type { AnyGraphNode } from "@graview/core";
-import type { Count, RecordLinks, SeatPageGroup } from "@graview/core/storage";
+import type { Count, SeatPageGroup } from "@graview/core/storage";
+import type { RecordLinks } from "@graview/core/storage/windows";
 import type { WindowAsked, WindowClosedReason, WindowHeld, WindowSaid } from "../live/windows-wire.js";
 
 /*

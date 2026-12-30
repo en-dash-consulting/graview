@@ -1,6 +1,7 @@
 import { InvalidArguments, UnknownMutationError, WIRE_PROTOCOL, refusalOf, seatKeyOf, sha256Hex, type WireRefusal, type AnyGraphNode, type AnySchema, type MutationCall, type Operation, type Principal } from "@graview/core";
 import type { AppLimitsTier } from "@graview/core/limits";
-import { ChangedSince, windowAskOf, type PortAct, type PortStore, type RecordWindowCaughtUp, type RecordWindowPage, type RecordWindowTold, type WindowCaughtUp, type WindowAsk, type WindowLimits, type WindowPage, type WindowRefused, type WindowSocket, type WindowTold } from "@graview/core/storage";
+import { ChangedSince, type PortAct, type PortStore } from "@graview/core/storage";
+import { windowAskOf, type RecordWindowCaughtUp, type RecordWindowPage, type RecordWindowTold, type WindowCaughtUp, type WindowAsk, type WindowLimits, type WindowPage, type WindowRefused, type WindowSocket, type WindowTold } from "@graview/core/storage/windows";
 import { bytesOf, LIVE_WIRE, type Limit } from "../live.js";
 import { authoredBy, isClientBatch } from "./batches.js";
 import { SEAT_LOST, SEAT_LOST_CODE } from "./sockets.js";
@@ -13,7 +14,7 @@ import { MOST_WID, WINDOWS_WIRE, type WindowClosedReason, type WindowedServerMes
  * what its seat is served. This serves a `PortStore`, and sends each page
  * only the windows it asks for, each judged for the socket's seat by the
  * one door every window, page, catch-up and question goes through
- * (`windowAskOf`, `@graview/core/storage`).
+ * (`windowAskOf`, `@graview/core/storage/windows`).
  *
  * - The seat is the socket's, read from its upgrade by the host (`open`),
  *   or from the host's key for it on every message (`seatOf`). Nothing a

@@ -2,6 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { createSchema, defineApp, defineMutation, defineNode, z, type AnySchema, type Principal } from "../../src/index.js";
 import { BatchNamedRefused, memoryPort, openPortStore, sqlitePort, type StoragePort } from "../../src/storage/index.js";
+import { trimLog } from "../../src/storage/trim.js";
 
 /*
  * A GESTURE NAMED A BATCH THROUGH THE PORT IS ANSWERED BY THAT NAME (Graview
@@ -78,7 +79,7 @@ describe.each(PORTS)("a gesture named a batch, through %s", (_, makePort) => {
     store.applyAll([{ name: "add-note", args: { title: "One" } }], { author: ada, batch: "batch:page1:1" });
     store.applyAll([{ name: "add-note", args: { title: "Two" } }], { author: ada, batch: "batch:page1:2" });
     const head = store.head;
-    expect(store.trimLog({ below: head - 1, archived: head - 1 })).toMatchObject({ horizon: head - 1 });
+    expect(trimLog(store, { below: head - 1, archived: head - 1 })).toMatchObject({ horizon: head - 1 });
     expect(store.namedBatch("batch:page1:1")).toBeUndefined();
     expect(store.namedBatch("batch:page1:2")?.ops).toHaveLength(1);
   });

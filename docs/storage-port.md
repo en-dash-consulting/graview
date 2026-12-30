@@ -77,7 +77,7 @@ values. Its `batch` runs inside `ctx.storage.transactionSync(() => …)`:
 writes; a throw inside rolls the whole batch back. Run `checkStoragePort`
 inside the object (for example within `runInDurableObject` in a Workers
 test) and fail the test on any claim it reports broken. A trim of the log
-(`store.trimLog`) asks nothing more of it: each step is one `batch` of
+(`trimLog`) asks nothing more of it: each step is one `batch` of
 `deleteRange` writes, each one `DELETE … WHERE k >= ? AND k < ?` through
 `exec`, and a few puts, in that one transaction.
 
@@ -121,6 +121,31 @@ const page = store.listPage(seat, { kind: "task", limit: 50 }); // { items, curs
 const next = store.listPage(seat, { kind: "task", limit: 50, after: page.cursor });
 store.apply({ name: "set-status", args: { id, status: "done" } }, { author: seat });
 ```
+
+`@graview/core/storage` is what a host serving an app loads: the store, and
+what opening, paging, counting, acting and undoing through it needs. Every
+other part of the port is an entry of its own, so a Worker that only serves
+parses none of it on a cold start. Each takes the store it works on first:
+
+| Entry | What it adds |
+|-------|--------------|
+| `@graview/core/storage/windows` | `portWindows(store)` (`openWindow`, `openRecordWindow`, `catchUp`, `followWindow`, `followClock`, `closeWindow`, `onWindow`, `onRecordWindow`, `onMatched`, `openWindows`), `windowAskOf` and the live protocol's types |
+| `@graview/core/storage/history` | `find(store, seat, words)`, `historyPage(store, seat, ask)`, `momentsFrom(store)` |
+| `@graview/core/storage/preview` | `mayRun(store, seat, asks)`, `preview(store, acts, by)` |
+| `@graview/core/storage/suggestions` | `voteSuggestion`, `acceptSuggestion`, `declineSuggestion`, `withdrawSuggestion`, `propose` |
+| `@graview/core/storage/fill` | `fillFromCheckpoint(store, ask)`, `checkpointGaps(store)` |
+| `@graview/core/storage/trim` | `trimLog(store, ask)` |
+| `@graview/core/storage/migrate` | the migration jobs (`beginPortMigration`, `stepPortMigration`, `applyPortMigration`, `undoPortMigration`, …) and `comparePortShapes`, `portShapeOf` |
+| `@graview/core/storage/rebuild` | `stepIndexRebuild`, `holdIndexesBuilt`, `indexesToRebuild`, `FORMAT_PATHS`, `rebuildFieldIndex`, `rebuildFarEnds` |
+
+The store alone still refuses what it no longer carries the means to serve,
+in the same words: a port a change to the app applies on (`PortNotReady`),
+one half filled from a checkpoint, one written by an earlier version without
+its declaration or by a later one in a format it does not read. An act that
+votes on a suggestion, applied as any act, is answered by the store alone.
+Its bytes are a budget ("a host serving through its storage port",
+`scripts/lib/bundle-budget.mjs`) that fails if any of these parts is in it
+(`STORAGE_PARTS`).
 
 It takes every option a `Store` takes, as the host would hand the memory
 store: talk, chat, publishing, tidying, votes, modules, the time zones,
@@ -176,7 +201,7 @@ undo whose first change is behind the horizon, and one that needs what a
 checkpoint keeps of the ops behind it (what was declined, what stood
 published).
 
-`store.trimLog({ below, archived, pins?, step?, budgetMs?, steps? })` drops
+`trimLog(store, { below, archived, pins?, step?, budgetMs?, steps? })` (`@graview/core/storage/trim`) drops
 the log's ops before a horizon once the host's own archive holds them, so
 the log stops growing with the app's whole history. The horizon is the
 lowest of `below`, `archived` (the seq the archive holds every op before),
@@ -211,7 +236,7 @@ earlier version until its first trim, which pins what S names, in steps, and
 writes format 2: an earlier version refuses it from then on. A port that
 keeps no suggestions by key is refused a trim; it is built again first.
 
-`store.historyPage(seat, { before?, from?, limit?, archive? })` hands a seat
+`historyPage(store, seat, { before?, from?, limit?, archive? })` (`@graview/core/storage/history`) hands a seat
 a page of its history, newest first back from `before` (the head unless
 said) or oldest first on from `from`, as an export reads it, each change
 judged for the seat where it stood, as the memory store serves the seat its
@@ -226,7 +251,7 @@ what it changed, a keystroke into a long text about the keystroke, and a
 record as it stood is rebuilt back from the nearest copy, reading at most a
 copy's worth of changes. A page is judged by key at any depth, reading a few
 rows a record it touches and never the log between it and the head;
-`store.momentsFrom()` says the first change kept so, and a port written
+`momentsFrom(store)` says the first change kept so, and a port written
 before them pages back `HISTORY_REACH` changes from the head, and a change
 an earlier version wrote begins the moments again from the next. Every
 change keeps its place, so a page is as long as asked wherever the log
@@ -252,7 +277,7 @@ order the hash reads them (`layout.Z`); a port written before that builds
 it with `stepSnapshotOrder(port)` in steps, as a trim's are, until
 `keepsSnapshotOrder(port)`, and so does one an earlier version changed since.
 
-`store.fillFromCheckpoint({ checkpoint, incomplete?, step?, steps?, budgetMs? })`
+`fillFromCheckpoint(store, { checkpoint, incomplete?, step?, steps?, budgetMs? })` (`@graview/core/storage/fill`)
 fills a fresh port from a memory store's checkpoint (`store.checkpoint()`)
 where the ops behind it are in the host's archive, or were written under an
 older declaration and cannot be replayed; then the host commits the ops
@@ -297,7 +322,7 @@ holds is judged as a record of that kind taken out, so a seat that may not
 see the kind is not told of it; without `writers`, such a field is served
 cleared to whoever wrote it; without `declines`, what people declined
 before it does not hold the actor. The call that finishes says what is not
-carried (`said`), the port keeps it in its meta, and `store.checkpointGaps`
+carried (`said`), the port keeps it in its meta, and `checkpointGaps(store)`
 says it on every open after.
 
 What Cloud keeps for it: the checkpoint whole, as `store.checkpoint` wrote
@@ -401,7 +426,7 @@ such records each kind holds, and the kind of a record taken out.
   along it is and when to ask again. A port two formats behind is built again from
   the log. Bumping an index's format moves its path to the format it bumps
   from, and a test fails until it does.
-- **A change to the app is migrated in steps** (`@graview/core/storage`).
+- **A change to the app is migrated in steps** (`@graview/core/storage/migrate`).
   `beginPortMigration` and `stepPortMigration` plan it with writes open,
   as a preview. `applyPortMigration(port, { head, beforeApp, afterApp })` acknowledges
   it: from that batch to the flip the app's writes are held
@@ -576,7 +601,7 @@ such records each kind holds, and the kind of a record taken out.
   what the seat may reach, not in how many records hold the value; where
   some sight has no part an index answers, the holders are read whole
   beside it and whichever ends first answers.
-- **Windows** (D7). `openWindow(seat, { kind, limit })` reads a page and keeps
+- **Windows** (D7, `@graview/core/storage/windows`). `portWindows(store).openWindow(seat, { kind, limit })` reads a page and keeps
   the key ranges it read it from, and the keys its count came from. A
   commit's index writes are matched against them: a window they reach reads
   its page again, one whose count alone they reach (a value's count, a

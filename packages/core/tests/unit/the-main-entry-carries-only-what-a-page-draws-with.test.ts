@@ -48,6 +48,14 @@ import * as navigate from "../../src/navigate.js";
 import * as tidying from "../../src/tidying.js";
 import * as storage from "../../src/storage/index.js";
 import * as storageConformance from "../../src/storage/conformance.js";
+import * as storageWindows from "../../src/storage/windows.js";
+import * as storageHistory from "../../src/storage/history.js";
+import * as storagePreview from "../../src/storage/preview.js";
+import * as storageSuggestions from "../../src/storage/suggestions.js";
+import * as storageFill from "../../src/storage/fill.js";
+import * as storageTrim from "../../src/storage/trim.js";
+import * as storageMigrate from "../../src/storage/migrate.js";
+import * as storageRebuild from "../../src/storage/rebuild.js";
 
 /*
  * THE MAIN ENTRY CARRIES ONLY WHAT A PAGE DRAWS WITH. A hosted page imports
@@ -128,7 +136,16 @@ const OFF_THE_PAGE = {
   // Graview HQ feature:f-host-backed-kinds: kinds the host keeps — its mark on its own declarations, what the checker says of them, each seat's window read from the host and its acts asked of it — a host's, on no page; what a page holds of them is the main entry's (`holdHostRecords`).
   "@graview/core/host": { from: host, names: ["actOnHost", "bindKindHost", "compiledAsItsHostsOwn", "declarationHash", "HOST_DEADLINE_MS", "HOST_PAST_CUT_FRESH_MS", "HOST_PAST_CUT_MOST", "HOST_REREAD_MS", "hostActorOf", "HostBusy", "hostIdsWrittenFor", "hostKeysOf", "hostKindFindings", "hostKindsOf", "HOST_LINK_NOT_SERVED", "hostLinkJudge", "hostLinksAsSeat", "HostUnreached", "isHostAct", "isSystemDeclaration", "manifestProblem", "pastTheCut", "readHostWindow", "servedHostRecord", "systemDeclaration", "touchPastTheCut"] },
   // Graview HQ feature:f-storage-port-as-code: the storage port, its key codec and layouts, the seams and window types, and its conformance suite — a host's and a server's, on no page (D1: a page holds windows, never a port). feature:f-tracer-bullet-one-kind-at-a-million: an app served through one (`openPortStore`); feature:f-unique-left-after-1069: its field index built again alone (`rebuildFieldIndex`); feature:f-port-migrations: a change to the app planned over the port in steps (`beginPortMigration`, `stepPortMigration`, `portMigrationOf`, `abandonPortMigration`).
-  "@graview/core/storage": { from: storage, names: ["abandonPortMigration", "applyPortMigration", "BatchNamedRefused", "beginPortMigration", "ChangedSince", "checkedScan", "checkedWrites", "compareKeys", "comparePortShapes", "cursorAfter", "cursorKey", "decodeKey", "decodeNumber", "encodeKey", "encodeNumber", "EVERY_KEY", "foldBytes", "FORMAT_PATHS", "formatKey", "formatsOf", "HEAD_KEY", "holdExpect", "holdIndexesBuilt", "INDEX_FORMATS", "indexesToRebuild", "KEPT_INDEXES", "keptHead", "lastPortMigration", "layout", "LAYOUT_PREFIXES", "memoryPort", "MIGRATION_KEY", "migrationIdOf", "migrationProgressSeenBy", "MigrationReplansSpent", "MigrationUnderway", "migrationUndoIdOf", "MOST_DRAW_PASSES", "NeedRecords", "openPortStore", "PortNotReady", "PortStore", "portMigrationOf", "portShapeOf", "prefixRange", "ReadsPastItsWorkingSet", "rebuildFieldIndex", "sameKey", "sqlitePort", "STEP_ROWS", "STEP_WALL_MS", "stepIndexRebuild", "stepPortMigration", "StorageHeadMovedError", "stringPrefixRange", "undoPortMigration", "windowAskOf", "rebuildFarEnds", "keepsSnapshotOrder", "snapshotHashOf", "snapshotHashStep", "stepSnapshotOrder"] },
+  "@graview/core/storage": { from: storage, names: ["BatchNamedRefused", "ChangedSince", "EVERY_KEY", "HEAD_KEY", "INDEX_FORMATS", "KEPT_INDEXES", "LAYOUT_PREFIXES", "MOST_DRAW_PASSES", "NeedRecords", "PortNotReady", "PortStore", "ReadsPastItsWorkingSet", "StorageHeadMovedError", "checkedScan", "checkedWrites", "compareKeys", "cursorAfter", "cursorKey", "decodeKey", "decodeNumber", "encodeKey", "encodeNumber", "foldBytes", "formatKey", "formatsOf", "holdExpect", "keepsSnapshotOrder", "keptHead", "layout", "memoryPort", "openPortStore", "prefixRange", "sameKey", "snapshotHashOf", "snapshotHashStep", "sqlitePort", "stepSnapshotOrder", "stringPrefixRange"] },
+  // Graview HQ feature:f-port-store-smaller-for-hosts: the port's parts a host imports apart from the store it serves through, each on an entry of its own.
+  "@graview/core/storage/windows": { from: storageWindows, names: ["portWindows", "windowAskOf"] },
+  "@graview/core/storage/history": { from: storageHistory, names: ["find", "historyPage", "momentsFrom"] },
+  "@graview/core/storage/preview": { from: storagePreview, names: ["mayRun", "preview"] },
+  "@graview/core/storage/suggestions": { from: storageSuggestions, names: ["acceptSuggestion", "declineSuggestion", "propose", "voteSuggestion", "withdrawSuggestion"] },
+  "@graview/core/storage/fill": { from: storageFill, names: ["checkpointGaps", "fillFromCheckpoint"] },
+  "@graview/core/storage/trim": { from: storageTrim, names: ["trimLog"] },
+  "@graview/core/storage/migrate": { from: storageMigrate, names: ["MIGRATION_KEY", "MigrationReplansSpent", "MigrationUnderway", "abandonPortMigration", "applyPortMigration", "beginPortMigration", "comparePortShapes", "lastPortMigration", "migrationIdOf", "migrationProgressSeenBy", "migrationUndoIdOf", "portMigrationOf", "portShapeOf", "stepPortMigration", "undoPortMigration"] },
+  "@graview/core/storage/rebuild": { from: storageRebuild, names: ["FORMAT_PATHS", "STEP_ROWS", "STEP_WALL_MS", "holdIndexesBuilt", "indexesToRebuild", "rebuildFarEnds", "rebuildFieldIndex", "stepIndexRebuild"] },
   "@graview/core/storage/conformance": { from: storageConformance, names: ["checkStoragePort", "conformanceSuite", "PORT_CLAIMS"] },
   "@graview/core/binding": { from: binding, names: ["bindPerson", "hostSeat", "mayBind", "mergePerson", "rebindPerson", "unbindPerson"] },
   "@graview/core/friction": {

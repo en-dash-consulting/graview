@@ -3,10 +3,12 @@ import { describe, expect, it } from "vitest";
 import { createSchema, defineApp, defineMutation, defineNode, Store, z, type AnySchema, type Operation, type Principal } from "../../src/index.js";
 import { DEFAULT_LIMITS } from "../../src/limits.js";
 import { memoryPort } from "../../src/storage/memory.js";
-import { openPortStore, type RecordWindowUpdate } from "../../src/storage/port-store.js";
+import { openPortStore } from "../../src/storage/port-store.js";
+import type { RecordWindowUpdate } from "../../src/storage/port-windows.js";
 import { sqlitePort } from "../../src/storage/sqlite-port.js";
 import { windowAskOf, type RecordWindowOpened, type RecordWindowTold, type WindowSocket } from "../../src/storage/window-ask.js";
 import type { StoragePort } from "../../src/storage/port.js";
+import { portWindows } from "../../src/storage/windows.js";
 
 /*
  * A RECORD WINDOW ANSWERS ONLY WHAT ITS SEAT SEES (Graview HQ
@@ -142,7 +144,7 @@ const linksSaid = (links: RecordWindowOpened["links"]) => links.map((one) => [on
 describe.each(PORTS)("a record window answers only what its seat sees, through %s", (_, makePort) => {
   it("serves the keeper a record and the first of each relation's links, in link rank, counted whole", () => {
     const { store } = ledger(makePort());
-    const window = store.openRecordWindow(keeper, { id: "t-hub", neighbors: 3 });
+    const window = portWindows(store).openRecordWindow(keeper, { id: "t-hub", neighbors: 3 });
     expect(window.page.record?.id).toBe("t-hub");
     expect(window.page.count).toMatchObject({ count: 1, exact: true });
     expect(window.page.links.map((one) => [one.relation, one.direction, one.ids, one.count.count, one.count.exact])).toEqual([
@@ -151,26 +153,26 @@ describe.each(PORTS)("a record window answers only what its seat sees, through %
     ]);
     expect(ids(window.page.neighbors)).toEqual(["s-1", "s-2", "t-00", "t-01", "t-02"]);
     // A link into the record is read from its far end's side too.
-    const into = store.openRecordWindow(keeper, { id: "t-05", neighbors: 3 });
+    const into = portWindows(store).openRecordWindow(keeper, { id: "t-05", neighbors: 3 });
     expect(linksSaid(into.page.links)).toEqual([["after", "in", ["t-hub"], 1, true]]);
   });
 
   it("counts the reader only the links whose far end it sees, and serves no field that names a record it may not see", () => {
     const { store } = ledger(makePort());
-    const window = store.openRecordWindow(reader, { id: "t-hub", neighbors: 3 });
+    const window = portWindows(store).openRecordWindow(reader, { id: "t-hub", neighbors: 3 });
     // The secrets and the closed tasks are neither listed nor counted; the orphan's kind no sight names.
     expect(linksSaid(window.page.links)).toEqual([["after", "out", ["t-00", "t-02", "t-04"], 15, true]]);
     expect(ids(window.page.neighbors)).toEqual(["t-00", "t-02", "t-04"]);
     expect(window.page.record).toBeDefined();
     expect(Object.hasOwn(window.page.record!, "note")).toBe(false);
-    expect(store.openRecordWindow(keeper, { id: "t-hub", neighbors: 1 }).page.record).toMatchObject({ note: "s-1" });
+    expect(portWindows(store).openRecordWindow(keeper, { id: "t-hub", neighbors: 1 }).page.record).toMatchObject({ note: "s-1" });
   });
 
   it("answers a record the seat may not see exactly as one that does not exist, through the store and through the door", () => {
     const { store } = ledger(makePort());
-    const hidden = store.openRecordWindow(reader, { id: "t-01", neighbors: 3 }).page;
-    const secret = store.openRecordWindow(reader, { id: "s-1", neighbors: 3 }).page;
-    const absent = store.openRecordWindow(reader, { id: "t-nope", neighbors: 3 }).page;
+    const hidden = portWindows(store).openRecordWindow(reader, { id: "t-01", neighbors: 3 }).page;
+    const secret = portWindows(store).openRecordWindow(reader, { id: "s-1", neighbors: 3 }).page;
+    const absent = portWindows(store).openRecordWindow(reader, { id: "t-nope", neighbors: 3 }).page;
     const without = (page: typeof hidden) => ({ ...page, id: "X" });
     expect(without(hidden)).toEqual(without(absent));
     expect(without(secret)).toEqual(without(absent));
@@ -185,8 +187,8 @@ describe.each(PORTS)("a record window answers only what its seat sees, through %
   it("takes the record and its neighbors out of an open window when the record leaves the seat's sight, and brings them back when it returns", () => {
     const { store, act } = ledger(makePort());
     const told: RecordWindowUpdate[] = [];
-    store.onRecordWindow((one) => told.push(one));
-    const window = store.openRecordWindow(reader, { id: "t-hub", neighbors: 2 });
+    portWindows(store).onRecordWindow((one) => told.push(one));
+    const window = portWindows(store).openRecordWindow(reader, { id: "t-hub", neighbors: 2 });
     act("set-status", { id: "t-hub", status: "closed" });
     expect(told).toHaveLength(1);
     expect(told[0]).toMatchObject({ window: window.id, entered: [], changed: [], links: [], count: { count: 0, exact: true } });
@@ -202,8 +204,8 @@ describe.each(PORTS)("a record window answers only what its seat sees, through %
   it("takes a neighbor out when it leaves the seat's sight, and counts it out", () => {
     const { store, act } = ledger(makePort());
     const told: RecordWindowUpdate[] = [];
-    store.onRecordWindow((one) => told.push(one));
-    store.openRecordWindow(reader, { id: "t-hub", neighbors: 2 });
+    portWindows(store).onRecordWindow((one) => told.push(one));
+    portWindows(store).openRecordWindow(reader, { id: "t-hub", neighbors: 2 });
     act("set-status", { id: "t-00", status: "closed" });
     expect(told).toHaveLength(1);
     expect(told[0]!.left).toEqual(["t-00"]);
@@ -216,9 +218,9 @@ describe.each(PORTS)("a record window answers only what its seat sees, through %
   it("tells the reader nothing when a link to a record it may not see comes or goes, or a record it may not see changes; tells the keeper", () => {
     const { store, act } = ledger(makePort());
     const told: RecordWindowUpdate[] = [];
-    store.onRecordWindow((one) => told.push(one));
-    const readers = store.openRecordWindow(reader, { id: "t-hub", neighbors: 2 });
-    const keepers = store.openRecordWindow(keeper, { id: "t-hub", neighbors: 2 });
+    portWindows(store).onRecordWindow((one) => told.push(one));
+    const readers = portWindows(store).openRecordWindow(reader, { id: "t-hub", neighbors: 2 });
+    const keepers = portWindows(store).openRecordWindow(keeper, { id: "t-hub", neighbors: 2 });
     act("add-secret", { id: "s-3" });
     act("link", { relation: "about", from: "t-hub", to: "s-3" });
     act("relabel", { id: "s-1", label: "Moved" });
@@ -240,8 +242,8 @@ describe.each(PORTS)("a record window answers only what its seat sees, through %
     const { store, act } = ledger(makePort());
     act("add-task", { id: "t-system", status: "open" });
     const told: RecordWindowUpdate[] = [];
-    store.onRecordWindow((one) => told.push(one));
-    store.openRecordWindow(reader, { id: "t-hub", neighbors: 2 });
+    portWindows(store).onRecordWindow((one) => told.push(one));
+    portWindows(store).openRecordWindow(reader, { id: "t-hub", neighbors: 2 });
     act("link", { relation: "after", from: "t-hub", to: "t-system" }, { kind: "system" });
     expect(told.map((one) => linksSaid(one.links))).toEqual([[["after", "out", ["t-00", "t-02"], 16, true]]]);
   });
@@ -251,8 +253,8 @@ describe.each(PORTS)("a record window answers only what its seat sees, through %
     act("add-task", { id: "t-other", status: "open" });
     act("add-task", { id: "t-pointer", status: "open", note: "t-other" });
     const told: RecordWindowUpdate[] = [];
-    store.onRecordWindow((one) => told.push(one));
-    const window = store.openRecordWindow(reader, { id: "t-pointer", neighbors: 2 });
+    portWindows(store).onRecordWindow((one) => told.push(one));
+    const window = portWindows(store).openRecordWindow(reader, { id: "t-pointer", neighbors: 2 });
     expect(window.page.record).toMatchObject({ note: "t-other" });
     act("set-status", { id: "t-other", status: "closed" });
     expect(told).toHaveLength(1);
@@ -264,8 +266,8 @@ describe.each(PORTS)("a record window answers only what its seat sees, through %
     const { store, act } = ledger(makePort());
     act("add-pin", { id: "p-1", of: "t-01" });
     const told: RecordWindowUpdate[] = [];
-    store.onRecordWindow((one) => told.push(one));
-    const window = store.openRecordWindow(reader, { id: "p-1", neighbors: 2 });
+    portWindows(store).onRecordWindow((one) => told.push(one));
+    const window = portWindows(store).openRecordWindow(reader, { id: "p-1", neighbors: 2 });
     expect(window.page.record).toBeUndefined();
     act("set-status", { id: "t-01", status: "open" });
     expect(told.map((one) => ids(one.entered))).toEqual([["p-1"]]);
@@ -276,8 +278,8 @@ describe.each(PORTS)("a record window answers only what its seat sees, through %
   it("matches a record that comes to exist after its window opened", () => {
     const { store, act } = ledger(makePort());
     const told: RecordWindowUpdate[] = [];
-    store.onRecordWindow((one) => told.push(one));
-    store.openRecordWindow(reader, { id: "t-later", neighbors: 2 });
+    portWindows(store).onRecordWindow((one) => told.push(one));
+    portWindows(store).openRecordWindow(reader, { id: "t-later", neighbors: 2 });
     act("add-task", { id: "t-later", status: "closed" });
     expect(told).toEqual([]);
     act("set-status", { id: "t-later", status: "open" });
@@ -287,28 +289,28 @@ describe.each(PORTS)("a record window answers only what its seat sees, through %
   it("never says a relation whose far ends the seat sees none of, however many links it judged, and tells nothing when they grow", () => {
     const { store, act } = ledger(makePort(), { budget: 5 });
     const told: RecordWindowUpdate[] = [];
-    store.onRecordWindow((one) => told.push(one));
-    const readers = store.openRecordWindow(reader, { id: "t-hub", neighbors: 2 });
+    portWindows(store).onRecordWindow((one) => told.push(one));
+    const readers = portWindows(store).openRecordWindow(reader, { id: "t-hub", neighbors: 2 });
     for (let at = 3; at <= 12; at++) act("add-secret", { id: `s-${at}` });
     for (let at = 3; at <= 12; at++) act("link", { relation: "about", from: "t-hub", to: `s-${at}` });
     expect(told.filter((one) => one.window === readers.id)).toEqual([]);
     expect(readers.page.links.map((one) => one.relation)).toEqual(["after"]);
     // The hidden links of a relation read first leave a later relation's count as it was.
-    expect(store.openRecordWindow(reader, { id: "t-hub", neighbors: 2 }).page.links).toEqual(readers.page.links);
+    expect(portWindows(store).openRecordWindow(reader, { id: "t-hub", neighbors: 2 }).page.links).toEqual(readers.page.links);
     // Past the budget a count the seat sees says "at least".
     expect(readers.page.links[0]!.count).toMatchObject({ count: 3, exact: false });
-    expect(store.openRecordWindow(keeper, { id: "t-hub", neighbors: 2 }).page.links.find((one) => one.relation === "about")!.count).toMatchObject({ count: 5, exact: false });
+    expect(portWindows(store).openRecordWindow(keeper, { id: "t-hub", neighbors: 2 }).page.links.find((one) => one.relation === "about")!.count).toMatchObject({ count: 5, exact: false });
   });
 
   it("still tells a record window when a list window's listener throws", () => {
     const { store, act } = ledger(makePort());
     const told: RecordWindowUpdate[] = [];
-    store.onWindow(() => {
+    portWindows(store).onWindow(() => {
       throw new Error("a list listener's own fault");
     });
-    store.onRecordWindow((one) => told.push(one));
-    store.openWindow(keeper, { kind: "task", limit: 50 });
-    store.openRecordWindow(keeper, { id: "t-hub", neighbors: 2 });
+    portWindows(store).onRecordWindow((one) => told.push(one));
+    portWindows(store).openWindow(keeper, { kind: "task", limit: 50 });
+    portWindows(store).openRecordWindow(keeper, { id: "t-hub", neighbors: 2 });
     expect(() => act("relabel", { id: "t-hub", label: "Moved" })).toThrow("a list listener's own fault");
     expect(told).toHaveLength(1);
     expect(told[0]!.changed[0]).toMatchObject({ id: "t-hub", label: "Moved" });
@@ -317,7 +319,7 @@ describe.each(PORTS)("a record window answers only what its seat sees, through %
   it("lists a record linked to itself under each way of its relation, and never as its own neighbor", () => {
     const { store, act } = ledger(makePort());
     act("link", { relation: "after", from: "t-02", to: "t-02" });
-    const window = store.openRecordWindow(reader, { id: "t-02", neighbors: 3 });
+    const window = portWindows(store).openRecordWindow(reader, { id: "t-02", neighbors: 3 });
     expect(linksSaid(window.page.links)).toEqual([
       ["after", "out", ["t-02"], 1, true],
       ["after", "in", ["t-hub", "t-02"], 2, true],
@@ -328,9 +330,9 @@ describe.each(PORTS)("a record window answers only what its seat sees, through %
   it("stops telling a window once it is closed", () => {
     const { store, act } = ledger(makePort());
     const told: RecordWindowUpdate[] = [];
-    store.onRecordWindow((one) => told.push(one));
-    const window = store.openRecordWindow(keeper, { id: "t-hub", neighbors: 2 });
-    store.closeWindow(window.id);
+    portWindows(store).onRecordWindow((one) => told.push(one));
+    const window = portWindows(store).openRecordWindow(keeper, { id: "t-hub", neighbors: 2 });
+    portWindows(store).closeWindow(window.id);
     act("relabel", { id: "t-hub", label: "Moved" });
     expect(told).toEqual([]);
   });
@@ -405,7 +407,7 @@ describe.each(PORTS)("a record window through the door, through %s", (_, makePor
     expect(told[0]).toMatchObject({ window: window.window, asOf: 1, entered: [], changed: [], links: [], count: { count: 0, exact: true, asOf: 1 } });
     socket.end();
     expect(door.storeWindows).toBe(0);
-    expect(store.openWindows).toBe(0);
+    expect(portWindows(store).openWindows).toBe(0);
     act("set-status", { id: "t-hub", status: "open" });
     expect(told).toHaveLength(1);
   });

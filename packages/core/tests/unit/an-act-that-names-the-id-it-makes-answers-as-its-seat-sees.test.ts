@@ -9,6 +9,7 @@ import { memoryPort } from "../../src/storage/memory.js";
 import { ChangedSince, openPortStore, ReadsPastItsWorkingSet, type PortStore } from "../../src/storage/port-store.js";
 import { sqlitePort } from "../../src/storage/sqlite-port.js";
 import type { StoragePort } from "../../src/storage/port.js";
+import { mayRun as mayRunThroughPort, preview } from "../../src/storage/preview.js";
 
 /*
  * AN ACT THAT NAMES THE ID OF THE RECORD IT MAKES ANSWERS AS ITS SEAT SEES
@@ -199,11 +200,11 @@ function throughPort(makePort: () => StoragePort): () => Kept {
         return done.ok ? "ran" : said(done.error);
       },
       preview: (name, args, author) => {
-        const done = port.preview([{ name, args }], { author });
+        const done = preview(port, [{ name, args }], { author });
         return done.ok ? "ran" : said(done.error);
       },
-      may: (name, args, author) => JSON.stringify(port.mayRun(author, [{ act: name, args }]).answers[0]),
-      has: (id) => port.mayRun(keeper, [{ act: "close-task", record: id }]).answers[0]!.answer !== "refused",
+      may: (name, args, author) => JSON.stringify(mayRunThroughPort(port, author, [{ act: name, args }]).answers[0]),
+      has: (id) => mayRunThroughPort(port, keeper, [{ act: "close-task", record: id }]).answers[0]!.answer !== "refused",
       port,
       keep: (name, args) => port.commitOps(memory.apply({ name, args }, { author: keeper }).ops as Operation[]),
     });

@@ -5,11 +5,13 @@ import { admitArrangement, arrangeable, listGroup, listOpening, throughEdges, wi
 import { shownList } from "../../src/shown.js";
 import { createSchema, defineApp, defineMutation, defineNode, kindListOf, Store, z, type AnySchema, type GraviewApp, type Operation, type Principal } from "../../src/index.js";
 import { memoryPort } from "../../src/storage/memory.js";
-import { openPortStore, type PortStore, type SeatPage, type WindowUpdate } from "../../src/storage/port-store.js";
+import { openPortStore, type PortStore, type SeatPage } from "../../src/storage/port-store.js";
+import type { WindowUpdate } from "../../src/storage/port-windows.js";
 import { sqlitePort } from "../../src/storage/sqlite-port.js";
 import type { StoragePort } from "../../src/storage/port.js";
 import { windowAskOf, type WindowPage } from "../../src/storage/window-ask.js";
-import type { Cursor } from "../../src/storage/windows.js";
+import type { Cursor } from "../../src/storage/seams.js";
+import { portWindows } from "../../src/storage/windows.js";
 
 /*
  * A KIND'S LIST PAGES IN ITS DECLARED ORDER AND GROUPS THROUGH THE PORT
@@ -216,9 +218,9 @@ for (const [portName, makePort] of PORTS)
     it("tells a window on the list when a change moves a record within it, between groups, or off it, and tells it nothing of a field the seat may not see", () => {
       const { store, act } = fixture(makePort());
       const told: WindowUpdate[] = [];
-      store.onWindow((update) => told.push(update));
-      const keeperWindow = store.openWindow(keeper, { kind: "task", limit: 5, arrangement: "declared" });
-      const guestWindow = store.openWindow(guest, { kind: "task", limit: 5, arrangement: "declared" });
+      portWindows(store).onWindow((update) => told.push(update));
+      const keeperWindow = portWindows(store).openWindow(keeper, { kind: "task", limit: 5, arrangement: "declared" });
+      const guestWindow = portWindows(store).openWindow(guest, { kind: "task", limit: 5, arrangement: "declared" });
       const first = keeperWindow.page.items.map((node) => node.id);
       // The last record of the first group on the keeper's page is given the most points: it moves to the top of the page.
       const inFirst = keeperWindow.page.groups![0]!.onPage;
@@ -385,11 +387,11 @@ describe("a list in its declared arrangement over a day turning and a long list"
     const store = openPortStore<AnySchema>({ port: memoryPort(), app, now: () => NOW, sightClock: () => now });
     for (const [id, until] of [["a", "2026-12-24"], ["b", "2026-12-26"]]) store.commitOps(memory.apply({ name: "add-slot", args: { id, label: id, until } }, { author: keeper }).ops as Operation[]);
     const told: WindowUpdate[] = [];
-    store.onWindow((update) => told.push(update));
-    const window = store.openWindow(keeper, { kind: "slot", limit: 10, arrangement: "declared" });
+    portWindows(store).onWindow((update) => told.push(update));
+    const window = portWindows(store).openWindow(keeper, { kind: "slot", limit: 10, arrangement: "declared" });
     expect(window.page.items.map((node) => node.id)).toEqual(["a", "b"]);
     now = Date.parse("2026-12-25T10:00:00.000Z");
-    store.followClock();
+    portWindows(store).followClock();
     expect(told.find((update) => update.window === window.id)?.left).toEqual(["a"]);
   });
 

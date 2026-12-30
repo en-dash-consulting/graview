@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { compareKeys, decodeKey, encodeNumber, EVERY_KEY, type Key, type KeyRange } from "../../src/storage/key.js";
 import { INDEX_FORMATS, layout, LAYOUT_PREFIXES } from "../../src/storage/layouts.js";
 import { memoryPort } from "../../src/storage/memory.js";
-import { cursorAfter, cursorKey, NeedRecords } from "../../src/storage/windows.js";
+import { cursorAfter, cursorKey, NeedRecords } from "../../src/storage/seams.js";
 
 /*
  * THE INDEX KEY LAYOUTS (docs/larger-apps.md, section 2): every index's

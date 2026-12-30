@@ -1,5 +1,6 @@
 import type { AnyGraphNode, RefusalReason } from "@graview/core";
-import type { Count, RecordLinks, SeatPageGroup, WindowFound, WindowHistory, WindowMayRun, WindowPreview } from "@graview/core/storage";
+import type { Count, SeatPageGroup } from "@graview/core/storage";
+import type { RecordLinks, WindowFound, WindowHistory, WindowMayRun, WindowPreview } from "@graview/core/storage/windows";
 
 /*
  * THE LIVE WIRE ON WINDOWS (Graview HQ feature:f-page-opens-on-windows,
