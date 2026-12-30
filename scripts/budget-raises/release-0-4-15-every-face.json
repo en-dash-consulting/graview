@@ -1,0 +1,6 @@
+{
+  "budget": "every face",
+  "minified": 13900,
+  "gzipped": 6500,
+  "note": "Raised by Better UI's outline drawn only while hovered (#1217), a record page that leads with what it asks (#1218), a page on windows over the live socket and acts asked through the port with an answer (#1220, #1225), a port's history at any depth and its graph's fingerprint (#1221), a view's records named from what it reads (#1223), the storage port split so a host loads only what it calls (#1224), and security and reliability fixes (#1219) in the 0.4.15 batch, with a little room for gzip's drift between runs. Measured at 4,349,019 / 1,574,963, 12,694 / 5,845 over its ceiling, with every build of the batch merged."
+}
