@@ -49,7 +49,10 @@ graview.onProps(async () => {
 - **Only the fields it lists.** `reads: { kinds: ["offer"], fields: {
   offer: ["label", "stage"] } }` hands each offer with its id, its kind,
   its name and those two fields, here and in the props: a computed value
-  or who made it (`createdAt`, `updatedBy`) is a field to list too. A
+  or who made it (`createdAt`, `updatedBy`) is a field to list too, and a
+  computed value is handed only with the fields it is worked out from
+  listed as well; where an act's sentence read a record it lists some
+  fields of, the view is told the act's title. A
   `where` or an `order` on any other field is refused, as is a field the
   host would fill (`data-prefill`) or a file it would hand. A kind it
   lists nothing for is handed as before. The manifest's check names a

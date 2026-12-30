@@ -1,6 +1,7 @@
 ---
 "@graview/core": patch
 "@graview/guest": patch
+"@graview/skills": patch
 ---
 
 Security and reliability fixes to how a view's press is judged, to how a seat that acts for another is judged, and to the computed values and sentences a view that lists the fields it reads is handed. `graview check` warns of a grant whose `except` names an act the framework gives every seat it lets in, such as a room's or a conversation with the AI's, which no grant of the app's keeps out (`grant-except-framework-act`). A change that removes a kind or an act says which acts a grant no longer keeps out. `graview view check` warns of a computed value a frame view lists in `reads.fields` without the fields it is worked out from (`frame-reads-computed-unread`).
