@@ -1,5 +1,44 @@
 # @graview/guest
 
+## 0.4.14
+
+### Patch Changes
+
+- 180612e: A frame view may ask the page to scroll to one of its own parts, on a person's press: `guest.scrollTo(element)`, or `guest.scrollTo({ top })` in the frame's own pixels, for an in-page link or a tour's next step. A page that scrolls inside itself goes there first; then the host scrolls whatever scrolls the frame — the window on a page, the side panel at Nearby, the box it is embedded in — so that part stands at the top of what is seen, under the one bar, and never past the frame's own box. A frame as tall as the window (`height: "window"`) scrolls itself, and is answered that it was done. With nothing pressed it answers `no-press`, and nobody is asked: a scroll is no change, and the dialog an opening is put to a person in is no place for one. `graview view check` makes the call once with a press and once without.
+  
+  Compatibility: additive. The host's hello lists `"scroll"` among its `asks`; on an older host `guest.scrollTo` answers `unsupported` at once. New: `Guest.scrollTo`, the `scroll` request in `GuestRequest`, and `"scroll"` in `GUEST_ASKS`.
+- 180612e: A frame view in Nearby's side panel is told the panel's height, so one that sizes itself to the window it is told of (`guest.size(viewport.height)`) fills the panel and holds still, where it shrank to about a third of it with the panel empty below. What the host counted as held over the frame's top took in what is drawn beneath the panel, the city, as well as the one bar; now only what stays put and is drawn above the frame counts. And what scrolls a frame is found as it would be were the frame taller than it, for every frame, so a frame that fits the panel is still told the panel's, and found again when the page goes beside the city and back, or the window is resized. The frame-views guide says what `onViewport` reports on a page, at Nearby and embedded.
+  
+  Compatibility: no shape changes. A frame at Nearby, or in a box of the page's it fits, is told a taller, and right, `height`; a worker view's in-page jump lands under the bar there too.
+- 180612e: A host may answer a frame view's acts itself: `MountGuestViewOptions.hostActs` (and `registerFrameView(views, { hostActs })`, `guestView({ hostActs })`) takes `{ takes, run(calls, by) }`, so a signed-out visitor's press goes through the host's own door, its tickets and its limits, rather than the page's store applying it as whoever is at the keyboard. Each act `takes` names is judged first as any is — named, within the frame's allowance, one the seat's own grants allow, from a press for a visitor or a person on the link, put to the person where it would be — then handed to `run`, which answers in its own time `{ ok: true, intent? }` or `{ ok: false, reason?, message }`, and the frame is told that. At most four wait at once (`MOST_HOST_ACTS_WAITING`); once the view is gone or off the page `by.signal` is aborted and its answer is told nobody. Whom `run` acts as is the host's code's to say, never the frame's or its manifest's. And a frame view's manifest lists the acts it may run for somebody who has not joined, `visitorActs`: each must be granted `visitor` by name, which `checkFrameView` says (a grant to `"*"` with `visitors: true` is not enough), each runs only from their press in the frame, or their word in the host's dialog, any other is refused `undeclared`, and they are told of those alone in `props.acts`.
+  
+  Compatibility: a frame drawn for a signed-out visitor (or an agent for the seat they share) now runs no act its manifest does not list in `visitorActs`, and none without a press or their yes; list them, granted to `visitor` by name. A `run` is handed only calls the store would take from the seat, its arguments the frame's. Additive for everybody else: new `MountGuestViewOptions.hostActs` and `.visitorActs`, `GuestViewOptions.hostActs` and `.visitorActs`, `FrameViewManifest.visitorActs` (an option in `FRAME_VIEW_OPTIONS`, taking `{ type: "acts" }`), and the types `HostActs`, `HostActCall`, `HostActBy`, `HostActAnswer` and `MOST_HOST_ACTS_WAITING` on `@graview/guest/host/frame`.
+- 6fb1bdd: Security and reliability fixes to how a view's press is judged, to how a seat that acts for another is judged, and to the computed values and sentences a view that lists the fields it reads is handed. `graview check` warns of a grant whose `except` names an act the framework gives every seat it lets in, such as a room's or a conversation with the AI's, which no grant of the app's keeps out (`grant-except-framework-act`). A change that removes a kind or an act says which acts a grant no longer keeps out. `graview view check` warns of a computed value a frame view lists in `reads.fields` without the fields it is worked out from (`frame-reads-computed-unread`).
+  
+  Compatibility: additive. `chainOf`, `personOf`, `anyInChain` and `MOST_AGENTS` are new on `@graview/core`, `computedSays` on `@graview/core/blocks`, and `ComputedOn.says` on `@graview/guest/host/views`; the check codes `grant-except-framework-act` and `frame-reads-computed-unread` are new. A `ComputedOn` a host builds itself rather than with `computedOn` says `says`, or a view that lists a kind's fields is handed none of that kind's computed values.
+- 38e6c03: A view's manifest can list the fields it reads of a kind: `reads: { kinds: ["offer"], fields: { offer: ["label", "stage"] } }`. A record of a kind it lists is handed with its id, its kind, its name and those fields alone, in a worker view's props, a page of `graview.kind`, a frame's push and what a frame's asks read of a record, and only within what the seat sees. A `where` or an `order` on a field it does not list is refused, and the host fills no field it does not list (`data-prefill`). A kind it lists nothing for is handed as before, and a frame whose list names no kind of the app, or is no plain object, is handed every record cut to its id, kind and name. The manifest's check names a kind it lists and is not handed, a field the kind does not have, and a file or a picture it names of a field it does not list; a rename of the kind or the field carries the list in every kept view. The `graview-worker-view` skill says how.
+  
+  Compatibility: additive. `FrameViewManifest.reads` and `HostView.reads` take `fields`, and a manifest that says it is checked as any other option is.
+- 3da4aa3: Security and reliability fixes to the acts a frame view asks for somebody who has not joined.
+  
+  Compatibility: nothing changes for a host but that a frame's visitor acts waiting on a press count toward `MOST_HOST_ACTS_WAITING`, as the acts the host answers do.
+- Updated dependencies [38e6c03]
+- Updated dependencies [1d08ab1]
+- Updated dependencies [6becb4c]
+- Updated dependencies [9a68395]
+- Updated dependencies [915d1dc]
+- Updated dependencies [6fb1bdd]
+- Updated dependencies [80ae110]
+- Updated dependencies [38e6c03]
+- Updated dependencies [d754b79]
+- Updated dependencies [d754b79]
+- Updated dependencies [df8db48]
+- Updated dependencies [d754b79]
+- Updated dependencies [38e6c03]
+- Updated dependencies [8ad942c]
+  - @graview/core@0.4.14
+  - @graview/react@0.4.14
+
 ## 0.4.13
 
 ### Patch Changes

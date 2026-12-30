@@ -6,7 +6,7 @@
 - Start a product: `npm create graview@latest my-app` (Node 22.22 or later; Node 24 from March 2027)
 - License: Elastic License 2.0 — source-available, free to build with and to ship products on
 - Source: https://github.com/en-dash-consulting/graview
-- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.4.13)
+- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.4.14)
 - Hosted: Graview Cloud, https://graview.cloud (private alpha, invite-only)
 
 ## Questions, answered plainly
@@ -1140,6 +1140,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.4.14`](https://graview.dev/docs/releases.html#v0-4-14)
 - [`0.4.13`](https://graview.dev/docs/releases.html#v0-4-13)
 - [`0.4.12`](https://graview.dev/docs/releases.html#v0-4-12)
 - [`0.4.11`](https://graview.dev/docs/releases.html#v0-4-11)
@@ -1289,9 +1290,29 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.4.14
+
+Published December 30, 2026 · the current version
+
+A page served through the storage port opens a record, finds words, pages its history and pages a list in its declared order, a grant can keep some acts out, and a host can answer a frame view's acts itself.
+
+- **More of a page through the storage port.** `openRecord` opens a record and its links (`PortStore.openRecordWindow`), `find` gives the same hits as the memory store's search, `historyPage` pages the log as the seat may read it, a kind's list pages in the order and groups its app declares, and `mayRun` and `preview` say which acts a page may offer and what one would do, each through the same door as a list's window, `windowAskOf`.
+- **A grant can keep some acts out.** `{ roles: ["assistant"], mutations: "*", except: ["pick-player"] }` gives every act but those named.
+- **A host can answer a frame view's acts itself** (`hostActs`), and a frame drawn for somebody who has not joined runs only the acts its manifest lists in `visitorActs`. A frame may scroll the page to one of its parts (`guest.scrollTo`), and one in Nearby's side panel is told the panel's height.
+- **A view can list the fields it reads** of a kind (`reads.fields`), and is handed only those.
+- **Every act reads one instant**, wherever it runs: `ApplyOptions.at`, and a workflow's acts stamp the run's instant.
+- **Named edits** for an app's visitor forms, its rooms, whether a kind may be named in chat (`set-mentionable`, the owner's alone) and a persona kind (`add-persona-kind`).
+- A suggestion's votes from people who never joined count toward nothing unless the app says so (`countVisitorVotes`).
+- A hosted page carries 3.2 KB more up front.
+- Security and reliability fixes to what a refusal tells a seat, to how a view's press and a seat that acts for another are judged, to what a view that lists its fields is handed, to the acts a frame view asks for somebody who has not joined, and to suggestion votes.
+
+**Before you upgrade:** Breaks: a seat that does not see every record makes a record only under an id the act mints (`ctx.freshId`) or one ending in its own mark; an act that makes one under an id from its input is refused for such a seat as `"<act>" makes its own id here`, and `graview check` warns of it (`act-takes-its-records-id`). Owners and the host's system are answered as before. A refusal over the app's limits is said in one of two fixed sentences (`OVER_THE_APPS_LIMITS`, `LARGER_THAN_ONE_CHANGE`), to owners too; a host logs the `LimitError` for its numbers, and `ChangedSince`'s message no longer names seqs. A frame drawn for a signed-out visitor runs no act its manifest does not list in `visitorActs`, and none without a press or their yes. A view whose manifest lists `reads.fields` is handed none of a kind's other fields, nor a computed value worked out from them. A suggestion's visitor votes no longer make it unless `tidying.countVisitorVotes` is true; its `tally` is unchanged. `set-mentionable` is refused for anybody but the app's owner. A change that takes a room away is `breaking`. Inside one change, `$now` and `now()` are the instant the change began. A host that reads `grant.mutations === "*"` as a role that may do everything asks `grantsEverything(grant)` instead, and one that writes a whole `AppLimits` names `recordNeighbors` and `asksPerSecond` too. Every check of a seat follows a chain of agents acting for others to its end, at most `MOST_AGENTS` deep. The wire is unchanged; a port written before keeps no words index until `stepIndexRebuild` builds one. Gains: `Grant.except`, `grantNames`, `grantsEverything`, `chainOf`, `personOf`, `anyInChain`, `sentenceToSeat` on `@graview/core`; `PortStore.openRecordWindow`, `find`, `historyPage`, `mayRun`, `preview` and the list's `arrangement`; `computedSays` on `@graview/core/blocks`; `votesCountedFor` on `@graview/core/tidying`; `hostActs`, `visitorActs`, `Guest.scrollTo` and `MOST_HOST_ACTS_WAITING`; `ApplyOptions.at`; the edits for forms, rooms, `set-mentionable` and `add-persona-kind`; and the check codes `grant-except-unknown-act`, `grant-except-gives-nothing`, `grant-except-framework-act`, `frame-reads-computed-unread`, `tidying-visitor-votes-count-toward-nothing` and `act-takes-its-records-id`.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.4.14) · [The full changelog for 0.4.14](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0414)
+
 ## 0.4.13
 
-Published December 29, 2026 · the current version
+Published December 29, 2026
 
 Cloud's worker carries 19 KB less, a view in a background tab is no longer stopped as slow, and a host can key and explain what each seat is served.
 
@@ -12445,7 +12466,7 @@ Source: https://graview.dev/docs/site.html
 
 # This site is a Graview app
 
-graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 673 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
+graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 674 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
 
 ## The site, running
 
@@ -12470,7 +12491,7 @@ This is that declaration, compiled in your browser by the same compiler `graview
 | `chapter` | A step of the garden, grown: a declaration that passes its own check, opened in a browser on every push. | 16 |
 | `example` | An example app in the repository, described by its own package.json. | 5 |
 | `question` | A question the front page answers plainly, read off its FAQ. | 8 |
-| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 154 |
+| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 155 |
 | `scaffold` | What graview create writes, read from the generator itself. | 1 |
 | `starter` | A starter the CLI carries by name for graview create --template, and the add-ons graview add-on takes into a project made from it, read from packages/core/starters/. | 2 |
 
