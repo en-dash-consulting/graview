@@ -8,6 +8,14 @@ items:
     resolutionType: "code-change"
     resolutionDetail: "Built in #1180."
     lastModified: "2026-12-28T03:00:00Z"
+  "5af1ecec-be6d-419a-bb72-3cde5e4fa0cb":
+    status: "completed"
+    startedAt: "2026-12-29T23:00:00Z"
+    completedAt: "2026-12-30T01:30:00Z"
+    endedAt: "2026-12-30T01:30:00Z"
+    resolutionType: "code-change"
+    resolutionDetail: "Built in #1212."
+    lastModified: "2026-12-30T01:30:00Z"
   "89acb41e-9e2f-4cf6-9a51-59884ebe7d36":
     status: "completed"
     startedAt: "2026-12-29T21:30:00Z"
@@ -43,5 +51,5 @@ items:
   "fc3b7278-dd7d-4402-8adf-5faeb10762d5":
     status: "in_progress"
     startedAt: "2026-12-27T23:34:00Z"
-    resolutionDetail: "Piece 1 (windowAskOf, the one door, and its sealed cursor) built in #1168 and #1180, shipped in 0.4.11; piece 2 (record windows) built in #1205; pieces 3 to 11 open."
+    resolutionDetail: "Piece 1 (windowAskOf, the one door, and its sealed cursor) built in #1168 and #1180, shipped in 0.4.11; piece 2 (record windows) built in #1205; piece 3 (may and preview) in #1208; piece 4 (find and history) in #1212; piece 5 (a list in its declared arrangement) in #1211; pieces 6 to 11 open."
     lastModified: "2026-12-29T21:00:00Z"

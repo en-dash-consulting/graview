@@ -1,6 +1,6 @@
 import { compareKeys, decodeKey, decodeNumber, encodeKey, encodeNumber, EVERY_KEY, type Bytes, type Key, type KeyPart } from "./key.js";
 import { formatKey, HEAD_KEY, type StoragePort, type Write } from "./port.js";
-import { actsDownALongChain, actsOnASeenRecord, actsOnItsOwnWords, DISTANT, distanceStores, holdsASeenRecordToItsSeq, refusesAnUnseenRecord } from "./conformance-acts.js";
+import { actsDownALongChain, actsOnASeenRecord, actsOnItsOwnWords, DISTANT, distanceStores, findsAndPagesAsInMemory, holdsASeenRecordToItsSeq, refusesAnUnseenRecord } from "./conformance-acts.js";
 
 /**
  * THE PORT'S CONFORMANCE SUITE (docs/larger-apps.md, D2): the claims a
@@ -396,6 +396,13 @@ export const PORT_CLAIMS: readonly PortClaim[] = [
     claim: "core over the port lets a seat act on a record it sees seventy records down a chain of `follows`, as the store in memory does, and refuses one it may not see there in the words it refuses an id nobody holds",
     run(make) {
       const differs = actsDownALongChain(make, 70);
+      hold(differs === undefined, differs ?? "");
+    },
+  },
+  {
+    claim: "core over the port finds a seat's words by the words index as the store in memory finds them, never a record or a field the seat may not see, and pages its history as the store in memory serves the seat its log",
+    run(make) {
+      const differs = findsAndPagesAsInMemory(make);
       hold(differs === undefined, differs ?? "");
     },
   },

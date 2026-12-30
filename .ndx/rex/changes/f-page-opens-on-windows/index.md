@@ -22,5 +22,6 @@ tags:
   - "ship"
   - "sight"
   - "hq:feature:f-page-opens-on-windows"
+  - "hq:feature:f-port-words-search"
 source: "Graview HQ feature:f-page-opens-on-windows"
 ---
