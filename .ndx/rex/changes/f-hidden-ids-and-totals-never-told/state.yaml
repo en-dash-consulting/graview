@@ -3,6 +3,8 @@ items:
   "fea0c7bf-9729-47b6-b1b7-6dc1e42b1b7f":
     status: "completed"
     completedAt: "2026-12-30T01:00:00Z"
-    resolutionDetail: "Built in #1214, merged into batch/0-4-14."
+    endedAt: "2026-12-30T01:00:00Z"
+    resolutionType: "code-change"
+    resolutionDetail: "Built in #1214; published in 0.4.14 by batch #1215."
     startedAt: "2026-12-29T22:50:00Z"
-    lastModified: "2026-12-29T23:00:00Z"
+    lastModified: "2026-12-30T01:00:00Z"

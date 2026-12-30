@@ -51,5 +51,5 @@ items:
   "fc3b7278-dd7d-4402-8adf-5faeb10762d5":
     status: "in_progress"
     startedAt: "2026-12-27T23:34:00Z"
-    resolutionDetail: "Piece 1 (windowAskOf, the one door, and its sealed cursor) built in #1168 and #1180, shipped in 0.4.11; piece 2 (record windows) built in #1205; piece 3 (may and preview) in #1208; piece 4 (find and history) in #1212; piece 5 (a list in its declared arrangement) in #1211; pieces 6 to 11 open."
-    lastModified: "2026-12-29T21:00:00Z"
+    resolutionDetail: "Piece 1 (windowAskOf, the one door, and its sealed cursor) built in #1168 and #1180, shipped in 0.4.11; piece 2 (record windows) built in #1205; piece 3 (may and preview) in #1208; piece 4 (find and history) in #1212; piece 5 (a list in its declared arrangement) in #1211; pieces 2 to 5 shipped in 0.4.14 by batch #1215; pieces 6 to 10 wait on the decisions asked on HQ (feature:f-windows-wire-and-page-api), and piece 11 follows them."
+    lastModified: "2026-12-30T03:00:00Z"
