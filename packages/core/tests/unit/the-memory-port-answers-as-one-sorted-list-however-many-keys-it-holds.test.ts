@@ -28,7 +28,7 @@ const keyOf = (n: number): Key => encodeKey(["k", Math.floor(n / 100), `r${n % 1
 const valueOf = (n: number, round: number): Uint8Array => Uint8Array.of(n & 0xff, round & 0xff);
 
 function scanAll(port: StoragePort, from: Key, to: Key, limit: number, reverse: boolean) {
-  return port.scan({ from, to, limit, reverse }).map(([key, value]) => [[...key], [...value]]);
+  return [...port.scan({ from, to, limit, reverse })].map(([key, value]) => [[...key], [...value]]);
 }
 
 describe("the memory port answers as one sorted list however many keys it holds", () => {
