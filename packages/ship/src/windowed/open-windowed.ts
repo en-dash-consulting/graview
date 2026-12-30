@@ -156,7 +156,7 @@ const SEAT_LOST_CODE = 4000;
 const BUSY_CODE = 1013;
 const OFFLINE = "This page cannot reach the server just now, so nothing new is sent. It tries again on its own.";
 const CLOSED = "This page closed its connection to the app.";
-const RESET = "Who you are here changed, so what this page sent was not made. Look again, and make it once more.";
+const RESET = "Who you are here changed, so what this page was still sending may not have been made. Look again before you make it once more.";
 const DEFAULT_LIMITS: WindowedLimits = { windowsPerSocket: 48, windowPage: 200, recordNeighbors: 24, windowOpensPerSecond: 20, asksPerSecond: 10 };
 
 /** A token bucket: `rate` a second, as many at once. */
@@ -285,8 +285,9 @@ export function openWindowed(options: WindowedOptions): WindowedRemote {
     open(wid, window, part, held) {
       enqueue(opens, { t: "open", wid, window, ...(held ? { held } : {}), ...(part !== undefined ? { part } : {}) }, `${wid}\u0000${part ?? 0}`);
     },
-    more(wid, after, part) {
-      enqueue(opens, { t: "more", wid, after }, `${wid}\u0000${part}`);
+    more(wid, window, part) {
+      // Asked as the part it is, so a server that slept or reset holds it as that part too.
+      enqueue(opens, { t: "open", wid, window, part }, `${wid}\u0000${part}`);
     },
     close(wid) {
       // What was queued of it is not asked.
@@ -351,13 +352,18 @@ export function openWindowed(options: WindowedOptions): WindowedRemote {
       case "closed":
         return cache.refused(message.wid, message.part, message.reason, message.sentence, message.retryAfter, later);
       case "resubscribe":
+        // Said hello again after a reset: the welcome opens every window.
+        if (!up) return;
         queued.length = 0;
         cache.reopenAll();
+        for (const [cid, waiting] of questions) enqueue(asks, waiting.message, `q\u0000${cid}`);
         return;
       case "reset": {
         seatSaid = undefined;
+        // Nothing more is asked until the server welcomes the page again, as the seat it is now: it makes no change sent before.
+        up = false;
         resetHeld(message.sentence);
-        for (const [cid, waiting] of questions) enqueue(asks, waiting.message, `q\u0000${cid}`);
+        sayHello();
         return;
       }
       case "answer": {
@@ -419,6 +425,13 @@ export function openWindowed(options: WindowedOptions): WindowedRemote {
 
   /** The socket closed with the seat lost: the next welcome opens every window afresh. */
   let seatLost = false;
+  function sayHello(): void {
+    try {
+      socket?.send(JSON.stringify({ t: "hello", windows: WINDOWS_WIRE, protocol: WIRE_PROTOCOL, wire: LIVE_WIRE, ...(options.build ? { build: options.build.slice(0, 64) } : {}), ...(options.hostProtocol !== undefined ? { hostProtocol: options.hostProtocol } : {}) } satisfies WindowedClientMessage));
+    } catch {
+      // The close that follows decides what happens next.
+    }
+  }
   /** Who the server last welcomed this page as, as its digest. */
   let seatSaid: string | undefined;
   /** Everything held let go of, and what was sent as the seat before not made as the seat after. */
@@ -458,7 +471,7 @@ export function openWindowed(options: WindowedOptions): WindowedRemote {
     socket = made;
     made.onopen = () => {
       if (socket !== made) return;
-      made.send(JSON.stringify({ t: "hello", windows: WINDOWS_WIRE, protocol: WIRE_PROTOCOL, wire: LIVE_WIRE, ...(options.build ? { build: options.build.slice(0, 64) } : {}), ...(options.hostProtocol !== undefined ? { hostProtocol: options.hostProtocol } : {}) } satisfies WindowedClientMessage));
+      sayHello();
     };
     made.onmessage = (event) => {
       if (socket !== made) return;

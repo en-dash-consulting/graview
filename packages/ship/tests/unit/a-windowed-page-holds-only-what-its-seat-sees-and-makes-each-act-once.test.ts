@@ -334,6 +334,55 @@ describe.each(PORTS)("a windowed page, through %s", (_, makePort) => {
     page.close();
   });
 
+  it("makes no change a page sent before it heard its seat changed, and takes changes again once it is welcomed as the seat it is now", async () => {
+    const store = ledger(makePort());
+    const host = new Host(store);
+    host.seats.set("tab", keeper);
+    const peer = { ...host.protocol.open("tab", "page"), said: [] as Record<string, unknown>[], send(text: string) { this.said.push(JSON.parse(text)); } };
+    await host.protocol.receive(peer, JSON.stringify({ t: "hello", windows: 1 }));
+    await host.protocol.receive(peer, JSON.stringify({ t: "open", wid: "a", window: { window: "list", kind: "task", limit: 5 } }));
+    host.seats.set("tab", reader);
+    const head = store.head;
+    // Two changes sent as the keeper, before the page hears the reset.
+    await host.protocol.receive(peer, JSON.stringify({ t: "call", cid: "a", batch: "batch:tab:1", calls: [{ name: "relabel", args: { id: "task-0000", label: "First" } }] }));
+    await host.protocol.receive(peer, JSON.stringify({ t: "call", cid: "b", batch: "batch:tab:2", calls: [{ name: "relabel", args: { id: "task-0000", label: "Second" } }] }));
+    expect(peer.said.slice(2).map((one) => [one["t"], one["cid"], one["reason"]])).toEqual([
+      ["reset", undefined, undefined],
+      ["refused", "a", "unavailable"],
+      ["refused", "b", "unavailable"],
+    ]);
+    expect(store.head).toBe(head);
+    // Said hello again, as the reader: its changes are made.
+    await host.protocol.receive(peer, JSON.stringify({ t: "hello", windows: 1 }));
+    await host.protocol.receive(peer, JSON.stringify({ t: "call", cid: "c", batch: "batch:tab:3", calls: [{ name: "relabel", args: { id: "task-0000", label: "As the reader" } }] }));
+    expect(peer.said.at(-1)).toMatchObject({ t: "ack", cid: "c" });
+    // And a page told of the reset says hello again by itself, and acts as the reader after it.
+    const page = host.page("tab2", keeper);
+    const list = page.open({ window: "list", kind: "task", limit: 5 });
+    await until(answered(list));
+    host.seats.set("tab2", reader);
+    host.protocol.rebound(host.peers);
+    await until(() => answered(list)() && page.status() === "online" && list.state().count?.count === TASKS / 2);
+    expect((await settled(page.send([{ name: "relabel", args: { id: "task-0002", label: "Reader's word" } }]))).value).toMatchObject({ batch: expect.any(String) });
+    page.close();
+  });
+
+  it("holds a next page asked across a wake as the part it is, and answers questions asked across one", async () => {
+    const host = new Host(ledger(makePort()), { asksPerSecond: 1 });
+    const rea = host.page("rea", reader);
+    const list = rea.open({ window: "list", kind: "task", limit: 10 });
+    await until(answered(list));
+    host.sleepAndWake();
+    expect(list.more()).toBe(true);
+    const counts = [rea.ask({ q: "count", kind: "task" }), rea.ask({ q: "count", kind: "task" }), rea.ask({ q: "count", kind: "secret" })];
+    const answers = await Promise.all(counts.map((one) => settled(one)));
+    await until(answered(list));
+    expect(list.state().closed).toBeUndefined();
+    expect(list.state().items).toHaveLength(20);
+    expect(answers.map((one) => (one.value as { count: { count: number } } | undefined)?.count.count)).toEqual([TASKS / 2, TASKS / 2, 0]);
+    rea.close();
+  });
+
   it("opens every window again when the host wakes knowing none, catching up on what changed while it slept", async () => {
     const store = ledger(makePort());
     const host = new Host(store);

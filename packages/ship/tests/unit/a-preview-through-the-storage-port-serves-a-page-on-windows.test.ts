@@ -1,5 +1,6 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { request as httpRequest } from "node:http";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openWindowed, type LiveSocketLike, type WindowHandle } from "../../src/index.js";
@@ -90,13 +91,22 @@ describe("a preview through the storage port", () => {
   });
 
   it("refuses a socket from another site's page", async () => {
-    const page = openWindowed({ url: preview.url, key: KEY, socket: (url) => new (globalThis as unknown as { WebSocket: new (url: string, init?: unknown) => LiveSocketLike }).WebSocket(url, { headers: { origin: "https://elsewhere.example" } }), backoff: () => 60_000 });
-    try {
-      await new Promise((done) => setTimeout(done, 300));
-      expect(page.status()).toBe("connecting");
-      expect(page.limits()).toBeUndefined();
-    } finally {
-      page.close();
-    }
+    // The upgrade itself, asked with the right key: switched for the preview's own page, refused for another site's.
+    const address = new URL(preview.url);
+    const upgrade = (origin?: string) =>
+      new Promise<number | undefined>((done, failed) => {
+        const asked = httpRequest({
+          host: address.hostname,
+          port: address.port,
+          path: `/graview/live?${new URLSearchParams({ [SERVE_KEY.param]: KEY })}`,
+          headers: { connection: "Upgrade", upgrade: "websocket", "sec-websocket-version": "13", "sec-websocket-key": "dGhlIHNhbXBsZSBub25jZQ==", ...(origin ? { origin } : {}) },
+        });
+        asked.on("upgrade", (_response, socket) => (socket.destroy(), done(101)));
+        asked.on("response", (response) => (response.resume(), done(response.statusCode)));
+        asked.on("error", failed);
+        asked.end();
+      });
+    expect(await upgrade(address.origin)).toBe(101);
+    expect(await upgrade("https://elsewhere.example")).toBe(403);
   });
 });

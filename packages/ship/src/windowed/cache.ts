@@ -57,8 +57,8 @@ export interface WindowState {
 export interface WindowLink {
   /** Opens a window or one of its parts: afresh, or caught up from what the page held. */
   open(wid: string, window: WindowAsked, part: number | undefined, held: WindowHeld | undefined): void;
-  /** The next page of a list, held as part `part`. */
-  more(wid: string, after: string, part: number): void;
+  /** The next page of a list, past the cursor the page before it ended at (`window.after`), held as part `part`. */
+  more(wid: string, window: WindowAsked, part: number): void;
   /** Closes a window and every part of it. */
   close(wid: string): void;
 }
@@ -87,7 +87,7 @@ export interface WindowCacheOptions {
   readonly now?: () => number;
   /** How many windows nothing reads are kept open, so reading one again draws at once: 16 unless said. */
   readonly idleWindows?: number;
-  /** How long a window nothing reads is kept open, in milliseconds: 30 seconds unless said. */
+  /** How long a window nothing reads is kept open, in milliseconds: 30 seconds unless said; 0 closes it at once. */
   readonly idleMs?: number;
   /** About how many bytes of records the cache holds before it closes the windows nothing reads, oldest first: 32 MB unless said. */
   readonly bytes?: number;
@@ -248,6 +248,11 @@ export class WindowCache {
       this.byKey.set(key, held);
       this.openPart(held, 0, clamped.window === "list" ? clamped.after : undefined, false);
     }
+    // A window the server would not hold is asked again for a new reader.
+    if (held.closed && held.parts.size === 0) {
+      held.closed = undefined;
+      this.openPart(held, 0, held.asked.window === "list" ? held.asked.after : undefined, false);
+    }
     held.refs++;
     held.lastRead = this.now();
     if (held.idleTimer !== undefined) {
@@ -285,7 +290,9 @@ export class WindowCache {
     if (said.lost) {
       for (const [number] of held.parts) this.dropPart(held, number, purged);
       held.parts.clear();
-      this.openPart(held, 0, undefined, false);
+      // Closed first, so nothing asked of it before is sent, then asked afresh.
+      this.link.close(held.wid);
+      this.openPart(held, 0, held.asked.window === "list" ? held.asked.after : undefined, false);
       this.told(held, { purged, changed });
       return;
     }
@@ -468,7 +475,7 @@ export class WindowCache {
     const part: Part = { after, order: [], asOf: undefined, cursor: undefined, partly: false, waiting: true, tries: 0 };
     held.parts.set(at, part);
     held.memo = undefined;
-    if (isMore && after !== undefined) this.link.more(held.wid, after, at);
+    if (isMore && after !== undefined) this.link.more(held.wid, { ...held.asked, after } as WindowAsked, at);
     else this.link.open(held.wid, held.asked, held.asked.window === "list" && at > 0 ? at : undefined, undefined);
   }
 
@@ -487,6 +494,7 @@ export class WindowCache {
     held.refs = Math.max(0, held.refs - 1);
     held.lastRead = this.now();
     if (held.refs > 0 || !this.windows.has(held.wid)) return;
+    if (this.idleMs === 0) return this.close(held);
     if (this.idleMs > 0) {
       held.idleTimer = setTimeout(() => {
         held.idleTimer = undefined;

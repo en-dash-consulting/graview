@@ -298,10 +298,23 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
       // Already closing.
     }
   };
+  /**
+   * The sockets told `reset` that have not said hello since: a change one
+   * sent before it heard the reset was meant as the seat before, so none is
+   * made until the page says hello again.
+   */
+  const resetIds = new Set<string>();
+  const resetObjects = new WeakSet<PortPeer>();
+  const wasReset = {
+    has: (peer: PortPeer): boolean => (typeof peer.socket === "string" ? resetIds.has(peer.socket) : resetObjects.has(peer)),
+    add: (peer: PortPeer): void => void (typeof peer.socket === "string" ? resetIds.add(peer.socket) : resetObjects.add(peer)),
+    delete: (peer: PortPeer): void => void (typeof peer.socket === "string" ? resetIds.delete(peer.socket) : resetObjects.delete(peer)),
+  };
   /** The seat changed under a socket: every window closed, and the page told before anything else is sent. */
   const reset = (peer: PortPeer, connection: Connection): void => {
     end(peer, connection);
     if (connections.get(peer) === connection) connections.delete(peer);
+    wasReset.add(peer);
     say(peer, { t: "reset", sentence: RESEATED });
   };
   /**
@@ -402,7 +415,10 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
    */
   const rejoin = (peer: PortPeer, key: string): void => {
     known.add(peer);
-    if (peer.seatKey !== undefined && peer.seatKey !== digestOf(key)) say(peer, { t: "reset", sentence: RESEATED });
+    if (peer.seatKey !== undefined && peer.seatKey !== digestOf(key)) {
+      wasReset.add(peer);
+      say(peer, { t: "reset", sentence: RESEATED });
+    }
     say(peer, { t: "resubscribe" });
   };
 
@@ -738,6 +754,7 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
             connections.delete(peer);
           }
           known.add(peer);
+          wasReset.delete(peer);
           delete peer.seatKey;
           peer.windows = WINDOWS_WIRE;
           if (typeof message["build"] === "string" && message["build"].length > 0) peer.build = message["build"].slice(0, 64);
@@ -807,6 +824,11 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
             return {};
           }
           default:
+            // Sent before the page heard its seat changed: not made as the seat it is now.
+            if (wasReset.has(peer)) {
+              if (isId(message["cid"])) say(peer, { t: "refused", cid: message["cid"], reason: "unavailable", sentence: RESEATED });
+              return {};
+            }
             return await change(peer, seat, held, connection, message, text);
         }
       } catch (error) {
@@ -845,6 +867,7 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
       if (connection) end(peer, connection);
       connections.delete(peer);
       known.delete(peer);
+      wasReset.delete(peer);
     },
     close() {
       door.close();
