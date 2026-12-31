@@ -278,6 +278,7 @@ export interface PortStoreOptions<S extends AnySchema = AnySchema> extends PortS
    * Told when the port begins its history afresh: a change found the moments it keeps (`layout.H`) not whole at the head, as
    * an older Graview leaves a port a later one wrote, so history before `toSeq` is no longer judged on them. It only reports:
    * the change is written whatever it does, and one that throws is passed over. Unless said, `console.warn` says it.
+   * Told of what this store commits: a migration's step (`migration.ts`), written without a store, says nothing of one it begins.
    */
   readonly onHistoryReset?: (said: HistoryReset) => void;
 }
