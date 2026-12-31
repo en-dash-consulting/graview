@@ -6,7 +6,7 @@
 - Start a product: `npm create graview@latest my-app` (Node 22.22 or later; Node 24 from March 2027)
 - License: Elastic License 2.0 — source-available, free to build with and to ship products on
 - Source: https://github.com/en-dash-consulting/graview
-- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.4.15)
+- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.4.16)
 - Hosted: Graview Cloud, https://graview.cloud (private alpha, invite-only)
 
 ## Questions, answered plainly
@@ -1143,6 +1143,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.4.16`](https://graview.dev/docs/releases.html#v0-4-16)
 - [`0.4.15`](https://graview.dev/docs/releases.html#v0-4-15)
 - [`0.4.14`](https://graview.dev/docs/releases.html#v0-4-14)
 - [`0.4.13`](https://graview.dev/docs/releases.html#v0-4-13)
@@ -1294,9 +1295,23 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.4.16
+
+Published December 31, 2026 · the current version
+
+Security and reliability fixes across what a seat is served, workflows, suggestions and the Google Calendar sync; a server judges a view's manifest from an entry of its own.
+
+- **Security and reliability fixes** to what a seat is served, to workflows, to suggestions and to the Google Calendar sync. Take this version promptly. A host that opens its own store passes `seatNow` and `workflows: declaredWorkflows(app)` to every store it opens, sets `Principal.seesPast` only where an app's owner chooses to show its history, and calls `holdKeptBusy` wherever it opens a store outside `runConnections`.
+- **A view's manifest, judged without React.** What a view's manifest may say, what is wrong with one, and what a view is handed and may ask for are judged from an entry of their own, `@graview/guest/host/manifest`, which reaches no React and none of the view host a page registers views with. A server that judges manifests loads about 350 KB less.
+- A hosted page carries 11.0 KB more up front.
+
+**Before you upgrade:** Breaks, for a host that judges views' manifests: `checkFrameView`, `checkFrameViewAlone`, `FRAME_VIEW_OPTIONS`, `unknownFrameOptions`, `checkManifest`, `checkProposedManifest`, `placeProblems`, `edgesReadWithoutTheirKinds`, `edgesReadWithoutTheirKindsProblems`, `edgesReadWithoutTheirKindsSaid`, `farKindKey`, `manifestActs`, `ownKindRelations`, `readsComputed`, `unreadEdges`, `unreadEdgesSentence` and `workerViewProps` move from `@graview/guest/host/views` to `@graview/guest/host/manifest`; their types are on both entries, and what each check says is as before. What a person who is not a member of an app is served, and what they may take back, changes: a host that opens its own store passes `seatNow` and `workflows: declaredWorkflows(app)` to every store it opens, sets `Principal.seesPast` only where an app's owner chooses to show its history, and calls `holdKeptBusy` wherever it opens a store outside `runConnections`. A Google connection's first pass after this version reads its calendar whole once. Additive: `Principal.seesPast`, which a host sets where an app's owner chooses to show its history, and `servesPast` on `@graview/core/seat`; the store's optional `workflows` (which `@graview/ship`'s handler passes; a host that opens its own store passes `declaredWorkflows(app)`) and `seatNow` (also on `createStoreHandler`); `whyNotMadeByVotes` and `NOT_MADE_BY_VOTES` on `@graview/core/tidying`; a Google connection's `privateEvents: "busy" | "details"`, `busyPass` and `busyGuard` on `@graview/core/sync`, and `holdKeptBusy` on `@graview/ship`, which a host that opens a store outside `runConnections` calls; `RemoteLink.removedHere`, `Operation.keptBusy` and `ApplyOptions.keptBusy`; `reachedByWrites`, `linksAnotherApp` and an optional fourth argument to `workflowSetterRefusal` on `@graview/core/workflows`, `WorkflowRun.ownerNote`, and the check code `workflow-far-target-worked-out` (a warning). A hosted page's first load is 11.0 KB larger at most.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.4.16) · [The full changelog for 0.4.16](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0416)
+
 ## 0.4.15
 
-Published December 30, 2026 · the current version
+Published December 30, 2026
 
 A page opens an app served through the storage port a window at a time, over the live socket, and the port's history pages at any depth and fingerprints the graph; the storage port is split so a host loads only what it calls.
 
@@ -12493,7 +12508,7 @@ Source: https://graview.dev/docs/site.html
 
 # This site is a Graview app
 
-graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 684 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
+graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 685 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
 
 ## The site, running
 
@@ -12518,7 +12533,7 @@ This is that declaration, compiled in your browser by the same compiler `graview
 | `chapter` | A step of the garden, grown: a declaration that passes its own check, opened in a browser on every push. | 16 |
 | `example` | An example app in the repository, described by its own package.json. | 5 |
 | `question` | A question the front page answers plainly, read off its FAQ. | 8 |
-| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 156 |
+| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 157 |
 | `scaffold` | What graview create writes, read from the generator itself. | 1 |
 | `starter` | A starter the CLI carries by name for graview create --template, and the add-ons graview add-on takes into a project made from it, read from packages/core/starters/. | 2 |
 

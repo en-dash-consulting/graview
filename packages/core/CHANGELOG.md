@@ -1,5 +1,31 @@
 # @graview/core
 
+## 0.4.16
+
+### Patch Changes
+
+- 5dc3bb7: A hosted page carries what the 0.4.16 batch adds up front: one that compiles its document carries 11.0 KB more than in 0.4.15 (961,925 bytes minified, 334,658 gzipped), and one handed a compiled app 11.0 KB more (910,747 minified, 317,059 gzipped): security and reliability fixes. The budget of each is raised 11.7 KB up front, with room for gzip's drift.
+  
+  Compatibility: nothing changes for a host; a hosted page's first load is 11.0 KB larger at most.
+- 66f7287: Security and reliability fixes to the Google Calendar sync.
+  
+  Compatibility: new on `@graview/core/sync`, `busyGuard`; new on `@graview/ship`, `holdKeptBusy`, which a host that opens a store outside `runConnections` calls with the connections' saved state. New fields: `RemoteLink.removedHere`, `Operation.keptBusy` and `ApplyOptions.keptBusy`.
+- 8f6d613: Security and reliability fixes to the Google Calendar sync.
+  
+  Compatibility: a Google connection takes `privateEvents: "busy" | "details"` (default `"busy"`). The Google transport's cursor now carries a stamp, so a connection's first pass after this version reads its calendar whole once. `busyPass` is new on `@graview/core/sync`.
+- c79486d: Security and reliability fixes.
+  
+  Compatibility: new optional `seatNow` on `StoreOptions` (and `Store.seatNow`) and on `createStoreHandler`'s options. Some requests from people who aren't members are now refused; details follow in the release notes.
+- bfd8a48: Security and reliability fixes to suggestions.
+  
+  Compatibility: new on `Store`, the `workflows` option (the app's workflows as declared), which `@graview/ship`'s handler passes; a host that opens its own store passes it too. New on `@graview/core/tidying`: `whyNotMadeByVotes` and `NOT_MADE_BY_VOTES`.
+- 850d635: Security and reliability fixes to what a seat is served.
+  
+  Compatibility: new on `Principal`, `seesPast`, which a host sets where an app's owner chooses to show its history; `servesPast` is new on `@graview/core/seat`. What a person who is not a member is served changes; details follow in the release notes.
+- 876e077: Security and reliability fixes to workflows.
+  
+  Compatibility: new on `@graview/core/workflows`, `reachedByWrites`, `linksAnotherApp` and an optional fourth argument to `workflowSetterRefusal`; `WorkflowRun.ownerNote` is new, and the check code `workflow-far-target-worked-out` (a warning) is new.
+
 ## 0.4.15
 
 ### Patch Changes

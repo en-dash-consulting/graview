@@ -1,5 +1,22 @@
 # @graview/guest
 
+## 0.4.16
+
+### Patch Changes
+
+- 637c1b0: What a view's manifest may say, what is wrong with one, and what a view is handed and may ask for are judged from an entry of their own, `@graview/guest/host/manifest`, which reaches no React and none of the view host a page registers views with. A server that judges a manifest before it keeps a view, as Graview Cloud's worker does, imported these from `@graview/guest/host/views`, and imported that lazily, which a bundler keeps whole: the view's runtime a page hands its worker, the view host, the deck and React came with the four names it called. Bundled alone and minified, the whole of the new entry is 61 KB (with the part of `@graview/core` it reads) where the whole of `@graview/guest/host/views` is 568 KB, and a worker shaped like Cloud's that imports it lazily in their place is 356 KB minified and 125 KB gzipped smaller. A test holds that the entry carries no guest module that imports React and none of the view's runtime, host or deck, and its import is held to a budget of CPU beside the worker's other entries.
+  
+  Compatibility: `checkFrameView`, `checkFrameViewAlone`, `FRAME_VIEW_OPTIONS`, `unknownFrameOptions`, `checkManifest`, `checkProposedManifest`, `placeProblems`, `edgesReadWithoutTheirKinds`, `edgesReadWithoutTheirKindsProblems`, `edgesReadWithoutTheirKindsSaid`, `farKindKey`, `manifestActs`, `ownKindRelations`, `readsComputed`, `unreadEdges`, `unreadEdgesSentence` and `workerViewProps` move from `@graview/guest/host/views` to `@graview/guest/host/manifest`, and are no longer on `@graview/guest/host/views`: a host imports them from the new entry. Their types (`WorkerViewManifest`, `FrameViewManifest`, `FrameViewOption`, `FrameOptionTakes`, `FrameViewApp`, `ManifestAct`, `ManifestAccept`, `ComputedOn`, `WorkerViewPropsInput`) are on both entries. Nothing else on `@graview/guest/host/views` changes, and what each check says is as before.
+- Updated dependencies [5dc3bb7]
+- Updated dependencies [66f7287]
+- Updated dependencies [8f6d613]
+- Updated dependencies [c79486d]
+- Updated dependencies [bfd8a48]
+- Updated dependencies [850d635]
+- Updated dependencies [876e077]
+  - @graview/core@0.4.16
+  - @graview/react@0.4.16
+
 ## 0.4.15
 
 ### Patch Changes
