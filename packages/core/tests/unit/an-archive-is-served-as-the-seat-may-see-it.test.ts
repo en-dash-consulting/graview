@@ -414,7 +414,7 @@ describe("an archive is served as the seat may see it", () => {
       },
     });
     const policy = { grants: [{ roles: "*" as const, visitors: true, mutations: ["reply"] }], sees: [{ roles: "*" as const, kinds: ["rsvp"] }] };
-    const seat: Principal = { kind: "human", id: "anonymous", roles: [], shared: true };
+    const seat: Principal = { kind: "human", id: "anonymous", roles: [], shared: true, seesPast: true };
     const ann: Principal = { ...seat, visitorKey: "key-of-ann-7f3a" };
     const ben: Principal = { ...seat, visitorKey: "key-of-ben-91c2" };
     const store = new Store<AnySchema>({ schema: rsvps as unknown as AnySchema, mutations: [reply] as never, policy, votes: { advisory: "visitors" } });

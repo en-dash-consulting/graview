@@ -52,7 +52,7 @@ How a view then draws the pictures is `examples/images.md`.
 ## Then find out whether it worked
 
 1. `graview check` the app, and `checkManifest(manifest, store)` from
-   `@graview/guest/host/views`: it refuses an `accepts` that names a kind
+   `@graview/guest/host/manifest`: it refuses an `accepts` that names a kind
    or field the app lacks.
 2. `graview view check view.js --app <app> --manifest manifest.json --seed
    <seed.json> --roles <role>` says each drop target the host would not

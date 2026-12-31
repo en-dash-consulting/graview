@@ -57,6 +57,7 @@ export const IMPORT_BUDGET = {
   "@graview/guest/headless": 18,
   "@graview/guest/client": 10,
   "@graview/guest/host": 18,
+  "@graview/guest/host/manifest": 10,
 };
 export const WORKER_ENTRIES = Object.keys(IMPORT_BUDGET);
 

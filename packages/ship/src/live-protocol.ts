@@ -5,7 +5,7 @@ import { holdToLimits, LimitError, limitsHeldBy } from "@graview/core/limits";
 // What a host binding reads and acts through comes with the binding (`HostBinding.door`): a server handed none carries none of it.
 import { HostBusy, HostUnreached, isHostAct, type HostBinding } from "@graview/core/host";
 // Whether a seat bounded by another's sight was served less than the seat alone (Graview HQ feature:f-seat-bounded-by-another-seat), said beside what it is served.
-import { sightKeyOf } from "@graview/core/seat";
+import { servesPast, sightKeyOf } from "@graview/core/seat";
 import { historyFullFor } from "./history-full.js";
 // What a seat is served keeps the fields its sight keeps (Roadmap f-field-sight): the protocol judges them.
 import "@graview/core/publishing";
@@ -174,6 +174,8 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
    */
   const settle = (peer: LivePeer, seat: Principal, ops: readonly Operation[], sight?: Sight): void => {
     if (peer.cursor === undefined) return;
+    // A seat served the present alone is told of no link taken away (`presentOnly`): a page that held it is sent the state again.
+    if (!servesPast(seat) && ops.some((op) => op.primitives.some((primitive) => primitive.op === "remove-edge"))) return reset(peer, seat);
     const weighing = weighingOf(seat, ops, sight ? seatKeyOf(peer) : undefined, sight);
     if (!weighing.sighted) return;
     // Not caught up to the head (an op still being flushed): what it holds is weighed again from the app as it stood, once it is.
@@ -516,14 +518,14 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
   };
 
   /** The ack of ops that are durable: what was held back before them goes first, so none is skipped. */
-  const acked = (peer: LivePeer, seat: Principal, cid: string, batch: string, own: readonly Operation[], saved: readonly Operation[] | undefined): LiveReceived => {
+  const acked = (peer: LivePeer, seat: Principal, cid: string, batch: string, own: readonly Operation[], saved: readonly Operation[] | undefined, again = false): LiveReceived => {
     const first = own[0]?.seq;
     if (first !== undefined) {
       sendUpTo(peer, Math.min(first - 1, wire.servedSeq(seat) - 1), undefined, seat);
       // A reader of an app that publishes is acked its own, and its cursor stays where it is served (Roadmap f-publishing-lifecycle).
       peer.cursor = Math.max(peer.cursor!, Math.min(own.at(-1)!.seq, wire.servedSeq(seat) - 1));
     }
-    const ops = wire.shown(seat, own);
+    const ops = again ? wire.replayed(seat, own) : wire.shown(seat, own);
     say(peer, { t: "ack", cid, seq: cursorAt(ops.at(-1)?.seq ?? peer.cursor!), batch, ops, ...historyFor(seat) });
     settle(peer, seat, own);
     readLinkedPastTheCut(peer, seat, own);
@@ -715,10 +717,10 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
                 return { cursor: peer.cursor };
               }
               catchUp(peer, undefined, seat);
-              return acked(peer, seat, cid, message.batch as string, claim.answered, flushed.saved);
+              return acked(peer, seat, cid, message.batch as string, claim.answered, flushed.saved, true);
             }
             catchUp(peer, undefined, seat);
-            say(peer, { t: "ack", cid, seq: cursorAt(claim.answered.at(-1)!.seq), batch: message.batch as string, ops: wire.shown(seat, claim.answered), ...historyFor(seat) });
+            say(peer, { t: "ack", cid, seq: cursorAt(claim.answered.at(-1)!.seq), batch: message.batch as string, ops: wire.replayed(seat, claim.answered), ...historyFor(seat) });
             settle(peer, seat, claim.answered);
             return { cursor: peer.cursor };
           }
@@ -853,9 +855,9 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
         if (unsavedIn(claim.answered)) {
           const flushed = await durable([]);
           if (!("saved" in flushed)) return reply(503, { error: UNSAVED, refused: true, reason: "unavailable", ...said });
-          return { ...reply(200, { ops: opsFor(reads, wire.shown(asked.seat, claim.answered), served), batch: change.batch, ...said, ...historyFor(asked.seat) }), landed: flushed.saved };
+          return { ...reply(200, { ops: opsFor(reads, wire.replayed(asked.seat, claim.answered), served), batch: change.batch, ...said, ...historyFor(asked.seat) }), landed: flushed.saved };
         }
-        return reply(200, { ops: opsFor(reads, wire.shown(asked.seat, claim.answered), served), batch: change.batch, ...said, ...historyFor(asked.seat) });
+        return reply(200, { ops: opsFor(reads, wire.replayed(asked.seat, claim.answered), served), batch: change.batch, ...said, ...historyFor(asked.seat) });
       }
       /*
        * THE HOST'S LIMITS, BEFORE ANYTHING IS JUDGED. Busy is 429 and the

@@ -1,4 +1,4 @@
-import { InvalidArguments, UnknownMutationError, WIRE_PROTOCOL, refusalOf, seatKeyOf, sha256Hex, type WireRefusal, type AnyGraphNode, type AnySchema, type MutationCall, type Operation, type Principal } from "@graview/core";
+import { InvalidArguments, UnknownMutationError, isSharedSeat, visitorAskerOf, WIRE_PROTOCOL, refusalOf, seatKeyOf, sha256Hex, type WireRefusal, type AnyGraphNode, type AnySchema, type MutationCall, type Operation, type Principal } from "@graview/core";
 import type { AppLimitsTier } from "@graview/core/limits";
 import { ChangedSince, type PortAct, type PortStore } from "@graview/core/storage";
 import { windowAskOf, type RecordWindowCaughtUp, type RecordWindowPage, type RecordWindowTold, type WindowCaughtUp, type WindowAsk, type WindowLimits, type WindowPage, type WindowRefused, type WindowSocket, type WindowTold } from "@graview/core/storage/windows";
@@ -630,7 +630,7 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
       const made = store.namedBatch(batch);
       if (!made) return false;
       if (!authoredBy(made.author, seat)) say(peer, { t: "refused", cid, reason: "invalid", sentence: "That batch is not this page's: a change names a batch of its own." });
-      else say(peer, { t: "ack", cid, batch, made: madeFor(seat, held, made.ops) });
+      else say(peer, { t: "ack", cid, batch, made: isSharedSeat(seat) && visitorAskerOf(seat) === undefined ? [] : madeFor(seat, held, made.ops) });
       return true;
     };
     if (answeredBefore()) return {};

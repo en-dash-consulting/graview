@@ -1,6 +1,6 @@
 import { argumentWords, lowerFirst } from "@graview/core/words";
-import { type AnySchema, type Author, type Primitive, type FieldConflict, type FieldRevision, FieldRevisions, InvalidArguments, type MutationCall, type Operation, type Presence, type Principal, type SeatLens, type Store, TYPE_TEXT, UnknownMutationError, type WireRefusal, applySplice, hidesFrom, isUnset, namedAuthors, namesUnseen, redact, refusalOf, seatLens, seenBy, sha256Hex, toldTouches, visitorsApart } from "@graview/core";
-import { type ServedHeld, heldServedTo } from "@graview/core/seat";
+import { type AnySchema, type Author, type Primitive, type FieldConflict, type FieldRevision, FieldRevisions, InvalidArguments, type MutationCall, type Operation, type Presence, type Principal, type SeatLens, type Store, TYPE_TEXT, UnknownMutationError, type WireRefusal, applySplice, isSharedSeat, visitorAskerOf, hidesFrom, isUnset, namedAuthors, namesUnseen, redact, refusalOf, seatLens, seenBy, sha256Hex, toldTouches, visitorsApart } from "@graview/core";
+import { type ServedHeld, heldServedTo, servesPast } from "@graview/core/seat";
 import { ownServedTo } from "@graview/core/field-sight";
 import { type ServedStops, servedStops } from "@graview/core/tidying";
 import { type Cursor, cursorAt } from "../cursor.js";
@@ -35,6 +35,8 @@ export interface Wire<S extends AnySchema> {
    * published. The last seq it is served is one before.
    */
   servedSeq(principal: Principal): number;
+  /** A batch's ops answered again (`claim`), as the seat is served them now. */
+  replayed(principal: Principal, ops: readonly Operation[]): Operation[];
   /** The ops after `seq` the seat is served, as it sees them: through its served seq. */
   since(principal: Principal, seq: number): Operation[];
   /**
@@ -163,7 +165,8 @@ export function wireOf<S extends AnySchema>(store: Store<S>, withheldKey?: strin
     );
   };
   /** Who wrote one op, as this seat is told it: by name, else by id as it is served, else "Someone". */
-  const writerOf = (lens: SeatLens | undefined, wrote: Operation | undefined): string => {
+  const writerOf = (lens: SeatLens | undefined, wrote: Operation | undefined, principal: Principal): string => {
+    if (!servesPast(principal) && !(wrote && !isSharedSeat(principal) && authoredBy(wrote.author, principal))) return "Someone";
     const seen = wrote && lens ? namedAuthors(store, lens, redact([wrote], lens))[0] : wrote;
     return seen?.author.name ?? seen?.author.id ?? "Someone";
   };
@@ -237,7 +240,7 @@ export function wireOf<S extends AnySchema>(store: Store<S>, withheldKey?: strin
         field,
         theirs: ((lens || servedBehind ? seenBy(store, author) : store).graph.getNode(node) as Record<string, unknown> | undefined)?.[field],
         yours: undefined,
-        by: writerOf(lens, wrote),
+        by: writerOf(lens, wrote, author),
         rev: at,
         saw: rev,
       });
@@ -301,6 +304,12 @@ export function wireOf<S extends AnySchema>(store: Store<S>, withheldKey?: strin
       return visitorsKept(principal, unattributed(principal, log, (op, at) => (all[at]?.id === op.id ? all[at]!.author : all.find((one) => one.id === op.id)?.author)));
     },
     whoFor: (principal, who) => whoFor(store, principal, who),
+    replayed(principal, ops) {
+      if (isSharedSeat(principal) && visitorAskerOf(principal) === undefined) return [];
+      if (servesPast(principal)) return shown(principal, ops);
+      const served = new Map(this.seenLog(principal).map((op) => [op.id, op]));
+      return ops.flatMap((op) => served.get(op.id) ?? []);
+    },
     claim(batch, seat) {
       if (batch === undefined || batch === null || batch === "") return {};
       if (!isClientBatch(batch)) {
@@ -402,7 +411,7 @@ export function wireOf<S extends AnySchema>(store: Store<S>, withheldKey?: strin
           field: entry.field,
           theirs,
           yours: lens && namesUnseen(mine, lens.sees) ? undefined : mine,
-          by: writerOf(lens, wrote),
+          by: writerOf(lens, wrote, author),
           rev,
           saw: entry.rev,
         };

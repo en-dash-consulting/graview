@@ -329,6 +329,8 @@ export type LinkedViewer = {
   readonly shared?: true | undefined;
   readonly linkVisitor?: true | undefined;
   readonly visitorKey?: string | undefined;
+  /** Whether it is served the app's past (`Principal.seesPast`), as the near app said. */
+  readonly seesPast?: boolean | undefined;
 };
 
 /** What linking asks the host for: records of these kinds in that app, matching words. */

@@ -1,6 +1,6 @@
 import { createSchema, defineNode, Store, z, type AnySchema } from "@graview/core";
 import { describe, expect, it } from "vitest";
-import { unreadEdges, unreadEdgesSentence, type WorkerViewManifest } from "../../src/host/views.js";
+import { unreadEdges, unreadEdgesSentence, type WorkerViewManifest } from "../../src/host/manifest-checks.js";
 
 /**
  * A VIEW IS TOLD ONLY OF THE RELATIONS ITS CODE USES (Roadmap

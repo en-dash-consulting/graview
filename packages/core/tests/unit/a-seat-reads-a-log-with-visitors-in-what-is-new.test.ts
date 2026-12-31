@@ -12,7 +12,7 @@ import { largeLog, largeSchema } from "../support/large-log.js";
  * for the host. Now the places that name a visitor are kept as the log
  * grows, and a seat is served only what is new: 0.17 ms and 0.005 ms.
  */
-const seat: Principal = { kind: "human", id: "anonymous", roles: ["reader"], shared: true };
+const seat: Principal = { kind: "human", id: "anonymous", roles: ["reader"], shared: true, seesPast: true };
 const ann: Principal = { ...seat, visitorKey: "key-of-ann-7f3a" };
 const ben: Principal = { ...seat, visitorKey: "key-of-ben-91c2" };
 const member: Principal = { kind: "human", id: "ria", roles: ["reader"] };

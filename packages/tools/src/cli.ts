@@ -4,7 +4,7 @@ import { entryArg, loadApp } from "@graview/core/cli";
 import { instantiateTemplate } from "@graview/core/check";
 import { sayFindings, templateSeedPrimitives } from "@graview/core/document";
 import { memorySubscriptions, Store, type AnySchema, type GraviewApp, type MutationCall, type Operation, type Principal, type SubscriptionStore } from "@graview/core";
-import { backendFrom, historyFullFor, fileFriction, fileLearned, fileSubscriptions, frictionFileOf, holdStore, learnedFileOf, openRemote, openStore, remoteFriction, remoteSubscriptions, sayHeld, seatHeaders, servedAddress, subscriptionsFileOf, type RemoteRefusal, type RemoteStore } from "@graview/ship";
+import { backendFrom, connectionsFileOf, fileConnectionState, historyFullFor, holdKeptBusy, fileFriction, fileLearned, fileSubscriptions, frictionFileOf, holdStore, learnedFileOf, openRemote, openStore, remoteFriction, remoteSubscriptions, sayHeld, seatHeaders, servedAddress, subscriptionsFileOf, type RemoteRefusal, type RemoteStore } from "@graview/ship";
 import { frictionSinkTo, toolMistakes, type FrictionDraft } from "@graview/core/friction";
 import { learningOf, readFriction } from "./learn-cli.js";
 
@@ -178,6 +178,8 @@ export async function openHost<S extends AnySchema>(
     hold.release();
     throw error;
   }
+  // No connection runs while this holds the folder: what one kept as Busy is held from the state it saved, as a server holds it.
+  const keptBusy = app.connections ? holdKeptBusy({ app: app as never, store: opened.store as never, states: fileConnectionState(connectionsFileOf(backend, app.name)).read() }) : () => undefined;
   return {
     store: opened.store,
     where: backend.where,
@@ -190,6 +192,7 @@ export async function openHost<S extends AnySchema>(
     historyFull: () => historyFullFor(opened.store as unknown as Store<AnySchema>, principal),
     close: async () => {
       await opened.flush();
+      keptBusy();
       opened.close();
       hold.release();
     },

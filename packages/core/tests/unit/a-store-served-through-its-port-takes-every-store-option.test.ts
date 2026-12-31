@@ -59,6 +59,7 @@ type Passed = { [K in keyof StoreOptions<AnySchema>]-?: (typeof STORE_OPTION_ROU
 const fn = <T>(made: T): T => made;
 const seatMarks = fn((me: string) => `mark-${me}`);
 const mayAttach = fn(() => true);
+const seatNow = fn((seat: Principal) => seat);
 const refusesLinkTo = fn(() => undefined);
 const batchIds = fn((kind: "batch" | "undo") => `${kind}:host`);
 const now = fn(() => NOW);
@@ -85,6 +86,8 @@ const REACHES: { readonly [K in Passed]-?: { readonly given: NonNullable<StoreOp
   appTimeZone: { given: "Asia/Tokyo", on: (store) => store.appTimeZone },
   publishing: { given: { mode: "on-publish", working: ["member", "keeper"] }, on: (store) => store.publishing },
   tidying: { given: { autoAcceptAt: 3 }, on: (store) => store.tidying },
+  workflows: { given: { keep: { title: "Keep the list", when: [], steps: [] } }, on: (store) => store.workflows },
+  seatNow: { given: seatNow, on: (store) => store.seatNow },
   votes: { given: { advisory: "visitors" }, on: (store) => store.votes },
   modules: { given: modules, on: (store) => store.declaredModules },
   enabledModules: { given: ["people"], on: (store) => store.startingModules },

@@ -47,7 +47,7 @@ const opened: string[] = [];
 const standing: { dispose(): void }[] = [];
 const dialog = () => document.querySelector<HTMLDialogElement>("[data-graview-confirm-act]");
 
-function mounted(principal: Principal = passerBy, more: Partial<MountGuestViewOptions<ReturnType<typeof fair>["schema"]>> = {}, hostForms?: (store: ReturnType<typeof fair>) => HostForms, wrote: Principal | null = somebody, justCome = false) {
+function mounted(principal: Principal = passerBy, more: Partial<MountGuestViewOptions<ReturnType<typeof fair>["schema"]>> = {}, hostForms?: (store: ReturnType<typeof fair>) => HostForms, wrote: Principal | null = somebody, justCome = false, served = false) {
   vi.spyOn(Date, "now").mockImplementation(() => realNow() + ahead);
   const store = fair();
   /* Somebody else's word, kept in the log: where the stall's page is. */
@@ -58,7 +58,8 @@ function mounted(principal: Principal = passerBy, more: Partial<MountGuestViewOp
   const frame = mountGuestView(element, {
     url: "https://views.example/home.html",
     view: "home",
-    store: store as never,
+    /* As a page hands it: the app as this seat is served it, or the store itself. */
+    store: (served ? store.seenBy(principal) : store) as never,
     principal,
     input: () => ({ nodes: store.seenBy(principal).graph.nodesOfKind("stall").map(({ id }) => ({ id })) }),
     files: ["stall.prices"],
@@ -188,6 +189,25 @@ describe("guest.open", () => {
     await vi.waitFor(() => expect(dialog()).not.toBeNull());
     dialog()!.querySelector<HTMLElement>("[data-cancel]")!.click();
     expect(await said).toMatchObject({ ok: false, reason: "declined" });
+  });
+
+  it("shows the person an address somebody else wrote, where the seat is served the app only as it is now and so is told nobody's account of who wrote it", async () => {
+    const { guest, frame } = mounted(passerBy, {}, undefined, somebody, false, true);
+    pressIn(frame.iframe);
+    const said = guest.open({ record: "stall:pies", field: "site" });
+    await vi.waitFor(() => expect(dialog()).not.toBeNull());
+    expect(dialog()!.textContent).toContain("https://pies.example/menu");
+    expect(opened).toEqual([]);
+    dialog()!.querySelector<HTMLElement>("[data-cancel]")!.click();
+    expect(await said).toMatchObject({ ok: false, reason: "declined" });
+  });
+
+  it("opens an address somebody else wrote from the press alone, where the host serves the seat the app's past", async () => {
+    const { guest, frame } = mounted({ ...passerBy, seesPast: true }, {}, undefined, somebody, false, true);
+    pressIn(frame.iframe);
+    expect(await guest.open({ record: "stall:pies", field: "site" })).toEqual({ ok: true });
+    expect(dialog()?.open ?? false).toBe(false);
+    expect(opened).toEqual(["https://pies.example/menu"]);
   });
 
   it("shows the person an address that was written while the view stood there, before it opens it", async () => {

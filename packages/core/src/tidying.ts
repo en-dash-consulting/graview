@@ -90,6 +90,7 @@ import type { Author, Operation, Via } from "./ops/types.js";
 import type { Principal } from "./permissions/types.js";
 import type { AnySchema } from "./schema/schema.js";
 import { seatOf } from "./seat-of.js";
+import { judgedByVotes, NOT_MADE_BY_VOTES } from "./accepted-by-votes.js";
 import { FAR_BATCH, isFarBatch, type ApplyOptions, type ApplyResult, type Store } from "./store.js";
 import { EMPTY_DIFF } from "./graph/diff.js";
 import { ARCHIVED } from "./graph/archived.js";
@@ -163,6 +164,7 @@ export {
 } from "./ops/digest.js";
 export type { ActivityRow, TypedRow } from "./ops/digest.js";
 export { LEFT_ALONE } from "./graph/archived.js";
+export { NOT_MADE_BY_VOTES, whyNotMadeByVotes } from "./accepted-by-votes.js";
 // Which records hold a value in a cited field with nothing cited (Roadmap f-field-cites-marker): what the app's own actor says of what it keeps.
 export { uncitedIn, uncitedValues } from "./cited.js";
 export type { UncitedValue } from "./cited.js";
@@ -390,7 +392,7 @@ const seatKey = (who: Principal): string =>
       ? seatsOf(who).map(seatKey).join("|within:")
       : JSON.stringify([
           // Every seat down a chain of agents, to the person at its end (`chainOf`).
-          ...(chainOf(who) ?? [NO_SEAT]).map((one) => [one.kind, one.id, one.roles, one.shared, one.linkVisitor]),
+          ...(chainOf(who) ?? [NO_SEAT]).map((one) => [one.kind, one.id, one.roles, one.shared, one.linkVisitor, one.seesPast]),
           visitorAskerOf(who),
           profileOf(who)?.id,
           // The record the seat came in on (Graview HQ feature:f-principal-names-its-grant).
@@ -1422,6 +1424,12 @@ VOTING.accepting = (held, vote) => {
     countVisitors: store.tidying?.countVisitorVotes === true,
   });
   if (voters.length < at) return undefined;
+  // Made only as whoever suggested it may make it now (`judgedByVotes`): else declined, by the app's own actor, in one sentence.
+  const judged = judgedByVotes(store as unknown as Store<AnySchema>, suggestion);
+  if (judged.as === "left") return undefined;
+  const op = store.log.get(id);
+  if (judged.as === "refused" && op) return { declines: op, author: TIDYING_ACTOR as Principal, intent: NOT_MADE_BY_VOTES };
+  if (judged.as === "refused") return undefined;
   const author = isAutomated(suggestion.author)
     ? suggestion.author
     : TIDYING_ACTOR;

@@ -1,0 +1,7 @@
+{
+  "budget": "a hosted page",
+  "minified": 12000,
+  "gzipped": 4100,
+  "changeset": "a-hosted-page-carries-the-0-4-16-batch.md",
+  "note": "Raised by a views manifest judged on a server without React's weight (#1232) and security and reliability fixes (#1231, #1234, #1235, #1236, #1237, #1238) in the 0.4.16 batch, with a little room for gzip's drift between runs. Measured at 961,925 / 334,658, 11,004 / 3,677 over its ceiling, with every build of the batch merged."
+}

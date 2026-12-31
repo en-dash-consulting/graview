@@ -3,7 +3,7 @@ import { createSchema, defineNode, imageField, Store, z, type AnySchema, type Pr
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { connectGuest } from "../../src/index.js";
 import { createGuestHost, mountGuestView, type GuestFrame } from "../../src/host/frame.js";
-import { checkFrameView, type FrameViewManifest } from "../../src/host/views.js";
+import { checkFrameView, type FrameViewManifest } from "../../src/host/manifest-checks.js";
 import { frameViewCheck } from "../../src/frame-check.js";
 import { watchWebgl } from "../../src/webgl-asked.js";
 import { GUEST_PROTOCOL, type HostHello } from "../../src/protocol.js";

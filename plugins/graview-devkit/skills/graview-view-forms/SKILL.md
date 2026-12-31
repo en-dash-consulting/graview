@@ -157,7 +157,7 @@ view: `examples/remember.md`.
 
 1. `graview check` the app the view writes to: a form is only as sound as
    the acts it asks for. `checkManifest(manifest, store)` from
-   `@graview/guest/host/views` must say nothing; it refuses an act the
+   `@graview/guest/host/manifest` must say nothing; it refuses an act the
    app does not declare.
 2. Run it headless as a member who may see less than you: `graview view
    check view.js --app <app> --manifest manifest.json --seed <seed.json>

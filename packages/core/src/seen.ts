@@ -5,7 +5,7 @@ import { MESSAGE_KIND } from "./rooms/shape.js";
 import type { Graph } from "./graph/graph.js";
 import type { HostHeld } from "./graph/host-held.js";
 import type { AnySchema } from "./schema/schema.js";
-import type { AnyGraphNode, GraphEdge, GraphNodeBase, GraphReader, GraphSnapshot } from "./graph/types.js";
+import { edgeId, type AnyGraphNode, type GraphEdge, type GraphNodeBase, type GraphReader, type GraphSnapshot } from "./graph/types.js";
 import type { Violation } from "./invariants/types.js";
 import { batchesOf, epochForExport, undoneIn, type Epoch, type LogReading, type OperationLog } from "./ops/log.js";
 import { checkUndo, type UndoCheckOptions } from "./ops/undo.js";
@@ -15,9 +15,9 @@ import { writersOf, type Writers } from "./ops/writers.js";
 import { wouldRefuse } from "./graph/would-refuse.js";
 import type { Primitive } from "./graph/primitives.js";
 import { readsAs } from "./schema/linked.js";
-import { isWithheld, namesUnseen, redact, type SeatLens } from "./ops/withheld.js";
+import { isWithheld, namesUnseen, noteLatest, presentOnly, redactSighted, sameValue as sameRecord, type Latest, type PresentNow, type SeatLens } from "./ops/withheld.js";
 import { labelOf } from "./schema/define-node.js";
-import { actingAs, askersServed, chainMade, chainOf, personOf, grantsTo, isBounded, isSharedSeat, MOST_BOUNDS, NO_SEAT, isLinkVisitor, isSystem, meOf, profileOf, seatedIn, seatPersonOf, seatsOf, visitorAskerOf, visitorMeOf } from "./permissions/policy.js";
+import { actingAs, sameVisitor, askersServed, chainMade, chainOf, personOf, grantsTo, isBounded, isSharedSeat, MOST_BOUNDS, NO_SEAT, isLinkVisitor, isSystem, meOf, profileOf, seatedIn, seatPersonOf, seatsOf, visitorAskerOf, visitorMeOf } from "./permissions/policy.js";
 import { PERSON_SEAT } from "./graph/archived.js";
 import { seatsKept, unseated } from "./binding-served.js";
 import { FIELD_SIGHT, fieldsJudged, linksJudgedEach, movedElsewhere, partialSight, readsSightClock, recordsOf, scopedSight, sees, sightOptions, sightReaches, type Judged, type Records } from "./permissions/sight.js";
@@ -28,10 +28,13 @@ import { isTouchedField, judgedOnTouches, TOUCHED_FIELDS } from "./graph/touched
 import { nodeRefKinds } from "./mutations/node-ref.js";
 import { PUBLISHING, readsPublished, type Publishing } from "./publish.js";
 import { servedTold } from "./served-touches.js";
+import { suggestionsIn } from "./ops/suggestions.js";
+import { sha256Hex } from "./sha256.js";
 import { markSeat } from "./seat-of.js";
 import { own } from "./own.js";
 import { anyBound, everBound, SOMEONE, touchesRebound, touchesSaid } from "./touches-said.js";
 import { holdsVisitorKeys, keepsAskersOtherwise, keepsVisitorMakers, visitorsApart } from "./visitors-apart.js";
+import { keepsRemoved, lastStateOf, removalsHeld, servesPast } from "./seat-past.js";
 
 export { everBound, touchesRebound, touchesSaid };
 
@@ -55,6 +58,8 @@ export function hidesFrom(store: Judged, principal: Principal): boolean {
   // A seat bounded by another's sight is always judged: what it is served is what both see, and never its own words (Graview HQ feature:f-seat-bounded-by-another-seat).
   if (isBounded(principal)) return true;
   if (isSystem(principal)) return false;
+  // A seat served the app as it is now, or kept from what was removed, is always judged (`servesPast`, `keepsRemoved`).
+  if (!servesPast(principal) || (keepsRemoved(principal) && removalsHeld(store.log))) return true;
   return sightsKeep(store) || turnedOff(store, principal).size > 0 || anyBound(store) || keepsKindsInTheHost(store);
 }
 
@@ -149,6 +154,8 @@ export function seesEveryRecord(store: Judged & { readonly schema: { readonly ki
  * each), and to none other.
  */
 export function toldTouches(store: Judged & { readonly schema: { readonly kinds: readonly string[] } }, principal: Principal): boolean {
+  // Nor a seat served the app as it is now (`servesPast`): who made and changed a record is the app's past.
+  if (!servesPast(principal)) return false;
   if (!hidesFrom(store, principal)) return true;
   // Bounded by another seat's sight: told only what both are told.
   if (isBounded(principal)) return seatsOf(principal).every((seat) => toldTouches(store, seat));
@@ -176,7 +183,8 @@ export function toldTouches(store: Judged & { readonly schema: { readonly kinds:
 export function seesId(store: Judged, asked: Principal): (id: string) => boolean {
   return (id) => {
     const off = turnedOff(store, asked);
-    if (!store.policy?.sees?.length && off.size === 0) return true;
+    const removedKept = keepsRemoved(asked);
+    if (!store.policy?.sees?.length && off.size === 0 && !removedKept) return true;
     // The seat as it is bound now, read as each id is asked: a view held across a binding, or its undo, judges as the seat is (`seatedIn`).
     const principal = seatedIn(store.graph, asked);
     const records = recordsOf(store.log);
@@ -185,7 +193,7 @@ export function seesId(store: Judged, asked: Principal): (id: string) => boolean
     if (node) return !off.has(node.kind) && sees(store.policy, principal, node, store.graph, { records, judged: fieldsJudged(store), linksJudged: linksJudgedEach(store, principal), ...clock });
     const kind = records.kindOf(id) ?? unplaced(store, records, id);
     if (kind === undefined) return true;
-    return !off.has(kind) && sees(store.policy, principal, { id, kind }, { out: () => [], in: () => [] }, { records, judged: fieldsJudged(store), ...clock });
+    return removedSeen(store, principal, records, id, kind, off, clock);
   };
 }
 
@@ -231,7 +239,7 @@ function pinnedSight(store: Judged, asked: Principal, judged: Map<string, boolea
   // The seat as it is bound now, taken once with the rest: a served log kept across a binding is kept under the seat it was judged as (`logSeenBy`).
   const principal = seatedIn(store.graph, asked);
   const off = turnedOff(store, principal);
-  if (!store.policy?.sees?.length && off.size === 0) return () => true;
+  if (!store.policy?.sees?.length && off.size === 0 && !keepsRemoved(principal)) return () => true;
   const records = recordsOf(store.log);
   const linksJudged = linksJudgedEach(store, principal);
   // The sight clock as it stands now, taken once with the rest: a pinned reading is of one moment.
@@ -249,11 +257,26 @@ function pinnedSight(store: Judged, asked: Principal, judged: Map<string, boolea
         unnamed?.add(id);
         return true;
       }
-      seen = !off.has(kind) && sees(store.policy, principal, { id, kind }, NO_LINKS, { records, judged: fieldsJudged(store), ...clock });
+      seen = removedSeen(store, principal, records, id, kind, off, clock);
     }
     judged.set(id, seen);
     return seen;
   };
+}
+
+/**
+ * WHETHER A SEAT SEES A RECORD SINCE REMOVED: never one that came by the
+ * app's link (`keepsRemoved`); otherwise as its sight would have shown the
+ * record as it last stood (`lastStateOf`), its fields judged — or, where
+ * the log no longer holds that or a sight reads the clock, as a record of
+ * the kind it was.
+ */
+function removedSeen(store: Judged, principal: Principal, records: Records, id: string, kind: string, off: ReadonlySet<string>, clock: ReturnType<typeof sightOptions>): boolean {
+  if (off.has(kind) || keepsRemoved(principal)) return false;
+  if (!store.policy?.sees?.length) return true;
+  // Where a sight reads the clock, as the kind it was: the clock moves what it would show of a record as it stood, and no flip of the graph foresees it.
+  const last = readsSightClock(store.policy) ? undefined : lastStateOf(store.log, id);
+  return sees(store.policy, principal, last ?? { id, kind }, NO_LINKS, { records, judged: fieldsJudged(store), ...clock });
 }
 
 /** Whether a kind's field may be left off a record: declared optional, or not declared at all. Unknown kinds keep every field. */
@@ -307,6 +330,7 @@ const fresh = (): Judgments => ({ judged: new Map(), shown: new Map() });
 /** A seat's lens, and a way to pin it over judgments the caller keeps. */
 function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens; readonly pinWith: (memo: Judgments) => SeatLens } {
   const optional = optionalIn(store.schema);
+  const presentAlone = !servesPast(principal);
   /*
    * A SEAT IS SERVED ITS OWN WORDS (FR-55). A field whose value this seat
    * wrote — or the person an agent acts for — is served as written, though
@@ -449,7 +473,9 @@ function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens
       },
     };
     // Keeping what its sight keeps of a record's fields, when field sight is loaded (Roadmap f-field-sight).
-    return FIELD_SIGHT.lens?.(lens, store, principal) ?? lens;
+    const kept = FIELD_SIGHT.lens?.(lens, store, principal) ?? lens;
+    // And served the app as it is now alone, a seat that is served nothing of its past (`servesPast`).
+    return presentAlone ? { ...kept, present: presentNow(store, principal, kept) } : kept;
   };
   function pinWith(memo: Judgments): SeatLens {
     // Who wrote what is read once a field holds a text or a value that may name a record, for a seat whose own words are said back.
@@ -484,6 +510,91 @@ function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens
     (id) => graph.getNode(id)?.kind ?? recordsOf(store.log).kindOf(id),
   );
   return { lens, pinWith };
+}
+
+/** The app as it is now, as a seat is served it through `lens`: what a seat served nothing of the past is served the log by (`presentOnly`). */
+export function presentNow(store: Pick<Judged, "graph" | "log"> & { readonly schema?: unknown }, principal: Principal, lens: Pick<SeatLens, "served">): PresentNow {
+  const graph = store.graph as Judged["graph"] & { outEdges?(id: string): readonly GraphEdge[] };
+  return {
+    node: (id) => {
+      const node = graph.getNode(id);
+      return node ? (lens.served(node) as ReturnType<PresentNow["node"]>) : undefined;
+    },
+    linked: (edge) => {
+      const key = edgeId(edge);
+      return graph.outEdges?.(edge.from).some((one) => edgeId(one) === key) ?? false;
+    },
+    own: (op) => authoredBySeat(op.author, principal),
+    someone: (author) => someoneFor(store.schema ?? store, author),
+    waiting: (suggestion) => waitingIn(store.log).has(suggestion),
+  };
+}
+
+/**
+ * THE SUGGESTIONS A LOG HOLDS THAT STILL WAIT FOR AN ANSWER, by their op's
+ * id. Kept as the log grows: only the ops that ask, vote, answer or take
+ * back are held (`suggestionsIn` reads nothing else), and the answer is
+ * read again only when one of them comes, or a suggestion's time is up.
+ */
+interface WaitingHeld {
+  length: number;
+  last: Operation | undefined;
+  readonly asked: Operation[];
+  ids: ReadonlySet<string>;
+  /** When the first suggestion that waits runs out of time. */
+  until: string | undefined;
+}
+const WAITING = new WeakMap<object, WaitingHeld>();
+const NONE_WAITING: ReadonlySet<string> = new Set();
+function waitingIn(reading: object): ReadonlySet<string> {
+  // A reading that cannot be read from a place on (a seat's own, a page of it) says none waits: each is served withheld.
+  if (!("opsFrom" in reading) || !("length" in reading)) return NONE_WAITING;
+  const log = reading as { readonly length: number; opsFrom(seq: number): readonly Operation[] };
+  let held = WAITING.get(log);
+  // A log cut back, or written again: read again from the start.
+  if (held && (held.length > log.length || (held.length > 0 && log.opsFrom(held.length - 1)[0] !== held.last))) held = undefined;
+  if (!held) WAITING.set(log, (held = { length: 0, last: undefined, asked: [], ids: new Set(), until: undefined }));
+  const now = new Date().toISOString();
+  let moved = held.until !== undefined && held.until <= now;
+  if (held.length < log.length) {
+    const fresh = log.opsFrom(held.length);
+    for (const op of fresh) {
+      if (op.suggests === undefined && op.vote === undefined && op.undoes === undefined && op.lineage === undefined) continue;
+      held.asked.push(op);
+      moved = true;
+    }
+    held.length = log.length;
+    held.last = fresh.at(-1) ?? held.last;
+  }
+  if (moved) {
+    const waiting = suggestionsIn(held.asked, () => true, { now });
+    held.ids = new Set(waiting.map((one) => one.id));
+    held.until = waiting.reduce<string | undefined>((first, one) => (one.expiresAt !== undefined && (first === undefined || one.expiresAt < first) ? one.expiresAt : first), undefined);
+  }
+  return held.ids;
+}
+
+/** The key each store names authors apart by, for a seat told no account (`PresentNow.someone`): minted once a store, and never served. */
+const SOMEONE_KEYS = new WeakMap<object, string>();
+
+/** An author as a seat told no account is told it: its kind, and a name of its own in this store that no other store shares; the app's own actors, and the seat signed-out visitors share, as they are. */
+function someoneFor(store: object, author: Author): Author {
+  // The seat every signed-out visitor shares is no account: which visitor it was is kept apart as it is served (`visitorsApart`).
+  if (author.kind === "system" || isSharedSeat(author)) return author;
+  let key = SOMEONE_KEYS.get(store);
+  if (key === undefined) SOMEONE_KEYS.set(store, (key = [...globalThis.crypto.getRandomValues(new Uint8Array(16))].map((byte) => byte.toString(16).padStart(2, "0")).join("")));
+  const seat = `${author.kind}\u0000${actingAs(author as Principal).id ?? ""}\u0000${visitorAskerOf(author as Principal) ?? ""}`;
+  return { kind: author.kind, id: `someone~${sha256Hex(`${key}\u0000${seat}`).slice(0, 24)}`, name: SOMEONE.name };
+}
+
+/** Whether a change's author is this seat: the same visitor on the seat every signed-out visitor shares, the same account otherwise; never for a seat bounded by another's sight. */
+export function authoredBySeat(author: Author, seat: Principal): boolean {
+  if (isBounded(seat) || isSystem(seat)) return false;
+  const visitor = sameVisitor(author, seat);
+  if (visitor !== undefined) return visitor;
+  if (author.kind !== seat.kind) return false;
+  const by = actingAs(author as Principal).id;
+  return by !== undefined && by === actingAs(seat).id;
 }
 
 /**
@@ -597,7 +708,7 @@ function servedLog(store: Judged, principal: Principal): readonly Operation[] {
   if (!unnamed) UNNAMED.set(store.log, (unnamed = new Set()));
   const grown = held !== undefined && held.horizon === horizon && held.off === off && held.clock === clock && held.length <= length && (held.length === horizon || all[held.length - 1 - horizon] === held.last);
   if (held && grown) {
-    if (held.length === length) return visitorsApart(principal, held.ops);
+    if (held.length === length) return visitorsApart(principal, presentServed(store, principal, held.ops));
     const added = all.slice(held.length - horizon);
     // Judged afresh, to compare with what serving the old ops read.
     const now = pinWith(fresh());
@@ -646,15 +757,105 @@ function servedLog(store: Judged, principal: Principal): readonly Operation[] {
       // What the old ops read stands: the new ones are judged over it, and what they read is kept with it.
       // Grown in place, so what reads it after (`visitorsApart`, `namedAuthors`) reads only what is new.
       const ops = held.ops;
-      for (const op of redact(added, pinWith(held.judgments))) ops.push(op);
+      for (const op of redactSighted(added, pinWith(held.judgments))) ops.push(op);
       keepSeat(seats, key, { horizon, off, clock, length, last: all.at(-1), ops, judgments: held.judgments });
-      return visitorsApart(principal, ops);
+      return visitorsApart(principal, presentServed(store, principal, ops));
     }
   }
   const judgments: Judgments = { ...fresh(), unnamed };
-  const ops = redact(all, pinWith(judgments));
+  const ops = redactSighted(all, pinWith(judgments));
   keepSeat(seats, key, { horizon, off, clock, length, last: all.at(-1), ops, judgments });
-  return visitorsApart(principal, ops);
+  return visitorsApart(principal, presentServed(store, principal, ops));
+}
+
+/** A checkpoint's graph as a seat served the app as it is now is served it (`servesPast`): the records it holds as they are now, and the links there now between them; the graph as it is otherwise. */
+function presentBase(base: GraphSnapshot, lens: SeatLens): GraphSnapshot {
+  const now = lens.present;
+  if (!now) return base;
+  const nodes = base.nodes.filter((node) => {
+    const present = now.node(node.id);
+    return present !== undefined && sameRecord(present, node);
+  });
+  const kept = new Set(nodes.map((node) => node.id));
+  return { ...base, nodes, edges: base.edges.filter((edge) => kept.has(edge.from) && kept.has(edge.to) && now.linked(edge)) };
+}
+
+/**
+ * WHAT A SEAT'S SERVED LOG HOLDS OF THE PRESENT ALONE (`presentOnly`), for
+ * a seat served nothing of the past. What is now moves only by an op: as
+ * the served log grows, an op before is served again only where a new op
+ * takes from it the last write of a field or a record (`noteLatest`), or
+ * touches a record it touched, and a suggestion it is or votes on stops or
+ * starts waiting; the new ones are served, and nothing else.
+ */
+interface PresentHeld {
+  readonly from: readonly Operation[];
+  length: number;
+  out: Operation[];
+  readonly latest: Latest;
+  /** Where each record id is touched in `from`: the ops to serve again when one is taken away or put back. */
+  readonly at: Map<string, number[]>;
+  /** Where each suggestion, and each vote on one, is in `from`. */
+  readonly suggested: Map<string, number[]>;
+  waiting: ReadonlySet<string>;
+}
+const PRESENT = new WeakMap<object, Map<string, PresentHeld>>();
+function presentServed(store: Judged, principal: Principal, ops: readonly Operation[]): readonly Operation[] {
+  if (servesPast(principal)) return ops;
+  let seats = PRESENT.get(store.log);
+  if (!seats) PRESENT.set(store.log, (seats = new Map()));
+  const key = seatKey(principal);
+  const lens = seatLens(store, principal);
+  let held = seats.get(key);
+  // A list the served log made anew, or cut back: served again whole.
+  if (held && (held.from !== ops || held.length > ops.length)) held = undefined;
+  const waiting = waitingIn(store.log);
+  if (!held) {
+    held = { from: ops, length: 0, out: [], latest: { fields: new Map(), adds: new Map(), edges: new Map() }, at: new Map(), suggested: new Map(), waiting };
+    keepSeat(seats, key, held);
+  }
+  if (held.length === ops.length && held.waiting === waiting) return held.out;
+  const again = new Set<number>();
+  // A suggestion that stopped or started waiting, and the votes on it.
+  if (held.waiting !== waiting) {
+    for (const [id, places] of held.suggested) if (held.waiting.has(id) !== waiting.has(id)) for (const at of places) again.add(at);
+    held.waiting = waiting;
+  }
+  const from = held.length;
+  for (let at = from; at < ops.length; at++) {
+    const op = ops[at]!;
+    for (const was of noteLatest(held.latest, op, at)) again.add(was);
+    for (const primitive of op.primitives) {
+      // A record taken away, or put back: every op that touched it is served again.
+      if (primitive.op === "remove-node" || primitive.op === "add-node") for (const was of held.at.get(primitive.node.id) ?? []) again.add(was);
+    }
+    for (const id of touchedIds([op])) {
+      let list = held.at.get(id);
+      if (!list) held.at.set(id, (list = []));
+      list.push(at);
+    }
+    const suggestion = op.suggests !== undefined ? op.id : op.vote?.suggestion;
+    if (suggestion !== undefined) {
+      let list = held.suggested.get(suggestion);
+      if (!list) held.suggested.set(suggestion, (list = []));
+      list.push(at);
+    }
+  }
+  const serve = (at: number): Operation => presentOnly([ops[at]!], lens, shifted(held!.latest, at))[0]!;
+  // Served anew where an op before moves, so what reads it after (`visitorsApart`, `copyOf`) reads it again.
+  if (again.size > 0) {
+    held.out = [...held.out];
+    for (const at of again) if (at < from) held.out[at] = serve(at);
+  }
+  for (let at = from; at < ops.length; at++) held.out.push(serve(at));
+  held.length = ops.length;
+  return held.out;
+}
+
+/** The latest writes of a whole list, read for one op of it served alone: its place in the list is its place in the one-op list handed with it. */
+function shifted(latest: Latest, at: number): Latest {
+  const only = (map: Map<string, number>) => ({ get: (key: string) => (map.get(key) === at ? 0 : map.has(key) ? -1 : undefined) }) as unknown as Map<string, number>;
+  return { fields: only(latest.fields), adds: only(latest.adds) };
 }
 
 /** Whether a rule's finding or violation is one a seat may be told: about records it is served, naming none it may not see. */
@@ -692,7 +893,7 @@ function seatKey(principal: Principal): string {
   if (isBounded(principal)) return seatsOf(principal).map(seatKey).join("|within:");
   // The record the seat came in on (`Principal.credential`): two chats of one person are two seats, each served what its own credential reaches.
   const credential = credentialIdOf(principal);
-  return `${principal.kind}|${judged.id ?? ""}|${(judged.roles ?? []).join(",")}|${principal.onBehalfOf ? `for:${agentsOf(principal)}` : ""}${profileOf(principal) || meOf(principal) !== actingAs(principal).id ? `|as:${seatPersonOf(principal) ?? ""}>${meOf(principal) ?? ""}` : ""}${visitor !== undefined ? `${VISITOR_PART}${visitor}` : ""}${isLinkVisitor(principal) ? "|link" : ""}${credential !== undefined ? `|credential:${credential}` : ""}`;
+  return `${principal.kind}|${judged.id ?? ""}|${(judged.roles ?? []).join(",")}|${principal.onBehalfOf ? `for:${agentsOf(principal)}` : ""}${profileOf(principal) || meOf(principal) !== actingAs(principal).id ? `|as:${seatPersonOf(principal) ?? ""}>${meOf(principal) ?? ""}` : ""}${visitor !== undefined ? `${VISITOR_PART}${visitor}` : ""}${isLinkVisitor(principal) ? "|link" : ""}${credential !== undefined ? `|credential:${credential}` : ""}${servesPast(principal) ? "" : "|present"}`;
 }
 
 /** A chain of agents with the seat at its end, `person`, put as `whom`: the agents as they are. */
@@ -1607,7 +1808,7 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
     // So is the app as readers were served it behind the checkpoint (Roadmap f-publishing-lifecycle): a reader is served it through its own view of that past.
     // And the changes other apps made here (`far`): a far act's door judges by them. A seat's epoch keeps none of those, so it never says it is whole.
     const rest = epochForExport(epoch as unknown as Epoch);
-    const base = servedGraph(epoch.base, epoch.seq);
+    const base = presentBase(servedGraph(epoch.base, epoch.seq), lens);
     if (!epoch.creators) return { ...rest, base } as unknown as E;
     const kept = new Set(base.nodes.map((node) => node.id));
     // A maker bound to a person is that person's record to this seat, as an op's author is (`namedAuthors`), unless the seat is told its account.
@@ -1619,7 +1820,9 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
       const bound = as(maker);
       return bound === undefined ? maker : bound.shown ? bound.id : undefined;
     };
-    const creators = Object.fromEntries(Object.entries(epoch.creators).flatMap(([id, maker]) => (kept.has(id) ? [[id, madeBy(maker)] as const] : [])).filter((entry): entry is readonly [string, string] => entry[1] !== undefined && !namesUnseen(entry[1], lens.sees)));
+    // Nor who made what but itself, to a seat served the app as it is now (`servesPast`): it is told no other account.
+    const self = lens.present ? new Set([mine, actingAs(principal).id].filter((one) => one !== undefined)) : undefined;
+    const creators = Object.fromEntries(Object.entries(epoch.creators).flatMap(([id, maker]) => (kept.has(id) ? [[id, madeBy(maker)] as const] : [])).filter((entry): entry is readonly [string, string] => entry[1] !== undefined && !namesUnseen(entry[1], lens.sees) && (self === undefined || self.has(entry[1]))));
     return { ...rest, base, creators } as unknown as E;
   };
   /** An epoch as this seat is served it, when there is one. */

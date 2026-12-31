@@ -43,7 +43,11 @@ async function peerOf(live: ReturnType<typeof liveProtocol<typeof schema>>, who:
   const heard: string[] = [];
   const peer: LivePeer = { ...live.open(who, "web"), send: (text) => heard.push(text) };
   await live.receive(peer, JSON.stringify({ t: "hello", seq: -1 }));
-  const ops = (): Operation[] => heard.flatMap((text) => ((JSON.parse(text) as LiveServerMessage & { ops?: Operation[] }).ops ?? []));
+  // What it was sent: each push's ops, and the log a welcome's state carries.
+  const ops = (): Operation[] => heard.flatMap((text) => {
+    const message = JSON.parse(text) as LiveServerMessage & { ops?: Operation[]; state?: { log?: Operation[] } };
+    return [...(message.state?.log ?? []), ...(message.ops ?? [])];
+  });
   return { peer, heard, ops };
 }
 const settle = async () => {

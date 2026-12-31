@@ -9,7 +9,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { lin, offersApp, offersSeed } from "../../../../scripts/fixtures/offers-app.js";
 import { guestView, registerFrameView } from "../../src/host/index.js";
-import { checkFrameView, checkManifest, type FrameViewManifest, type WorkerViewManifest } from "../../src/host/views.js";
+import { checkFrameView, checkManifest, type FrameViewManifest, type WorkerViewManifest } from "../../src/host/manifest-checks.js";
 import { registerWorkerView } from "../../src/host/worker-react.js";
 
 /**

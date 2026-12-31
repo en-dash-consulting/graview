@@ -11,8 +11,8 @@ import type { EdgeDeclaration } from "../schema/types.js";
 import { relationActName } from "../mutations/derived-names.js";
 import type { AnyMutationDefinition } from "../mutations/types.js";
 import { creatingActFor } from "./creating-act.js";
-import { SyncEngine, type GuestLeftOut, type SharedLinks, type SyncGuests, type SyncOptions } from "./engine.js";
-import { googleCalendar, type Fetcher, type GoogleTokenRequest } from "./google-calendar.js";
+import { SyncEngine, type GuestLeftOut, type SharedLinks, type SyncGuests, type SyncOptions, type SyncReport } from "./engine.js";
+import { googleCalendar, sentWhenBusy, type Fetcher, type GoogleTokenRequest } from "./google-calendar.js";
 import { addressesOf, addressesOfAttendees, attendeesOf, guestBook, type GuestGraph } from "./guests.js";
 import { instantIn, timeZoneFor, wallIn } from "../days.js";
 import { namesAnInstant, stampOfWritten, storedAsWritten } from "../document/expr/written.js";
@@ -369,6 +369,8 @@ function googleMapping(app: GraviewApp, declaration: GoogleCalendarConnectionSpe
     ...(declaration.direction === "read"
       ? { readonly: true, because: `Each ${kind} comes from a Google calendar this app only reads: change it there.` }
       : {}),
+    // An event kept as Busy here (`privateEvents`): only its times change here; what it is stays as it is in Google.
+    ...(declaration.privateEvents === "details" ? {} : { busy: { sends: sentWhenBusy, because: "This event is kept as Busy here: only its times can be changed in this app." } }),
   };
   return { mapping: { system: "google-calendar", name: "Google Calendar", resources: [resource] }, ...(guests ? { guests } : {}) };
 }
@@ -724,7 +726,63 @@ export function connection<S extends AnySchema>(run: ConnectionRun<S>): Connecti
   return declaration.system === "notion" ? notionConnection(run, declaration) : googleConnection(run, declaration);
 }
 
-function googleConnection<S extends AnySchema>(run: ConnectionRun<S>, declaration: GoogleCalendarConnectionSpec): Connection<S> {
+/**
+ * ONE PASS THAT KEEPS EVERY EVENT SHARED AS BUSY ONLY AS BUSY HERE, and
+ * does nothing else: the whole calendar is read (with the connection's
+ * token and state, as `connection` takes them), each record linked to an
+ * event its owner marked private — or an instance of such a series — is
+ * cleared to Busy, and nothing is sent to Google nor taken from it besides.
+ * For a host to run once over an app whose connection is paused or no
+ * longer runs, so what came in before is read as a connection reads it
+ * now; the values it held before stay in the app's history. Keep the
+ * report's `state` as the connection's: it holds no cursor, so the
+ * connection's own next pass reads the calendar whole too, and nothing else
+ * it kept is changed. The store stays held to the records kept as Busy until
+ * `unguard`.
+ */
+export async function busyPass<S extends AnySchema>(run: ConnectionRun<S>): Promise<{ readonly report: SyncReport; readonly unguard: () => void }> {
+  const { declaration } = run;
+  if (declaration.system !== "google-calendar") throw new Error(`connection ${run.name}: busyPass reads a Google calendar connection`);
+  const made = googleConnection(run, { ...declaration, direction: "both", privateEvents: "busy" }, (remote) => ({
+    name: remote.name,
+    async pull() {
+      const read = await remote.pull(undefined);
+      return { changes: read.changes.filter((change) => change.busy === true), cursor: "" };
+    },
+    // Nothing is sent: what is owed stays owed, for the connection's own pass.
+    push: async () => [],
+  }));
+  const report = await made.engine.run();
+  // No cursor, so the connection's own next pass reads the whole calendar as it reads it; the rest of what it keeps is as it was.
+  const before = run.state;
+  const { cursor: _cursor, outbox: _outbox, aside: _aside, lastPass: _lastPass, ...cleared } = report.state;
+  const state = { ...cleared, outbox: before?.outbox ?? [], ...(before?.aside ? { aside: before.aside } : {}), ...(before?.lastPass ? { lastPass: before.lastPass } : {}) };
+  return { report: { ...report, state }, unguard: made.unguard ?? (() => undefined) };
+}
+
+/**
+ * THE HOLD A GOOGLE CONNECTION THAT DOES NOT RUN STILL KEEPS on the records
+ * it kept as Busy: paused, or not started (no calendar, no credentials, or
+ * signed out). From the state it saved, the store is held as a running
+ * connection holds it — an act, an undo or a Restore to here that would
+ * change anything of such a record but its times is refused — and nothing
+ * else: the calendar is not read, nothing is sent, and a kind it only reads
+ * is not held while it does not run. Undefined when it keeps nothing as
+ * Busy (or the connection asks for every detail). Returns the way back.
+ */
+export function busyGuard<S extends AnySchema>(run: Pick<ConnectionRun<S>, "name" | "declaration" | "app" | "store" | "state">): (() => void) | undefined {
+  const { declaration } = run;
+  if (declaration.system !== "google-calendar" || declaration.privateEvents === "details") return undefined;
+  if (!Object.values(run.state?.links ?? {}).some((link) => link.busy)) return undefined;
+  const made = googleConnection(
+    { ...run, calendarId: "(not running)", token: () => "" },
+    { ...declaration, direction: "both" },
+    (remote) => ({ name: remote.name, pull: async () => ({ changes: [], cursor: "" }), push: async () => [] }),
+  );
+  return made.unguard;
+}
+
+function googleConnection<S extends AnySchema>(run: ConnectionRun<S>, declaration: GoogleCalendarConnectionSpec, wrap: (remote: RemoteSystem) => RemoteSystem = (remote) => remote): Connection<S> {
   const { app, store } = run;
   if (!run.calendarId) throw new Error(`connection ${run.name}: a Google connection needs its calendar's id`);
   const zone = connectionZone(app as GraviewApp, store.timeZone);
@@ -735,7 +793,7 @@ function googleConnection<S extends AnySchema>(run: ConnectionRun<S>, declaratio
   const repeated = repeatKey(declaration.fields.start);
   const timed = resource.fields[declaration.fields.start] === "start.dateTime";
   const color = declaration.filter?.color ? GOOGLE_COLORS[declaration.filter.color] : undefined;
-  const remote = googleCalendar({
+  const remote = wrap(googleCalendar({
     calendarId: run.calendarId,
     token: run.token,
     ...(run.fetch ? { fetch: run.fetch } : {}),
@@ -747,7 +805,9 @@ function googleConnection<S extends AnySchema>(run: ConnectionRun<S>, declaratio
     },
     // Google mails the guests only when the declaration asks (`guests.notify`); every write says so either way.
     notify: typeof declaration.fields.guests === "object" && declaration.fields.guests.notify === true,
-  });
+    privateEvents: declaration.privateEvents ?? "busy",
+    linked: () => Object.values(engine.snapshot.links).map((link) => link.id),
+  }));
   const creates = creatingAct(app as GraviewApp, declaration.kind, Object.keys(resource.fields).filter((field) => !resource.computed?.includes(field)));
   const decoded = decodedBy(resource);
   const kept = keptGuests(app as GraviewApp, declaration, store, guests);
@@ -781,7 +841,8 @@ function googleConnection<S extends AnySchema>(run: ConnectionRun<S>, declaratio
     },
     run.state,
   );
-  const unguard = declaration.direction === "read" ? engine.guard() : undefined;
+  // Read only, or with events kept as Busy here, the store is held to the mapping.
+  const unguard = declaration.direction === "read" || resource.busy ? engine.guard() : undefined;
   return { engine, mapping, remote, ...(unguard ? { unguard } : {}) };
 }
 

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { Store, type AnySchema, type GraviewApp } from "@graview/core";
 import { compileDocument } from "@graview/core/check";
 import { scriptedNotion, scriptedTodoist, type Fetcher } from "@graview/core/sync";
-import { fileConnectionState, readEnvFile, runConnections, sayReport } from "../../src/index.js";
+import { fileConnectionState, holdKeptBusy, readEnvFile, runConnections, sayReport } from "../../src/index.js";
 
 /**
  * THE DECLARED CONNECTIONS, RUN BESIDE A SERVED STORE: credentials from the
@@ -103,7 +103,7 @@ describe("a served store's declared connections", () => {
     await running.stop();
 
     const kept = JSON.parse(readFileSync(stateFile, "utf8")) as { connections: Record<string, { cursor?: string; links: Record<string, unknown> }> };
-    expect(kept.connections["team"]!.cursor).toBe("1");
+    expect(kept.connections["team"]!.cursor).toBe("v2b:1");
     expect(Object.keys(kept.connections["team"]!.links)).toHaveLength(1);
 
     // A restart over the same data: the kept links mean the meeting is not made a second time, nor sent back.
@@ -138,6 +138,44 @@ describe("a served store's declared connections", () => {
     expect(runConnections({ ...open(document({ paused: true })), env, say: (line) => said.push(line) }).running).toEqual([]);
     expect(runConnections({ ...open(document()), env, paused: true, say: (line) => said.push(line) }).running).toEqual([]);
     expect(said).toEqual(["team: paused (declared); nothing is synced", "team: paused (--no-sync); nothing is synced"]);
+  });
+
+  it("still hold what a Google connection kept as Busy when it is paused, not started or signed out", async () => {
+    const remote = google();
+    const event = remote.add({ summary: "Dentist", location: "Clinic", start: { dateTime: "2026-11-02T15:00:00Z" }, end: { dateTime: "2026-11-02T16:00:00Z" } });
+    const opened = open(document({ fields: { summary: "name", start: "starts", end: "ends" } }));
+    const states: { team?: unknown } = {};
+    const state = { read: () => ({}) as never, write: (written: Record<string, unknown>) => Object.assign(states, written) };
+    const running = runConnections({ ...opened, env, state, fetch: remote.fetch, token: () => "t" });
+    await running.firstPass;
+    const eventId = String((event as Record<string, unknown>)["id"]);
+    remote.events.set(eventId, { ...remote.events.get(eventId)!, visibility: "private", etag: '"e9"', seq: 9 });
+    await running.runNow();
+    await running.stop();
+    const id = (opened.store.graph.allNodes()[0] as unknown as { id: string }).id;
+    expect((opened.store.graph.getNode(id) as unknown as { name: string }).name).toBe("Busy");
+    const as = { author: { kind: "human" as const, id: "nick" } };
+
+    // The same document and saved state, opened again where the connection does not run: each holds the record.
+    const saved = { read: () => ({ team: states.team }) as never, write: () => undefined };
+    const cases = [
+      { ...open(document({ paused: true }), opened.store.snapshot() as never), env },
+      { ...open(document(), opened.store.snapshot() as never), env, paused: true },
+      { ...open(document(), opened.store.snapshot() as never), env: { TEAM_CALENDAR: "team@example.com" } },
+      { ...open(document(), opened.store.snapshot() as never), env: {} },
+    ];
+    for (const one of cases) {
+      expect(runConnections({ ...one, state: saved }).running).toEqual([]);
+      expect(() => one.store.apply({ name: "edit-meeting", args: { id, name: "Dentist" } }, as)).toThrow(/kept as Busy/);
+      one.store.apply({ name: "edit-meeting", args: { id, starts: "2026-11-02T17:00:00Z" } }, as);
+    }
+
+    // A host that opens the store where no connection runs (`graview apply`, `graview mcp`) holds it the same way, until it lets go.
+    const alone = open(document(), opened.store.snapshot() as never);
+    const release = holdKeptBusy({ ...alone, states: { team: states.team } as never });
+    expect(() => alone.store.apply({ name: "edit-meeting", args: { id, name: "Dentist" } }, as)).toThrow(/kept as Busy/);
+    release();
+    alone.store.apply({ name: "edit-meeting", args: { id, name: "Dentist" } }, as);
   });
 
   it("start a pass soon after a change made here", async () => {
