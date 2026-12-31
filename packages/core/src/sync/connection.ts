@@ -734,24 +734,30 @@ export function connection<S extends AnySchema>(run: ConnectionRun<S>): Connecti
  * cleared to Busy, and nothing is sent to Google nor taken from it besides.
  * For a host to run once over an app whose connection is paused or no
  * longer runs, so what came in before is read as a connection reads it
- * now. Keep the report's `state` as the connection's: its cursor is left as
- * it was, so the connection's own next pass reads the calendar whole too.
- * The store stays held to the records kept as Busy until `unguard`.
+ * now; the values it held before stay in the app's history. Keep the
+ * report's `state` as the connection's: it holds no cursor, so the
+ * connection's own next pass reads the calendar whole too, and nothing else
+ * it kept is changed. The store stays held to the records kept as Busy until
+ * `unguard`.
  */
 export async function busyPass<S extends AnySchema>(run: ConnectionRun<S>): Promise<{ readonly report: SyncReport; readonly unguard: () => void }> {
   const { declaration } = run;
   if (declaration.system !== "google-calendar") throw new Error(`connection ${run.name}: busyPass reads a Google calendar connection`);
   const made = googleConnection(run, { ...declaration, direction: "both", privateEvents: "busy" }, (remote) => ({
     name: remote.name,
-    async pull(cursor) {
+    async pull() {
       const read = await remote.pull(undefined);
-      return { changes: read.changes.filter((change) => change.busy === true), cursor: cursor ?? "" };
+      return { changes: read.changes.filter((change) => change.busy === true), cursor: "" };
     },
     // Nothing is sent: what is owed stays owed, for the connection's own pass.
     push: async () => [],
   }));
   const report = await made.engine.run();
-  return { report, unguard: made.unguard ?? (() => undefined) };
+  // No cursor, so the connection's own next pass reads the whole calendar as it reads it; the rest of what it keeps is as it was.
+  const before = run.state;
+  const { cursor: _cursor, outbox: _outbox, aside: _aside, lastPass: _lastPass, ...cleared } = report.state;
+  const state = { ...cleared, outbox: before?.outbox ?? [], ...(before?.aside ? { aside: before.aside } : {}), ...(before?.lastPass ? { lastPass: before.lastPass } : {}) };
+  return { report: { ...report, state }, unguard: made.unguard ?? (() => undefined) };
 }
 
 function googleConnection<S extends AnySchema>(run: ConnectionRun<S>, declaration: GoogleCalendarConnectionSpec, wrap: (remote: RemoteSystem) => RemoteSystem = (remote) => remote): Connection<S> {
@@ -778,6 +784,7 @@ function googleConnection<S extends AnySchema>(run: ConnectionRun<S>, declaratio
     // Google mails the guests only when the declaration asks (`guests.notify`); every write says so either way.
     notify: typeof declaration.fields.guests === "object" && declaration.fields.guests.notify === true,
     privateEvents: declaration.privateEvents ?? "busy",
+    linked: () => Object.values(engine.snapshot.links).map((link) => link.id),
   }));
   const creates = creatingAct(app as GraviewApp, declaration.kind, Object.keys(resource.fields).filter((field) => !resource.computed?.includes(field)));
   const decoded = decodedBy(resource);

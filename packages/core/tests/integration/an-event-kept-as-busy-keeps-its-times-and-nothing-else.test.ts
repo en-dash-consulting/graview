@@ -368,7 +368,10 @@ describe("a pass that only keeps events as Busy, for a connection that no longer
     expect(carries(first.nodes())).toEqual([]);
     expect(carries(report.state)).toEqual([]);
     expect([report.pushed, first.remote.sent]).toEqual([[], []]);
-    expect(report.state.cursor).toBe(before.cursor);
+    // No cursor, so the connection's own next pass reads the calendar whole; what it owes is as it was.
+    expect(report.state.cursor ?? "").toBe("");
+    expect(report.state.outbox).toEqual(before.outbox);
+    expect(report.state.lastPass).toEqual(before.lastPass);
     // Held to it while it is kept as Busy, until the host lets go.
     const busy = first.nodes()[0]!["id"];
     expect(() => first.store.apply({ name: "edit-meeting", args: { id: busy, name: "Dentist" } }, first.as)).toThrow(/kept as Busy/);
@@ -408,11 +411,78 @@ describe("the guests of an event kept as Busy, through a relation to the people"
     expect(store.graph.out(id, "who")).toEqual([]);
     expect(carries(made.engine.snapshot)).toEqual([]);
     expect(() => store.apply({ name: "connect-event-who", args: { id, to: "person:ana" } }, as)).toThrow(/kept as Busy/);
+    expect(store.permits({ name: "connect-event-who", args: { id, to: "person:ana" } }, as.author).ok).toBe(false);
 
     store.apply({ name: "edit-event", args: { id, starts: at(11), ends: at(12) } }, as);
     const moved = await made.engine.run();
     expect(moved.guests ?? []).toEqual([]);
     expect(remote.sent.map((write) => write.body)).toEqual([{ start: { dateTime: at(11) }, end: { dateTime: at(12) } }]);
     expect(remote.events.get(one.id)!["attendees"]).toEqual([{ email: "ben@example.com" }, { email: "dr.lee@example.com" }]);
+  });
+});
+
+describe("what holds when a part of it is refused, or Google lists only the series", () => {
+  it("clears each part this store takes alone when it refuses the change whole, and says what it refused", async () => {
+    const strict = meetings({ team: calendar() }) as { kinds: { meeting: { fields: Record<string, unknown> } } };
+    strict.kinds.meeting.fields["where"] = { type: "string", required: true };
+    const compiled = compileDocument(strict);
+    if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings));
+    const app = compiled.app as GraviewApp<AnySchema>;
+    const store = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations ?? [], snapshot: { nodes: [], edges: [] } });
+    const remote = google();
+    const made = connection({ name: "team", declaration: app.connections!["team"]!, app, store, calendarId: "c", token: () => "t", fetch: remote.fetch });
+    const one = remote.add(dentist());
+    await made.engine.run();
+    remote.change(one.id, { visibility: "private" });
+    const report = await made.engine.run();
+    const [node] = store.graph.allNodes() as unknown as Record<string, unknown>[];
+    expect([node!["name"], node!["notes"], node!["guests"]]).toEqual(["Busy", undefined, []]);
+    // The place a meeting must have stays, said; nothing of it is sent, and nothing more can be changed here.
+    expect(node!["where"]).toBe("Clinic on 5th");
+    expect(report.refused.length).toBeGreaterThan(0);
+    expect(made.engine.snapshot.links[node!["id"] as string]!.busy).toBe(true);
+    expect((await made.engine.run()).pushed).toEqual([]);
+    expect(remote.sent).toEqual([]);
+  });
+
+  it("reads an instance kept here again when only its series comes in as Busy", async () => {
+    const { remote, engine, nodes } = opened(calendar());
+    const series = remote.add(dentist({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO"] }));
+    remote.add(dentist({ id: `${series.id}_20261109T090000Z`, recurringEventId: series.id, start: { dateTime: "2026-11-09T11:00:00Z" }, end: { dateTime: "2026-11-09T12:00:00Z" } }));
+    await engine.run();
+    expect(nodes().map((node) => node["name"])).toEqual(["Dentist: root canal", "Dentist: root canal"]);
+    // Only the series changes in Google: its instance is not listed, and is read again.
+    remote.change(series.id, { visibility: "private" });
+    await engine.run();
+    expect(nodes().map((node) => [node["name"], node["starts"]])).toEqual([["Busy", at(9)], ["Busy", "2026-11-09T11:00:00Z"]]);
+    expect(carries(nodes())).toEqual([]);
+  });
+
+  it("sends only the times of a record kept as Busy, whatever the transport reads now", async () => {
+    const remote = google();
+    const one = remote.add(dentist({ visibility: "private" }));
+    const transport = googleCalendar({ calendarId: "c", token: () => "t", fetch: remote.fetch, privateEvents: "details" });
+    await transport.push([{ resource: "events", id: one.id, localId: "m", busy: true, fields: { summary: "Busy", attendees: [], "start.dateTime": at(11), "end.dateTime": at(12) }, changed: ["start.dateTime", "end.dateTime"] }]);
+    expect(remote.sent.map((write) => write.body)).toEqual([{ start: { dateTime: at(11) }, end: { dateTime: at(12) } }]);
+  });
+
+  it("keeps a second connection's hold on the store when the first lets go", async () => {
+    const { remote, engine, nodes, store, app, as } = opened(calendar());
+    remote.add(dentist({ visibility: "private" }));
+    await engine.run();
+    const other = connection({ name: "team", declaration: app.connections!["team"]!, app, store, calendarId: "c", token: () => "t", fetch: remote.fetch, state: engine.snapshot });
+    // The first connection's hold, taken back, leaves the second's standing.
+    const first = connection({ name: "first", declaration: app.connections!["team"]!, app, store, calendarId: "c", token: () => "t", fetch: remote.fetch });
+    first.unguard?.();
+    void other;
+    expect(() => store.apply({ name: "edit-meeting", args: { id: nodes()[0]!["id"], name: "Dentist" } }, as)).toThrow(/kept as Busy/);
+  });
+
+  it("changes only the times of a record kept as Busy when a form sends its empty parts too", async () => {
+    const { remote, engine, nodes, store, as } = opened(calendar());
+    remote.add(dentist({ visibility: "private" }));
+    await engine.run();
+    const id = nodes()[0]!["id"];
+    expect(store.permits({ name: "edit-meeting", args: { id, name: "Busy", where: "", notes: "", guests: [], starts: at(11) } }, as.author).ok).toBe(true);
   });
 });

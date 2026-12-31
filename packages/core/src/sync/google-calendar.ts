@@ -118,6 +118,12 @@ export interface GoogleCalendarOptions {
    * the app. Changing this reads the whole calendar again on the next pull.
    */
   readonly privateEvents?: PrivateEvents;
+  /**
+   * The events kept here, by Google's id: when a series comes in as Busy,
+   * each instance of it kept here is read again too, so one Google does not
+   * list (it did not change itself) is kept as Busy with its series.
+   */
+  readonly linked?: () => Iterable<string>;
 }
 
 /** What comes in of an event its owner marked private: Busy (the default), or every detail. */
@@ -277,6 +283,19 @@ export function googleCalendar(options: GoogleCalendarOptions): RemoteSystem {
       const items = [...result.items, ...reread];
       // A series read in this pull says what its instances are, before any of them is judged.
       for (const item of items) if (Array.isArray(item["recurrence"]) && item["status"] !== "cancelled") series.set(String(item["id"]), keptPrivate(item));
+      if (busy && options.linked) {
+        const busySeries = new Set(items.filter((item) => series.get(String(item["id"])) === true && Array.isArray(item["recurrence"])).map((item) => String(item["id"])));
+        const read = new Set(items.map((item) => String(item["id"])));
+        if (busySeries.size > 0) {
+          for (const id of options.linked()) {
+            const of = id.includes("_") ? id.slice(0, id.indexOf("_")) : undefined;
+            if (of && busySeries.has(of) && !read.has(id)) {
+              read.add(id);
+              items.push(await eventNow(id));
+            }
+          }
+        }
+      }
       const changes: RemoteChange[] = [];
       for (const item of items) {
         const common = {
@@ -348,7 +367,8 @@ export function googleCalendar(options: GoogleCalendarOptions): RemoteSystem {
      * left it): what the app holds of it is its times, so a change to them
      * is all that is sent, and it is never deleted from here.
      */
-    if (busy && write.id && write.busy) {
+    // Kept as Busy is the record's, whatever this transport reads now: what the app holds of it is still only its times.
+    if (write.id && write.busy) {
       if (write.deleted) throw new Error("google-calendar: this event is kept as Busy here, so it is not deleted in Google Calendar from here");
       const sent = Object.entries(write.fields ?? {}).filter(([path]) => sentWhenBusy(path));
       const unsent = (write.changed ?? Object.keys(write.fields ?? {})).filter((path) => !sentWhenBusy(path));
