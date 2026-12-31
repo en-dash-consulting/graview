@@ -26,7 +26,7 @@ import { MESSAGE_KIND } from "../rooms/shape.js";
 import { anyBound, everBound, SOMEONE } from "../touches-said.js";
 import type { TakenIds } from "../mutations/define-mutation.js";
 import { Store, type CompactOptions, type StoreOptions } from "../store.js";
-import { UNDO_METHODS } from "../store/undo.js";
+import { toldOfUndo, UNDO_METHODS } from "../store/undo.js";
 import { UndoBlockedError } from "../ops/undo.js";
 import { VOTE_SUGGESTION } from "../mutations/vote-suggestion.js";
 import { findTargetsIn, goOnWithGesture, holdBehind, suggestionOps, suggestionsOf } from "./suggestions-kept.js";
@@ -2132,6 +2132,12 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * again with what it read, and refused rather than judged on part of it.
    */
   undo(batchIds: string | readonly string[], by: { readonly author: Principal; readonly via?: Via; readonly batch?: string }): PortActResult {
+    const result = this.undoing(batchIds, by);
+    return result.ok ? result : { ok: false, error: toldOfUndo(result.error, by.author) as Error };
+  }
+
+  /** `undo` before its refusal is worded (`toldOfUndo`). */
+  private undoing(batchIds: string | readonly string[], by: { readonly author: Principal; readonly via?: Via; readonly batch?: string }): PortActResult {
     this.holdWrites(by.author);
     const named = this.batchNamedFree(by.batch);
     if (named) return { ok: false, error: named };
