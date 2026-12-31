@@ -45,7 +45,7 @@ import { declarationPrint, holdMigration, holdOpening, MIGRATED_KEY, MIGRATION_K
 import { historyResetOf, type HistoryReset } from "./history-kept.js";
 import { passedStoreOptions, refusedStoreOption, talkedApp, type PortStoreOptionsPassed } from "./port-store-options.js";
 import { relationWithin, uniqueKeyOf, type UniqueAsk } from "../unique.js";
-import { compareKeys, decodeKey, decodeNumber, encodeKey, prefixRange, stringPrefixRange, type Bytes, type Key, type KeyPart, type KeyRange } from "./key.js";
+import { compareKeys, decodeKey, decodeNumber, encodeKey, prefixRange, stringPrefixRange, type Bytes, type Key, type KeyRange } from "./key.js";
 import { historyKnownWhole, historyWholeAfter } from "./history-kept.js";
 import { json, namedBatchKey, WORDS_KEY, boundBeforeKey, decodeRecord, decodeTotals, writerBefore, writerNow, totalsIn, hexOf, MODULES_KEY, SHAPE_KEY, EVERY_SEAT, EVERY_UNKEPT, formatWrites, goneKey, idShaped, lastGoneKey, type LastGone, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming } from "./kept.js";
 import { isUnset } from "../graph/primitives.js";
