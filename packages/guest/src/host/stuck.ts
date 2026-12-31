@@ -43,6 +43,7 @@ function takePointer(window: Window, region: Element): () => void {
   const none = (one: Element) => window.getComputedStyle(one).pointerEvents === "none";
   const above = (one: Element): Element | null => one.parentElement ?? ((one.getRootNode() as ShadowRoot).host ?? null);
   const undo: (() => void)[] = [];
+  /* Each write ends where none begins, or the loop stops: a value it cannot reach (`inert`, a shadow root's own `!important`) is not written at again. */
   for (let tries = 0; tries < 8 && none(region); tries += 1) {
     /* Where none begins: the outermost of the region and what holds it that takes none, below one that takes the pointer. */
     let from = region;
@@ -58,6 +59,8 @@ function takePointer(window: Window, region: Element): () => void {
       else style.removeProperty("pointer-events");
       if (!had && from.getAttribute("style") === "") from.removeAttribute("style");
     });
+    /* The write moved nothing: where none begins did not take it, so no other write will. */
+    if (none(from)) break;
   }
   return () => {
     for (const one of undo.reverse()) one();

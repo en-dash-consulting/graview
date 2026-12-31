@@ -76,6 +76,17 @@ describe("a frame in Nearby's side panel", () => {
     expect(panel.style.getPropertyPriority("pointer-events")).toBe("important");
   });
 
+  it("writes once and stops when what takes no pointer cannot be given it: a write that moves nothing is not written again", () => {
+    const { iframe, panel } = nearby();
+    /* As an `inert` panel, or one whose own stylesheet says `none !important` where a write cannot reach: it computes none whatever is written. */
+    const computed = window.getComputedStyle.bind(window);
+    vi.spyOn(window, "getComputedStyle").mockImplementation((one, pseudo) => (one === panel || one === iframe ? ({ ...computed(one, pseudo), pointerEvents: "none" } as CSSStyleDeclaration) : computed(one, pseudo)));
+    const writes = vi.spyOn(panel.style, "setProperty");
+    stuckOver(window, iframe, 60, { throughNoPointer: true });
+    expect(writes.mock.calls.filter(([name, value]) => name === "pointer-events" && value === "auto")).toHaveLength(1);
+    expect(panel.style.getPropertyValue("pointer-events")).toBe("");
+  });
+
   it("leaves a region that takes no pointer on purpose as a browser reads it, unless asked: a view's sections do not ask", () => {
     const { iframe, panel } = nearby();
     panel.style.pointerEvents = "none";
