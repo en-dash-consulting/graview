@@ -263,24 +263,45 @@ describe.each(PORTS)("this version's history, through %s", (_name, make) => {
     expect(snapshotHashOf(port)).toBe(snapshotHash(memory.graph.snapshot()));
   });
 
-  it("refuses a change from a store another writer has got ahead of, and a store opened again begins the moments again after a change written without them", () => {
+  it("refuses a change from a store a build that keeps no history has got ahead of, and a store opened again begins the history again after that change", () => {
     const { port, memory, store, act } = recorded(make);
     act("add-many", { from: 0, count: 12 });
     act("relabel", { id: "task-1", label: "Kept" });
-    // Another store writes a change, and leaves the port as a build that keeps no moments would: no trail of it, the mark behind it.
-    const other = writer(port, memory);
-    other.act("relabel", { id: "task-2", label: "Written without moments" });
-    const foreign = other.store.head - 1;
-    port.batch([{ delete: encodeKey(["Hx", foreign]) }, { put: HISTORY_AT, value: encodeNumber(foreign) }], { head: other.store.head });
-    // This store last wrote at the head before the other writer's change: its next change is refused whole by the port.
+    // A change as a build that keeps no history writes it: the op in the log and the head moved, no row of its history. The task it relabels is relabeled again below, so the graph is the same either way.
+    const [raw] = memory.apply({ name: "relabel", args: { id: "task-3", label: "Written without history" } }, { author: keeper }).ops as readonly Operation[];
+    port.batch([{ put: encodeKey(["log", raw!.seq]), value: new TextEncoder().encode(JSON.stringify(raw)) }, { put: encodeKey(["meta", "head"]), value: encodeNumber(raw!.seq + 1) }], { head: raw!.seq });
+    // This store knew the history whole at the head it last wrote: its next change is refused whole by the port, never written on that.
     const before = port.get([HISTORY_FROM]);
     expect(() => store.apply({ name: "relabel", args: { id: "task-3", label: "After" } }, { author: keeper })).toThrow(/another writer committed/);
     expect(port.get([HISTORY_FROM])).toEqual(before);
-    // Opened again, it reads what stands, and the moments begin again with its next change.
+    // Opened again, it reads what stands: the history is not whole at the head, the fingerprint's order is built again, and the history begins again with its next change.
     const again = writer(port, memory);
     expect(momentsFrom(again.store)).toBe(again.store.head);
+    expect(keepsSnapshotOrder(port)).toBe(false);
     again.act("relabel", { id: "task-3", label: "After" });
-    expect(momentsFrom(again.store)).toBe(foreign + 1);
+    expect(momentsFrom(again.store)).toBe(raw!.seq + 1);
+    for (let steps = 0; steps < 100 && !stepSnapshotOrder(port, { entries: 8 }).done; ) steps++;
+    expect(snapshotHashOf(port)).toBe(snapshotHash(memory.graph.snapshot()));
     sameHistory(again.store, memory);
+  });
+
+  it("keeps the history whole as two stores write the same port in turn, each refused once the other is ahead and opened again to go on", () => {
+    const { port, memory, act } = recorded(make);
+    act("add-many", { from: 0, count: 12 });
+    const first = writer(port, memory);
+    const second = writer(port, memory);
+    first.act("relabel", { id: "task-1", label: "By the first store" });
+    // The second store was opened before the first wrote: refused whole, and opened again it writes on what stands.
+    const ops = memory.apply({ name: "relabel", args: { id: "task-2", label: "By the second store" } }, { author: keeper }).ops as Operation[];
+    expect(() => second.store.commitOps(ops)).toThrow();
+    writer(port, memory).store.commitOps(ops);
+    // Now the first store knows a head that is no longer the port's: its next change is refused, never written on what it knew.
+    expect(() => first.store.apply({ name: "relabel", args: { id: "task-4", label: "Too late" } }, { author: keeper })).toThrow(/another writer committed/);
+    const fresh = writer(port, memory);
+    expect(momentsFrom(fresh.store)).toBe(0);
+    fresh.act("relabel", { id: "task-5", label: "After both" });
+    expect(momentsFrom(fresh.store)).toBe(0);
+    expect(keepsSnapshotOrder(port)).toBe(true);
+    sameHistory(fresh.store, memory);
   });
 });

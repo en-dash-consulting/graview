@@ -12,7 +12,7 @@ import { HISTORY_AT, SNAPSHOT_ORDER_AT } from "./history-kept.js";
 import { momentsFrom } from "./port-history.js";
 import { memoryPort } from "./memory.js";
 import { openPortStore, type PortStore, type PortStoreOptions } from "./port-store.js";
-import type { StoragePort } from "./port.js";
+import { HEAD_KEY, type StoragePort } from "./port.js";
 import { decodeKey, decodeNumber, encodeNumber, prefixRange, type Key } from "./key.js";
 import { layout } from "./layouts.js";
 import { find, historyPage } from "./history.js";
@@ -472,8 +472,8 @@ export function keepsHistoryWholeAcrossATrim(makePort: () => StoragePort): strin
  * feature:f-port-small-writes-keep-fewer-history-rows): with the marks as
  * 0.4.15 left them, moved on by every change, the moments are whole from
  * where they began and the fingerprint is core's, before and after this
- * version writes; with a change written as a build that kept no moments
- * left it, no trail and the mark behind, the moments begin again with the
+ * version writes; with a change written as a build that keeps no history
+ * writes it, the op and the head alone, the moments begin again with the
  * next change and the fingerprint's order is built again before a
  * fingerprint is taken, each seat's history paged as the store in memory
  * serves it throughout.
@@ -487,11 +487,12 @@ export function readsHistoryAsEarlierVersionsLeftIt(makePort: () => StoragePort)
   made.rename(12);
   const wrote = historyAsInMemory(made.afresh(), made.memory, 0, "once this version wrote to a port 0.4.15 wrote");
   if (wrote) return wrote;
-  // The last change as a build that kept no moments leaves it.
-  const without = made.store.head - 1;
-  made.inner.batch([{ delete: layout.H.trail(without) }, { put: HISTORY_AT, value: encodeNumber(without) }], { head: made.store.head });
+  // A change as a build that keeps no history writes it: the op in the log and the head moved, no row of its history. It renames a record the next change renames again, so the graph is the same either way.
+  const raw = made.memory.apply({ name: "rename-task", args: { id: "task_seen", title: "Written without history" } as never }, { author: made.system }).ops as readonly Operation[];
+  const without = raw[0]!.seq;
+  made.inner.batch([{ put: layout.log.entry(without), value: new TextEncoder().encode(JSON.stringify(raw[0])) }, { put: HEAD_KEY, value: encodeNumber(without + 1) }], { head: without });
   const store = made.afresh();
-  if (momentsFrom(store) !== store.head) return `after a change written without moments, the port said its moments begin at seq ${momentsFrom(store)}, not at the head`;
+  if (momentsFrom(store) !== store.head) return `after a change written without history, the port said its history begins at seq ${momentsFrom(store)}, not at the head`;
   if (keepsSnapshotOrder(made.inner)) return "after a change written without keeping the fingerprint's order, the port took a fingerprint without building it again";
   const done = made.memory.apply({ name: "rename-task", args: { id: "task_seen", title: "After" } as never }, { author: made.system });
   store.commitOps(done.ops as readonly Operation[]);

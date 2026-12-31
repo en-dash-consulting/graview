@@ -38,15 +38,16 @@ import type { StoragePort, Write } from "./port.js";
  * port wrote with them, 0 for a port that has always kept them. Whether
  * they are whole up to the head is read from the trail the last op kept
  * (`historyWholeAt`), never from a mark each op moves: a mark is written
- * only where a trim takes that trail out (`forgetStep`).
+ * only where that trail is forgotten (`forgetStep` called up to the head,
+ * which no trim does).
  */
 
 /** The first seq from which the port keeps every moment of the log (`layout.H`): written by the first op that keeps them. */
 export const HISTORY_FROM: Key = encodeKey(["meta", "history-from"]);
 
 /**
- * A head the moments were whole at, where no trail says so (`historyWholeAt`): written by a trim that takes out the last op's
- * trail (`forgetStep`). 0.4.15 moved it on with every op; this version reads what it left and moves it no more.
+ * A head the moments were whole at, where no trail says so (`historyWholeAt`): written where the last op's trail is forgotten
+ * (`forgetStep` called up to the head, which no trim does). 0.4.15 moved it on with every op; this version reads what it left and moves it no more.
  */
 export const HISTORY_AT: Key = encodeKey(["meta", "history-at"]);
 
@@ -67,18 +68,26 @@ export function historyWholeAt(get: (keys: readonly Key[]) => readonly (Uint8Arr
   return at !== undefined && decodeNumber(at) === head ? decodeNumber(from) : undefined;
 }
 
+/** The keys `snapshotOrderWholeAt` reads at `head`, in one read of the port: the order's mark, where the moments begin, the last op's trail and the moments' mark. */
+export const snapshotOrderKeys = (head: number): readonly Key[] => [SNAPSHOT_ORDER_AT, HISTORY_FROM, head > 0 ? layout.H.trail(head - 1) : HISTORY_FROM, HISTORY_AT];
+
 /**
- * Whether the order a fingerprint reads is whole at `head`: made whole at `head`, or from a seq every op since kept it, which the
- * moments being whole from at or before it says (each op that keeps moments keeps the order too, from 0.4.15 on, the first to keep either).
+ * Whether the order a fingerprint reads is whole at `head`, from what `snapshotOrderKeys` read: made whole at `head`, or from a seq every
+ * op since kept it, which the moments being whole from at or before it says (each op that keeps moments keeps the order too, from
+ * 0.4.15 on, the first to keep either).
  */
-export function snapshotOrderWholeAt(get: (keys: readonly Key[]) => readonly (Uint8Array | undefined)[], head: number): boolean {
-  const [ordered] = get([SNAPSHOT_ORDER_AT]);
+export function snapshotOrderWholeIn(head: number, [ordered, from, trail, at]: readonly (Uint8Array | undefined)[]): boolean {
   if (ordered === undefined) return false;
-  const at = decodeNumber(ordered);
-  if (at === head) return true;
-  if (at > head) return false;
-  const from = historyWholeAt(get, head);
-  return from !== undefined && from <= at;
+  const made = decodeNumber(ordered);
+  if (made === head) return true;
+  if (made > head || from === undefined) return false;
+  const whole = (head > 0 && trail !== undefined) || (at !== undefined && decodeNumber(at) === head);
+  return whole && decodeNumber(from) <= made;
+}
+
+/** Whether the order a fingerprint reads is whole at `head` (`snapshotOrderWholeIn`), in one read of the port. */
+export function snapshotOrderWholeAt(get: (keys: readonly Key[]) => readonly (Uint8Array | undefined)[], head: number): boolean {
+  return snapshotOrderWholeIn(head, get(snapshotOrderKeys(head)));
 }
 
 /**
@@ -303,7 +312,8 @@ export function forgetStep(port: StoragePort, head: number, below: number, most:
       break;
     }
     writes.push({ delete: layout.H.op(trail.q) }, { delete: key }, { delete: FORGETTING_KEY });
-    // The last op's trail is what says the moments are whole at the head: taken out, the mark says it in its place.
+    // A guard for a caller that forgets up to the head itself: the last op's trail is what says the moments are whole at the head, so
+    // taken out, the mark says it in its place. `trimLog` never asks for it, since a trim keeps the last gesture in front of its horizon.
     if (seq === head - 1) {
       const whole = historyWholeAt((keys) => port.get(keys), head) !== undefined;
       if (whole) writes.push({ put: HISTORY_AT, value: encodeNumber(head) });
