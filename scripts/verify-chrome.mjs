@@ -78,6 +78,8 @@ async function buildHost() {
       contents: `
         import { mount } from "@graview/embed";
         import { capabilities, memoryViews } from "@graview/core";
+        // The page holds its whole store and may seat the host's shared signed-out seat in it: what only a server serves a seat through loads here.
+        import "@graview/core/serving";
         import { acceptSuggestion, declined, stoppedKind, suggest, suggestions, voteSuggestion } from "@graview/core/tidying";
         import { todoApp } from ${JSON.stringify(todo)};
         import seed from ${JSON.stringify(seed)};

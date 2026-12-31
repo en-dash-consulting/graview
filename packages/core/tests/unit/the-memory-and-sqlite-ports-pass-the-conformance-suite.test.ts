@@ -1,3 +1,4 @@
+import "@graview/core/serving";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { conformanceSuite } from "../../src/storage/conformance.js";

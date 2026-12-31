@@ -12,7 +12,8 @@ import { actingAs, isBounded, isSharedSeat, isSystem, seatedIn, seatsOf } from "
 import { FIELD_SIGHT, keptOnEveryRecord } from "../permissions/sight.js";
 import { type Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
-import { busyExempt, hidesFrom, presentNow, seesEveryRecord, toldTouches } from "../seen.js";
+import { busyExempt, hidesFrom, seesEveryRecord, toldTouches } from "../seen.js";
+import { presentNow } from "../seat-present.js";
 import { busyOps, type BusyMarks } from "../ops/kept-busy.js";
 import { busyMarksKept } from "./busy-kept.js";
 import { servesPast } from "../seat-past.js";

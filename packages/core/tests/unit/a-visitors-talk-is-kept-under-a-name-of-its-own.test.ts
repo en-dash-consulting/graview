@@ -1,3 +1,4 @@
+import "@graview/core/serving";
 import { describe, expect, it } from "vitest";
 import { actingSeat } from "../../src/permissions/policy.js";
 import { createSchema, declareInstallation, defineApp, defineNode, Store, visitorAskerOf, visitorMeOf, z, type AnySchema, type Principal } from "../../src/index.js";

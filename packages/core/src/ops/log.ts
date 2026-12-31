@@ -1,4 +1,4 @@
-import type { BusyMark } from "./kept-busy.js";
+import type { BusyMark } from "./busy-held.js";
 import { assertKnownPrimitives } from "../format-error.js";
 import { bareOp } from "./inverse.js";
 import { Graph } from "../graph/graph.js";

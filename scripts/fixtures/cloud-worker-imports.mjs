@@ -3,6 +3,8 @@
 // `node scripts/import-cost.mjs --worker` measures what a cold isolate
 // evaluates rather than every entry whole. Bundled, not run: the names are
 // exported so the bundler keeps what they reach and nothing else.
+// What only a server serves a seat through: the one import a worker that opens its own `Store` adds.
+import "@graview/core/serving";
 export * from "@graview/core/document";
 export { DARK, LIGHT, graviewSymbol, isoShade, typographyOf, hueFor, shapeOf, GraphError, PermissionDeniedError, Store, UNSET, capabilities, emojiOf, emojiProblem, emojiSvg, dayOf, filesOf, linkedRefsOf, linkedRelations, subscriberOf, untilTheDayTurns, hidesFrom, isWithheld, MissingRecordError, nextExpiry, redact, PREVIEW_BATCH, seatLens, seenBy, seesId, isLinkedTarget, keptSubscription, kindPath, recordPath, memorySubscriptions, placeSlug, svgProblem, FRAMEWORK_VERSION, sha256Hex, snapshotHash } from "@graview/core";
 export { GOOGLE_COLORS } from "@graview/core/sync";

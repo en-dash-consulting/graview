@@ -1,3 +1,4 @@
+import "@graview/core/serving";
 import { describe, expect, it } from "vitest";
 import { describePlace } from "../../src/describe.js";
 import { logSeenBy, Store, type AnySchema, type Principal } from "../../src/index.js";

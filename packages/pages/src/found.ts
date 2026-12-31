@@ -22,6 +22,8 @@
  * does from its own host. `foundHead` is the head alone, for a host that
  * draws its own page. No DOM, no React: Node and a Worker alike.
  */
+// What only a server serves a seat through (`@graview/core/serving`): every store this opens or serves can serve every seat.
+import "@graview/core/serving";
 import "@graview/core/publishing";
 import {
   fileSrc,

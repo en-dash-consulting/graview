@@ -1,3 +1,4 @@
+import "@graview/core/serving";
 import { describe, expect, it } from "vitest";
 import { createSchema, declareInstallation, defineApp, defineNode, roomsOfSchema, Store, visitorAskerOf, z, type AnySchema, type Principal } from "../../src/index.js";
 import { editorRolesOf, mayEdit, messagesIn, SIGN_IN_TO_ASK, talkSeatOf, talkSeenBy } from "../../src/rooms.js";

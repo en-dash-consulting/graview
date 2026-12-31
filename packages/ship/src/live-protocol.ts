@@ -1,3 +1,5 @@
+// What only a server serves a seat through (`@graview/core/serving`): every store this opens or serves can serve every seat.
+import "@graview/core/serving";
 import { askLinks, checksLinks, linksTheHost, refuseHostLinksJudgedElsewhere } from "@graview/core/linked";
 import { sentenceToSeat, participantKey, readsPublished, seenBy, mayLeadDeck, WIRE_PROTOCOL, type AnySchema, type FieldRevision, type MutationCall, type Operation, type PlannedChange, type Presence, type Principal, type Store, type Lineage, type LinkAnswers, toldTouches, rowsTouchedBy, isBounded, movedElsewhere, readsSightClock, deferLongText, defersField, DEFERRED_PREVIEW_CHARS, type DeferredFields } from "@graview/core";
 import type { GraphSnapshot } from "./snapshot.js";

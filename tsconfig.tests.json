@@ -33,6 +33,7 @@
       "@graview/core/binding": ["./packages/core/src/binding.ts"],
       "@graview/core/host": ["./packages/core/src/host.ts"],
       "@graview/core/field-sight": ["./packages/core/src/field-sight.ts"],
+      "@graview/core/serving": ["./packages/core/src/serving.ts"],
       "@graview/core/publishing": ["./packages/core/src/publishing.ts"],
       "@graview/core/provenance": ["./packages/core/src/provenance.ts"],
       "@graview/core/history": ["./packages/core/src/history.ts"],

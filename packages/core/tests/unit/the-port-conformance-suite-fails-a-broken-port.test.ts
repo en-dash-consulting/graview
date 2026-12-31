@@ -1,3 +1,4 @@
+import "@graview/core/serving";
 import { describe, expect, it } from "vitest";
 import { checkStoragePort, PORT_CLAIMS } from "../../src/storage/conformance.js";
 import { compareKeys, type Bytes, type Key } from "../../src/storage/key.js";

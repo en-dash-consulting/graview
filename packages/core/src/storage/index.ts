@@ -11,6 +11,8 @@
  * `/storage/fill`, `/storage/trim`, `/storage/migrate` and
  * `/storage/rebuild`. Today's `Store` stays every app's default.
  */
+// A host serves seats through its port: what only a server serves a seat through loads with it (`@graview/core/serving`).
+import "../serving.js";
 export { compareKeys, decodeKey, decodeNumber, encodeKey, encodeNumber, EVERY_KEY, foldBytes, prefixRange, sameKey, stringPrefixRange } from "./key.js";
 export type { Bytes, FoldedText, Key, KeyPart, KeyRange } from "./key.js";
 export { checkedScan, checkedWrites, formatKey, formatsOf, HEAD_KEY, keptHead, holdExpect, StorageHeadMovedError } from "./port.js";

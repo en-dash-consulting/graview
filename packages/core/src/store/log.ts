@@ -1,5 +1,6 @@
 import { everBound } from "../seen.js";
-import { busyMarksBehind, busyMarksIn } from "../ops/kept-busy.js";
+import { logHoldsBusy } from "../ops/busy-held.js";
+import { servingFor } from "../serving-part.js";
 import { Graph } from "../graph/graph.js";
 import { type VerifyResult, sameSnapshot, verifyFold } from "../integrity.js";
 import type { Epoch } from "../ops/log.js";
@@ -179,7 +180,9 @@ export const LOG_METHODS = {
     const linkWriters = LINK_WRITERS.behind?.(this as never, checkpoint.base.nodes);
     if (linkWriters) for (const [id, wrote] of Object.entries(linkWriters)) (writers as Record<string, Record<string, string>>)[id] = { ...(writers as Record<string, Record<string, string>>)[id], ...wrote };
     const kept = (map: object | undefined) => map && Object.keys(map).length > 0;
-    const busyBehind = busyMarksBehind(busyMarksIn(this.log), seq);
+    // What is kept as Busy goes behind it with the ops that kept it so, read through `@graview/core/serving` (`servingFor`).
+    const busyPart = logHoldsBusy(this.log) ? servingFor(this) : undefined;
+    const busyBehind = busyPart ? busyPart.busyMarksBehind(busyPart.busyMarksIn(this.log), seq) : [];
     // What people declined, so the undo or unlink that said it can go to the archive and the actor still not make it again.
     const carried = this.log.horizonEpoch()?.declines;
     const declines = DECLINES.kept ? DECLINES.kept(ops, this.actMeanings(), carried) : carried;
