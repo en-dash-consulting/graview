@@ -1,7 +1,7 @@
 import type { AnyGraphNode } from "../graph/types.js";
 import { HOST_WINDOW_MOST } from "../host/held.js";
 import { limitsOf, type AppLimits, type AppLimitsTier } from "../limits.js";
-import { isBounded, isSharedSeat } from "../permissions/policy.js";
+import { isBounded, isSharedSeat, visitorAskerOf } from "../permissions/policy.js";
 import { seatKeyOf } from "../seen.js";
 import type { Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
@@ -1056,7 +1056,8 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
     if (socket.windows.size >= limits.windowsPerSocket) return refused("limit", `A page may hold ${count(limits.windowsPerSocket)} windows open at once, and this one holds that many. Close one to open another.`);
     const seat = states.get(socket.seatKey);
     if (!seat?.has(key) && (seat?.size ?? 0) >= limits.windowsPerSeat) return refused("limit", `One person may hold ${count(limits.windowsPerSeat)} different windows open at once, across every page they have open, and you hold that many. Close one to open another.`);
-    if (shared.has(key) || recordShared.has(key)) return undefined;
+    // A window the asker's own person holds already adds none, nor one only its own seat can hold (its key is its seat's: `seatKeyOf`); any other is judged against the app's limits.
+    if (seat?.has(key) || ((shared.has(key) || recordShared.has(key)) && !(socket.visitor && visitorAskerOf(socket.seat) === undefined))) return undefined;
     if (socket.visitor && visitorWindows >= limits.windowsForVisitors) return refused("limit", `People who are not signed in may hold ${count(limits.windowsForVisitors)} different windows open at once between them, and they hold that many now. Try again in a moment.`);
     if (shared.size + recordShared.size >= limits.windowsPerApp) return refused("limit", `This app may hold ${count(limits.windowsPerApp)} different windows open at once, and it holds that many now. Try again in a moment.`);
     return undefined;
@@ -1102,6 +1103,9 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
   const openRecordFor = (socket: Socket, ask: RecordWindowAsk): { readonly window: string; readonly one: RecordShared } | WindowRefused => {
     const heldKinds = heldOf(socket);
     const key = JSON.stringify([seatKeyOf(socket.seat), "record", heldKinds, ask.id, ask.neighbors]);
+    // Over a limit, nothing is read, and nothing is brought to the present first.
+    const before = room(socket, key);
+    if (before) return before;
     const open = recordShared.get(key);
     // A record window open already is brought to the present before its page is handed on.
     if (open) {
@@ -1140,6 +1144,9 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
     const held = holds(socket, ask.kind);
     // Windows are shared by seats served alike (`seatKeyOf`): two tabs of one person, whatever else their host put in each.
     const key = JSON.stringify([seatKeyOf(socket.seat), held, stateOf(ask)]);
+    // Over a limit, nothing is read, and nothing is brought to the present first.
+    const before = room(socket, key);
+    if (before) return before;
     // A window open already is brought to the present before its page is handed on, and only it: a judgment the clock turned since, or a change not yet told, is never handed to a new socket.
     const open = shared.get(key);
     if (open?.opened) {

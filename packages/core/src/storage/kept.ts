@@ -86,6 +86,8 @@ const LINK_KEY = encodeKey(["meta", "link"]);
 export const boundBeforeKey = (seat: string): Key => encodeKey(["meta", "bound-before", seat]);
 /** Where the port keeps a batch an asker named (`PortGestureOptions.batch`): who made it, and the seqs of its ops; taken out with them when the log is trimmed past them. */
 export const namedBatchKey = (batch: string): Key => encodeKey(["meta", "batch", batch]);
+/** Where the batch one seat's name landed in is kept (`PortStore.namedBatch`): under the name and the seat. */
+export const seatBatchKey = (name: string, seat: string): Key => encodeKey(["meta", "seat-batch", seat, name]);
 /** Who wrote the fields of a record taken out, kept until it is added again (`KeptRecord.wrote`). */
 export const wroteGoneKey = (id: string): Key => encodeKey(["meta", "wrote", id]);
 
@@ -657,7 +659,12 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
     }
     case "remove-node": {
       const record = pending.record(primitive.node.id);
-      if (!record) return;
+      // A removal of a record that is not there (an import's, a sync's) still says what the id was: judged from then on as a record of that kind taken out, never as a string that names none.
+      if (!record) {
+        if (pending.get(goneKey(primitive.node.id)) === undefined) pending.put(goneKey(primitive.node.id), bytesOf(primitive.node.kind));
+        if (pending.get(lastGoneKey(primitive.node.id)) === undefined) pending.put(lastGoneKey(primitive.node.id), json({ s: seq, n: primitive.node } satisfies LastGone));
+        return;
+      }
       // Its links go with it, at both ends.
       // Each link once: a link to itself is kept at it twice, out and in.
       const unlinked = new Set<string>();

@@ -2,7 +2,7 @@ import type { Operation } from "../ops/types.js";
 import { decodeKey, decodeNumber, encodeKey, encodeNumber, type Key, type KeyRange } from "./key.js";
 import { formatKey, type StoragePort, type Write } from "./port.js";
 import { layout } from "./layouts.js";
-import { decodeTotals, encodeTotals, json, lastGoneKey, MODULES_KEY, namedBatchKey, parsed, type LastGone } from "./kept.js";
+import { decodeTotals, encodeTotals, json, lastGoneKey, MODULES_KEY, namedBatchKey, parsed, type LastGone, seatBatchKey } from "./kept.js";
 import { heldOp } from "./suggestions-kept.js";
 import { LOG_START_KEY, type LogStart } from "./log-start.js";
 
@@ -265,6 +265,10 @@ export function trimStep(port: StoragePort, head: number, start: LogStart, to: n
     const batch = parsed<Operation>(value).batch;
     if (batch !== undefined && !forgotten.has(batch)) {
       forgotten.add(batch);
+      // And where its seat's name for it was kept, which the batch's own entry says.
+      const named = port.get([namedBatchKey(batch)])[0];
+      const by = named === undefined ? undefined : parsed<{ readonly n?: string; readonly s?: string }>(named);
+      if (by?.n !== undefined && by.s !== undefined) writes.push({ delete: seatBatchKey(by.n, by.s) });
       writes.push({ delete: namedBatchKey(batch) });
     }
   }
