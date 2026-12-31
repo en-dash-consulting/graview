@@ -522,6 +522,11 @@ export interface AdapterStoreHandlerOptions<S extends AnySchema> extends Handler
    * `visitorKey`, counted apart, never toward `autoAcceptAt`.
    */
   readonly votes?: VotesOptions;
+  /**
+   * WHO A SEAT IS NOW, AS THIS HOST KNOWS ITS MEMBERS: handed to the store
+   * it opens (`StoreOptions.seatNow`).
+   */
+  readonly seatNow?: StoreOptions<AnySchema>["seatNow"];
 }
 
 /**
@@ -760,7 +765,7 @@ export async function createStoreHandler<S extends AnySchema>(options: StoreHand
       ...(options.enabledModules ? { enabledModules: options.enabledModules } : {}),
       // What the handler's store lands itself is in a batch no client could have named first.
       // The app's workflows as declared, so a change one suggested that votes make is judged against who set it.
-      storeOptions: { batchIds: serverBatchIds(), ...(workflows ? { workflows } : {}), ...(options.votes ? { votes: options.votes } : {}), ...(options.chat === false ? { chat: false } : {}), ...(options.talk ? { talk: options.talk } : {}), ...(options.mayAttach ? { mayAttach: options.mayAttach } : {}), ...(options.refusesLinkTo ? { refusesLinkTo: options.refusesLinkTo } : {}) },
+      storeOptions: { batchIds: serverBatchIds(), ...(workflows ? { workflows } : {}), ...(options.votes ? { votes: options.votes } : {}), ...(options.seatNow ? { seatNow: options.seatNow } : {}), ...(options.chat === false ? { chat: false } : {}), ...(options.talk ? { talk: options.talk } : {}), ...(options.mayAttach ? { mayAttach: options.mayAttach } : {}), ...(options.refusesLinkTo ? { refusesLinkTo: options.refusesLinkTo } : {}) },
     });
   let opened = (await opening(options.app)) as OpenedStore<AnySchema>;
   // The declaration the open store is on: what it is opened on again when a new one will not open.

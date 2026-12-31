@@ -5,6 +5,7 @@ import { isNotMadeByVotes, NOT_MADE_BY_VOTES } from "./ops/declines.js";
 import { isAutomated } from "./ops/tidying.js";
 import type { Author } from "./ops/types.js";
 import { PermissionDeniedError, type Principal } from "./permissions/types.js";
+import { chainMade, isSystem } from "./permissions/policy.js";
 import type { AnySchema } from "./schema/schema.js";
 import type { Store } from "./store.js";
 import { reachedByWrites } from "./workflows/reached.js";
@@ -36,6 +37,25 @@ export type VotedJudgment = { readonly as: "made" } | { readonly as: "refused"; 
 
 const WORKFLOW = "workflow:";
 
+/** Why a suggestion whose author the host says may no longer act was not made by its votes. */
+const NO_LONGER_A_MEMBER = "Whoever suggested it may no longer act in the app, so it was not made.";
+
+/** A seat as the host knows it now (`StoreOptions.seatNow`): an agent's as the person it acts for is now, the agent kept; undefined where the host knows them no more. */
+function personNow(seatNow: (seat: Principal) => Principal | undefined, seat: Principal): Principal | undefined {
+  let gone = false;
+  // Walked as every chain of agents is (`chainMade`): the person at its end asked of the host, each agent above kept.
+  const made = chainMade(seat, (one, below) => {
+    if (gone) return one;
+    if (below === undefined || below === null) {
+      const now = seatNow(one);
+      if (now === undefined) gone = true;
+      return now ?? one;
+    }
+    return { ...one, onBehalfOf: below };
+  });
+  return gone ? undefined : made;
+}
+
 /** The workflow a suggestion is a run's of: its automated author (`workflow:<name>`, or `workflow:<name>~<mark>` for one that runs as a role), or the run its lineage names (`actor`). */
 export function workflowNamed(author: Author, lineage?: Lineage): string | undefined {
   const named = (said: unknown) => (typeof said === "string" && said.startsWith(WORKFLOW) ? said.slice(WORKFLOW.length).split("~")[0] || undefined : undefined);
@@ -64,7 +84,9 @@ export function judgedByVotes(store: Store<AnySchema>, suggestion: VotedSuggesti
       if (author.kind === "agent" && author.id !== (declared.runsAs === undefined ? undefined : seatNow(name, declared.setBy?.mark))) return { as: "refused", why: `“${declared.title}” was set again after it suggested this, so what it suggested was not made. It can suggest it again as it is set now.` };
       workflow = { title: declared.title, ...(declared.runsAs !== undefined ? { runsAs: declared.runsAs } : {}), ...(Array.isArray(declared.steps) ? { steps: declared.steps } : {}) };
       if (declared.setBy !== undefined) {
-        setter = setterAsKept(declared.setBy);
+        // Who set it, as the host knows them now (`StoreOptions.seatNow`).
+        const kept = setterAsKept(declared.setBy);
+        setter = store.seatNow && kept !== undefined && !isSystem(kept) ? store.seatNow(kept) : kept;
         const why = workflowSetterRefusal(workflow, setter, owners);
         if (why !== undefined) return { as: "refused", why };
       }
@@ -72,7 +94,10 @@ export function judgedByVotes(store: Store<AnySchema>, suggestion: VotedSuggesti
   }
 
   // Rehearsed as its author would be as any seat: their grant and their sight now. What the app's own actor is held to besides — what people declined, stopped or said to leave alone — is the landing's own to judge, as before.
-  const { automated: _automated, ...seat } = author as Author & { readonly automated?: boolean };
+  const { automated: _automated, ...kept } = author as Author & { readonly automated?: boolean };
+  // Whoever suggested it, as the host knows them now (`StoreOptions.seatNow`).
+  const seat = store.seatNow && !isAutomated(author) && !isSystem(kept as Principal) ? personNow(store.seatNow, kept as Principal) : kept;
+  if (seat === undefined) return { as: "refused", why: NO_LONGER_A_MEMBER };
   const twin = store.rehearsal() as unknown as Store<AnySchema> & { proposing: boolean };
   // A person suggests what their grant lets them run or propose.
   if (!isAutomated(author)) twin.proposing = true;

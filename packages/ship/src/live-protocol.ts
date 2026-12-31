@@ -518,14 +518,14 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
   };
 
   /** The ack of ops that are durable: what was held back before them goes first, so none is skipped. */
-  const acked = (peer: LivePeer, seat: Principal, cid: string, batch: string, own: readonly Operation[], saved: readonly Operation[] | undefined): LiveReceived => {
+  const acked = (peer: LivePeer, seat: Principal, cid: string, batch: string, own: readonly Operation[], saved: readonly Operation[] | undefined, again = false): LiveReceived => {
     const first = own[0]?.seq;
     if (first !== undefined) {
       sendUpTo(peer, Math.min(first - 1, wire.servedSeq(seat) - 1), undefined, seat);
       // A reader of an app that publishes is acked its own, and its cursor stays where it is served (Roadmap f-publishing-lifecycle).
       peer.cursor = Math.max(peer.cursor!, Math.min(own.at(-1)!.seq, wire.servedSeq(seat) - 1));
     }
-    const ops = wire.shown(seat, own);
+    const ops = again ? wire.replayed(seat, own) : wire.shown(seat, own);
     say(peer, { t: "ack", cid, seq: cursorAt(ops.at(-1)?.seq ?? peer.cursor!), batch, ops, ...historyFor(seat) });
     settle(peer, seat, own);
     readLinkedPastTheCut(peer, seat, own);
@@ -717,10 +717,10 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
                 return { cursor: peer.cursor };
               }
               catchUp(peer, undefined, seat);
-              return acked(peer, seat, cid, message.batch as string, claim.answered, flushed.saved);
+              return acked(peer, seat, cid, message.batch as string, claim.answered, flushed.saved, true);
             }
             catchUp(peer, undefined, seat);
-            say(peer, { t: "ack", cid, seq: cursorAt(claim.answered.at(-1)!.seq), batch: message.batch as string, ops: wire.shown(seat, claim.answered), ...historyFor(seat) });
+            say(peer, { t: "ack", cid, seq: cursorAt(claim.answered.at(-1)!.seq), batch: message.batch as string, ops: wire.replayed(seat, claim.answered), ...historyFor(seat) });
             settle(peer, seat, claim.answered);
             return { cursor: peer.cursor };
           }
@@ -855,9 +855,9 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
         if (unsavedIn(claim.answered)) {
           const flushed = await durable([]);
           if (!("saved" in flushed)) return reply(503, { error: UNSAVED, refused: true, reason: "unavailable", ...said });
-          return { ...reply(200, { ops: opsFor(reads, wire.shown(asked.seat, claim.answered), served), batch: change.batch, ...said, ...historyFor(asked.seat) }), landed: flushed.saved };
+          return { ...reply(200, { ops: opsFor(reads, wire.replayed(asked.seat, claim.answered), served), batch: change.batch, ...said, ...historyFor(asked.seat) }), landed: flushed.saved };
         }
-        return reply(200, { ops: opsFor(reads, wire.shown(asked.seat, claim.answered), served), batch: change.batch, ...said, ...historyFor(asked.seat) });
+        return reply(200, { ops: opsFor(reads, wire.replayed(asked.seat, claim.answered), served), batch: change.batch, ...said, ...historyFor(asked.seat) });
       }
       /*
        * THE HOST'S LIMITS, BEFORE ANYTHING IS JUDGED. Busy is 429 and the

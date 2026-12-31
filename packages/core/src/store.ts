@@ -204,6 +204,14 @@ export interface StoreOptions<S extends AnySchema> {
    */
   readonly workflows?: AppWorkflows;
   /**
+   * WHO A SEAT IS NOW, IN THE HOST: the seat as the host knows it now,
+   * with the roles it holds now, or undefined for one that may no longer
+   * act. Asked of a person, never of an agent (for an agent, of the person
+   * it acts for). A seat the host keeps no members for is answered as it
+   * is. Read when people's votes make a suggestion (`autoAcceptAt`).
+   */
+  readonly seatNow?: (seat: Principal) => Principal | undefined;
+  /**
    * WHAT THE HOST SAYS OF VOTES (Roadmap f-votes-shared-seat): a vote on a
    * suggestion from a shared or signed-out seat (`Principal.shared`, a
    * `visitor`) is refused, "Sign in to vote on this suggestion", unless
@@ -666,6 +674,8 @@ export class Store<S extends AnySchema> {
   readonly tidying: AppTidying | undefined;
   /** @internal The app's workflows as declared (`StoreOptions.workflows`). */
   readonly workflows: AppWorkflows | undefined;
+  /** Who a seat is now, in the host (`StoreOptions.seatNow`). */
+  readonly seatNow: ((seat: Principal) => Principal | undefined) | undefined;
   /** What the host says of votes from a shared or signed-out seat (`StoreOptions.votes`). */
   readonly votes: VotesOptions | undefined;
   /**
@@ -807,6 +817,7 @@ export class Store<S extends AnySchema> {
     this.publishing = options.publishing;
     this.tidying = options.tidying;
     this.workflows = options.workflows;
+    this.seatNow = options.seatNow;
     this.votes = options.votes;
     this.by = options.principal ?? UNSEATED;
     this.intelligence = options.intelligence ?? [];
