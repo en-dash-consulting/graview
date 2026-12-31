@@ -61,7 +61,7 @@ export { declaredWorkflows, documentOwnersOf, farReachOf, isWorkflowOwner, nextR
 export { GUEST_CLIENT } from "@graview/guest/client";
 export { runWorkerViewForEachSeat, runWorkerViewHeadless, seatsOfPolicy } from "@graview/guest/headless";
 export { checkPresses } from "@graview/guest/headless/presses";
-export { FRAME_VIEW_OPTIONS, checkFrameView, placeProblems, unreadEdgesSentence } from "@graview/guest/host/views";
+export { FRAME_VIEW_OPTIONS, checkFrameView, placeProblems, unreadEdgesSentence } from "@graview/guest/host/manifest";
 export { GRAVERSE_ADDRESS, GRAVERSE_DOCUMENT, GRAVERSE_KINDS, SHAPE, appCloud, closeCount, dayNamed, findEverywhere, findEverywhereStream, graverseTools, labelLine, namingWords, readForLinks, route, shapeOf as shapeOf$hub_runtime, shapeRead, shapeSeenBy, tellLinkers, universeFarApps, universeLinkedRecords, workOf } from "@graview/hub/runtime";
 export { DESCRIBE_UNIVERSE_TOOL, describeUniverse } from "@graview/hub/runtime/describe";
 export { answerFacts } from "@graview/hub/runtime/facts";
