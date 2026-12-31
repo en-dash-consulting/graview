@@ -122,6 +122,8 @@ export function PagesContent<S extends AnySchema>({
             ...(quickAsk !== undefined ? { quickAsk } : {}),
           }}
           {...(props.pages ? { registry: props.pages } : {})}
+          /* The site the host serves, or none (Graview HQ feature:f-embed-mount-takes-site); unsaid, the declaration's. */
+          {...(props.site !== undefined ? { site: props.site } : {})}
           {...(steering ? { steering } : {})}
           /*
            * WHO OWNS THE ADDRESS (FR-106): somebody else's page keeps the face

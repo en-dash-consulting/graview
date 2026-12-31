@@ -1,7 +1,7 @@
 import type { IntentGuesser, RequestAction, SupportDeclaration, TalkSwitch } from "@graview/core";
 import type { HistoryHost } from "@graview/core/history";
 import type { DisplayOptionsHost } from "@graview/core";
-import { assetSrc, faviconHref, type Store, type AnySchema, type Brand, type GraviewApp, type HostFiles, type HostForms, type KeptViews, type ResolveApp, type LinkedRecords, type Person, type PresenceChannel, type Principal, type SignIn, type ViewerState, type AppVideo, type SubscriptionStore, type DismissalStore } from "@graview/core";
+import { assetSrc, faviconHref, siteFaceFor, type SiteDeclaration, type Store, type AnySchema, type Brand, type GraviewApp, type HostFiles, type HostForms, type KeptViews, type ResolveApp, type LinkedRecords, type Person, type PresenceChannel, type Principal, type SignIn, type ViewerState, type AppVideo, type SubscriptionStore, type DismissalStore } from "@graview/core";
 import type { NavigationHow, PageComponent, PageRegistry } from "@graview/pages";
 import { AppBar, appKeyOf, barPlaceAt, barPlaces, FirstLookDoor, Notices, registerDeclaredLenses, registerReaderLenses, Standing, themeBaseCss, useFavicon, useScenePlaces, useThemeColor, useViewportHeight, type BarAction, type BarFaces, type BarFind, type BarGo, type BarMenu, type BarScheme, type BarMenuItem, type BarShare, type BarStatus, type FirstLook, type NoticeBoard, type NoticeReport, type NoticeReporting } from "@graview/primitives/frame";
 import { keepTopLayerAcross, layerViews, useGraph, useTidiedViews, useGraview, useTheKeyboardLandsSomewhere, type AwaySummary, type ErrorReport, type FieldTyping, type KeepLensHost, type ProposeChangeHost, type ComposeChangeHost, type DraftChangeHost, type HostMenuItem, type MenuSectionSource, type OnExport, type HostNotification, type ReactViewRegistry, type ReaderMemory, type Scheme, type WorkflowRuns } from "@graview/react/provider";
@@ -151,6 +151,18 @@ export interface FrameOptions<S extends AnySchema = AnySchema> {
    */
   readonly onNavigate?: (path: string, how: NavigationHow) => void;
   readonly principal?: Principal;
+  /**
+   * THE SITE THE HOST SERVES (Graview HQ feature:f-embed-mount-takes-site),
+   * handed to the routed face as `PagesApp`'s `site`: a declaration to draw
+   * the app as one, or `false` where the host serves no site for it (a
+   * private or held app, or one whose site was turned off after it was
+   * declared), so its visitors are drawn the app's own face. Unsaid, the
+   * declaration's `pages.site` is read. A seat the site's face is not
+   * themed for (`siteFaceFor(…).themed`, a site's visitor unless the site
+   * says `theme: true`) is drawn no theme stylesheet: the design's own is
+   * the one a visitor came for.
+   */
+  readonly site?: SiteDeclaration | false;
   /**
    * WHO ELSE IS HERE, if the host wants that: an embed broadcasts nothing
    * and draws nobody unless it is handed a channel — a page that puts a
@@ -891,8 +903,12 @@ export function useFrame<S extends AnySchema>(props: FrameOptions<S>) {
   const told = props.hostContext?.theme;
   const followed = useHostScheme(askedScheme === "auto" && told === undefined, brand?.scheme);
   const scheme: Scheme = askedScheme === "auto" ? (told ?? followed) : askedScheme;
-  /* Every face's sheet; the scene face draws the scene's own rules beside it (`sceneCss`, FR-104), and the one face's city with it (`sceneRules`). */
-  const css = useMemo(() => themeBaseCss(scheme, brand, { scope: `.${scope}` }), [scheme, brand, scope]);
+  /*
+   * Every face's sheet; the scene face draws the scene's own rules beside it (`sceneCss`, FR-104), and the one face's city with it (`sceneRules`).
+   * None for a seat a site's face is not themed for (Graview HQ feature:f-embed-mount-takes-site): the design's own stylesheet is the visitor's.
+   */
+  const themed = siteFaceFor(props.site === false ? undefined : app.pages, props.principal, props.site === false ? undefined : props.site).themed;
+  const css = useMemo(() => (themed ? themeBaseCss(scheme, brand, { scope: `.${scope}` }) : ""), [themed, scheme, brand, scope]);
 
   // The page's icon, only when the host said its page is the app's (FR-124).
   useFavicon(props.favicon ? assetSrc(props.assetsAt, faviconHref(brand)) : undefined);

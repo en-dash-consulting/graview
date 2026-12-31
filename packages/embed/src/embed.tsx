@@ -698,7 +698,7 @@ function Drawing<S extends AnySchema>(props: EmbedProps<S>) {
       // Its own stacking context: every layer inside it (the scene's corner control, a panel) is ordered inside it, never over the host's page.
       style={rootStyle(height, auto, oneFace && shown === "pages" ? (inBox ? "box" : "window") : false, props.hostTop)}
     >
-      <style>{css}</style>
+      {css ? <style>{css}</style> : null}
       <ErrorReportContext.Provider value={report}>
       <FrameNotices
         rootRef={rootRef}

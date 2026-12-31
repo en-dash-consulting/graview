@@ -114,7 +114,7 @@ function PagesDrawing<S extends AnySchema>(props: PagesEmbedProps<S>) {
       // Its own stacking context: every layer inside it (the scene's corner control, a panel) is ordered inside it, never over the host's page.
       style={rootStyle(height, auto, oneFace ? (inBox ? "box" : "window") : false, props.hostTop)}
     >
-      <style>{css}</style>
+      {css ? <style>{css}</style> : null}
       <ErrorReportContext.Provider value={report}>
         <FrameNotices rootRef={rootRef} board={notices} onReport={props.onReport} where={() => placeOfPath(at)} />
         <FrameFirstLook rootRef={rootRef} firstLook={props.firstLook} app={appKeyOf(brand ?? { name: app.name }, app.schema)} ai={props.ai} />
