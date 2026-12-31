@@ -8,7 +8,7 @@ import { liveProtocol, type LivePeer, type LiveServerMessage } from "../../src/i
  * Security and reliability fixes.
  */
 const OWNER: Principal = { kind: "human", id: "u:owner", name: "Olive", roles: ["owner"] };
-const VI: Principal = { kind: "human", id: "user:vi", name: "Vi", roles: ["proposer"] };
+const VI: Principal = { kind: "human", id: "user:vi", name: "Zephyrine", roles: ["proposer"] };
 const RHEA: Principal = { kind: "human", id: "u:rhea", name: "Rhea", roles: ["reader"] };
 const RORY: Principal = { kind: "human", id: "u:rory", name: "Rory", roles: ["reader"] };
 const VISITORS: Record<string, Principal> = {

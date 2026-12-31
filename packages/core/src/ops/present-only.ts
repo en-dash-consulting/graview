@@ -3,7 +3,7 @@ import { edgeId, type AnyGraphNode } from "../graph/types.js";
 import { actingAs } from "../permissions/policy.js";
 import type { Principal } from "../permissions/types.js";
 import type { Lineage } from "./lineage.js";
-import type { Operation } from "./types.js";
+import type { Author, Operation } from "./types.js";
 import { saysOnlyWhatItServes, withhold, type Latest, type PresentNow, type SeatLens } from "./withheld.js";
 
 /**
@@ -76,7 +76,7 @@ function presentOp(op: Operation, now: PresentNow, lens: SeatLens, placed: Place
    */
   if (!op.withheld && op.primitives.length === 0 && (op.suggests !== undefined || op.vote !== undefined)) {
     const waits = now.waiting(op.suggests !== undefined ? op.id : op.vote!.suggestion);
-    if (waits) return peopleApart(own ? op : { ...op, author: now.someone(op.author) }, now, own);
+    if (waits) return peopleApart(own ? op : { ...op, author: now.someone(op.author) }, now, own, op.author);
   }
   let whole = own;
   const primitives: Primitive[] = [];
@@ -96,20 +96,22 @@ function presentOp(op: Operation, now: PresentNow, lens: SeatLens, placed: Place
  * WHO PROPOSED A CHANGE, AND WHO VOTED FOR IT, AS SUCH A SEAT IS TOLD THEM:
  * as it is told who made a change — the seat itself as it is, anybody else
  * under the name `someone` gives them in this app, never by account or
- * name. `own` says the op is the seat's own change.
+ * name — its author under the name its author is given. `own` says the op
+ * is the seat's own change; `by`, who made it.
  */
-function peopleApart(op: Operation, now: PresentNow, own: boolean): Operation {
+function peopleApart(op: Operation, now: PresentNow, own: boolean, by: Author = op.author): Operation {
   const self = own ? actingAs(op.author as Principal).id : undefined;
+  const maker = actingAs(by as Principal).id;
   const apart = (lineage: Lineage | undefined): Lineage | undefined => {
     if (!lineage || (lineage.proposedBy === undefined && lineage.voters === undefined)) return lineage;
-    const as = (id: string) => (self !== undefined && id === self ? id : now.someone({ kind: "human", id }).id!);
+    const as = (id: string) => (self !== undefined && id === self ? id : (id === maker ? now.someone(by).id : undefined) ?? now.someone({ kind: "human", id }).id!);
     const { proposedBy, voters, ...rest } = lineage;
-    const by = proposedBy === undefined ? undefined : as(proposedBy);
+    const named = proposedBy === undefined ? undefined : as(proposedBy);
     const said = voters?.map(as);
-    if (by === proposedBy && (said === undefined || said.every((one, at) => one === voters![at]))) return lineage;
+    if (named === proposedBy && (said === undefined || said.every((one, at) => one === voters![at]))) return lineage;
     // The words a proposal is kept with by default name its proposer: said with nobody's name.
-    const basis = by !== proposedBy && rest.basis.startsWith("Proposed by ") ? "Proposed" : rest.basis;
-    return { ...rest, basis, ...(by !== undefined ? { proposedBy: by } : {}), ...(said !== undefined ? { voters: said } : {}) };
+    const basis = named !== proposedBy && rest.basis.startsWith("Proposed by ") ? "Proposed" : rest.basis;
+    return { ...rest, basis, ...(named !== undefined ? { proposedBy: named } : {}), ...(said !== undefined ? { voters: said } : {}) };
   };
   const lineage = apart(op.lineage);
   const undone = apart(op.undoneLineage);

@@ -8,7 +8,7 @@ import { acceptSuggestion, declineSuggestion, propose, suggestions, voteSuggesti
  * Security and reliability fixes.
  */
 const OWNER: Principal = { kind: "human", id: "u:owner", name: "Olive", roles: ["owner"] };
-const VI: Principal = { kind: "human", id: "user:vi", name: "Vi", roles: ["proposer"] };
+const VI: Principal = { kind: "human", id: "user:vi", name: "Zephyrine", roles: ["proposer"] };
 const RHEA: Principal = { kind: "human", id: "u:rhea", name: "Rhea", roles: ["reader"] };
 const RORY: Principal = { kind: "human", id: "u:rory", name: "Rory", roles: ["reader"] };
 const MEMBER: Principal = { kind: "human", id: "u:mo", name: "Mo", roles: ["reader"] };
@@ -17,7 +17,7 @@ const VISITORS: Record<string, Principal> = {
   "the signed-out seat": { kind: "human", id: "anonymous", shared: true, visitorKey: "cookie-1", roles: [] },
   "a member served only the present": { kind: "human", id: "u:pia", name: "Pia", roles: ["reader"], seesPast: false },
 };
-const NAMES = [VI.id!, "Vi", RHEA.id!, RORY.id!];
+const NAMES = [VI.id!, VI.name!, RHEA.id!, RORY.id!];
 
 const app = (() => {
   const compiled = compileDocument({
@@ -75,6 +75,15 @@ describe("security and reliability fixes", () => {
       expect(served.lineage?.proposedBy).toMatch(/^someone~/);
       expect(served.lineage?.proposedBy).toBe(served.author.id);
       expect(served.lineage?.basis).toBe("Proposed");
+    });
+    it(`holds case 6 for ${who}`, () => {
+      const helper: Principal = { kind: "agent", id: "agent:helper", name: "Helper", roles: ["proposer"], onBehalfOf: VI };
+      const { store, asked } = waiting(helper);
+      expect(asked.lineage?.proposedBy).toBe(VI.id);
+      holds(servedTo(store, visitor));
+      const served = logSeenBy(store as never, visitor).find((op) => op.id === asked.id)!;
+      expect(JSON.stringify(served)).not.toContain(helper.id);
+      expect(served.lineage?.proposedBy).toBe(served.author.id);
     });
     for (const by of ["votes", "the owner"] as const) {
       it(`holds case 2 for ${who}, by ${by}`, () => {
