@@ -105,6 +105,13 @@ export interface ResourceMapping {
   readonly compare?: Readonly<Record<string, (value: unknown) => unknown>>;
   /** Our field that holds the remote's id, for those links. Absent: the node's own id. */
   readonly remoteId?: string;
+  /**
+   * A RECORD KEPT AS BUSY (`RemoteLink.busy`): which of the remote's
+   * fields a local act may still change (`sends`, its times), and the
+   * sentence one that would change any other is refused with, once the
+   * engine guards the store.
+   */
+  readonly busy?: { sends(theirs: string): boolean; readonly because: string };
 }
 
 export interface SyncMapping {
@@ -134,6 +141,13 @@ export interface RemoteChange {
    * filter, its source). A record set aside here stays linked to it.
    */
   readonly left?: boolean;
+  /**
+   * SHARED AS BUSY ONLY: `fields` is all there is of it here (its times,
+   * and the rest said empty). Every field lands over a change here, nothing
+   * is held in conflict for it, and the record is kept as Busy
+   * (`RemoteLink.busy`) until a change that is not comes in.
+   */
+  readonly busy?: boolean;
 }
 
 /** One thing we want the remote to do. */
@@ -152,6 +166,10 @@ export interface RemoteWrite {
    */
   readonly changed?: readonly string[];
   readonly deleted?: boolean;
+  /** A record kept as Busy (`RemoteLink.busy`): the transport sends only what its mapping's `busy.sends`, and deletes nothing. */
+  readonly busy?: true;
+  /** The version last agreed of a record the remote has (`RemoteLink.version`): what a write that sends nothing is acknowledged at. */
+  readonly version?: string;
 }
 
 /** What the remote did with a write, and the version it produced. */
@@ -314,6 +332,12 @@ export interface RemoteLink {
   readonly version: string;
   /** The mapped values as of that version, so a genuine conflict is detectable. */
   readonly fields: Readonly<Record<string, unknown>>;
+  /**
+   * KEPT AS BUSY: the last change the remote sent of it was shared as busy
+   * only (`RemoteChange.busy`). While it is, a local act may change only
+   * what its mapping's `busy.sends`, and an undo is held to the same.
+   */
+  readonly busy?: true;
 }
 
 export const EMPTY_SYNC_STATE: SyncState = { links: {}, outbox: [] };

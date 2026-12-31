@@ -106,7 +106,38 @@ export interface GoogleCalendarOptions {
    * record changes would mail every guest every time. Quiet unless asked.
    */
   readonly notify?: boolean;
+  /**
+   * AN EVENT ITS OWNER MARKED PRIVATE in Google (its `visibility` is
+   * `private` or `confidential`, or the series it is an instance of is).
+   * `busy`, the default, brings it in as Busy: its start, end, all-day
+   * day, repeat and id are kept, its title is "Busy", and its place, notes
+   * and guests come in empty; nothing but a change to its times is ever
+   * sent back to it from here, and it is never deleted from here.
+   * `details` brings in everything the token can read of it — its title,
+   * place, notes and every guest's address — for whoever reads the kind in
+   * the app. Changing this reads the whole calendar again on the next pull.
+   */
+  readonly privateEvents?: PrivateEvents;
 }
+
+/** What comes in of an event its owner marked private: Busy (the default), or every detail. */
+export type PrivateEvents = "busy" | "details";
+
+/** The title an event shared as busy only comes in with. */
+export const BUSY_TITLE = "Busy";
+
+/** The parts of an event shared as busy only that are sent from here: when it happens, never what it is. */
+export const sentWhenBusy = (path: string): boolean => path.startsWith("start.") || path.startsWith("end.") || path === "recurrence";
+
+/** Google's word for an event whose owner keeps it to themselves. */
+const keptPrivate = (item: Readonly<Record<string, unknown>>) => item["visibility"] === "private" || item["visibility"] === "confidential";
+
+/**
+ * Said beside a cursor, so a pull that reads events another way than the
+ * cursor's pass did starts again from nothing: a cursor written before it,
+ * or under the other `privateEvents`, reads the whole calendar once.
+ */
+const cursorStamp = (privateEvents: PrivateEvents) => (privateEvents === "details" ? "v2d:" : "v2b:");
 
 const BASE = "https://www.googleapis.com/calendar/v3";
 
@@ -153,6 +184,10 @@ export function googleCalendar(options: GoogleCalendarOptions): RemoteSystem {
   const doFetch = options.fetch ?? (globalThis.fetch as Fetcher);
   const base = options.baseUrl ?? BASE;
   const events = `${base}/calendars/${encodeURIComponent(options.calendarId)}/events`;
+  const busy = (options.privateEvents ?? "busy") === "busy";
+  const stamp = cursorStamp(options.privateEvents ?? "busy");
+  /** Each series' id → whether it is shared as busy only, as last read: an instance is as its series is. */
+  const series = new Map<string, boolean>();
 
   const call = async (url: string, init?: Parameters<Fetcher>[1]) => {
     const send = async (token: string) =>
@@ -226,7 +261,9 @@ export function googleCalendar(options: GoogleCalendarOptions): RemoteSystem {
   return {
     name: "google-calendar",
 
-    async pull(cursor, back) {
+    async pull(given, back) {
+      // A cursor of another pass's reading (or none) reads everything again, so what came in before is read as this pass reads it.
+      const cursor = given?.startsWith(stamp) ? given.slice(stamp.length) : undefined;
       let result = await list(cursor);
       if (result.expired) {
         // Start again from nothing rather than silently missing a window.
@@ -237,19 +274,25 @@ export function googleCalendar(options: GoogleCalendarOptions): RemoteSystem {
       const listed = new Set(result.items.map((item) => String(item["id"])));
       const reread: Record<string, unknown>[] = [];
       for (const { id } of back ?? []) if (!listed.has(id)) reread.push(await eventNow(id));
-      const changes: RemoteChange[] = [...result.items, ...reread].map((item) => ({
-        resource: "events",
-        id: String(item["id"]),
-        // The etag is Google's own version of the record, and the reason an
-        // echo of our own write is recognizable at all.
-        version: String(item["etag"] ?? ""),
-        ...(item["status"] === "cancelled"
-          ? { deleted: true }
-          : options.keep && !options.keep(item)
-            ? { deleted: true, left: true }
-            : { fields: flatten(item) }),
-      }));
-      return { changes, cursor: String(result.syncToken ?? cursor ?? "") };
+      const items = [...result.items, ...reread];
+      // A series read in this pull says what its instances are, before any of them is judged.
+      for (const item of items) if (Array.isArray(item["recurrence"]) && item["status"] !== "cancelled") series.set(String(item["id"]), keptPrivate(item));
+      const changes: RemoteChange[] = [];
+      for (const item of items) {
+        const common = {
+          resource: "events",
+          id: String(item["id"]),
+          // The etag is Google's own version of the record, and the reason an
+          // echo of our own write is recognizable at all.
+          version: String(item["etag"] ?? ""),
+        };
+        if (item["status"] === "cancelled") changes.push({ ...common, deleted: true });
+        else if (options.keep && !options.keep(item)) changes.push({ ...common, deleted: true, left: true });
+        else if (busy && (await shownAsBusy(item))) changes.push({ ...common, fields: flatten(item, true), busy: true });
+        else changes.push({ ...common, fields: flatten(item, false) });
+      }
+      const token = result.syncToken ?? cursor;
+      return { changes, cursor: token ? `${stamp}${String(token)}` : "" };
     },
 
     async push(writes) {
@@ -272,6 +315,22 @@ export function googleCalendar(options: GoogleCalendarOptions): RemoteSystem {
     },
   };
 
+  /**
+   * WHETHER AN EVENT IS SHARED AS BUSY ONLY: marked so itself, or an
+   * instance of a series that is — the series as this pull read it, as an
+   * earlier one did, or else as it stands.
+   */
+  async function shownAsBusy(item: Readonly<Record<string, unknown>>): Promise<boolean> {
+    if (keptPrivate(item)) return true;
+    const of = item["recurringEventId"];
+    if (typeof of !== "string" || of === "") return false;
+    if (!series.has(of)) {
+      const master = await eventNow(of);
+      series.set(of, master["status"] !== "cancelled" && keptPrivate(master));
+    }
+    return series.get(of) === true;
+  }
+
   /** An event as it stands; one Google no longer has reads as canceled. */
   async function eventNow(id: string): Promise<Record<string, unknown>> {
     try {
@@ -284,6 +343,24 @@ export function googleCalendar(options: GoogleCalendarOptions): RemoteSystem {
   }
 
   async function one(write: RemoteWrite): Promise<RemoteAck> {
+    /*
+     * AN EVENT KEPT AS BUSY HERE (`RemoteWrite.busy`, as this pass's pull
+     * left it): what the app holds of it is its times, so a change to them
+     * is all that is sent, and it is never deleted from here.
+     */
+    if (busy && write.id && write.busy) {
+      if (write.deleted) throw new Error("google-calendar: this event is kept as Busy here, so it is not deleted in Google Calendar from here");
+      const sent = Object.entries(write.fields ?? {}).filter(([path]) => sentWhenBusy(path));
+      const unsent = (write.changed ?? Object.keys(write.fields ?? {})).filter((path) => !sentWhenBusy(path));
+      const held = unsent.length > 0 ? { held: "This event is kept as Busy here: only a change to its times is sent to Google Calendar" } : {};
+      // Nothing of when it is changed: nothing is sent, and what was written here is agreed as it is.
+      if (sent.length === 0 || !(write.changed ?? []).some(sentWhenBusy)) return { localId: write.localId, id: write.id, version: write.version ?? "", ...held };
+      const body: Record<string, unknown> = {};
+      for (const [path, value] of sent) put(body, path, value);
+      const result = await call(writing(`${events}/${encodeURIComponent(write.id)}`), { method: "PATCH", body: JSON.stringify(body) });
+      if (result.expired) throw new Error("google-calendar: unexpected 410 on write");
+      return { localId: write.localId, id: String(result.body["id"] ?? write.id), version: String(result.body["etag"] ?? ""), ...held };
+    }
     if (write.deleted && write.id) {
       await call(writing(`${events}/${encodeURIComponent(write.id)}`), { method: "DELETE" });
       return { localId: write.localId, id: write.id, version: "" };
@@ -312,8 +389,20 @@ export function googleCalendar(options: GoogleCalendarOptions): RemoteSystem {
  * business, and carrying it around would mean an app could accidentally depend
  * on a field it never declared.
  */
-function flatten(item: Record<string, unknown>): Record<string, unknown> {
+function flatten(item: Record<string, unknown>, busy: boolean): Record<string, unknown> {
   const out: Record<string, unknown> = {};
+  if (busy) {
+    /*
+     * SHARED AS BUSY ONLY: when it happens, and nothing of what it is. Each
+     * part it leaves out is said empty, so one that came in before is
+     * cleared here rather than kept.
+     */
+    for (const path of ["start.dateTime", "end.dateTime", "start.date", "end.date", "recurrence"]) {
+      const value = at(item, path);
+      if (value !== undefined) out[path] = value;
+    }
+    return { ...out, summary: BUSY_TITLE, location: null, description: null, attendees: [] };
+  }
   // An all-day event has a `date` and no `dateTime`: it arrives as its day, and
   // no time is made up for it. A mapping that names only the timed paths sees
   // no start, and `createInbound` decides whether such a record is one of its.

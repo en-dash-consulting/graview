@@ -11,7 +11,13 @@ reports, the acts an inbound change lands through — is `graview-sync`.
    "google-calendar"`, `calendar` (or `{ env }`), `kind`, `fields`
    (`summary`, `start`, `end`, `location`, `description`), `filter`,
    `direction` (`"read"` refuses acts on the kind; `"both"`), `conflicts`,
-   `every`, `paused`.
+   `every`, `paused`, `privateEvents`.
+
+   An event its owner marked private comes in as Busy unless the
+   connection asks for details (`privateEvents: "details"`): its times,
+   day, repeat and id, titled "Busy", with no place, notes or guests; only
+   a change to its times is sent back, and it is never deleted from here.
+   Ask for details only when everyone who can read the kind may read them.
 
 2. **Say the day the way the event is.** A `date` field is an all-day day.
    One with `repeats: true` is a recurring event, its repeat the RRULE and

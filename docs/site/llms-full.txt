@@ -9242,7 +9242,9 @@ A Google calendar is a connection of the document: each event in it (or in its f
 
 #### Do this
 
-1. **Declare it** under `connections.<name>`: `system: "google-calendar"`, `calendar` (or `{ env }`), `kind`, `fields` (`summary`, `start`, `end`, `location`, `description`), `filter`, `direction` (`"read"` refuses acts on the kind; `"both"`), `conflicts`, `every`, `paused`.
+1. **Declare it** under `connections.<name>`: `system: "google-calendar"`, `calendar` (or `{ env }`), `kind`, `fields` (`summary`, `start`, `end`, `location`, `description`), `filter`, `direction` (`"read"` refuses acts on the kind; `"both"`), `conflicts`, `every`, `paused`, `privateEvents`.
+
+An event its owner marked private comes in as Busy unless the connection asks for details (`privateEvents: "details"`): its times, day, repeat and id, titled "Busy", with no place, notes or guests; only a change to its times is sent back, and it is never deleted from here. Ask for details only when everyone who can read the kind may read them.
 
 1. **Say the day the way the event is.** A `date` field is an all-day day. One with `repeats: true` is a recurring event, its repeat the RRULE and each day set apart an EXDATE, kept as a wall time in `brand.timeZone`. With `days` — an enum of weekdays or a list holding `mon`…`sun` — the record is weekly and `start`/`end` are `"HH:MM"` strings there, one event with a weekly rule from the week it is first sent; a one-off or one week's exception in Google is not a record here.
 

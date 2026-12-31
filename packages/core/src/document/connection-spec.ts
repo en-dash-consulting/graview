@@ -81,6 +81,15 @@ function build() {
     }),
     /* Absent: the whole calendar. `{ color }`: the events of one of Google's colors, by name. `{ tag }`: those whose title carries a word like "#graview", kept in the title here or not (`keep`). */
     filter: z.optional(z.strictObject({ color: z.optional(str(1, 40)), tag: z.optional(str(1, 40)), keep: z.optional(z.boolean()) })),
+    /*
+     * AN EVENT ITS OWNER MARKED PRIVATE in Google (private or
+     * confidential). "busy", the default: it comes in as Busy — its times,
+     * day, repeat and id, its title "Busy", no place, notes or guests — and
+     * only a change to its times is sent back. "details": it comes in whole
+     * — its title, place, notes and every guest's address — and whoever can
+     * read the kind in the app reads them.
+     */
+    privateEvents: z.optional(z.enum(["busy", "details"], 'privateEvents is "busy" (an event its owner marked private comes in as Busy) or "details" (it comes in whole)')),
     direction,
     conflicts,
     every,

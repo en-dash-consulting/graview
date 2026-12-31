@@ -844,6 +844,7 @@ export class SyncEngine<S extends AnySchema> {
         localId,
         fields: remoteFields(free, mapping, node),
         changed: changed.map((field) => keptOf(mapping)[field]!),
+        ...(link.busy ? { busy: true as const, version: link.version } : {}),
       });
     }
     // Something we had linked and no longer have is a deletion, and saying so
@@ -852,7 +853,7 @@ export class SyncEngine<S extends AnySchema> {
     // delete held against the remote's edit waits for `resolve`.
     for (const [localId, link] of Object.entries(this.state.links)) {
       if (seen.has(localId) || this.mappingFor(link.resource)?.readonly || held.has(heldKey(localId)) || alone.has(localId) || this.isAside(localId, this.mappingFor(link.resource))) continue;
-      writes.push({ resource: link.resource, id: link.id, localId, deleted: true });
+      writes.push({ resource: link.resource, id: link.id, localId, deleted: true, ...(link.busy ? { busy: true as const } : {}) });
     }
     return writes;
   }
@@ -875,6 +876,8 @@ export class SyncEngine<S extends AnySchema> {
     const policy = this.policy;
     const alone = this.alone();
     const goneAside: SaidSentence[] = [];
+    // Kept as Busy by this pull: what the connection last sent of their guests is not kept either.
+    const busied = new Set<string>();
     // Aside and linked as the last pass left them, and brought back since: what became of them there is asked.
     const wasAside = new Set(this.options.setAside ? (this.state.aside ?? []) : []);
     const back = new Set([...wasAside].filter((id) => !alone.has(id) && this.state.links[id] && this.options.store.graph.getNode(id) && !isArchived(this.options.store.graph.getNode(id))));
@@ -977,7 +980,8 @@ export class SyncEngine<S extends AnySchema> {
          * that version is that push arriving as news. Applying it would be
          * harmless once and a loop when two systems do it to each other.
          */
-        if (localId && links[localId]!.version === change.version) {
+        // One read now as busy only and agreed in whole, or the other way round, is news however its version reads.
+        if (localId && links[localId]!.version === change.version && (change.busy === true) === (links[localId]!.busy === true)) {
           echoes.push(localId);
           continue;
         }
@@ -1021,6 +1025,7 @@ export class SyncEngine<S extends AnySchema> {
               id: change.id,
               version: change.version,
               fields: values,
+              ...(change.busy ? { busy: true as const } : {}),
             };
           }
           continue;
@@ -1054,6 +1059,13 @@ export class SyncEngine<S extends AnySchema> {
            * other, and go where the policy says.
            */
           const record = { ...link.fields, ...ourFields(change.fields ?? {}, mapping) };
+          if (change.busy) {
+            // Kept as Busy there: what was agreed of it is what it now shows, and nothing held keeps more.
+            for (const key of [...held.keys()]) if (held.get(key)!.localId === localId) held.delete(key);
+            busied.add(localId);
+            links[localId] = { ...link, version: change.version, fields: record, busy: true };
+            continue;
+          }
           if (mapping.readonly) continue;
           links[localId] = { ...link, version: change.version };
           if (Object.keys(record).every((field) => same(record[field], link.fields[field]))) continue;
@@ -1083,7 +1095,20 @@ export class SyncEngine<S extends AnySchema> {
          */
         const lands: Record<string, unknown> = {};
         const agreed: Record<string, unknown> = {};
-        for (const [field, value] of Object.entries(theirs)) {
+        /*
+         * SHARED AS BUSY ONLY: what it shows lands over anything here, and
+         * no conflict is held for it — a held side would keep what it no
+         * longer shows.
+         */
+        if (change.busy) {
+          for (const key of [...held.keys()]) if (held.get(key)!.localId === localId) held.delete(key);
+          busied.add(localId);
+          for (const [field, value] of Object.entries(theirs)) {
+            agreed[field] = value;
+            if (!this.alike(mapping, field, value, ours[field])) lands[field] = value;
+          }
+        }
+        for (const [field, value] of change.busy ? [] : Object.entries(theirs)) {
           const key = heldKey(localId, field);
           const base = link.fields[field];
           if (this.alike(mapping, field, value, ours[field])) {
@@ -1120,12 +1145,14 @@ export class SyncEngine<S extends AnySchema> {
           if (!landed) continue;
           if (landed.result) applied.push(localId);
         }
+        const { busy: _was, ...unmarked } = link;
         links[localId] = {
-          ...link,
+          ...unmarked,
           version: change.version,
           // What both sides hold is agreed now; a held field is not, so it
           // keeps its old base until somebody resolves it.
           fields: { ...link.fields, ...agreed },
+          ...(change.busy ? { busy: true as const } : {}),
         };
       }
     } catch (error) {
@@ -1198,6 +1225,7 @@ export class SyncEngine<S extends AnySchema> {
     const at = (this.options.now?.() ?? new Date()).toISOString();
     const guests = this.options.guests;
     const guestsKept: Record<string, GuestsKept> = { ...this.state.guests };
+    for (const id of busied) delete guestsKept[id];
     const outgoing = new Map<string, Outgoing>();
     const lines: AppendOp[] = [];
     const changes: GuestChange[] = [];
@@ -1431,6 +1459,7 @@ export class SyncEngine<S extends AnySchema> {
         // local one reports a change on every single pass. A field the write
         // left out (held in conflict) keeps the base it had.
         fields: { ...links[ack.localId]?.fields, ...ourFields({ ...write.fields, ...ack.fields }, mapping, true) },
+        ...(links[ack.localId]?.busy ? { busy: true as const } : {}),
       },
     };
   }
@@ -1547,6 +1576,11 @@ export class SyncEngine<S extends AnySchema> {
           // A link the remote keeps, made or taken away on a record it owns.
           const from = graph.getNode(primitive.edge.from) as Record<string, unknown> | undefined;
           const mapping = from ? this.options.mapping.resources.find((resource) => resource.kind === from["kind"]) : undefined;
+          // A link kept as Busy there, on a record kept as Busy: not changed here, nor put back by an undo.
+          const keptBusy = mapping?.busy && this.state.links[primitive.edge.from]?.busy && mapping.edges?.[primitive.edge.kind];
+          if (keptBusy && !mapping.busy!.sends(keptBusy) && !(primitive.op === "remove-edge" && op.primitives.some((other) => other.op === "remove-node" && (other.node.id === primitive.edge.to || other.node.id === primitive.edge.from)))) {
+            throw new PermissionDeniedError({ mutation: op.mutation?.name ?? "", kind: mapping.kind, message: mapping.busy!.because, wouldNeed: [] });
+          }
           if (!mapping?.readonly || !mapping.edges || !(primitive.edge.kind in mapping.edges) || (mapping.match && !mapping.match(from!))) continue;
           // A record of ours removed takes its links with it, those the remote keeps too: that is the record's removal, not a change to the link.
           if (primitive.op === "remove-edge" && op.primitives.some((other) => other.op === "remove-node" && other.node.id === primitive.edge.to)) continue;
@@ -1561,6 +1595,17 @@ export class SyncEngine<S extends AnySchema> {
         ) as Record<string, unknown> | undefined;
         if (!node) continue;
         const mapping = this.options.mapping.resources.find((resource) => resource.kind === node["kind"]);
+        /*
+         * A RECORD KEPT AS BUSY: what it shows of the remote's record is all
+         * this app has of it, so a change to anything but what it still
+         * sends (its times) is refused — typed, or put back by an undo or a
+         * Restore to here.
+         */
+        if (primitive.op === "patch-node" && mapping?.busy && this.state.links[primitive.id]?.busy) {
+          const busy = mapping.busy;
+          const changes = Object.entries(mapping.fields).some(([ours, theirs]) => !busy.sends(theirs) && ours in primitive.after && !same(primitive.after[ours], primitive.before[ours]));
+          if (changes) throw new PermissionDeniedError({ mutation: op.mutation?.name ?? "", kind: mapping.kind, message: busy.because, wouldNeed: [] });
+        }
         // Judged as it was and as it would be: a patch that moves a record out of what `match` reads is still a write to it.
         const was = primitive.op === "patch-node" ? { ...node, ...primitive.before } : node;
         if (!mapping?.readonly || (mapping.match && !mapping.match(node) && !mapping.match(was))) continue;
@@ -1658,6 +1703,9 @@ export class SyncEngine<S extends AnySchema> {
       const node = store.graph.getNode(id) as Record<string, unknown> | undefined;
       if (!node || (principal && !seesId(store, principal)(id))) return undefined;
       const mapping = this.options.mapping.resources.find((resource) => resource.kind === node["kind"]);
+      // Kept as Busy: an act that would change what it is, not when, is not offered.
+      const busy = mapping?.busy && this.state.links[id]?.busy ? mapping.busy : undefined;
+      if (busy && Object.entries(mapping!.fields).some(([ours, theirs]) => !busy.sends(theirs) && ours in call.args && !same(call.args[ours], node[ours]))) return busy.because;
       return mapping?.readonly && (!mapping.match || mapping.match(node)) ? this.because(mapping) : undefined;
     }
     const kind = this.ownedKindOf(mutation);

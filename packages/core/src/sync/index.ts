@@ -8,12 +8,12 @@
  * main entry up front and draws without ever syncing, so the engine and its
  * transports are reached only by a host that runs one.
  */
-export { CONNECTION_TAG, GOOGLE_COLORS, MADE_BY_GRAVIEW, connection, connectionMapping, creatingAct, inConnectionFilter, isDayField, notionConnectionMapping, todoistMapping } from "./connection.js";
+export { CONNECTION_TAG, GOOGLE_COLORS, MADE_BY_GRAVIEW, busyPass, connection, connectionMapping, creatingAct, inConnectionFilter, isDayField, notionConnectionMapping, todoistMapping } from "./connection.js";
 export type { Connection, ConnectionDeclaration, ConnectionRun, NotionSourceMapping } from "./connection.js";
 export { connectionKinds, guestsInField, guestsViaRelation, notionSourcesOf, type GuestsInField, type GuestsSpec, type GuestsViaRelation } from "../document/connection-spec.js";
 export type { GoogleCalendarConnectionSpec, NotionConnectionSpec, NotionSourceSpec, TodoistConnectionSpec } from "../document/connection-spec.js";
-export { googleCalendar, googleCalendarMapping } from "./google-calendar.js";
-export type { Fetcher, GoogleCalendarOptions, GoogleTokenRequest } from "./google-calendar.js";
+export { BUSY_TITLE, googleCalendar, googleCalendarMapping, sentWhenBusy } from "./google-calendar.js";
+export type { Fetcher, GoogleCalendarOptions, GoogleTokenRequest, PrivateEvents } from "./google-calendar.js";
 export { NOTION_API, NOTION_VERSION, NotionError, notion, notionKey, notionProperty, notionText, notionValue, notionVersion } from "./notion.js";
 export type { NotionMade, NotionOptions, NotionSourceOptions } from "./notion.js";
 export { NOTION_AUTH_ENV, NOTION_EDGE, NOTION_FITS, NOTION_READ_ONLY, notionFits } from "./notion-types.js";
