@@ -87,6 +87,7 @@ export const WORKER_SHAPED = join(ROOT, "scripts/fixtures/cloud-worker-imports.m
 // 2_026_000 since text is typed together (collaborative text, phase 2: `@graview/ship/runtime` loads `@graview/core/typing`, the `type-text` act and a whole write merged as a splice, so `transformSplices`, `diffSplice` and `text/since.ts` are in the worker): 2_021_456 B measured, 15_725 more than before it (2_005_731).
 // 2_020_000 since the 0.1.49 batch came together (every form in one order, act spellings, suggestion and lineage shapes): 2_010_374 B measured.
 // 2_250_000 — Nick, 2026-10-23: one deliberate raise for the road to 1.0; the 75 ms startup CPU still guards cold starts. The 0.1.50 batch together measured 2_059_703 B.
+// Since 2026-12-31 the bytes are the names Cloud imports at 0.4.15, the `@graview/guest/host/views` it judges a view's manifest with among them, bundled minified as wrangler bundles them (`bundleWorker`): 2_477_948 B, against 3_748_476 B unminified for the 0.1.41 names before. The base stands; a raise file below 0 brings the ceiling to the new measure.
 /**
  * What the worker's bytes are held to past that base: raise files, like the
  * bundles' (`scripts/budget-raises/`), that name `"Cloud's worker"`, the
@@ -140,7 +141,9 @@ export function entryFile(entry) {
   const dir = join(ROOT, "packages", pkg);
   const manifest = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
   const key = rest.length ? `./${rest.join("/")}` : ".";
-  const target = manifest.exports?.[key];
+  // A pattern export (core's `./starters/*`, a starter's template as Cloud imports it) maps the rest of the path as it is.
+  const pattern = Object.keys(manifest.exports ?? {}).find((one) => one.endsWith("/*") && key.startsWith(one.slice(0, -1)));
+  const target = manifest.exports?.[key] ?? (pattern ? manifest.exports[pattern].replace("*", key.slice(pattern.length - 1)) : undefined);
   const file = typeof target === "string" ? target : (target?.import ?? target?.default);
   if (!file) throw new Error(`${entry}: no export ${key} in packages/${pkg}/package.json`);
   return join(dir, file);
@@ -180,7 +183,7 @@ const workspace = {
  * many of them are zod's and how many classic zod's, and the workspace
  * modules it carries.
  */
-export async function bundleEntry(entry, dir) {
+export async function bundleEntry(entry, dir, { minify = false } = {}) {
   const { build } = await import("esbuild");
   mkdirSync(dir, { recursive: true });
   const name = entry.startsWith("@") ? entry.replaceAll("/", "-").slice(1) : basename(entry).replace(/\.m?js$/, "");
@@ -198,6 +201,8 @@ export async function bundleEntry(entry, dir) {
     // Every module's path comment is written from the checkout's root, wherever this runs: the bytes do not depend on the working directory.
     absWorkingDir: ROOT,
     metafile: true,
+    // Cloud's wrangler.jsonc says `"minify": true`, so the worker's bytes are measured minified (`bundleWorker`); an entry's CPU budget was set on a bundle that is not.
+    minify,
     logLevel: "error",
   });
   const output = Object.values(result.metafile.outputs)[0];
@@ -214,6 +219,11 @@ export async function bundleEntry(entry, dir) {
     .map(([path]) => relative(join(ROOT, "packages"), resolve(ROOT, path)).split("\\").join("/"))
     .filter((path) => !path.startsWith(".."));
   return { file: outfile, bytes: output.bytes, zod, classicZod, modules };
+}
+
+/** The names Cloud's worker imports as one bundle, minified as wrangler minifies it: what its bytes are held to. */
+export function bundleWorker(dir) {
+  return bundleEntry(WORKER_SHAPED, dir, { minify: true });
 }
 
 /** One fresh process: the CPU and wall milliseconds `await import(entry)` took (entry is a name or a file). */

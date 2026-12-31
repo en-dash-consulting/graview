@@ -1,0 +1,5 @@
+{
+  "budget": "Cloud's worker",
+  "bytes": -1268991,
+  "note": "Given back when the worker came to be measured from the names Cloud's worker and the server packages it bundles import at 0.4.15, rather than all of @graview/core/document and the names of 0.1.41, and minified, as wrangler bundles it: 2,477,948 bytes (849,262 gzipped), against 3,748,476 unminified (2,017,065 minified, 689,818 gzipped) for the old names. More names, the guest host's view registration among them, and fewer bytes for the minifying; the ceiling comes down from 3,748,991 to 2,480,000, the new measure with 2,052 bytes of room between runs."
+}
