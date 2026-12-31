@@ -206,17 +206,26 @@ export function whoFor<S extends AnySchema>(store: Store<S>, principal: Principa
 }
 
 /** Who is here, to a seat served the app as it is now (`servesPast`). */
+const TOLD_AS = Symbol("told as");
 function presentPresence<S extends AnySchema>(store: Store<S>, principal: Principal, standing: readonly Presence[], behind: boolean): Presence[] {
-  const hides = hidesFrom(store, principal) || behind;
-  const told = (one: Presence): Presence[] => (hides ? seenPresence(store, principal, boundPresence(store, principal, [one]), behind) : [one]);
+  const tagged = standing.map((presence) => ({ ...presence, [TOLD_AS]: presence }));
+  const told = (hidesFrom(store, principal) || behind ? seenPresence(store, principal, boundPresence(store, principal, tagged), behind) : tagged) as (Presence & { [TOLD_AS]?: Presence })[];
   const someone = seatLens(store, principal).present?.someone;
-  return standing.flatMap((presence) => {
-    if (ownsParticipant(principal, presence.participant)) return told(presence);
-    if (!someone) return [];
-    const key = parseParticipant(presence.participant);
-    if (!key) return [];
-    return told(presence).map((seen) => someoneHere(seen, key, someone));
+  return told.flatMap(({ [TOLD_AS]: was, ...seen }) => {
+    if (!was) return [];
+    if (was.kind === "system" || seatsOwnPresence(principal, was)) return [seen];
+    const key = parseParticipant(was.participant);
+    if (!someone || !key || key.kind === "system") return [];
+    return [someoneHere(seen, key, someone)];
   });
+}
+
+/** Whether a presence is exactly this seat's: its kind and its whole id, for whom it acts, and on the seat signed-out visitors share, the same visitor. A seat with no id owns none. */
+function seatsOwnPresence(principal: Principal, presence: Presence): boolean {
+  const key = parseParticipant(presence.participant);
+  if (!key || principal.id === undefined || key.kind !== principal.kind || key.id !== principal.id) return false;
+  if ((presence.onBehalfOf ?? undefined) !== (principal.onBehalfOf?.id ?? undefined)) return false;
+  return ownsParticipant(principal, presence.participant);
 }
 
 /** One presence as `PresentNow.someone` says its author. */
