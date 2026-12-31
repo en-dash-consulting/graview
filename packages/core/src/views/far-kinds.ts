@@ -11,7 +11,7 @@ export interface EdgesOf {
  * relation in a worker view's `reads.edges` with an end no kind the view is
  * handed is on — neither its own nor one in `reads.kinds` — so no link of it
  * ever reaches the view. Here, in core, so a proposed view
- * (`checkProposedManifest`, `@graview/guest/host/views`) and a template's
+ * (`checkProposedManifest`, `@graview/guest/host/manifest`) and a template's
  * views (`graview check`) are refused in the same words by one check.
  */
 

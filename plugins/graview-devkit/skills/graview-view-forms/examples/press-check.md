@@ -63,7 +63,7 @@ gates a view before keeping it; a host that never gates carries none of it.
 
 1. `graview check` the app the view writes to: a press is only as sound as
    the acts it asks for. `checkManifest(manifest, store)` from
-   `@graview/guest/host/views` must say nothing.
+   `@graview/guest/host/manifest` must say nothing.
 2. `graview view check view.js --app <app> --manifest manifest.json --seed
    <seed.json> --seats`: every control passes as every seat, or fails by
    name. A seat refused an act it may not take is the answer, not a fault.

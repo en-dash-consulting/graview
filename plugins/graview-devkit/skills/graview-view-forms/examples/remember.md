@@ -53,7 +53,7 @@ that key: it is in no `props.mine`, and it goes with the page.
 ## Then find out whether it worked
 
 1. `graview check` the app, and `checkManifest(manifest, store)` from
-   `@graview/guest/host/views`: the view's `name` is what its keys are
+   `@graview/guest/host/manifest`: the view's `name` is what its keys are
    kept under, so renaming it starts every viewer over.
 2. `graview view check view.js --app <app> --manifest manifest.json --seed
    <seed.json> --seats`: it draws with no values kept, as a first visit
