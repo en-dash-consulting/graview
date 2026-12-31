@@ -58,10 +58,13 @@ export function busyServedTo(store: { readonly log: unknown }, principal: Princi
   return busyOps(ops, busyFor(store, principal));
 }
 
+/** How long a store's log is, counting what a compaction archived: its own length where it says one, else the ops it holds. */
+const logLengthOf = (store: { readonly log: unknown }): number => (store.log as { readonly length?: number }).length ?? (store.log as OperationLog).all().length;
+
 /** Whether the app as a store holds it now reads otherwise to this seat: a moment of it at or before a change that kept a record as Busy. */
 const busyGraphFor = (store: { readonly log: unknown }, principal: Principal): BusyMarks | undefined => {
   const marks = busyFor(store, principal);
-  const length = (store.log as { readonly length?: number }).length ?? (store.log as OperationLog).all().length;
+  const length = logLengthOf(store);
   return marks && busyAt(length, marks) ? marks : undefined;
 };
 
@@ -372,14 +375,14 @@ function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens
   // Asked once a moment, not once a record: nothing it reads moves but by an op.
   let toldAt: { readonly at: unknown; readonly told: boolean } | undefined;
   const told = (): boolean => {
-    const at = `${(store as { readonly version?: unknown }).version}:${(store.log as { readonly length?: number }).length ?? store.log.all().length}`;
+    const at = `${(store as { readonly version?: unknown }).version}:${logLengthOf(store)}`;
     if (toldAt?.at !== at) toldAt = { at, told: servedTold(store) ?? toldTouches(store as never, principal) };
     return toldAt.told;
   };
   /** A seat named as who made or touched a record, as this reader is told it: the person it is now bound to, unless it is the reader's own. */
   const reboundTouches = touchesRebound(store, principal);
   const keepsSeat = seatsKept(principal);
-  const length = (): number => (store.log as { readonly length?: number }).length ?? store.log.all().length;
+  const length = (): number => logLengthOf(store);
   // The same record served the same way is the same object, so a view read twice is equal by identity.
   const cleared = new WeakMap<object, { readonly without: string; readonly node: unknown }>();
   const graph = store.graph;
@@ -1806,7 +1809,7 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
   if (held) return held as T;
 
   const full = store.graph;
-  const logLength = (): number => (store.log as { readonly length?: number }).length ?? store.log.all().length;
+  const logLength = (): number => logLengthOf(store);
   /*
    * WHAT THIS SEAT IS SERVED (FR-55): a record its sight reaches, with any
    * field that names one it may not see cleared — or, when that field is
