@@ -246,6 +246,7 @@ export const WRITES_METHODS = {
           at: this.now(),
           ...given("via", options.via),
           ...given("lineage", lined),
+          ...given("keptBusy", options.keptBusy),
         };
         rememberCall(op, call);
         this.log.append(op);

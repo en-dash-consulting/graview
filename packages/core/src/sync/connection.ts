@@ -760,6 +760,28 @@ export async function busyPass<S extends AnySchema>(run: ConnectionRun<S>): Prom
   return { report: { ...report, state }, unguard: made.unguard ?? (() => undefined) };
 }
 
+/**
+ * THE HOLD A GOOGLE CONNECTION THAT DOES NOT RUN STILL KEEPS on the records
+ * it kept as Busy: paused, or not started (no calendar, no credentials, or
+ * signed out). From the state it saved, the store is held as a running
+ * connection holds it — an act, an undo or a Restore to here that would
+ * change anything of such a record but its times is refused — and nothing
+ * else: the calendar is not read, nothing is sent, and a kind it only reads
+ * is not held while it does not run. Undefined when it keeps nothing as
+ * Busy (or the connection asks for every detail). Returns the way back.
+ */
+export function busyGuard<S extends AnySchema>(run: Pick<ConnectionRun<S>, "name" | "declaration" | "app" | "store" | "state">): (() => void) | undefined {
+  const { declaration } = run;
+  if (declaration.system !== "google-calendar" || declaration.privateEvents === "details") return undefined;
+  if (!Object.values(run.state?.links ?? {}).some((link) => link.busy)) return undefined;
+  const made = googleConnection(
+    { ...run, calendarId: "(not running)", token: () => "" },
+    { ...declaration, direction: "both" },
+    (remote) => ({ name: remote.name, pull: async () => ({ changes: [], cursor: "" }), push: async () => [] }),
+  );
+  return made.unguard;
+}
+
 function googleConnection<S extends AnySchema>(run: ConnectionRun<S>, declaration: GoogleCalendarConnectionSpec, wrap: (remote: RemoteSystem) => RemoteSystem = (remote) => remote): Connection<S> {
   const { app, store } = run;
   if (!run.calendarId) throw new Error(`connection ${run.name}: a Google connection needs its calendar's id`);

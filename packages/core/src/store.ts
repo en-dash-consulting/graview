@@ -28,7 +28,7 @@ import { compileMutation, signInToDo, type TakenIds } from "./mutations/define-m
 import { deriveMutations } from "./mutations/derive-edits.js";
 import type { ActingSeat, AnyMutationDefinition, HeldDay, MutationCall } from "./mutations/types.js";
 import { OperationLog, type Epoch, type LogArchive } from "./ops/log.js";
-import type { Author, Batch, HostActedOp, Operation, SentOut, Via } from "./ops/types.js";
+import type { Author, Batch, HostActedOp, KeptBusy, Operation, SentOut, Via } from "./ops/types.js";
 import { type Lineage } from "./ops/lineage.js";
 import { KEEP_LINK, keepLinkMutation } from "./mutations/keep-link.js";
 import { isBindingAct, rootOfChain } from "./binding-served.js";
@@ -414,6 +414,8 @@ export interface ApplyOptions {
    * person touches it.
    */
   readonly lineage?: Lineage;
+  /** A record a connection keeps as Busy from this change on (`Operation.keptBusy`): recorded on each op, set by the connection's own landing alone. */
+  readonly keptBusy?: KeptBusy;
   /**
    * A HOST'S LAST WORD, BY WHAT THE CHANGE WOULD DO. Asked once the calls
    * (or the undo) are compiled and applied, before anything is kept, with

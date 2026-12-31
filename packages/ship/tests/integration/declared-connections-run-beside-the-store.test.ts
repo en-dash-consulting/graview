@@ -140,6 +140,37 @@ describe("a served store's declared connections", () => {
     expect(said).toEqual(["team: paused (declared); nothing is synced", "team: paused (--no-sync); nothing is synced"]);
   });
 
+  it("still hold what a Google connection kept as Busy when it is paused, not started or signed out", async () => {
+    const remote = google();
+    const event = remote.add({ summary: "Dentist", location: "Clinic", start: { dateTime: "2026-11-02T15:00:00Z" }, end: { dateTime: "2026-11-02T16:00:00Z" } });
+    const opened = open(document({ fields: { summary: "name", start: "starts", end: "ends" } }));
+    const states: { team?: unknown } = {};
+    const state = { read: () => ({}) as never, write: (written: Record<string, unknown>) => Object.assign(states, written) };
+    const running = runConnections({ ...opened, env, state, fetch: remote.fetch, token: () => "t" });
+    await running.firstPass;
+    const eventId = String((event as Record<string, unknown>)["id"]);
+    remote.events.set(eventId, { ...remote.events.get(eventId)!, visibility: "private", etag: '"e9"', seq: 9 });
+    await running.runNow();
+    await running.stop();
+    const id = (opened.store.graph.allNodes()[0] as unknown as { id: string }).id;
+    expect((opened.store.graph.getNode(id) as unknown as { name: string }).name).toBe("Busy");
+    const as = { author: { kind: "human" as const, id: "nick" } };
+
+    // The same document and saved state, opened again where the connection does not run: each holds the record.
+    const saved = { read: () => ({ team: states.team }) as never, write: () => undefined };
+    const cases = [
+      { ...open(document({ paused: true }), opened.store.snapshot() as never), env },
+      { ...open(document(), opened.store.snapshot() as never), env, paused: true },
+      { ...open(document(), opened.store.snapshot() as never), env: { TEAM_CALENDAR: "team@example.com" } },
+      { ...open(document(), opened.store.snapshot() as never), env: {} },
+    ];
+    for (const one of cases) {
+      expect(runConnections({ ...one, state: saved }).running).toEqual([]);
+      expect(() => one.store.apply({ name: "edit-meeting", args: { id, name: "Dentist" } }, as)).toThrow(/kept as Busy/);
+      one.store.apply({ name: "edit-meeting", args: { id, starts: "2026-11-02T17:00:00Z" } }, as);
+    }
+  });
+
   it("start a pass soon after a change made here", async () => {
     const remote = google();
     const opened = open(document());

@@ -256,6 +256,14 @@ export interface Operation {
    */
   readonly sentOut?: SentOut;
   /**
+   * A RECORD A CONNECTION KEEPS AS BUSY FROM THIS OP ON: set on the op a
+   * connection's pass lands when the other system shares a record as busy
+   * only, naming the record and the fields and links of it the connection
+   * keeps as Busy (all but its times). An op without it reads as before,
+   * and folds the same; a build before it reads it as it reads any op.
+   */
+  readonly keptBusy?: KeptBusy;
+  /**
    * WHAT ONE OF THE HOST'S ACTS DID (Graview HQ feature:f-host-backed-kinds):
    * set on the op a host's act leaves, which changed records the host keeps
    * and nothing here. History and nothing else: no primitives, no reads, no
@@ -300,4 +308,11 @@ export interface Batch {
   readonly lineage?: Lineage;
   /** True when every op in the batch has been inverted by a later op. */
   readonly undone: boolean;
+}
+
+/** What `Operation.keptBusy` names: the record, and the fields and links of it kept as Busy from that op on. */
+export interface KeptBusy {
+  readonly id: string;
+  readonly fields: readonly string[];
+  readonly edges?: readonly string[];
 }

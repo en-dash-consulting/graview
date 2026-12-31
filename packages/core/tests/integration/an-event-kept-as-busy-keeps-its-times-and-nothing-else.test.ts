@@ -331,7 +331,8 @@ describe("nothing of Busy is sent back over the event in Google", () => {
     await engine.run();
     store.apply({ name: "remove-meeting", args: { id: nodes()[0]!["id"] } }, as);
     const report = await engine.run();
-    expect(report.refused.map((one) => one.error)).toEqual(["google-calendar: this event is kept as Busy here, so it is not deleted in Google Calendar from here"]);
+    expect(report.refused).toEqual([]);
+    expect(report.said).toEqual(["Removed Busy from this app only: it stays in Google Calendar"]);
     expect(remote.sent).toEqual([]);
     expect(remote.events.get(one.id)!["status"]).toBeUndefined();
   });
