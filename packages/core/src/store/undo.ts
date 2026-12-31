@@ -94,7 +94,15 @@ function presentCheck(check: UndoCheck & { readonly ok: false }, owned: "own" | 
 
 /** An undo checked over the log as one seat sees it (FR-16): what `undo`, `mayUndo` and a told check judge a sighted seat by first. */
 function seatUndoCheck<S extends AnySchema>(store: Store<S>, ids: readonly string[], principal: Principal): UndoCheck {
-  return checkUndo(readingOf(redact(store.log.all(), seatLens(store, principal)), () => store.log.epochs()), ids, store.undoChecking());
+  const all = store.log.all();
+  const served = redact(all, seatLens(store, principal));
+  // A batch said to the seat otherwise (a suggestion it did not make, `batchApart`) is judged under what it is said as: every op stays in its place.
+  const asServed = ids.map((id) => {
+    const first = store.log.opsInBatch(id)[0];
+    const at = first === undefined ? -1 : first.seq - store.log.horizon;
+    return at >= 0 && all[at] === first && served[at]?.id === first!.id ? served[at]!.batch : id;
+  });
+  return checkUndo(readingOf(served, () => store.log.epochs()), asServed, store.undoChecking());
 }
 
 /** Whether a seat may take these batches back, and what stands in the way if not. */

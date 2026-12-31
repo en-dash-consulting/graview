@@ -32,6 +32,7 @@ export function presentNow(store: Pick<Judged, "graph" | "log"> & { readonly sch
     },
     own: (op) => authoredBySeat(op.author, principal),
     someone: (author) => someoneFor(store.schema ?? store, author, store),
+    batchApart: (batch) => `withheld:${sha256Hex(`${authorsApartKey(store.schema ?? store, store)}\u0000batch\u0000${batch}`).slice(0, 16)}`,
     waiting: (suggestion) => waitingIn(store.log).has(suggestion),
   };
 }

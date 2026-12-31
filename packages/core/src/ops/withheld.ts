@@ -103,6 +103,8 @@ export interface PresentNow {
   readonly own: (op: Operation) => boolean;
   /** Who made a change, as such a seat is told it: by nobody's account, the same name for the same author within this app. */
   readonly someone: (author: Author) => Author;
+  /** A batch as such a seat is told it of a change it did not make: the same for one batch within this app, and no session it may tie to anybody. */
+  readonly batchApart: (batch: string) => string;
   /** Whether a suggestion, by its op's id, still waits for an answer. */
   readonly waiting: (suggestion: string) => boolean;
 }

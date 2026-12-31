@@ -1,6 +1,9 @@
 import { isUnset, UNSET, type Primitive } from "../graph/primitives.js";
 import { edgeId, type AnyGraphNode } from "../graph/types.js";
-import type { Operation } from "./types.js";
+import { actingAs } from "../permissions/policy.js";
+import type { Principal } from "../permissions/types.js";
+import type { Lineage } from "./lineage.js";
+import type { Author, Operation } from "./types.js";
 import { saysOnlyWhatItServes, withhold, type Latest, type PresentNow, type SeatLens } from "./withheld.js";
 
 /**
@@ -73,7 +76,7 @@ function presentOp(op: Operation, now: PresentNow, lens: SeatLens, placed: Place
    */
   if (!op.withheld && op.primitives.length === 0 && (op.suggests !== undefined || op.vote !== undefined)) {
     const waits = now.waiting(op.suggests !== undefined ? op.id : op.vote!.suggestion);
-    if (waits) return own ? op : { ...op, author: now.someone(op.author) };
+    if (waits) return peopleApart(own ? op : { ...op, author: now.someone(op.author), batch: now.batchApart(op.batch) }, now, own, op.author);
   }
   let whole = own;
   const primitives: Primitive[] = [];
@@ -82,11 +85,38 @@ function presentOp(op: Operation, now: PresentNow, lens: SeatLens, placed: Place
     if (one !== primitive) whole = false;
     if (one) primitives.push(one);
   }
-  if (whole) return op;
+  if (whole) return peopleApart(op, now, own);
   const served = withhold(op, lens, primitives.map((one) => (one.op === "patch-node" && Object.keys(one.before).length > 0 ? { ...one, before: {} } : one)));
   // Nor a record that is not there now, among what it read or wrote.
   const there = (id: string) => now.node(id) !== undefined;
   return saysOnlyWhatItServes({ ...served, reads: served.reads.filter(there), writes: served.writes.filter(there) });
+}
+
+/**
+ * WHO PROPOSED A CHANGE, AND WHO VOTED FOR IT, AS SUCH A SEAT IS TOLD THEM:
+ * as it is told who made a change — the seat itself as it is, anybody else
+ * under the name `someone` gives them in this app, never by account or
+ * name — its author under the name its author is given. `own` says the op
+ * is the seat's own change; `by`, who made it.
+ */
+function peopleApart(op: Operation, now: PresentNow, own: boolean, by: Author = op.author): Operation {
+  const self = own ? actingAs(op.author as Principal).id : undefined;
+  const maker = actingAs(by as Principal).id;
+  const apart = (lineage: Lineage | undefined): Lineage | undefined => {
+    if (!lineage || (lineage.proposedBy === undefined && lineage.voters === undefined)) return lineage;
+    const as = (id: string) => (self !== undefined && id === self ? id : (id === maker ? now.someone(by).id : undefined) ?? now.someone({ kind: "human", id }).id!);
+    const { proposedBy, voters, ...rest } = lineage;
+    const named = proposedBy === undefined ? undefined : as(proposedBy);
+    const said = voters?.map(as);
+    if (named === proposedBy && (said === undefined || said.every((one, at) => one === voters![at]))) return lineage;
+    // The words a proposal is kept with by default name its proposer: said with nobody's name.
+    const basis = named !== proposedBy && rest.basis.startsWith("Proposed by ") ? "Proposed" : rest.basis;
+    return { ...rest, basis, ...(named !== undefined ? { proposedBy: named } : {}), ...(said !== undefined ? { voters: said } : {}) };
+  };
+  const lineage = apart(op.lineage);
+  const undone = apart(op.undoneLineage);
+  if (lineage === op.lineage && undone === op.undoneLineage) return op;
+  return { ...op, ...(lineage !== undefined ? { lineage } : {}), ...(undone !== undefined ? { undoneLineage: undone } : {}) };
 }
 
 /**
