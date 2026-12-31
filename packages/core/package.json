@@ -269,6 +269,14 @@
       "types": "./dist/storage/rebuild.d.ts",
       "default": "./dist/storage/rebuild.js"
     },
+    "./storage/arranged": {
+      "types": "./dist/storage/arranged.d.ts",
+      "default": "./dist/storage/arranged.js"
+    },
+    "./storage/unique-within": {
+      "types": "./dist/storage/unique-within.d.ts",
+      "default": "./dist/storage/unique-within.js"
+    },
     "./storage/conformance": {
       "types": "./dist/storage/conformance.d.ts",
       "default": "./dist/storage/conformance.js"

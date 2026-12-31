@@ -138,13 +138,38 @@ parses none of it on a cold start. Each takes the store it works on first:
 | `@graview/core/storage/migrate` | the migration jobs (`beginPortMigration`, `stepPortMigration`, `applyPortMigration`, `undoPortMigration`, …) and `comparePortShapes`, `portShapeOf` |
 | `@graview/core/storage/rebuild` | `stepIndexRebuild`, `holdIndexesBuilt`, `indexesToRebuild`, `FORMAT_PATHS`, `rebuildFieldIndex`, `rebuildFarEnds` |
 
+What only some apps declare is a part the host hands `openPortStore` in
+`parts`, each from an entry of its own:
+
+| Entry | Part | What it serves |
+|-------|------|----------------|
+| `@graview/core/storage/arranged` | `arrangedLists` | a list asked in its declared arrangement (`listPage(seat, { kind, limit, arrangement: "declared" })`, and a window on one) |
+| `@graview/core/storage/unique-within` | `uniqueWithin` | a field held unique within a seat's sight or a relation (`unique: { within: "sight" }`, `unique: { within: "team" }`), judged on every act that changes it |
+
+```ts
+import { openPortStore } from "@graview/core/storage";
+import { arrangedLists } from "@graview/core/storage/arranged";
+import { uniqueWithin } from "@graview/core/storage/unique-within";
+
+const store = openPortStore({ port, app, parts: [arrangedLists, uniqueWithin] });
+```
+
+A store opened without a part fails closed: a list asked in its declared
+arrangement is refused rather than served in rank order, and every act a
+value held within sight or a relation judges is refused, nothing written
+(`PortPartNotLoaded`, whose message names the part and its entry). What the
+port keeps for such a field is written on every write either way; only the
+judging is apart, so a host may load a part later on the same port. A host
+that serves apps it does not know hands every part.
+
 The store alone still refuses what it no longer carries the means to serve,
 in the same words: a port a change to the app applies on (`PortNotReady`),
 one half filled from a checkpoint, one written by an earlier version without
 its declaration or by a later one in a format it does not read. An act that
 votes on a suggestion, applied as any act, is answered by the store alone.
 Its bytes are a budget ("a host serving through its storage port",
-`scripts/lib/bundle-budget.mjs`) that fails if any of these parts is in it
+`scripts/lib/bundle-budget.mjs`) that fails if any of these parts, or the
+rebuilds' steps and the comparing of two declarations' shapes, is in it
 (`STORAGE_PARTS`).
 
 It takes every option a `Store` takes, as the host would hand the memory

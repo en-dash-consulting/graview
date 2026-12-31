@@ -81,6 +81,8 @@ export default defineConfig({
       "@graview/core/storage/trim": fileURLToPath(new URL("./packages/core/src/storage/trim.ts", import.meta.url)),
       "@graview/core/storage/migrate": fileURLToPath(new URL("./packages/core/src/storage/migrate.ts", import.meta.url)),
       "@graview/core/storage/rebuild": fileURLToPath(new URL("./packages/core/src/storage/rebuild.ts", import.meta.url)),
+      "@graview/core/storage/arranged": fileURLToPath(new URL("./packages/core/src/storage/arranged.ts", import.meta.url)),
+      "@graview/core/storage/unique-within": fileURLToPath(new URL("./packages/core/src/storage/unique-within.ts", import.meta.url)),
       "@graview/core/storage": fileURLToPath(new URL("./packages/core/src/storage/index.ts", import.meta.url)),
       "@graview/core/conformance": fileURLToPath(new URL("./packages/core/src/conformance/index.ts", import.meta.url)),
       "@graview/core/sync": fileURLToPath(new URL("./packages/core/src/sync/index.ts", import.meta.url)),

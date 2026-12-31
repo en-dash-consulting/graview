@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { NotUniqueError, Store, type AnySchema, type GraviewApp, type Operation, type Principal } from "@graview/core";
 import { compileDocument } from "@graview/core/check";
 import { decodeKey, encodeNumber, formatKey, layout, memoryPort, openPortStore, type PortStore, type StoragePort } from "@graview/core/storage";
+import { uniqueWithin } from "@graview/core/storage/unique-within";
 
 /*
  * A VALUE HELD WITHIN SIGHT, THROUGH A RECORD THE SIGHT FOLLOWS, IS JUDGED
@@ -65,7 +66,7 @@ type Said = { readonly ok: boolean; readonly unique?: boolean };
 /** A port and the log it wrote, opened under a declaration; a store in memory folded from that log answers beside it. */
 function world(declared: GraviewApp<AnySchema>, port: StoragePort = memoryPort(), log: Operation[] = []) {
   let n = 0;
-  const store = openPortStore<AnySchema>({ port, app: declared, now: () => NOW, ids: () => `p${log.length}-${++n}` }) as PortStore<AnySchema>;
+  const store = openPortStore<AnySchema>({ parts: [uniqueWithin], port, app: declared, now: () => NOW, ids: () => `p${log.length}-${++n}` }) as PortStore<AnySchema>;
   const kept = (done: { readonly ok: boolean; readonly ops?: readonly Operation[]; readonly error?: unknown }) => {
     if (!done.ok) throw done.error;
     log.push(...done.ops!);

@@ -132,6 +132,14 @@ export const STORAGE_PARTS = [
   "core/src/storage/migration.ts",
   "core/src/storage/rebuild-field-index.ts",
   "core/src/storage/rebuild-far-ends.ts",
+  // The rebuilds' steps, and comparing two declarations' shapes: what the store reads of them is `format-before.ts`'s and `shape-compare.ts`'s, so neither is left to tree-shaking.
+  "core/src/storage/format-steps.ts",
+  "core/src/storage/port-shape.ts",
+  // What only an app that declares it needs, handed to `openPortStore` in `parts`: lists in their declared arrangement, and values held unique within a seat's sight or a relation.
+  "core/src/storage/port-arranged.ts",
+  "core/src/storage/arranged-page.ts",
+  "core/src/storage/port-unique-within.ts",
+  "core/src/storage/sight-reach.ts",
 ];
 
 /** Bytes, minified and gzipped: each entry's base, before the raises in `scripts/budget-raises/`. */
@@ -1137,6 +1145,15 @@ export const BASES = [
      * rebuilds (`STORAGE_PARTS`). Measured at 521_949 / 182_380, against
      * 569_100 / 198_800 when the store carried every part (155.8 KiB of
      * the storage modules, now 104.7).
+     *
+     * Nor the parts a host hands `openPortStore` for what an app declares
+     * (Graview HQ feature:f-port-store-serving-under-half): lists in their
+     * declared arrangement, which brought the arranging and the expression
+     * evaluator, and values held unique within sight or a relation; nor the
+     * rebuilds' steps or the comparing of two declarations' shapes, which
+     * were left to tree-shaking. Measured at 477_865 / 165_817, against
+     * 525_639 / 183_596 before (106.2 KiB of the storage modules, now 94.6);
+     * with both parts, 524_965 / 183_259.
      */
     entry: `import { openPortStore } from "@graview/core/storage"; globalThis.open = openPortStore;`,
     minified: 530_000,

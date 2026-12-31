@@ -72,6 +72,8 @@
       "@graview/core/storage/trim": ["./packages/core/src/storage/trim.ts"],
       "@graview/core/storage/migrate": ["./packages/core/src/storage/migrate.ts"],
       "@graview/core/storage/rebuild": ["./packages/core/src/storage/rebuild.ts"],
+      "@graview/core/storage/arranged": ["./packages/core/src/storage/arranged.ts"],
+      "@graview/core/storage/unique-within": ["./packages/core/src/storage/unique-within.ts"],
       "@graview/core/storage": ["./packages/core/src/storage/index.ts"],
       "@graview/core/conformance": ["./packages/core/src/conformance/index.ts"],
       "@graview/core/import": ["./packages/core/src/import/index.ts"],
