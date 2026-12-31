@@ -44,14 +44,18 @@ describe.each(PORTS)("a gesture named a batch, through %s", (_, makePort) => {
     const made = store.applyAll([{ name: "add-note", args: { title: "One" } }, { name: "add-note", args: { title: "Two" } }], { author: ada, via: "web", batch: "batch:page1:1" });
     expect(made.ok).toBe(true);
     if (!made.ok) return;
+    // One batch, the name made the seat's own.
+    const landed = made.ops[0]!.batch!;
+    expect(landed).toMatch(/^batch:page1:1~[0-9a-f]{16}$/);
     expect(made.ops.map((op) => [op.batch, op.via])).toEqual([
-      ["batch:page1:1", "web"],
-      ["batch:page1:1", "web"],
+      [landed, "web"],
+      [landed, "web"],
     ]);
-    const named = store.namedBatch("batch:page1:1");
+    const named = store.namedBatch("batch:page1:1", ada);
+    expect(named?.batch).toBe(landed);
     expect(named?.author).toMatchObject({ kind: "human", id: "user:ada" });
     expect(named?.ops.map((op) => op.id)).toEqual(made.ops.map((op) => op.id));
-    expect(store.namedBatch("batch:page1:2")).toBeUndefined();
+    expect(store.namedBatch("batch:page1:2", ada)).toBeUndefined();
   });
 
   it("refuses a second gesture under a batch made already, and changes nothing", () => {
@@ -67,11 +71,13 @@ describe.each(PORTS)("a gesture named a batch, through %s", (_, makePort) => {
 
   it("takes back a batch under a name of its own, answered by that name too", () => {
     const store = openPortStore<AnySchema>({ port: makePort(), app: app as never });
-    store.applyAll([{ name: "add-note", args: { title: "One" } }], { author: ada, batch: "batch:page1:1" });
-    const undone = store.undo(["batch:page1:1"], { author: ada, via: "web", batch: "undo:page1:2" });
+    const made = store.applyAll([{ name: "add-note", args: { title: "One" } }], { author: ada, batch: "batch:page1:1" });
+    const landed = made.ok ? made.ops[0]!.batch! : "";
+    const undone = store.undo([landed], { author: ada, via: "web", batch: "undo:page1:2" });
     expect(undone.ok).toBe(true);
-    expect(store.namedBatch("undo:page1:2")?.ops.map((op) => op.batch)).toEqual(["undo:page1:2"]);
-    expect(store.undo(["batch:page1:1"], { author: ada, batch: "undo:page1:2" }).ok).toBe(false);
+    expect(store.namedBatch("undo:page1:2", ada)?.ops.map((op) => op.batch)).toEqual([undone.ok && undone.ops[0]!.batch]);
+    expect(store.namedBatch("undo:page1:2", ada)?.batch).toMatch(/^undo:page1:2~/);
+    expect(store.undo([landed], { author: ada, batch: "undo:page1:2" }).ok).toBe(false);
   });
 
   it("forgets the name once the log is trimmed past its ops", () => {
@@ -80,7 +86,7 @@ describe.each(PORTS)("a gesture named a batch, through %s", (_, makePort) => {
     store.applyAll([{ name: "add-note", args: { title: "Two" } }], { author: ada, batch: "batch:page1:2" });
     const head = store.head;
     expect(trimLog(store, { below: head - 1, archived: head - 1 })).toMatchObject({ horizon: head - 1 });
-    expect(store.namedBatch("batch:page1:1")).toBeUndefined();
-    expect(store.namedBatch("batch:page1:2")?.ops).toHaveLength(1);
+    expect(store.namedBatch("batch:page1:1", ada)).toBeUndefined();
+    expect(store.namedBatch("batch:page1:2", ada)?.ops).toHaveLength(1);
   });
 });

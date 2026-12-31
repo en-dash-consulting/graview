@@ -531,7 +531,8 @@ describe.each(PORTS)("a windowed page, through %s", (_, makePort) => {
     const sent = await settled(kay.send([{ name: "add-task", args: { label: "Only once" } }]));
     expect(sent.error).toBeUndefined();
     expect(sent.value!.made).toHaveLength(1);
-    expect(sent.value!.batch).toMatch(/^batch:[0-9a-z]+:\d+$/);
+    // The batch the page named, made its own.
+    expect(sent.value!.batch).toMatch(/^batch:[0-9a-z]+:\d+~[0-9a-f]{16}$/);
     // Asked twice, made once.
     const calls = host.sent.filter((one) => one.message["t"] === "ack");
     expect(calls).toHaveLength(2);
@@ -541,27 +542,32 @@ describe.each(PORTS)("a windowed page, through %s", (_, makePort) => {
     kay.close();
   });
 
-  it("refuses a change that names another seat's batch, and one named as no page names a batch", async () => {
+  it("keeps a page's batch names its seat's own, and refuses one named as no page names a batch", async () => {
     const store = ledger(makePort());
     const host = new Host(store);
     const kay = host.page("kay", keeper);
     const acked = await settled(kay.send([{ name: "relabel", args: { id: "task-0000", label: "Kay's" } }]));
     const batch = acked.value!.batch!;
-    // The reader names the keeper's batch: refused, and nothing made.
+    const name = batch.slice(0, batch.indexOf("~"));
     host.seats.set("rea", reader);
     const peer = { ...host.protocol.open("rea", "page"), said: [] as Record<string, unknown>[], send(text: string) { this.said.push(JSON.parse(text)); } };
     await host.protocol.receive(peer, JSON.stringify({ t: "hello", windows: 1 }));
+    // The batch the keeper's change landed in, and one named as no page names a batch: refused, and nothing made.
     await host.protocol.receive(peer, JSON.stringify({ t: "call", cid: "x", batch, calls: [{ name: "relabel", args: { id: "task-0000", label: "Not mine" } }] }));
     await host.protocol.receive(peer, JSON.stringify({ t: "call", cid: "y", batch: "migration:v2", calls: [{ name: "relabel", args: { id: "task-0000", label: "Not mine" } }] }));
     expect(peer.said.slice(1)).toEqual([
-      { t: "refused", cid: "x", reason: "invalid", sentence: expect.stringMatching(/not this page's/) },
+      { t: "refused", cid: "x", reason: "invalid", sentence: expect.stringMatching(/batch:<tag>:<n>/) },
       { t: "refused", cid: "y", reason: "invalid", sentence: expect.stringMatching(/batch:<tag>:<n>/) },
     ]);
     expect(store.recordOf("task-0000")?.node).toMatchObject({ label: "Kay's" });
-    // And the port refuses a batch made already, whoever asks.
-    const again = store.applyAll([{ name: "relabel", args: { id: "task-0000", label: "Twice" } }], { author: keeper, batch });
+    // The name the keeper's page gave is the reader's to give too: its own batch, answered as any other, and the keeper's left as it was.
+    await host.protocol.receive(peer, JSON.stringify({ t: "call", cid: "z", batch: name, calls: [{ name: "relabel", args: { id: "task-0002", label: "Rea's" } }] }));
+    expect(peer.said.at(-1)).toMatchObject({ t: "ack", cid: "z", batch: expect.not.stringMatching(batch) });
+    expect(store.recordOf("task-0002")?.node).toMatchObject({ label: "Rea's" });
+    expect(store.namedBatch(name, keeper)?.ops.map((op) => op.batch)).toEqual([batch]);
+    // And the port refuses a batch its seat made already.
+    const again = store.applyAll([{ name: "relabel", args: { id: "task-0000", label: "Twice" } }], { author: keeper, batch: name });
     expect(again.ok).toBe(false);
-    expect(store.namedBatch(batch)?.ops.map((op) => op.batch)).toEqual([batch]);
     kay.close();
   });
 

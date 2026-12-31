@@ -893,7 +893,7 @@ function seatKey(principal: Principal): string {
   if (isBounded(principal)) return seatsOf(principal).map(seatKey).join("|within:");
   // The record the seat came in on (`Principal.credential`): two chats of one person are two seats, each served what its own credential reaches.
   const credential = credentialIdOf(principal);
-  return `${principal.kind}|${judged.id ?? ""}|${(judged.roles ?? []).join(",")}|${principal.onBehalfOf ? `for:${agentsOf(principal)}` : ""}${profileOf(principal) || meOf(principal) !== actingAs(principal).id ? `|as:${seatPersonOf(principal) ?? ""}>${meOf(principal) ?? ""}` : ""}${visitor !== undefined ? `${VISITOR_PART}${visitor}` : ""}${isLinkVisitor(principal) ? "|link" : ""}${credential !== undefined ? `|credential:${credential}` : ""}${servesPast(principal) ? "" : "|present"}`;
+  return `${principal.kind}|${judged.id ?? ""}|${[...(judged.roles ?? [])].sort().join(",")}|${principal.onBehalfOf ? `for:${agentsOf(principal)}` : ""}${profileOf(principal) || meOf(principal) !== actingAs(principal).id ? `|as:${seatPersonOf(principal) ?? ""}>${meOf(principal) ?? ""}` : ""}${visitor !== undefined ? `${VISITOR_PART}${visitor}` : ""}${isLinkVisitor(principal) ? "|link" : ""}${credential !== undefined ? `|credential:${credential}` : ""}${servesPast(principal) ? "" : "|present"}`;
 }
 
 /** A chain of agents with the seat at its end, `person`, put as `whom`: the agents as they are. */

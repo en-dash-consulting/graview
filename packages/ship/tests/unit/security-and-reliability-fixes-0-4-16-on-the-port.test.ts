@@ -41,11 +41,11 @@ async function answered(seat: Principal, again: Principal) {
 describe("holds case 4.1 over the port", () => {
   it("holds case 4.2 over the port", async () => {
     const visitor: Principal = { kind: "human", id: "anonymous", shared: true, visitorKey: "cookie-1", roles: [] };
-    expect(await answered(visitor, visitor)).toMatchObject({ t: "ack", batch: "batch:vtag:1", made: [expect.stringMatching(/^task/)] });
+    expect(await answered(visitor, visitor)).toMatchObject({ t: "ack", batch: expect.stringMatching(/^batch:vtag:1~/), made: [expect.stringMatching(/^task/)] });
   });
 
   it("holds case 4.3 over the port", async () => {
     const keyless: Principal = { kind: "human", id: "anonymous", shared: true, roles: [] };
-    expect(await answered(keyless, keyless)).toMatchObject({ t: "ack", batch: "batch:vtag:1", made: [] });
+    expect(await answered(keyless, keyless)).toMatchObject({ t: "ack", batch: expect.stringMatching(/^batch:vtag:1~/), made: [] });
   });
 });

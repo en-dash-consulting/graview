@@ -12,7 +12,8 @@ import { seatsKept, unseated } from "../binding-served.js";
 import { type AnyGraphNode, type GraphEdge, type GraphSnapshot } from "../graph/types.js";
 import type { Operation, Via } from "../ops/types.js";
 import type { MutationCall } from "../mutations/types.js";
-import { actingAs, askersServed, boundedRefusal, boundPersonOf, grantsTo, isBounded, isSharedSeat, isSystem, ownAccountOf, seatedIn, seatsOf } from "../permissions/policy.js";
+import { actingAs, askersServed, boundedRefusal, boundPersonOf, grantsTo, isBounded, isSharedSeat, isSystem, ownAccountOf, seatedIn, seatsOf, visitorAskerOf } from "../permissions/policy.js";
+import { sha256Hex } from "../sha256.js";
 import { SIGHT_CONDITIONS } from "../permissions/conditions/index.js";
 import { admitsSeat, heldAsOwner, readsSightClock, sees, type SeesOptions } from "../permissions/sight.js";
 import { PermissionDeniedError, type Principal, type Sight, type SightTest } from "../permissions/types.js";
@@ -44,7 +45,7 @@ import { historyResetOf, type HistoryReset } from "./history-kept.js";
 import { passedStoreOptions, refusedStoreOption, talkedApp, type PortStoreOptionsPassed } from "./port-store-options.js";
 import { relationWithin, uniqueKeyOf, type UniqueAsk } from "../unique.js";
 import { compareKeys, decodeKey, decodeNumber, encodeKey, prefixRange, stringPrefixRange, type Bytes, type Key, type KeyPart, type KeyRange } from "./key.js";
-import { json, namedBatchKey, WORDS_KEY, boundBeforeKey, decodeRecord, decodeTotals, writerBefore, writerNow, totalsIn, hexOf, MODULES_KEY, SHAPE_KEY, EVERY_SEAT, EVERY_UNKEPT, formatWrites, goneKey, idShaped, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming } from "./kept.js";
+import { json, namedBatchKey, seatBatchKey, WORDS_KEY, boundBeforeKey, decodeRecord, decodeTotals, writerBefore, writerNow, totalsIn, hexOf, MODULES_KEY, SHAPE_KEY, EVERY_SEAT, EVERY_UNKEPT, formatWrites, goneKey, idShaped, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming } from "./kept.js";
 import { isUnset } from "../graph/primitives.js";
 import { indexedFields, indexedPart, leadingTest, onlyWhere, scopedField, scopedOf } from "./field-index.js";
 import { reachOf, type RankedReach, type ReachContext } from "./sight-reach.js";
@@ -115,8 +116,9 @@ export interface PortActAsked {
 /** Acts asked by one seat as one gesture (`PortStore.applyAll`): the first, and the rest after it. */
 interface GestureAsked extends PortActAsked {
   readonly also?: readonly PortAct[];
-  /** The batch its asker names for it (`PortGestureOptions.batch`): kept by name, so the same gesture asked again is answered as it was made. */
+  /** The batch it lands in; where its asker named one (`PortGestureOptions.batch`), minted for that name, which is kept as the seat's own so the same gesture asked again is answered as it was made. */
   readonly batch?: string;
+  readonly named?: string;
   /** What it came through, the host's word, recorded on each op (`ApplyOptions.via`). */
   readonly via?: Via;
   /** The instant the gesture is made at (`ApplyOptions.at`): what its acts' `$today`, `$now` and a following kind's values read. Unsaid, the clock as its first run begins. */
@@ -150,14 +152,29 @@ export interface PortGestureOptions {
   readonly author: Principal;
   readonly at?: number;
   readonly via?: Via;
-  /** The batch the gesture lands in, named by its asker; refused where it names one the port holds already. */
+  /** The name of the batch the gesture lands in, given by its asker and kept as its seat's own; refused where the seat gave it already. The batch it lands in is the one its ops carry (`NamedBatch.batch`). */
   readonly batch?: string;
 }
 
-/** A batch an asker named, as the port keeps it: who made it, and the ops it holds that the log still keeps (none once it was trimmed past them). */
+/** A batch an asker named, as the port keeps it: the batch its ops landed in, who made it, and the ops it holds that the log still keeps (none once it was trimmed past them). */
 export interface NamedBatch {
+  /** The batch its ops landed in, which its seat takes it back by: the name it was given, made its own. */
+  readonly batch: string;
   readonly author: Operation["author"];
   readonly ops: readonly Operation[];
+}
+
+/** The seat a batch name is kept for, as `authoredBy` tells one seat from another: its kind and id, the person an agent acts for, whether it is the seat signed-out visitors share and which visitor, and whether another seat's sight bounds it. */
+function batchSeatOf(author: Principal): string {
+  const shared = isSharedSeat(author);
+  return sha256Hex(`graview:batch-seat\u0000${JSON.stringify([author.kind, author.id ?? "", author.kind === "agent" ? (author.onBehalfOf?.id ?? "") : "", shared ? 1 : 0, shared ? (visitorAskerOf(author) ?? "") : "", isBounded(author) ? 1 : 0])}`).slice(0, 32);
+}
+
+/** A batch for a named gesture to land in: the name, and a part of its own. */
+function mintedBatch(name: string): string {
+  const bytes = new Uint8Array(8);
+  globalThis.crypto.getRandomValues(bytes);
+  return `${name}~${[...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("")}`;
 }
 
 /** The longest batch name the port keeps by name. */
@@ -1170,7 +1187,18 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     if (gone === null) return true;
     // A record taken out is none of a seat's that came by the link (`keepsRemoved`).
     if (off.has(gone) || keepsRemoved(seated)) return false;
-    return sees(this.policy, seated, { id, kind: gone } as AnyGraphNode, { out: () => [], in: () => [] } as never, this.seesOptions());
+    // As its sight would have shown it as it last stood, as the memory store judges it (`lastStateOf`); where the port no longer keeps that or a sight reads the clock, as a record of the kind it was.
+    const last = this.policy?.sees?.length && !readsSightClock(this.policy) ? this.lastStateOf(id) : undefined;
+    return sees(this.policy, seated, last ?? ({ id, kind: gone } as AnyGraphNode), { out: () => [], in: () => [] } as never, this.seesOptions());
+  }
+
+  /** A record taken out, as the op that took it out carried it: read from its last moment (`layout.H`), undefined where the port keeps none of its removal. */
+  private lastStateOf(id: string): AnyGraphNode | undefined {
+    const [last] = [...this.port.scan({ ...layout.H.momentsFrom(id, 0), reverse: true, limit: 1 })];
+    if (!last) return undefined;
+    const moment = parsed<{ readonly p: readonly (readonly [string, ...unknown[]])[] }>(last[1]);
+    const removal = [...moment.p].reverse().find((change) => change[0] === "r");
+    return removal ? (removal[1] as AnyGraphNode) : undefined;
   }
 
   /** The kind an id the port cannot place may be of, where the checkpoint it was filled from kept no record of what was taken out before it: the declared kind it begins with (`kind:…`). */
@@ -2056,7 +2084,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    */
   applyAll(acts: readonly PortAct[], by: PortGestureOptions): PortActResult {
     this.holdWrites(by.author);
-    const named = this.batchNamedFree(by.batch);
+    const named = this.batchNamedFree(by.batch, by.author);
     if (named) return { ok: false, error: named };
     if (acts.length === 0) {
       // Nothing asked is still asked by its seat: judged as any gesture is before it runs.
@@ -2068,32 +2096,43 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       }
       return { ok: true, ops: [], seq: this.head };
     }
-    return this.committed([{ act: acts[0]!, also: acts.slice(1), author: by.author, ...(by.at !== undefined && Number.isFinite(by.at) ? { at: by.at } : {}), ...(by.batch !== undefined ? { batch: by.batch } : {}), ...(by.via !== undefined ? { via: by.via } : {}) }])[0]!;
+    return this.committed([{ act: acts[0]!, also: acts.slice(1), author: by.author, ...(by.at !== undefined && Number.isFinite(by.at) ? { at: by.at } : {}), ...(by.batch !== undefined ? { batch: mintedBatch(by.batch), named: by.batch } : {}), ...(by.via !== undefined ? { via: by.via } : {}) }])[0]!;
   }
 
   /**
-   * A BATCH AN ASKER NAMED, as the port keeps it: who made it and the ops
-   * of it the log still keeps; nothing where no gesture was made under that
-   * name. How a host answers a gesture sent again after its answer was lost
-   * with what it made the first time, and refuses one that names somebody
-   * else's batch, before anything is run.
+   * A BATCH A SEAT NAMED, as the port keeps it: the batch its ops landed
+   * in, who made it and the ops of it the log still keeps; nothing where
+   * that seat made no gesture under that name. How a host answers a gesture
+   * sent again after its answer was lost with what it made the first time,
+   * before anything is run. A name is its seat's own: another seat's
+   * gesture under the same name is another batch.
    */
-  namedBatch(batch: string): NamedBatch | undefined {
-    if (typeof batch !== "string" || batch.length === 0 || batch.length > MOST_NAMED_BATCH) return undefined;
+  namedBatch(name: string, seat: Principal): NamedBatch | undefined {
+    if (typeof name !== "string" || name.length === 0 || name.length > MOST_NAMED_BATCH || seat === null || typeof seat !== "object") return undefined;
+    const landed = this.port.get([seatBatchKey(name, batchSeatOf(seat))])[0];
+    if (landed === undefined) return undefined;
+    const batch = parsed<string>(landed);
     const kept = this.port.get([namedBatchKey(batch)])[0];
     if (kept === undefined) return undefined;
     const { a: author, f: from, t: to } = parsed<{ readonly a: Operation["author"]; readonly f: number; readonly t: number }>(kept);
     const start = Math.max(from, this.horizon);
     const ops = start > to ? [] : [...this.port.scan({ ...layout.log.between(start, to + 1), limit: to + 1 - start })].map(([, value]) => parsed<Operation>(value)).filter((op) => op.batch === batch);
-    return { author, ops };
+    return { batch, author, ops };
   }
 
-  /** Why a gesture may not land in the batch it names: a name the port does not keep, or one a gesture was made under already. */
-  private batchNamedFree(batch: string | undefined): Error | undefined {
+  /** Why a seat's gesture may not land in the batch it names: a name the port does not keep, or one the seat made a gesture under already. */
+  private batchNamedFree(batch: string | undefined, author: Principal): Error | undefined {
     if (batch === undefined) return undefined;
     if (typeof batch !== "string" || batch.length === 0 || batch.length > MOST_NAMED_BATCH) return new BatchNamedRefused(`A batch a change names is a string of 1 to ${MOST_NAMED_BATCH} characters.`);
-    if (this.port.get([namedBatchKey(batch)])[0] !== undefined) return new BatchNamedRefused("That batch was made already: a change sent again is answered with what it made (namedBatch), and a new one names a batch of its own.");
+    if (this.namedBatch(batch, author) !== undefined) return new BatchNamedRefused("That batch was made already: a change sent again is answered with what it made (namedBatch), and a new one names a batch of its own.");
     return undefined;
+  }
+
+  /** A batch a seat named, kept in the commit that makes it: where its name for it leads, and the ops it holds, which a trim forgets together. */
+  private keepNamed(pending: Pending, name: string, author: Principal, batch: string, ops: readonly Operation[]): void {
+    const seat = batchSeatOf(author);
+    pending.put(seatBatchKey(name, seat), json(batch));
+    pending.put(namedBatchKey(batch), json({ a: ops[0]!.author, f: ops[0]!.seq, t: ops.at(-1)!.seq, n: name, s: seat }));
   }
 
   private committed(asked: readonly GestureAsked[]): PortActResult[] {
@@ -2112,7 +2151,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
           const ops = this.run(pending, asked);
           this.written(pending, ops);
           // A batch its asker named, kept by name in the same commit: asked again, the gesture is answered as it was made.
-          if (asked.batch !== undefined && ops.length > 0) pending.put(namedBatchKey(asked.batch), json({ a: ops[0]!.author, f: ops[0]!.seq, t: ops.at(-1)!.seq }));
+          if (asked.batch !== undefined && asked.named !== undefined && ops.length > 0) this.keepNamed(pending, asked.named, asked.author, asked.batch, ops);
           made.push({ at, ops });
         } catch (error) {
           results[start + at] = { ok: false, error: error as Error };
@@ -2147,7 +2186,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   /** `undo` before its refusal is worded (`toldOfUndo`). */
   private undoing(batchIds: string | readonly string[], by: { readonly author: Principal; readonly via?: Via; readonly batch?: string }): PortActResult {
     this.holdWrites(by.author);
-    const named = this.batchNamedFree(by.batch);
+    const named = this.batchNamedFree(by.batch, by.author);
     if (named) return { ok: false, error: named };
     const batches = typeof batchIds === "string" ? [batchIds] : [...batchIds];
     // A change to the app's declaration is taken back whole, as a job of its own: never here, at an act's size.
@@ -2157,9 +2196,10 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const head = this.head;
     this.targetsFor(pending, head);
     try {
-      const ops = this.run(pending, { act: { name: "undo", args: {} }, author: by.author, ...(by.batch !== undefined ? { batch: by.batch } : {}), ...(by.via !== undefined ? { via: by.via } : {}) }, batches);
+      const batch = by.batch !== undefined ? mintedBatch(by.batch) : undefined;
+      const ops = this.run(pending, { act: { name: "undo", args: {} }, author: by.author, ...(batch !== undefined ? { batch } : {}), ...(by.via !== undefined ? { via: by.via } : {}) }, batches);
       this.written(pending, ops);
-      if (by.batch !== undefined && ops.length > 0) pending.put(namedBatchKey(by.batch), json({ a: ops[0]!.author, f: ops[0]!.seq, t: ops.at(-1)!.seq }));
+      if (batch !== undefined && by.batch !== undefined && ops.length > 0) this.keepNamed(pending, by.batch, by.author, batch, ops);
       if (pending.size > 0) {
         this.port.batch(pending.writes(), { head });
         // Committed held to the head it read: the head now is the one the group wrote, or that one.
