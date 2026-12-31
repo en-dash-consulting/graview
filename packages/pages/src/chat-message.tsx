@@ -21,8 +21,11 @@ export const sends = (event: KeyboardEvent<HTMLTextAreaElement>): boolean => eve
 export function nameOf(message: MessageRecord, store: Store<AnySchema>): string {
   const record = store.graph.getNode(message.author);
   if (record) return labelOf(store.schema.tryDefinition(record.kind as string) as never, record as never);
-  return message.authorName ?? message.author;
+  return message.authorName ?? idWords(message.author);
 }
+
+/** An id said where no name was kept: "Someone" for a seat said apart to this reader (`someone~`), else the id. */
+export const idWords = (id: string): string => (id.startsWith("someone~") ? "Someone" : id);
 
 /** Who said it, as this reader knows them: "You", or their name. */
 export function authorWords(message: MessageRecord, store: Store<AnySchema>, reader: Principal | undefined): string {
@@ -164,7 +167,7 @@ export const namesMe = (message: MessageRecord, people: readonly Mentionable[], 
 export function agentWords(message: MessageRecord): string | undefined {
   if (message.authorKind !== "agent") return undefined;
   const whole = speakerOf(message);
-  const name = message.personaName ?? message.authorName ?? message.author;
+  const name = message.personaName ?? message.authorName ?? idWords(message.author);
   return whole.startsWith(`${name}, `) ? whole.slice(name.length) : undefined;
 }
 

@@ -1,6 +1,8 @@
 // A port store serves seats: what only a server serves a seat through loads with it (`@graview/core/serving`), whichever entry reached it.
 import "../serving.js";
-import { keepsRemoved } from "../seat-past.js";
+import { keepsRemoved, servesPast } from "../seat-past.js";
+import { someoneIn, talkApart } from "../seat-present.js";
+import type { TalkApart } from "../ops/withheld.js";
 import { lendBusyMarks } from "../ops/kept-busy.js";
 import { busyMarksKept } from "./busy-kept.js";
 import "../field-sight.js";
@@ -1200,7 +1202,9 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const judging = over ? over.graph : this.judging;
     const seesNamed = over ? over.seesId : (id: string) => this.seesId(seat, id);
     // A message's asker as it is served and matched (`servedAsker`), whatever form it was kept in, as the memory store's seat lens serves it.
-    const node = given.kind === MESSAGE_KIND ? askersServed(given) : given;
+    const asked = given.kind === MESSAGE_KIND ? askersServed(given) : given;
+    // And to a seat served the app as it is now, nobody's account but its own (`talkApart`).
+    const node = asked.kind === MESSAGE_KIND && !servesPast(seat) ? this.talkApartFor(seat).node(asked) : asked;
     const seated = seatedIn(judging as never, seat);
     const optional = this.optionalField;
     // Whose words are said back as written: never a seat bounded by another's sight, the seat every signed-out visitor shares, or the system (`seatLens`).
@@ -1230,6 +1234,21 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const each = how?.fieldsKept === false ? [] : (isBounded(seated) ? seatsOf(seated) : [seated]).flatMap((one) => fieldsKept(this.policy, one, out, judging as never, maker, false, false, this.seesOptions()) ?? []);
     if (without || each.length > 0) out = Object.fromEntries(Object.entries(out).filter(([field]) => field === "id" || field === "kind" || (!without?.includes(field) && !each.some((keeps) => keeps(field))))) as AnyGraphNode;
     return out;
+  }
+
+  private readonly talkApartOf = new WeakMap<Principal, TalkApart>();
+  /** @internal A room's messages as a seat served the app as it is now is served them (`talkApart`): its changes' authors' names, a record of the people as itself. */
+  talkApartFor(seat: Principal): TalkApart {
+    let apart = this.talkApartOf.get(seat);
+    if (!apart) {
+      const schema = this.options.app.schema as object;
+      const person = (id: string): boolean => {
+        const kind = this.recordOf(id)?.node.kind;
+        return kind !== undefined && this.shape.people(kind);
+      };
+      this.talkApartOf.set(seat, (apart = talkApart(seat, (author) => someoneIn({ schema }, author), person)));
+    }
+    return apart;
   }
 
   /** @internal */ get optionalField(): (kind: string, field: string) => boolean {

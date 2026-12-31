@@ -88,6 +88,15 @@ export interface SeatLens {
   readonly present?: PresentNow;
   /** What the store keeps as Busy, for a seat served it as it read once kept so (`busyOp`): absent or undefined, nothing is. */
   readonly busy?: () => BusyMarks | undefined;
+  /** A room's messages as a seat served the app as it is now is served them, and the changes that write them (`talkApart`): absent, as they are. */
+  readonly talk?: TalkApart;
+}
+
+/** A room's messages, and the changes that write them, as a seat told no account but its own is served them (`talkApart`). */
+export interface TalkApart {
+  readonly node: <N extends { readonly id: string; readonly kind: string }>(message: N) => N;
+  readonly primitives: (primitives: readonly Primitive[], lens: SeatLens) => readonly Primitive[];
+  readonly ops: (ops: readonly Operation[], lens: SeatLens) => readonly Operation[];
 }
 
 /**
@@ -267,7 +276,7 @@ export function redactSighted(ops: readonly Operation[], seeing: SeatLens | ((id
  */
 export function presentOnly(ops: readonly Operation[], lens: SeatLens, latest?: Latest): Operation[] {
   if (!lens.present) return [...ops];
-  return servingPart().presentOnly(ops, lens, latest);
+  return servingPart().presentOnly(lens.talk ? lens.talk.ops(ops, lens) : ops, lens, latest);
 }
 
 /** Where in a list of ops each field, record and link was last written: what a seat served only the present is served the value by. */
