@@ -62,8 +62,9 @@ describe("the port's conformance suite", { timeout: 60_000 }, () => {
       "a range delete removes every key in [from, to) and nothing outside it, and an empty range deletes nothing",
       "ten thousand keys put in one batch scan back in order, and in pages that join up exactly",
       "every byte from 0x00 to 0xFF round-trips in a key, keys that differ only in length are distinct, and core's tuples decode as written",
-      // Building the fingerprint's order again reads the records a page at a time in key order.
+      // Building the fingerprint's order again reads the records a page at a time in key order, and the history's rebuild a record's moments newest first.
       "a port 0.4.15 wrote pages each seat's history and takes the fingerprint as before, and after a change a build that keeps no history wrote, the history begins again with the next change and the fingerprint's order is rebuilt first",
+      "after a change a build that keeps no history wrote, the history's rebuild in steps of a few rows writes that change's moments from the log and reaches back to the first change, and each seat's history is then paged as the store in memory serves it",
     ]);
   });
 
@@ -81,6 +82,7 @@ describe("the port's conformance suite", { timeout: 60_000 }, () => {
       "a change through the port writes no marker row for its history, and a store opened afresh pages each seat's history and takes the fingerprint as the store that wrote it does",
       "right after a trim and after the change that follows it, the port's history begins where it began, each seat's history is paged as the store in memory serves it, and the fingerprint is taken without rebuilding anything",
       "a port 0.4.15 wrote pages each seat's history and takes the fingerprint as before, and after a change a build that keeps no history wrote, the history begins again with the next change and the fingerprint's order is rebuilt first",
+      "after a change a build that keeps no history wrote, the history's rebuild in steps of a few rows writes that change's moments from the log and reaches back to the first change, and each seat's history is then paged as the store in memory serves it",
       "core over the port takes the app's fingerprint in steps of any size as core's snapshotHash of the same graph, and another once a record differs",
     ]);
   });

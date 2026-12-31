@@ -136,7 +136,7 @@ parses none of it on a cold start. Each takes the store it works on first:
 | `@graview/core/storage/fill` | `fillFromCheckpoint(store, ask)`, `checkpointGaps(store)` |
 | `@graview/core/storage/trim` | `trimLog(store, ask)` |
 | `@graview/core/storage/migrate` | the migration jobs (`beginPortMigration`, `stepPortMigration`, `applyPortMigration`, `undoPortMigration`, …) and `comparePortShapes`, `portShapeOf` |
-| `@graview/core/storage/rebuild` | `stepIndexRebuild`, `holdIndexesBuilt`, `indexesToRebuild`, `FORMAT_PATHS`, `rebuildFieldIndex`, `rebuildFarEnds` |
+| `@graview/core/storage/rebuild` | `stepIndexRebuild`, `holdIndexesBuilt`, `indexesToRebuild`, `FORMAT_PATHS`, `rebuildFieldIndex`, `rebuildFarEnds`, `stepHistoryRebuild(port, { limit, wallMs })` |
 
 The store alone still refuses what it no longer carries the means to serve,
 in the same words: a port a change to the app applies on (`PortNotReady`),
@@ -267,6 +267,33 @@ horizon a page stops there; handed the host's archive as
 `archive: { ops(from, to) }`, the ops of seqs from `from` up to `to`, it
 pages behind it as far as `HISTORY_REACH` changes from the head, judged
 along the archive and the log as `archivedSeenBy` serves them.
+
+Where the moments begin again above rows the port still holds — a version
+that could not tell they were whole at the head (0.4.16 and older over a
+port 0.4.17 wrote, which moves no mark with each change) begins them at its
+own next change, and a build that keeps no history leaves its changes
+without any — `stepHistoryRebuild(port, { limit, wallMs })`
+(`@graview/core/storage/rebuild`) builds them again below, a step a call
+between requests, as `stepIndexRebuild`'s: down from where they are whole,
+at most `limit` rows (1,000) for no longer than `wallMs` (1 s), each
+change's moments found kept by its trail or, for a change that kept none,
+written again from the log as the store writes them, from the records it
+touched as the moments above it say they stood just after it, and a copy
+of a record a copy's worth of changes apart, so neither the steps nor a
+page later read more than that of one record. It moves
+where the moments begin down only to a change they are whole from, in
+batches held to the head it read, so a step a change got ahead of throws
+`StorageHeadMovedError` and is taken again, keeping what it wrote. It
+answers `{ done, from, head, checked, rewritten, read, stopped? }`: `from`
+is what `momentsFrom` says after it, and once `done`, `stopped` says where
+the history stops short of the first change and why (`log-start`, where a
+trim began the log; `change-missing`, a change the log does not hold;
+`writers-unknown`, a change that kept no history and changed or took out
+a record whose writers neither the port nor the log near it says), in words a host may show its staff.
+A port whose history is whole from where its log begins is answered `done`
+and written nothing. Where a change written again kept nothing of the order
+a fingerprint reads, that order is said whole no further back than before:
+`stepSnapshotOrder` builds it again before a fingerprint is taken.
 
 `snapshotHashStep(port, { cursor?, entries? })` takes core's `snapshotHash`
 of the graph a port holds a page of records and links at a time, handing

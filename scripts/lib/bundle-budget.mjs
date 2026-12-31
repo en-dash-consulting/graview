@@ -132,6 +132,8 @@ export const STORAGE_PARTS = [
   "core/src/storage/migration.ts",
   "core/src/storage/rebuild-field-index.ts",
   "core/src/storage/rebuild-far-ends.ts",
+  "core/src/storage/history-rebuild.ts",
+  "core/src/storage/moment-back.ts",
 ];
 
 /** Bytes, minified and gzipped: each entry's base, before the raises in `scripts/budget-raises/`. */

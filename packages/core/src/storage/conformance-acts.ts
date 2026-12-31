@@ -17,6 +17,7 @@ import { decodeKey, decodeNumber, encodeNumber, prefixRange, type Key } from "./
 import { layout } from "./layouts.js";
 import { find, historyPage } from "./history.js";
 import { trimLog } from "./trim.js";
+import { stepHistoryRebuild } from "./history-rebuild.js";
 import type { PortHistoryPage } from "./port-find.js";
 
 /**
@@ -537,4 +538,38 @@ export function readsHistoryAsEarlierVersionsLeftIt(makePort: () => StoragePort)
   store.commitOps(done.ops as readonly Operation[]);
   for (let steps = 0; steps < 1_000 && !stepSnapshotOrder(made.inner, { entries: 16 }).done; ) steps++;
   return historyAsInMemory(store, made.memory, without + 1, "once a change followed one written without moments");
+}
+
+/**
+ * THE HISTORY BUILT AGAIN BELOW WHERE IT BEGAN AGAIN (Graview HQ
+ * feature:f-port-history-rebuilt-after-rollback): after a change written as
+ * a build that keeps no history writes it, the history begins again with the
+ * next change; its rebuild, in steps of a few rows, writes that change's
+ * moments from the log and reaches back to the first change, each step
+ * moving where the history begins down and never up, and each seat's
+ * history is then paged on the moments as the store in memory serves it,
+ * the fingerprint core's once its order is built again.
+ */
+export function rebuildsHistoryBelowWhereItBeganAgain(makePort: () => StoragePort): string | undefined {
+  const made = renamedThrough(makePort, 12);
+  // A change as a build that keeps no history writes it: the op in the log and the head moved, no row of its history. It renames a record the next change renames again, so the graph is the same either way.
+  const raw = made.memory.apply({ name: "rename-task", args: { id: "task_seen", title: "Written without history" } as never }, { author: made.system }).ops as readonly Operation[];
+  const without = raw[0]!.seq;
+  made.inner.batch([{ put: layout.log.entry(without), value: new TextEncoder().encode(JSON.stringify(raw[0])) }, { put: HEAD_KEY, value: encodeNumber(without + 1) }], { head: without });
+  const store = made.afresh();
+  const done = made.memory.apply({ name: "rename-task", args: { id: "task_seen", title: "After" } as never }, { author: made.system });
+  store.commitOps(done.ops as readonly Operation[]);
+  if (momentsFrom(store) !== without + 1) return `after a change written without history, the port said its history begins at seq ${momentsFrom(store)}, not at seq ${without + 1}`;
+  let from = store.head;
+  for (let steps = 0; ; steps++) {
+    if (steps >= 1_000) return "the history's rebuild took a thousand steps of four rows";
+    const step = stepHistoryRebuild(made.inner, { limit: 4 });
+    if (step.from > from) return `a step of the history's rebuild moved where it begins up, from seq ${from} to seq ${step.from}`;
+    from = step.from;
+    if (!step.done) continue;
+    if (step.from !== 0 || step.stopped !== undefined) return `the history's rebuild stopped at seq ${step.from}${step.stopped ? ` (${step.stopped.words})` : ""}, not at the first change`;
+    break;
+  }
+  for (let steps = 0; steps < 1_000 && !stepSnapshotOrder(made.inner, { entries: 16 }).done; ) steps++;
+  return historyAsInMemory(store, made.memory, 0, "once the history was built again below a change written without moments") ?? historyAsInMemory(made.afresh(), made.memory, 0, "through a store opened afresh once the history was built again");
 }

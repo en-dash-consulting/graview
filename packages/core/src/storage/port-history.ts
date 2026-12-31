@@ -25,7 +25,7 @@ import type { ArrangeGraph } from "../arrangement.js";
 import type { Archived } from "../graph/archived.js";
 import { decodeKey, decodeNumber, type KeyRange } from "./key.js";
 import { wroteGoneKey, writerNow, goneKey, parsed, text, type KeptRecord, type Wrote } from "./kept.js";
-import { isUnset, splicedRecord } from "../graph/primitives.js";
+import { takeBackMoment } from "./moment-back.js";
 import { layout } from "./layouts.js";
 import { PortStore, type CountedRows, NO_KINDS } from "./port-store.js";
 
@@ -410,27 +410,7 @@ export class PortHistory<S extends AnySchema = AnySchema> {
     const changes = until !== undefined ? layout.H.momentsBetween(id, seq, until) : layout.H.momentsFrom(id, seq);
     for (const [, value] of this.store.port.scan({ ...changes, reverse: true, limit: reads.left() })) {
       reads.spend();
-      const moment = parsed<KeptMoment>(value);
-      for (let at = moment.p.length - 1; at >= 0; at--) {
-        const change = moment.p[at]!;
-        if (change[0] === "a") node = undefined;
-        else if (change[0] === "r") node = { ...change[1] };
-        else if (change[0] === "p") {
-          if (node)
-            for (const [field, before] of Object.entries(change[1])) {
-              if (isUnset(before)) delete node[field];
-              else node[field] = before;
-            }
-        } else if (node) node = splicedRecord(node, { op: "splice-text", id, field: change[1], at: change[2], removed: change[3], inserted: change[4] }, true);
-      }
-      if (moment.W) {
-        for (const field of Object.keys(wrote)) delete wrote[field];
-        Object.assign(wrote, moment.W);
-      }
-      for (const [field, entry] of Object.entries(moment.w ?? {})) {
-        if (entry === 0) delete wrote[field];
-        else wrote[field] = entry;
-      }
+      node = takeBackMoment(id, node, wrote, parsed<KeptMoment>(value));
     }
     const rebuilt = { ...(node ? { node: node as AnyGraphNode } : {}), ...(Object.keys(wrote).length > 0 ? { wrote } : {}) };
     known.set(seq, rebuilt);
