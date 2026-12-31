@@ -56,6 +56,17 @@ describe("a step that links another app from a value it works out", () => {
       () => "note",
     );
     expect(reach).toEqual({ records: [{ address: "@nick/org", kind: "person", id: "p1" }], unjudged: false });
+    // A record the change makes and then links is read as the kind it was made as; one cleared links nothing.
+    const made = reachedByWrites(
+      schema,
+      [
+        { op: "add-node", node: { id: "note:c", kind: "note", name: "c" } as never },
+        { op: "patch-node", id: "note:c", before: {}, after: { about: "@nick/org/person:p2" } },
+        { op: "patch-node", id: "note:a", before: { about: "@nick/house/house:h1" }, after: { about: "\u0000graview:unset" } },
+      ],
+      () => undefined,
+    );
+    expect(made).toEqual({ records: [{ address: "@nick/org", kind: "person", id: "p2" }], unjudged: false });
     const editor: Principal = { kind: "human", id: "u:e", name: "Ed", roles: ["editor"] };
     const owner: Principal = { kind: "human", id: "u:o", roles: ["owner"] };
     const workflow = { title: "Keep the link", runsAs: "editor", steps: [] };

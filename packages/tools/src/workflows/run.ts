@@ -172,7 +172,9 @@ export async function runWorkflow<S extends AnySchema>(options: RunWorkflowOptio
     }
   }
   // Whether a change can link a record of another app at all: where none can, a change is not rehearsed to find one.
-  const farLinkable = linksAnotherApp(store.schema);
+  // Only a setter who is not the app's owner is held to what a change links: the owner, the host's system and the declaration's own may link another app.
+  const judged = setter !== undefined && setter.seat !== undefined && workflowSetterRefusal({ ...workflow, steps: [] }, setter.seat, world.owners, "*") !== undefined;
+  const farLinkable = judged && linksAnotherApp(store.schema);
 
   // It reaches what the host keeps with no seat to act as: the host would answer the app's own actor as the system.
   const hostKinds = [...new Set([...workflow.when.flatMap((one) => ("hostChanged" in one ? [one.hostChanged] : [])), ...(trigger.kind === "hostChanged" ? [trigger.of] : []), ...workflow.reads, ...workflow.writes])].filter((kind) => world.hosted.has(kind));
@@ -231,10 +233,10 @@ export async function runWorkflow<S extends AnySchema>(options: RunWorkflowOptio
   /** Why a change that writes these may not be made by this workflow as it is set: a record of another app it links, judged as a reach its setter must be allowed; undefined where it may. */
   const beyondItsSetter = (primitives: readonly Primitive[]): string | undefined => {
     const reach = reachedByWrites(store.schema, primitives, (id) => store.graph.getNode(id)?.kind as string | undefined);
+    if (!judged) return undefined;
     if (reach.unjudged) return `“${workflow.title}” would link a record in another app that could not be told, so it was not linked.`;
-    if (!setter) return undefined;
     for (const address of new Set(reach.records.map((ref) => ref.address))) {
-      const why = workflowSetterRefusal(workflow, setter.seat, world.owners, address);
+      const why = workflowSetterRefusal(workflow, setter!.seat, world.owners, address);
       if (why !== undefined) return why;
     }
     return undefined;

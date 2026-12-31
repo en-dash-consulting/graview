@@ -125,6 +125,19 @@ describe("a workflow step's address", () => {
     expect(linked(owned.store)).toEqual([FAR]);
   });
 
+  it("cleared, takes nothing out of the app, whoever set the workflow", async () => {
+    for (const workflow of [ownerSet, {}, editorSet]) {
+      const app = appWith({ ...workflow, steps: linking(null) });
+      const { store, note } = storeOf(app);
+      store.apply({ name: "edit-note", args: { id: note, about: FAR } }, { author: OWNER });
+      const log = memoryWorkflowLog();
+      await runWorkflow({ app, store, log, workflow: "keep" });
+      const run = await runWorkflow({ app, store, log, workflow: "keep" });
+      expect(heldBack(run)).toBe("");
+      expect(linked(store)).toEqual([null]);
+    }
+  });
+
   it("within the app runs for a member who set the workflow", async () => {
     const steps = [{ act: "connect-note-next", over: { kind: "note" }, args: { id: "$subject", to: "$subject" } }];
     const { run, store, note } = await twice(appWith({ ...editorSet, steps }));

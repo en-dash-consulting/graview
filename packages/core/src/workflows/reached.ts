@@ -1,4 +1,4 @@
-import type { Primitive } from "../graph/primitives.js";
+import { isUnset, type Primitive } from "../graph/primitives.js";
 import { isHostRelation, linkedRelations, linkedRefsOf, type LinkedRecordRef } from "../schema/linked.js";
 import type { AnySchema } from "../schema/schema.js";
 
@@ -22,7 +22,8 @@ export interface ReachedByWrites {
 export const linksAnotherApp = (schema: AnySchema): boolean =>
   (schema.kinds as readonly string[]).some((kind) => [...linkedRelations(schema.tryDefinition(kind) as never).values()].some((relation) => !isHostRelation(relation)));
 
-const elementsOf = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : value === undefined || value === null ? [] : [value]);
+/** The values a relation holds: none where it is cleared. */
+const elementsOf = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : value === null || isUnset(value) ? [] : [value]);
 
 /**
  * THE RECORDS OF OTHER APPS THESE WRITES LINK THAT THEIR RECORD DID NOT
@@ -33,9 +34,12 @@ const elementsOf = (value: unknown): readonly unknown[] => (Array.isArray(value)
 export function reachedByWrites(schema: AnySchema, primitives: readonly Primitive[], kindOf: (id: string) => string | undefined): ReachedByWrites {
   const records: LinkedRecordRef[] = [];
   let unjudged = false;
+  // A record the same change makes and then changes is of the kind it was made as.
+  const made = new Map<string, string>();
+  for (const one of primitives) if (one.op === "add-node") made.set(one.node.id, one.node.kind as string);
   for (const one of primitives) {
     const written = one.op === "add-node" ? one.node : one.op === "patch-node" ? one.after : undefined;
-    const kind = one.op === "add-node" ? (one.node.kind as string) : one.op === "patch-node" ? kindOf(one.id) : undefined;
+    const kind = one.op === "add-node" ? (one.node.kind as string) : one.op === "patch-node" ? (made.get(one.id) ?? kindOf(one.id)) : undefined;
     if (!written || kind === undefined) continue;
     for (const [field, relation] of linkedRelations(schema.tryDefinition(kind) as never)) {
       if (isHostRelation(relation) || !Object.hasOwn(written, field)) continue;
