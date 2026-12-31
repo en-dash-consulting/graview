@@ -1,7 +1,6 @@
 import { MissingRecordError } from "./graph/graph.js";
 import type { MutationCall } from "./mutations/types.js";
 import type { Lineage } from "./ops/lineage.js";
-import { undoneIn } from "./ops/log.js";
 import { isNotMadeByVotes, NOT_MADE_BY_VOTES } from "./ops/declines.js";
 import { isAutomated } from "./ops/tidying.js";
 import type { Author } from "./ops/types.js";
@@ -112,8 +111,9 @@ export function judgedByVotes(store: Store<AnySchema>, suggestion: VotedSuggesti
 export function whyNotMadeByVotes(store: Store<AnySchema>, id: string, seat: Principal): string | undefined {
   const op = store.log.get(id);
   if (!op?.suggests) return undefined;
-  const undone = undoneIn(store.log.all());
-  if (!store.log.all().some((one) => one.undoes === id && isNotMadeByVotes(one) && !undone.has(one.id))) return undefined;
+  // Read from the suggestion on: its decline comes after it.
+  const undone = store.log.undoneIds();
+  if (!store.log.opsFrom(op.seq).some((one) => one.undoes === id && isNotMadeByVotes(one) && !undone.has(one.id))) return undefined;
   if (!isWorkflowOwner(seat, workflowOwnersOf(store.policy))) return NOT_MADE_BY_VOTES;
   const judged = judgedByVotes(store, { calls: op.suggests, author: op.author, lineage: op.lineage });
   return judged.as === "refused" ? judged.why : "Whoever suggested it may make this change now, so it can be suggested again.";
