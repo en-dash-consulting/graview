@@ -278,7 +278,9 @@ between requests, as `stepIndexRebuild`'s: down from where they are whole,
 at most `limit` rows (1,000) for no longer than `wallMs` (1 s), each
 change's moments found kept by its trail or, for a change that kept none,
 written again from the log as the store writes them, from the records it
-touched as the moments above it say they stood just after it. It moves
+touched as the moments above it say they stood just after it, and a copy
+of a record a copy's worth of changes apart, so neither the steps nor a
+page later read more than that of one record. It moves
 where the moments begin down only to a change they are whole from, in
 batches held to the head it read, so a step a change got ahead of throws
 `StorageHeadMovedError` and is taken again, keeping what it wrote. It
@@ -286,8 +288,8 @@ answers `{ done, from, head, checked, rewritten, read, stopped? }`: `from`
 is what `momentsFrom` says after it, and once `done`, `stopped` says where
 the history stops short of the first change and why (`log-start`, where a
 trim began the log; `change-missing`, a change the log does not hold;
-`writers-unknown`, a change that kept no history and took out a record
-whose writers the port no longer says), in words a host may show its staff.
+`writers-unknown`, a change that kept no history and changed or took out
+a record whose writers neither the port nor the log near it says), in words a host may show its staff.
 A port whose history is whole from where its log begins is answered `done`
 and written nothing. Where a change written again kept nothing of the order
 a fingerprint reads, that order is said whole no further back than before:

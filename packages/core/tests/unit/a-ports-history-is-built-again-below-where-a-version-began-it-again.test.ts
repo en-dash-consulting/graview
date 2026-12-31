@@ -5,6 +5,7 @@ import { createSchema, declareInstallation, defineApp, defineMutation, defineNod
 import { historyPage, momentsFrom } from "../../src/storage/history.js";
 import { decodeKey, encodeKey, type Key } from "../../src/storage/key.js";
 import { hexOf } from "../../src/storage/kept.js";
+import { COPY_EVERY } from "../../src/storage/history-kept.js";
 import { layout } from "../../src/storage/layouts.js";
 import { memoryPort } from "../../src/storage/memory.js";
 import type { StoragePort, Write } from "../../src/storage/port.js";
@@ -224,7 +225,13 @@ describe.each(PORTS)("a port's history built again in steps, through %s", (_name
     const { inner, memory, store, act, end } = made;
     // Before: the history begins again after the last change kept without it.
     expect(momentsFrom(store())).toBe(end);
-    const steps = rebuilt(made.port, 4);
+    // After every step, what it claims is served: each seat's history paged as the store in memory serves it.
+    const steps: HistoryRebuildStep[] = [];
+    for (let n = 0; n < 1_000 && !steps.at(-1)?.done; n++) {
+      steps.push(stepHistoryRebuild(made.port, { limit: 4 }));
+      expect(momentsFrom(store())).toBe(steps.at(-1)!.from);
+      sameHistory(store(), memory);
+    }
     expect(steps.length).toBeGreaterThan(2);
     // Each step moves where the history begins down, never up, and never claims more than it wrote.
     const froms = steps.map((step) => step.from);
@@ -277,6 +284,46 @@ describe.each(PORTS)("a port's history built again in steps, through %s", (_name
     expect(momentsFrom(store())).toBe(0);
     sameHistory(store(), memory);
     sameFingerprint(inner, memory);
+  });
+
+  it("keeps a copy of a record a copy's worth of changes apart, so a record changed more often than that is paged to the bottom on its moments", { timeout: 60_000 }, () => {
+    const made = written(make);
+    const { act, inner, memory, store } = made;
+    act("add-many", { from: 0, count: 4 });
+    const many = COPY_EVERY + 176;
+    withoutHistory(inner, () => {
+      // One store writes them all, as one writer would.
+      const one = store();
+      for (let n = 0; n < many; n++) one.commitOps(memory.apply({ name: "relabel", args: { id: "task-2", label: `Relabeled ${n}` } }, { author: keeper }).ops as Operation[]);
+    });
+    act("relabel", { id: "task-2", label: "Back on this version" });
+    const steps = rebuilt(made.port, 1_000);
+    expect(steps.at(-1)).toMatchObject({ done: true, from: 0 });
+    // No step reads much more than it was asked: one change past its budget at most.
+    for (const step of steps) expect(step.read).toBeLessThan(1_000 + COPY_EVERY + 200);
+    expect([...inner.scan({ ...layout.H.copiesFrom("task-2", 0), limit: 100 })].length).toBeGreaterThan(0);
+    const opened = store();
+    expect(momentsFrom(opened)).toBe(0);
+    // The first page, judged on the moments: a record walked back from its nearest copy, never past a page's reads.
+    for (const seat of SEATS) expect(historyPage(opened, seat, { from: 0, limit: 10 }).ops).toEqual(logSeenBy(memory, seat).slice(0, 10));
+  });
+
+  it("leaves the fingerprint's order whole where it was built after the changes it writes again", () => {
+    const made = rolledBackAndForward(make);
+    const { inner, memory } = made;
+    sameFingerprint(inner, memory);
+    expect(keepsSnapshotOrder(inner)).toBe(true);
+    expect(rebuilt(made.port, 50).at(-1)).toMatchObject({ done: true, from: 0 });
+    expect(keepsSnapshotOrder(inner)).toBe(true);
+    expect(snapshotHashOf(inner)).toBe(snapshotHash(memory.graph.snapshot()));
+  });
+
+  it("stops at its wall time, at least one change on", () => {
+    const made = rolledBackAndForward(make);
+    let clock = 0;
+    const step = stepHistoryRebuild(made.port, { now: () => (clock += 10), wallMs: 5 });
+    expect(step.done).toBe(false);
+    expect(step.from).toBeLessThan(made.store().head);
   });
 
   it("stops where a trim began the log, and says so", () => {
