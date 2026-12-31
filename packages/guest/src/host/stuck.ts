@@ -14,7 +14,57 @@ const STUCK = new Set(["fixed", "sticky"]);
  * drawn there, a few points across the region, so a bar of any face counts
  * and the view's own sticky header (inside its region) does not.
  */
-export function stuckOver(window: Window, region: Element, top = 0): number {
+export function stuckOver(window: Window, region: Element, top = 0, options: StuckOverOptions = {}): number {
+  if (!options.throughNoPointer) return stuckOverTaking(window, region, top);
+  const taken = takePointer(window, region);
+  try {
+    return stuckOverTaking(window, region, top);
+  } finally {
+    taken();
+  }
+}
+
+export interface StuckOverOptions {
+  /**
+   * Read it as well while the page holding the region takes no pointer.
+   * A point's hits leave out what takes none, and a page that moves takes
+   * none while it moves (Nearby's panel sliding into place): the region and
+   * what holds it would be missing from what is drawn there, and the city
+   * fixed beneath the panel read as held over its top. So what gives the
+   * region none takes the pointer for the moment it is looked at, and is
+   * put back as it stood. A frame's window asks it (viewport.ts); a view's
+   * sections do not, since a view the scene draws takes none on purpose.
+   */
+  readonly throughNoPointer?: boolean;
+}
+
+/** Make what gives the region `pointer-events: none` give it the pointer, outermost first, and say how to put each back; nothing is written while it takes one. */
+function takePointer(window: Window, region: Element): () => void {
+  const none = (one: Element) => window.getComputedStyle(one).pointerEvents === "none";
+  const above = (one: Element): Element | null => one.parentElement ?? ((one.getRootNode() as ShadowRoot).host ?? null);
+  const undo: (() => void)[] = [];
+  for (let tries = 0; tries < 8 && none(region); tries += 1) {
+    /* Where none begins: the outermost of the region and what holds it that takes none, below one that takes the pointer. */
+    let from = region;
+    for (let at = above(region); at && none(at); at = above(at)) from = at;
+    const style = (from as HTMLElement).style as CSSStyleDeclaration | undefined;
+    if (!style) break;
+    const had = from.hasAttribute("style");
+    const value = style.getPropertyValue("pointer-events");
+    const priority = style.getPropertyPriority("pointer-events");
+    style.setProperty("pointer-events", "auto", "important");
+    undo.push(() => {
+      if (value) style.setProperty("pointer-events", value, priority);
+      else style.removeProperty("pointer-events");
+      if (!had && from.getAttribute("style") === "") from.removeAttribute("style");
+    });
+  }
+  return () => {
+    for (const one of undo.reverse()) one();
+  };
+}
+
+function stuckOverTaking(window: Window, region: Element, top: number): number {
   const document = window.document;
   const box = region.getBoundingClientRect();
   const left = Math.max(0, box.left);

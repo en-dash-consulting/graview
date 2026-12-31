@@ -280,6 +280,7 @@ export const serve = () => createStoreHandler({ app: fairApp, adapter: createMem
       frame = await guest("panel");
       await until(inPanel, (now) => now && now.frame.height > 300);
       await frames(10);
+      const toldBefore = await frame.evaluate(() => window.__told.length);
       await atLevel(1);
       const settled = await inPanel();
       const toldThere = await frame.evaluate(() => window.__told.map((one) => one.height));
@@ -291,6 +292,11 @@ export const serve = () => createStoreHandler({ app: fairApp, adapter: createMem
       const said = { settled, later, told: toldThere.slice(-12), seen };
       claim(`${where}, a frame that sizes itself to the window it is told of fills Nearby's side panel: it is told the panel's height, not its own`, later.level === 1 && later.inPanel && Math.abs(later.frame.height - seen) <= 2, said);
       claim(`${where}, it holds still in the panel: told nothing more once it fits`, settled.frame.height === later.frame.height && toldLater === toldThere.length, { ...said, more: toldLater - toldThere.length });
+      /* The panel takes no pointer while it moves: what is drawn beneath it (the city) was once read as held over the frame's top, and the frame told half a window. */
+      const sinceNearby = toldThere.slice(toldBefore);
+      const arrived = sinceNearby.findIndex((height) => Math.abs(height - seen) <= 2);
+      const dipped = arrived < 0 ? [] : sinceNearby.slice(arrived).filter((height) => height < seen - 2);
+      claim(`${where}, once it has filled the panel it is never told a shorter window as the panel comes to rest`, arrived >= 0 && dipped.length === 0, { told: sinceNearby.slice(-12), seen, dipped });
     }
 
     // ── the window a tall frame is seen through ──

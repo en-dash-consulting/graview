@@ -21,8 +21,8 @@ afterEach(() => {
 
 const rect = (top: number, bottom: number) => ({ top, bottom, left: 0, right: 1_280, width: 1_280, height: bottom - top, x: 0, y: top }) as DOMRect;
 
-/** The bar over the window's top, the city behind, and the panel beside it holding the frame: each fixed, drawn in that order from the top. */
-function nearby(top = 60) {
+/** The bar over the window's top, the city behind, and the panel beside it holding the frame (under a heading `above` pixels tall): each fixed, drawn in that order from the top. */
+function nearby(top = 60, above = 0) {
   const bar = document.body.appendChild(document.createElement("header"));
   bar.style.position = "fixed";
   const city = document.body.appendChild(document.createElement("div"));
@@ -31,25 +31,55 @@ function nearby(top = 60) {
   panel.style.position = "fixed";
   /* It scrolls what it holds once that is taller than its 828 pixels: a frame sized to what it was told fits, and does not overflow it. */
   panel.style.overflowY = "auto";
+  const heading = panel.appendChild(document.createElement("h2"));
   const iframe = panel.appendChild(document.createElement("iframe"));
+  const at = top + above;
   vi.spyOn(bar, "getBoundingClientRect").mockReturnValue(rect(0, 48));
   vi.spyOn(city, "getBoundingClientRect").mockReturnValue(rect(0, 900));
   vi.spyOn(panel, "getBoundingClientRect").mockReturnValue(rect(top, 888));
-  vi.spyOn(iframe, "getBoundingClientRect").mockReturnValue(rect(top, top + 378));
+  vi.spyOn(heading, "getBoundingClientRect").mockReturnValue(rect(top, at));
+  vi.spyOn(iframe, "getBoundingClientRect").mockReturnValue(rect(at, at + 378));
   Object.defineProperty(panel, "clientHeight", { value: 888 - top });
   Object.defineProperty(panel, "scrollHeight", { get: () => Number.parseFloat(iframe.style.height) || 378 });
   Object.defineProperty(iframe, "offsetWidth", { value: 1_280 });
   Object.defineProperty(window, "innerHeight", { value: 900, configurable: true });
   Object.defineProperty(document.documentElement, "clientWidth", { value: 1_280, configurable: true });
+  /* And, as a browser does, nothing that takes no pointer, as it is given from above: the panel while it moves, and what it holds with it. */
+  const takes = (one: Element): boolean => window.getComputedStyle(one).pointerEvents !== "none";
   /* What is drawn at a point, topmost first, as a browser says it: the bar only over its own height, and the city everywhere, under the panel. */
-  (document as { elementsFromPoint?: (x: number, y: number) => Element[] }).elementsFromPoint = (_x, y) => [...(y <= 48 ? [bar] : []), ...(y >= top && y <= top + 378 ? [iframe] : []), ...(y >= top && y <= 888 ? [panel] : []), city, document.body, document.documentElement];
-  return { iframe, panel, city };
+  (document as { elementsFromPoint?: (x: number, y: number) => Element[] }).elementsFromPoint = (_x, y) =>
+    [...(y <= 48 ? [bar] : []), ...(y >= top && y < at ? [heading] : []), ...(y >= at && y <= at + 378 ? [iframe] : []), ...(y >= top && y <= 888 ? [panel] : []), city, document.body, document.documentElement].filter(takes);
+  return { iframe, panel, city, heading };
 }
 
 describe("a frame in Nearby's side panel", () => {
   it("is held under nothing the page draws beneath it: the city behind the panel covers none of the frame's top", () => {
     const { iframe } = nearby();
     expect(stuckOver(window, iframe, 60)).toBe(60);
+  });
+
+  it("holds still once it fits while the panel still takes no pointer: the city beneath is not read as over its top", () => {
+    const { iframe, panel } = nearby();
+    /* Nearby's panel takes no pointer while it moves into place, and the frame in it none with it. */
+    panel.style.pointerEvents = "none";
+    expect(stuckOver(window, iframe, 60, { throughNoPointer: true })).toBe(60);
+    /* And all is put back as it stood. */
+    expect(panel.style.pointerEvents).toBe("none");
+    expect(iframe.hasAttribute("style")).toBe(false);
+  });
+
+  it("holds still with the panel's own heading over the frame's top while the panel takes no pointer", () => {
+    const { iframe, panel } = nearby(60, 40);
+    panel.style.setProperty("pointer-events", "none", "important");
+    expect(stuckOver(window, iframe, 60, { throughNoPointer: true })).toBe(60);
+    expect(panel.style.getPropertyValue("pointer-events")).toBe("none");
+    expect(panel.style.getPropertyPriority("pointer-events")).toBe("important");
+  });
+
+  it("leaves a region that takes no pointer on purpose as a browser reads it, unless asked: a view's sections do not ask", () => {
+    const { iframe, panel } = nearby();
+    panel.style.pointerEvents = "none";
+    expect(stuckOver(window, iframe, 60)).toBe(510);
   });
 
   it("is told what is seen of the panel, so a frame that sizes itself to it fills it", () => {
