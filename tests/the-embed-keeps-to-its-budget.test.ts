@@ -110,7 +110,8 @@ describe("the embed's bundle budget", () => {
     // 525_700 with the 0.4.13 batch (2026-12-29): a host keying a seat's answer apart (#1196), a grant to visitors adding no role (#1195), and security and reliability fixes (#1193, #1199), measured at 524_673, 673 over the 524_000 line before it, raised to keep a kilobyte of room.
     // 528_400 with the 0.4.14 batch (2026-12-29): a policy that says what it keeps (#1210), a seat's held day read everywhere (#1204), and security and reliability fixes (#1213, #1214), measured at 527_343, raised to keep a kilobyte of room.
     // 531_900 with the 0.4.15 batch (2026-12-30): Better UI's outline drawn only while hovered (#1217), a record page that leads with what it asks (#1218), a page on windows over the live socket (#1220, #1225), a port's history at any depth (#1221), a view's records named from what it reads (#1223), the storage port split (#1224), a stored date and time an earlier version took still loading (#1229), and security and reliability fixes (#1219), measured at 530_846, raised to keep a kilobyte of room.
-    if (budgetMode() === "fail") expect(form.minified).toBeLessThan(531_900);
+    // 543_000 with the 0.4.16 batch (2026-12-31): security and reliability fixes (#1231, #1234, #1235, #1236, #1237, #1238), measured at 541_897, raised to keep a kilobyte of room.
+    if (budgetMode() === "fail") expect(form.minified).toBeLessThan(543_000);
     expect(form.minified).toBeLessThan(pages.minified * 0.6);
   }, 60_000);
 
