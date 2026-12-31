@@ -98,6 +98,7 @@ const ALLOWED_IN: Readonly<Record<string, readonly RegExp[]>> = {
   "tests/a-release-runs-only-when-its-gates-hold.test.ts": [/"cancelled"/g],
   "packages/core/tests/integration/calendar-events-invite-the-people-they-are-about.test.ts": [/"cancelled"/g],
   "packages/core/tests/integration/an-event-kept-as-busy-keeps-its-times-and-nothing-else.test.ts": [/"cancelled"/g],
+  "packages/core/tests/integration/an-event-kept-as-busy-is-held-on-every-path.test.ts": [/"cancelled"/g],
   "packages/core/tests/integration/a-connection-pass-says-whom-it-invited.test.ts": [/"cancelled"/g],
   "packages/core/tests/integration/a-record-set-aside-keeps-its-page-and-its-event.test.ts": [/"cancelled"/g],
   "scripts/lib/calendar-set-aside.mjs": [/"cancelled"/g],
