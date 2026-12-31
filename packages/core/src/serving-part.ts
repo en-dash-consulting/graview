@@ -2,6 +2,7 @@ import type { GraphEdge, GraphSnapshot } from "./graph/types.js";
 import type { Judged } from "./permissions/sight.js";
 import { FIELD_SIGHT } from "./permissions/sight.js";
 import type { Principal } from "./permissions/types.js";
+import { seatOf } from "./seat-of.js";
 import type { BusyMark, BusyMarks } from "./ops/busy-held.js";
 import type { Latest, PresentNow, SeatLens } from "./ops/withheld.js";
 import type { Epoch } from "./ops/log.js";
@@ -49,6 +50,13 @@ export class ServingPartNotLoaded extends Error {
   }
 }
 
+/** Whether a store, or the store a seat's view is of, holds only what its host served one seat. */
+function heldServed(store: object): boolean {
+  if (FIELD_SIGHT.served.has(store)) return true;
+  const behind = seatOf(store as never)?.store;
+  return behind !== undefined && behind !== store && FIELD_SIGHT.served.has(behind);
+}
+
 /** The part, where it is loaded; otherwise a refusal. */
 export function servingPart(): ServingPart {
   const part = SERVING.part;
@@ -64,6 +72,6 @@ export function servingPart(): ServingPart {
 export function servingFor(store: object): ServingPart | undefined {
   const part = SERVING.part;
   if (part) return part;
-  if (FIELD_SIGHT.served.has(store)) return undefined;
+  if (heldServed(store)) return undefined;
   throw new ServingPartNotLoaded();
 }

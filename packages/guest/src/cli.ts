@@ -1,3 +1,5 @@
+// What only a server serves a seat through (`@graview/core/serving`): every store this opens or serves can serve every seat.
+import "@graview/core/serving";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { Store, type AnySchema, type Principal } from "@graview/core";

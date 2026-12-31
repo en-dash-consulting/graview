@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import "@graview/core/serving";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { HostForms, Principal } from "@graview/core";
 import { openGuest, type Guest } from "../../src/channel.js";

@@ -4,7 +4,7 @@ import { applySplice } from "../text/splice.js";
 import type { Epoch } from "./log.js";
 import type { Operation } from "./types.js";
 import { WITHHELD_AUTHOR, WITHHELD_INTENT } from "./withheld.js";
-import { keepsBusy, LENT, type BusyMark, type BusyMarks } from "./busy-held.js";
+import { busyReadOf, keepsBusy, LENT, type BusyMark, type BusyMarks } from "./busy-held.js";
 
 /**
  * A RECORD KEPT AS BUSY, SERVED AS IT READ ONCE KEPT SO (`Operation.keptBusy`).
@@ -71,14 +71,13 @@ interface LogLike {
   all(): readonly Operation[];
   epochs(): readonly Epoch[];
 }
-const READ = new WeakMap<object, { readonly length: number; readonly last: Operation | undefined; readonly first: Operation | undefined; readonly epochs: number; readonly marks: BusyMarks }>();
+const READ = new WeakMap<object, { readonly length: number; readonly last: Operation | undefined; readonly first: Operation | undefined; readonly epochs: number; readonly lastEpoch: Epoch | undefined; readonly marks: BusyMarks }>();
 
 /** Every record a log keeps as Busy (`BusyMark`): read again only when an op that keeps one, or an epoch, comes. The same map while nothing new is kept. */
 export function busyMarksIn(log: LogLike): BusyMarks {
-  const ops = log.all();
-  const epochs = log.epochs();
+  const { ops, epochs } = busyReadOf(log);
   const held = READ.get(log);
-  if (held && held.first === ops[0] && held.epochs === epochs.length) {
+  if (held && held.first === ops[0] && held.epochs === epochs.length && held.lastEpoch === epochs.at(-1)) {
     if (held.length === ops.length && held.last === ops.at(-1)) return held.marks;
     if (held.length < ops.length && ops[held.length - 1] === held.last && !ops.slice(held.length).some(keepsBusy)) {
       READ.set(log, { ...held, length: ops.length, last: ops.at(-1) });
@@ -86,7 +85,7 @@ export function busyMarksIn(log: LogLike): BusyMarks {
     }
   }
   const marks = read(ops, epochs);
-  READ.set(log, { length: ops.length, last: ops.at(-1), first: ops[0], epochs: epochs.length, marks });
+  READ.set(log, { length: ops.length, last: ops.at(-1), first: ops[0], epochs: epochs.length, lastEpoch: epochs.at(-1), marks });
   return marks;
 }
 

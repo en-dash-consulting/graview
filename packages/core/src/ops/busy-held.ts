@@ -34,14 +34,18 @@ interface LogLike {
   epochs(): readonly Epoch[];
 }
 
-const HOLDS = new WeakMap<object, { readonly length: number; readonly last: Operation | undefined; readonly first: Operation | undefined; readonly epochs: number; readonly holds: boolean }>();
+const HOLDS = new WeakMap<object, { readonly length: number; readonly last: Operation | undefined; readonly first: Operation | undefined; readonly epochs: number; readonly lastEpoch: Epoch | undefined; readonly holds: boolean }>();
+
+/** What a log's Busy is read from: its ops and its epochs, one read of each. */
+export function busyReadOf(log: LogLike): { readonly ops: readonly Operation[]; readonly epochs: readonly Epoch[] } {
+  return { ops: log.all(), epochs: log.epochs() };
+}
 
 /** Whether a log keeps any record as Busy: an op that keeps one, or an epoch that carried one. Read again only for what is new. */
 export function logHoldsBusy(log: LogLike): boolean {
-  const ops = log.all();
-  const epochs = log.epochs();
+  const { ops, epochs } = busyReadOf(log);
   const held = HOLDS.get(log);
-  if (held && held.first === ops[0] && held.epochs === epochs.length) {
+  if (held && held.first === ops[0] && held.epochs === epochs.length && held.lastEpoch === epochs.at(-1)) {
     if (held.length === ops.length && held.last === ops.at(-1)) return held.holds;
     if (held.length < ops.length && ops[held.length - 1] === held.last) {
       const holds = held.holds || ops.slice(held.length).some(keepsBusy);
@@ -50,7 +54,7 @@ export function logHoldsBusy(log: LogLike): boolean {
     }
   }
   const holds = epochs.some((epoch) => (epoch.keptBusy?.length ?? 0) > 0) || ops.some(keepsBusy);
-  HOLDS.set(log, { length: ops.length, last: ops.at(-1), first: ops[0], epochs: epochs.length, holds });
+  HOLDS.set(log, { length: ops.length, last: ops.at(-1), first: ops[0], epochs: epochs.length, lastEpoch: epochs.at(-1), holds });
   return holds;
 }
 

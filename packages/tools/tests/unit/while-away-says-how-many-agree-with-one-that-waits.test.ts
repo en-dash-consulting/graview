@@ -1,3 +1,4 @@
+import "@graview/core/serving";
 import { bindSchema, createSchema, defineNode, nodeRef, Store, type Author, type Principal } from "@graview/core";
 import { suggest, voteSuggestion } from "@graview/core/tidying";
 import { describe, expect, it } from "vitest";

@@ -1,3 +1,5 @@
+// A port store serves seats: what only a server serves a seat through loads with it (`@graview/core/serving`), whichever entry reached it.
+import "../serving.js";
 import { keepsRemoved } from "../seat-past.js";
 import { lendBusyMarks } from "../ops/kept-busy.js";
 import { busyMarksKept } from "./busy-kept.js";
