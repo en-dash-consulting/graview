@@ -429,7 +429,7 @@ export interface FrameViewDefinition extends Omit<GuestViewOptions, "name" | "ti
  * full fidelity, and — given a title — as a named place; or `"home"`, the
  * home's body, by its name. Its place is said by the manifest's `bleed`,
  * `heading`, `create` and `flows` (`present` opens it as a deck), and
- * judged by `checkFrameView` (on `@graview/guest/host/views`) before a
+ * judged by `checkFrameView` (on `@graview/guest/host/manifest`) before a
  * host keeps it. Unlike a script
  * view, it is registered as `guestView` always was: in place of what drew
  * the cell before, with no fallback should its frame fail, and a view of

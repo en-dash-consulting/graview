@@ -1,4 +1,5 @@
-import { everBound, hidesFrom, readingOf, seatLens, seenBy } from "../seen.js";
+import { authoredBySeat, everBound, hidesFrom, readingOf, seatLens, seenBy } from "../seen.js";
+import { servesPast } from "../seat-past.js";
 import { applyHoldingMomentsFromBefore } from "../graph/hold-from-before.js";
 import { edgeId, type GraphEdge } from "../graph/types.js";
 import type { Primitive } from "../graph/primitives.js";
@@ -22,9 +23,81 @@ import { given, keptAuthor, putsBack } from "./common.js";
 /** What an undo is refused with where a later change the seat cannot see stands in its way. */
 const UNSEEN_LATER = "Cannot undo on its own — a later change you cannot see depends on it, which only somebody who can see it can take back.";
 
+/** Fixed sentences for an undo a seat served the app as it is now may not make. */
+export const ONLY_YOUR_OWN = "You can take back only a change you made yourself.";
+export const CHANGED_SINCE = "This can no longer be taken back: what it changed has been changed since.";
+export const NOTHING_LEFT = "Nothing of this is left to take back.";
+export const NO_LONGER = "This can no longer be taken back.";
+
+/** Whether a seat is served the app as it is now (`servesPast`). */
+const presentAlone = (principal: Principal): boolean => !isSystem(principal) && !servesPast(principal);
+
+/** A suggestion that changed nothing. */
+const suggestionAlone = (op: Operation): boolean => op.suggests !== undefined && op.mutation === null && op.primitives.length === 0;
+
+/** Whose the ops of these batches, and the roots of their undo chains, are: `"own"`, `"decided"` (a suggestion), or neither. */
+function ownBatches<S extends AnySchema>(store: Store<S>, ids: readonly string[], seat: Principal): "own" | "decided" | false {
+  if (ids.length === 0) return false;
+  const ops: Operation[] = [];
+  for (const id of new Set(ids)) {
+    const held = store.log.opsInBatch(id);
+    if (held.length === 0) return false;
+    ops.push(...held);
+  }
+  const mine = (op: Operation) => authoredBySeat(op.author, seat);
+  if (ops.every((op) => op.withheld === true || (mine(op) && mine(store.rootOf(op))))) return "own";
+  return ops.every((op) => !op.withheld && (mine(op) || suggestionAlone(op)) && (mine(store.rootOf(op)) || suggestionAlone(store.rootOf(op)))) ? "decided" : false;
+}
+
+const notYours = (): Refusal => ({ mutation: "undo", wouldNeed: [], message: ONLY_YOUR_OWN });
+
+/** An undo's refusal in one of the fixed sentences. */
+function presentRefusal(error: unknown, owned: "own" | "decided"): unknown {
+  if (error instanceof PermissionDeniedError) return new PermissionDeniedError(owned === "own" ? { mutation: "undo", wouldNeed: [], message: NO_LONGER } : notYours());
+  if (error instanceof UndoBlockedError) return new UndoBlockedError(presentCheck(error.check, owned));
+  return error;
+}
+
+/** The fixed sentences. */
+const PRESENT_SENTENCES: ReadonlySet<string> = new Set([ONLY_YOUR_OWN, CHANGED_SINCE, NOTHING_LEFT, NO_LONGER]);
+
+/** An undo's refusal from a host that judged it first (a port), in one of the fixed sentences for a seat served the app as it is now; otherwise as it is. */
+export function toldOfUndo(error: unknown, author: Principal): unknown {
+  if (!presentAlone(author) || !(error instanceof PermissionDeniedError || error instanceof UndoBlockedError) || PRESENT_SENTENCES.has(error.message)) return error;
+  return error instanceof PermissionDeniedError ? new PermissionDeniedError(notYours()) : new UndoBlockedError({ ok: false, ops: [], blockedBy: [], includeBatches: [], reason: "forbidden", code: "unseen", message: ONLY_YOUR_OWN });
+}
+
+/** An undo check refused, in one of the fixed sentences. */
+function presentCheck(check: UndoCheck & { readonly ok: false }, owned: "own" | "decided"): UndoCheck & { readonly ok: false } {
+  const later = check.code === "unseen" || check.code === "depends-on-later" || check.code === "depends-on-unseen" || check.code === "moved-to-another-person" || check.code === "binding-changed";
+  const message = owned !== "own" ? ONLY_YOUR_OWN : later ? CHANGED_SINCE : check.code === "nothing-to-undo" ? NOTHING_LEFT : NO_LONGER;
+  return { ok: false, ops: [], blockedBy: [], includeBatches: [], code: owned === "own" && later ? "depends-on-unseen" : check.code, message, ...(check.reason ? { reason: check.reason } : {}) };
+}
+
 /** An undo checked over the log as one seat sees it (FR-16): what `undo`, `mayUndo` and a told check judge a sighted seat by first. */
 function seatUndoCheck<S extends AnySchema>(store: Store<S>, ids: readonly string[], principal: Principal): UndoCheck {
   return checkUndo(readingOf(redact(store.log.all(), seatLens(store, principal)), () => store.log.epochs()), ids, store.undoChecking());
+}
+
+/** Whether a seat may take these batches back, and what stands in the way if not. */
+type MayUndo = { readonly ok: true } | { readonly ok: false; readonly refusal?: Refusal; readonly check?: UndoCheck };
+
+/** `mayUndo` before its sentence is fixed. */
+function seatMayUndo<S extends AnySchema>(store: Store<S>, ids: readonly string[], principal: Principal): MayUndo {
+  const kept = DECLINES.liftRefusal?.(store, ids, principal);
+  if (kept) return kept.refusal ? { ok: false, refusal: kept.refusal } : { ok: true };
+  // Judged first as this seat sees the log, as `undo` judges it: a change it cannot see is refused as one, before anything is asked of the whole log.
+  if ((store.policy?.sees?.length ?? 0) > 0 && !isSystem(principal)) {
+    const seen = seatUndoCheck(store, ids, principal);
+    if (!seen.ok) return { ok: false, check: { ok: false, ops: [], blockedBy: [], includeBatches: [], code: seen.code, message: seen.message, ...(seen.reason ? { reason: seen.reason } : {}) } };
+  }
+  const check = store.canUndo(ids);
+  const keptBinding = check.ok || !isSystem(principal) ? undefined : store.bindingKept(check.ops);
+  if (keptBinding) return { ok: false, refusal: keptBinding };
+  // What stands in the way, as this seat may be told it: in words, judged over what it sees, as `undo` says it.
+  if (!check.ok) return { ok: false, check: isSystem(principal) ? check : store.toldCheck(check, ids, principal) };
+  const refusal = store.undoRefusal(check.ops, principal);
+  return refusal ? { ok: false, refusal } : { ok: true };
 }
 
 /*
@@ -35,8 +108,12 @@ function seatUndoCheck<S extends AnySchema>(store: Store<S>, ids: readonly strin
 
 export const UNDO_METHODS = {
   previewUndo<S extends AnySchema>(this: Store<S>, batchIds: string | readonly string[], context?: InvariantContext): UndoPreview<S> {
+    const ids = typeof batchIds === "string" ? [batchIds] : batchIds;
+    const present = presentAlone(this.by as Principal);
+    const owned = present ? ownBatches(this, ids, this.by as Principal) : "own";
+    if (!owned) return { ok: false, check: { ok: false, ops: [], blockedBy: [], includeBatches: [], reason: "forbidden", code: "unseen", message: ONLY_YOUR_OWN } };
     const check = this.canUndo(batchIds);
-    if (!check.ok) return { ok: false, check };
+    if (!check.ok) return { ok: false, check: present ? presentCheck(check, owned) : check };
     const primitives = undoPrimitives(check.ops, this.log.all());
     const writes = new Set<string>();
     for (const op of check.ops) for (const id of op.writes) writes.add(id);
@@ -55,7 +132,17 @@ export const UNDO_METHODS = {
   },
 
   undo<S extends AnySchema>(this: Store<S>, batchIds: string | readonly string[], options: ApplyOptions = {}): ApplyResult<S> {
-    return this.undoing(batchIds, options);
+    const author = withValidProfile(options.author ?? this.by) as Principal;
+    if (!presentAlone(author) || isBounded(author)) return this.undoing(batchIds, options);
+    this.writable("undo");
+    this.ownBatch(options.batch);
+    const owned = ownBatches(this, typeof batchIds === "string" ? [batchIds] : batchIds, author);
+    if (!owned) throw new PermissionDeniedError(notYours());
+    try {
+      return this.undoing(batchIds, options);
+    } catch (error) {
+      throw presentRefusal(error, owned);
+    }
   },
 
   /** `undo` itself, kept apart for the same reason as `applying`. */
@@ -202,22 +289,14 @@ export const UNDO_METHODS = {
     }
   },
 
-  mayUndo<S extends AnySchema>(this: Store<S>, batchIds: string | readonly string[], principal: Principal = this.by as Principal): { readonly ok: true } | { readonly ok: false; readonly refusal?: Refusal; readonly check?: UndoCheck } {
-    const kept = DECLINES.liftRefusal?.(this, typeof batchIds === "string" ? [batchIds] : batchIds, principal);
-    if (kept) return kept.refusal ? { ok: false, refusal: kept.refusal } : { ok: true };
+  mayUndo<S extends AnySchema>(this: Store<S>, batchIds: string | readonly string[], principal: Principal = this.by as Principal): MayUndo {
     const ids = typeof batchIds === "string" ? [batchIds] : batchIds;
-    // Judged first as this seat sees the log, as `undo` judges it: a change it cannot see is refused as one, before anything is asked of the whole log.
-    if ((this.policy?.sees?.length ?? 0) > 0 && !isSystem(principal)) {
-      const seen = seatUndoCheck(this, ids, principal);
-      if (!seen.ok) return { ok: false, check: { ok: false, ops: [], blockedBy: [], includeBatches: [], code: seen.code, message: seen.message, ...(seen.reason ? { reason: seen.reason } : {}) } };
-    }
-    const check = this.canUndo(batchIds);
-    const keptBinding = check.ok || !isSystem(principal) ? undefined : this.bindingKept(check.ops);
-    if (keptBinding) return { ok: false, refusal: keptBinding };
-    // What stands in the way, as this seat may be told it: in words, judged over what it sees, as `undo` says it.
-    if (!check.ok) return { ok: false, check: isSystem(principal) ? check : this.toldCheck(check, ids, principal) };
-    const refusal = this.undoRefusal(check.ops, principal);
-    return refusal ? { ok: false, refusal } : { ok: true };
+    if (!presentAlone(principal) || isBounded(principal)) return seatMayUndo(this, ids, principal);
+    const owned = ownBatches(this, ids, principal);
+    if (!owned) return { ok: false, refusal: notYours() };
+    const told = seatMayUndo(this, ids, principal);
+    if (told.ok) return told;
+    return told.check && !told.check.ok ? { ok: false, check: presentCheck(told.check, owned) } : { ok: false, refusal: owned === "own" ? { mutation: "undo", wouldNeed: [], message: NO_LONGER } : notYours() };
   },
 
   /** An undo check as a seat other than the host is told it: its sentence, over the log as that seat sees it, and no op. */

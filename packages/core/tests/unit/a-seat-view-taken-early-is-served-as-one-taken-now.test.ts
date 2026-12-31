@@ -10,7 +10,7 @@ import { largeLog, largeSchema } from "../support/large-log.js";
  * served through it what a view asked for now is served. A seat something
  * is kept from reads only what is new as the log grows.
  */
-const seat: Principal = { kind: "human", id: "anonymous", roles: ["reader"], shared: true };
+const seat: Principal = { kind: "human", id: "anonymous", roles: ["reader"], shared: true, seesPast: true };
 const ann: Principal = { ...seat, visitorKey: "key-of-ann-7f3a" };
 const member: Principal = { kind: "human", id: "ria", roles: ["reader"] };
 const host: Principal = { kind: "system", id: "host" };
@@ -89,6 +89,8 @@ describe("a seat's view taken while nothing is kept from it", () => {
     const heard: Operation[] = [];
     const off = view.subscribe((_diff, ops) => heard.push(...ops));
     view.log.all();
+    // Each seat's first reading reads the log once; what is counted is what twenty acts after it read.
+    store.seenBy(seat).log.all();
     const reads = counted(store.log.all());
     for (let k = 0; k < 20; k++) {
       act(store, `Act ${k}`);

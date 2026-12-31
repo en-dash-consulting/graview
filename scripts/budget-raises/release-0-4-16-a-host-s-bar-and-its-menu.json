@@ -1,0 +1,6 @@
+{
+  "budget": "a host's bar and its menu",
+  "minified": 300,
+  "gzipped": 300,
+  "note": "Raised by a views manifest judged on a server without React's weight (#1232) and security and reliability fixes (#1231, #1234, #1235, #1236, #1237, #1238) in the 0.4.16 batch, with a little room for gzip's drift between runs. Measured at 111,583 / 40,923, 183 / 123 over its ceiling, with every build of the batch merged."
+}

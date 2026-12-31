@@ -81,7 +81,7 @@ A view with `attach: "home"` is the home's own view, the page the app opens on. 
 
 ### Then find out whether it worked
 
-1. `graview check` the app the view names. `checkManifest(manifest, store)` and `checkViewSource(source)` from `@graview/guest/host/views` must both say nothing.
+1. `graview check` the app the view names. `checkManifest(manifest, store)` (`@graview/guest/host/manifest`) and `checkViewSource(source)` (`@graview/guest/host/views`) must both say nothing.
 2. Run it headless, with no network, as each seat, over a seed: `graview view check view.js --app <app> --manifest manifest.json --seed <seed.json> --seats` (`--roles <role>`, one; `--shared views/_shared.js`). It says what it drew, said as `graview describe` says a place, or why it will not do: `error` (what it threw), `nodes`, `flood`, `slow`, `act` (an act its manifest does not name), `manifest` or `source`. A view of one record runs over the first of its kind the seat sees, or `--record <id>`. It presses each control (`graview-view-forms`). In code, `runWorkerViewHeadless` and `runWorkerViewForEachSeat` from `@graview/guest/headless` do the same in an isolate you supply.
 3. Open the place as that member, as a page and on the Map. Is anything shown that they should not see? Does the region carry no `data-worker-view-failed`? `start` there means it never ran: the note under the plain face names what the page's Content-Security-Policy lacks (`examples/host.md`).
 4. Toggle to dark: does it restyle?
@@ -115,7 +115,7 @@ The keyboard shows the host's ring, in the app's accent. Restyle it with `--grav
 
 #### Then find out whether it worked
 
-1. `graview check` the app the view names, and `checkManifest(manifest, store)` from `@graview/guest/host/views`: both must say nothing.
+1. `graview check` the app the view names, and `checkManifest(manifest, store)` from `@graview/guest/host/manifest`: both must say nothing.
 2. `graview view check view.js --app <app> --manifest manifest.json --seed <seed.json> --roles <role> --audit` holds what it drew to the keyboard and screen-reader rules, as the host draws it: a `<div>` heard only by `graview.on("click")`, a control or link with no name, a toggle with no state, a button inside a card that opens, an `<img>` with no alt, an SVG with a role and no name, a scrolling box the keyboard cannot reach. Each comes with its WCAG criterion and a one-line fix, and the check fails on what the view must fix. Contrast and the ring need a browser: add `--browser` (the project's Playwright and its Chromium) to measure them.
 3. Open the place at a desk and Tab through the view: every link and button is reached, with a ring you can see in both schemes, and Tab leaves the view at its end. Enter on a card opens it; Space on a toggle turns it.
 4. Turn on a screen reader (VoiceOver: Command-F5) and walk the view: each control says what it is, its name and its state.
@@ -159,7 +159,7 @@ The page scrolls everywhere else, so a person on a phone is never caught in the 
 
 #### Then find out whether it worked
 
-1. `graview check` the app the view names, and `checkManifest(manifest, store)` from `@graview/guest/host/views`: it must say nothing.
+1. `graview check` the app the view names, and `checkManifest(manifest, store)` from `@graview/guest/host/manifest`: it must say nothing.
 2. `graview view check view.js --app <app> --manifest manifest.json --seed <seed.json> --roles <role>`: it says what the view drew, that it listens for a gesture its manifest does not ask for (the page would scroll under it), or that its manifest asks and it listens for none.
 3. Open the place at a desk: wheel over the drawing and see it zoom at the pointer; drag and see it pan; wheel beside it and see the page scroll. Pinch on a trackpad, in Safari as well as Chromium.
 4. On a phone, 390 pixels wide with touch: drag the drawing with one finger and pinch with two; then drag beside it and see the page scroll. Tap a record after a drag and see it open only when you did not drag.
@@ -205,7 +205,7 @@ A view runs in a worker the page starts from a `blob:` address. A page with a Co
 
 #### Then find out whether it worked
 
-1. `graview check` the app, and `checkManifest(manifest, store)` and `checkViewSource(source)` from `@graview/guest/host/views` for each view: all must say nothing.
+1. `graview check` the app, and `checkManifest(manifest, store)` (`@graview/guest/host/manifest`) and `checkViewSource(source)` (`@graview/guest/host/views`) for each view: all must say nothing.
 2. `graview view check view.js --app <app> --manifest manifest.json --seed <seed.json> --seats`, handed the origins your definition opens, says what each view drew and what it would be refused.
 3. Open the host's real page, with its real policy, as a member: each view's region carries no `data-worker-view-failed`. `start` there means it never ran; read the note for what the policy lacks.
 4. Open a place whose view is fetched when drawn, and see the code asked for only then (the network panel).
@@ -254,7 +254,7 @@ A part (a `<div data-part>`; `{ as: "li" }` for another element) that throws, or
 
 #### Then find out whether it worked
 
-1. `graview check` the app, and `checkManifest(manifest, store)` from `@graview/guest/host/views`: both must say nothing.
+1. `graview check` the app, and `checkManifest(manifest, store)` from `@graview/guest/host/manifest`: both must say nothing.
 2. Run it over a full graph, not the seed: `graview view check view.js --app <app> --manifest manifest.json --seed <full.json> --seats`. It says what it drew, or why it will not do: `error`, `nodes`, `flood`, `slow`, `manifest` or `source`.
 3. Run it again on an empty app: a view that throws on nothing to draw is the commonest failure.
 4. Open the place on a phone, and with the CPU slowed (Chromium's performance panel, 4x): does it draw, and does the region carry no `data-worker-view-failed`? `slow` there is the same view on a desk's budget.

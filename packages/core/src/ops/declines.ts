@@ -4,7 +4,7 @@ import { derivedActOf } from "../mutations/derived-names.js";
 import type { MutationCall } from "../mutations/types.js";
 import { PUBLISH } from "../publish.js";
 import { undoneIn } from "./log.js";
-import { isStopOp, type ActMeanings, type Decline, type KeptDecline, type KeptStop } from "./tidying.js";
+import { isAutomated, isStopOp, type ActMeanings, type Decline, type KeptDecline, type KeptStop } from "./tidying.js";
 import type { Operation } from "./types.js";
 
 /*
@@ -136,6 +136,12 @@ export function stoppedIn(ops: readonly Operation[], calls: readonly MutationCal
  * (`Epoch.declines`), read first; one whose op is undone in the log no
  * longer stands.
  */
+/** What a suggestion declined by its votes says to everybody (`accepted-by-votes.ts`): no record, no address, no seat. */
+export const NOT_MADE_BY_VOTES = "Not made by its votes: whoever suggested it may not make this change now. The app's owner can see why.";
+
+/** Whether an op is a decline of a suggestion by its votes: the app's own actor's, in that sentence, which nobody said. */
+export const isNotMadeByVotes = (op: Pick<Operation, "author" | "intent" | "undoes">): boolean => op.undoes !== undefined && isAutomated(op.author) && op.author.kind === "system" && op.author.id === "tidying" && op.intent === NOT_MADE_BY_VOTES;
+
 export function declinesIn(ops: readonly Operation[], meanings?: ActMeanings, kept?: Readonly<Record<string, KeptDecline>>): ReadonlyMap<string, Decline> {
   const undone = undoneIn(ops);
   const byId = new Map(ops.map((op) => [op.id, op]));
@@ -153,6 +159,8 @@ export function declinesIn(ops: readonly Operation[], meanings?: ActMeanings, ke
     const target = op.undoes !== undefined && live ? byId.get(op.undoes) : undefined;
     // A suggestion its own maker took back was withdrawn, not declined: nobody said no to it (`withdrawSuggestion`).
     if (target?.suggests && target.author.kind === op.author.kind && target.author.id === op.author.id) continue;
+    // Nor one its votes did not make, as whoever suggested it might not (`NOT_MADE_BY_VOTES`): the app's own actor said it, not a person.
+    if (target?.suggests && isNotMadeByVotes(op)) continue;
     const taken = target?.mutation && target.undoes === undefined && target.publishedThrough === undefined && (target.lineage || op.undoneLineage || person);
     const calls = target?.suggests ? target.suggests.filter((call, at) => call.name !== PUBLISH && !took.get(target.id)?.includes(at)) : taken ? [target.mutation!] : [];
     if (calls.length > 0) for (const asked of [calls, ...calls.map((call) => [call])]) declines.set(meaningKey(asked, meanings), op);

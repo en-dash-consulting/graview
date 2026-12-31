@@ -3,7 +3,7 @@ import { fieldsKept, partialKinds } from "../field-sight.js";
 import { CREATED_BY, TOUCHED_FIELDS, UPDATED_BY } from "../graph/touched.js";
 import type { Timeline } from "../ops/served.js";
 import { COPY_EVERY, historyWholeAt, type KeptCopy, type KeptMoment } from "./history-kept.js";
-import { redact, type SeatLens } from "../ops/withheld.js";
+import { redact, type PresentNow, type SeatLens } from "../ops/withheld.js";
 import { visitorsApart } from "../visitors-apart.js";
 import { seatsKept } from "../binding-served.js";
 import { edgeId, type AnyGraphNode, type GraphEdge } from "../graph/types.js";
@@ -12,7 +12,8 @@ import { actingAs, isBounded, isSharedSeat, isSystem, seatedIn, seatsOf } from "
 import { FIELD_SIGHT, keptOnEveryRecord } from "../permissions/sight.js";
 import { type Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
-import { hidesFrom, seesEveryRecord, toldTouches } from "../seen.js";
+import { hidesFrom, presentNow, seesEveryRecord, toldTouches } from "../seen.js";
+import { servesPast } from "../seat-past.js";
 import { MESSAGE_KIND } from "../rooms/shape.js";
 import { PORT_SEARCH, touchWeights } from "../search.js";
 import { FIND_BUDGET, keysIn, POSTINGS_MOST, portSearchReader, type PortFindAsk, type PortFound, type PortHistoryArchive, type PortHistoryAsk, type PortHistoryPage } from "./port-find.js";
@@ -634,7 +635,9 @@ export class PortHistory<S extends AnySchema = AnySchema> {
       keepsSeat,
     };
     const lens: SeatLens = { ...base, pin: () => lens };
-    if (isSystem(seated) || partialKinds(this.store.policy).size === 0) return lens;
+    // A seat served the app as it is now is served the log by what is there now (`presentOnly`), as the memory store serves it.
+    const present = (one: SeatLens): SeatLens => (servesPast(seated) ? one : { ...one, present: this.presentHere(seated, one) });
+    if (isSystem(seated) || partialKinds(this.store.policy).size === 0) return present(lens);
     // What a sight keeps of each record's fields, as `served` reads it; bounded by another seat's sight, what either keeps.
     const maker = { creatorOf: (id: string) => this.store.makerOf(id) };
     const kept = (node: { readonly id: string; readonly kind: string }) => {
@@ -642,7 +645,14 @@ export class PortHistory<S extends AnySchema = AnySchema> {
       return each.length === 0 ? undefined : (field: string) => each.some((keeps) => keeps(field));
     };
     const keeping = FIELD_SIGHT.keeping!(lens, kept, (id) => this.store.recordOf(id)?.node);
-    return { ...keeping, pin: () => keeping };
+    return present({ ...keeping, pin: () => keeping });
+  }
+
+  /** The app as it is now in the port, as a seat is served it through `lens` (`presentNow`). */
+  private presentHere(seat: Principal, lens: SeatLens): PresentNow {
+    const graph = { getNode: (id: string) => this.store.recordOf(id)?.node, outEdges: (id: string) => this.store.edges(id, "out") };
+    // A page of the history cannot say which suggestions still wait: each is served withheld, as the past is.
+    return { ...presentNow({ graph, schema: this.store.options.app.schema } as never, seat, lens), waiting: () => false };
   }
 
   /** What the log wrote lately, as `touchWeights` weighs the memory store's: its last ops, read once a head. */

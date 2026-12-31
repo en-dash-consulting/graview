@@ -33,3 +33,5 @@ export { heldServedTo, rolesHeld } from "./roles-held.js";
 export type { ServedHeld } from "./served-touches.js";
 // What a seat is judged under, as one short key the server and a page's kept copy agree on (Graview HQ feature:f-page-keeps-its-copy).
 export { sightKeyOf, type SightKeyed } from "./sight-key.js";
+/** Whether a seat is served the app as it was, or only as it is now (`Principal.seesPast`). */
+export { servesPast } from "./seat-past.js";

@@ -13,7 +13,7 @@ views.home(guestView({ url: frontUrl, name: "front", reads: { kinds: ["package"]
 
 Or keep it by a manifest, as a script view's: `registerFrameView(views, { url,
 manifest })`, `attach` a kind or `"home"`, judged first by `checkFrameView`
-(`@graview/guest/host/views`). `bleed`, `heading: "own"` and `create: false`
+(`@graview/guest/host/manifest`). `bleed`, `heading: "own"` and `create: false`
 (no add forms) say its place as a script view's do (`graview-worker-view`);
 `guestView` takes them too. `present: true` opens a place as a deck: the
 client shows one of the frame's own `data-slide`s at a time, stepped by the
@@ -147,7 +147,7 @@ pnpm build && npx graview check ./dist/domain/app.js   # the declaration is stil
 
 `graview check` judges the declaration the frame reads; it does not open
 the frame. Judge its manifest with `checkFrameView(manifest, store)`
-(`@graview/guest/host/views`): it returns each sentence the host would
+(`@graview/guest/host/manifest`): it returns each sentence the host would
 refuse it with — a kind or an edge the app lacks, a role the policy does not
 know, a `bleed`, `heading`, `flows`, `create`, `present` or `height` said on
 a view that is not a place, a `files` entry that is no file field, a form

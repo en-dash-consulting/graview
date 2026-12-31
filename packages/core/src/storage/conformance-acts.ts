@@ -271,6 +271,45 @@ export function findsAndPagesAsInMemory(makePort: () => StoragePort): string | u
   return undefined;
 }
 
+/** The seat a host serves every signed-out visitor as, and a person on the link who is not a member: each with the guest's role. */
+export const DISTANCE_VISITORS: readonly Principal[] = [
+  { kind: "human", id: "anonymous", shared: true, visitorKey: "visitor-one", roles: ["guest"] },
+  { kind: "human", id: "m_link", linkVisitor: true, roles: ["guest"] },
+];
+
+/**
+ * A SEAT THAT CAME BY THE LINK IS PAGED ITS HISTORY AS THE STORE IN MEMORY
+ * SERVES IT ITS LOG: a desk renamed twice, a room renamed and taken out,
+ * and every page, for the signed-out seat and a person on the link alike,
+ * the store in memory's log as it serves that seat: the app as it is now.
+ */
+export function pagesAVisitorsHistoryAsInMemory(makePort: () => StoragePort): string | undefined {
+  const stores = distanceStores(makePort());
+  const system: Principal = { kind: "system" };
+  const commit = (done: { readonly ops: readonly unknown[] }) => stores.port.commitOps(done.ops as readonly Operation[]);
+  commit(stores.memory.apply({ name: "rename-desk", args: { id: "desk_seen", title: "Desk replaced-value" } as never }, { author: system }));
+  commit(stores.memory.apply({ name: "rename-desk", args: { id: "desk_seen", title: "Desk now" } as never }, { author: system }));
+  commit(stores.memory.apply({ name: "rename-room", args: { id: "room_seen", title: "Room taken-out" } as never }, { author: system }));
+  const room = stores.memory.graph.getNode("room_seen")!;
+  const links = [...stores.memory.graph.outEdges("room_seen"), ...stores.memory.graph.inEdges("room_seen")];
+  commit(stores.memory.applyPrimitives([...links.map((edge) => ({ op: "remove-edge", edge })), { op: "remove-node", node: room }] as never, { author: system }));
+  for (const seat of DISTANCE_VISITORS) {
+    const served = JSON.stringify(logSeenBy(stores.memory, seat));
+    const pages: (readonly Operation[])[] = [];
+    let before: number | undefined;
+    for (let n = 0; n < 1000; n++) {
+      const page = historyPage(stores.port, seat, { limit: 5, ...(before !== undefined ? { before } : {}) });
+      pages.unshift(page.ops);
+      if (page.earlier === undefined) break;
+      before = page.earlier;
+    }
+    const paged = JSON.stringify(pages.flat());
+    if (paged !== served) return `paging the history as ${seat.id} through the port served ${paged.slice(0, 400)}, and the store in memory ${served.slice(0, 400)}`;
+    for (const said of ["replaced-value", "taken-out", "room_seen"]) if (paged.includes(said)) return `paging the history as ${seat.id} served ${JSON.stringify(said)}`;
+  }
+  return undefined;
+}
+
 /**
  * HISTORY AT ANY DEPTH, AND BACK AND FORTH (Graview HQ
  * feature:f-port-log-page-for-a-seat): the distance app with a change to

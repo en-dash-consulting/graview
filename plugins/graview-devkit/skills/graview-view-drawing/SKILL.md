@@ -129,7 +129,7 @@ asked for, so draw from props.
 ## Then find out whether it worked
 
 1. `graview check` the app, and `checkManifest(manifest, store)` from
-   `@graview/guest/host/views`: both must say nothing. A face the brand
+   `@graview/guest/host/manifest`: both must say nothing. A face the brand
    lends that cannot be loaded is `brand-views-font`.
 2. `graview view check view.js --app <app> --manifest manifest.json --seed
    <seed.json> --roles <role>` says what it drew, and what the host would

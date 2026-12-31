@@ -346,19 +346,19 @@ try {
   await google("PATCH", `/${madeThere.id}`, { summary: `Review, during the resync ${run}` });
   const countBefore = meetings().length;
   const eventsBefore = (await ours()).length;
-  engine = engineFrom({ ...engine.snapshot, cursor: `corrupt-${run}` });
+  engine = engineFrom({ ...engine.snapshot, cursor: `v2b:corrupt-${run}` });
   const pullsBefore = pulls.length;
   const resync = await pass();
   const resyncPull = pulls[pullsBefore];
   claim(
     "aRejectedSyncTokenStartsAFullResyncThatLosesAndDuplicatesNothing",
-    resyncPull?.cursor === `corrupt-${run}` &&
+    resyncPull?.cursor === `v2b:corrupt-${run}` &&
       resyncPull.changes.length >= eventsBefore &&
       meetings().length === countBefore &&
       (await ours()).length === eventsBefore &&
       review && node(review.id)?.name === `Review, during the resync ${run}` &&
       resync.pushed.length === 0 &&
-      engine.snapshot.cursor !== `corrupt-${run}`,
+      engine.snapshot.cursor !== `v2b:corrupt-${run}`,
     {
       eventsInTheFullList: resyncPull?.changes.length,
       applied: resync.applied,

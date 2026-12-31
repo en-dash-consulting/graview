@@ -48,6 +48,8 @@ export const STORE_OPTION_ROUTES = {
   appTimeZone: "passed",
   publishing: "passed",
   tidying: "passed",
+  workflows: "passed",
+  seatNow: "passed",
   votes: "passed",
   modules: "passed",
   enabledModules: "passed",

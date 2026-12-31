@@ -77,7 +77,7 @@ against its size. Files a person drops on the view are `examples/drop.md`.
 ## Then find out whether it worked
 
 1. `graview check` the app, and `checkManifest(manifest, store)` from
-   `@graview/guest/host/views`: it says what is wrong with `pictures` (a
+   `@graview/guest/host/manifest`: it says what is wrong with `pictures` (a
    kind the app lacks, or whose records the view is not handed).
 2. `graview view check view.js --app <app> --manifest manifest.json --seed
    <seed.json> --roles <role>`: headless, a picture comes with a stand-in

@@ -40,7 +40,7 @@ Past what one push holds (`limits.records`, as many as the app holds by default)
 
 ### Then find out whether it worked
 
-1. `graview check` the app, and `checkManifest(manifest, store)` from `@graview/guest/host/views`: both must say nothing. A face the brand lends that cannot be loaded is `brand-views-font`.
+1. `graview check` the app, and `checkManifest(manifest, store)` from `@graview/guest/host/manifest`: both must say nothing. A face the brand lends that cannot be loaded is `brand-views-font`.
 2. `graview view check view.js --app <app> --manifest manifest.json --seed <seed.json> --roles <role>` says what it drew, and what the host would refuse of it.
 3. Open the place and read the view's `refused` (`WorkerView.refused`, or `graview.refused` in its console): every element, attribute, rule and address the host left out, and why.
 4. Toggle the app to dark; change the brand. Does the view follow, logo, faces and all?
@@ -90,7 +90,7 @@ Keep a picture in an `image` field (what `add_image` stores), never its bytes as
 
 #### Then find out whether it worked
 
-1. `graview check` the app, and `checkManifest(manifest, store)` from `@graview/guest/host/views`: it refuses an `accepts` that names a kind or field the app lacks.
+1. `graview check` the app, and `checkManifest(manifest, store)` from `@graview/guest/host/manifest`: it refuses an `accepts` that names a kind or field the app lacks.
 2. `graview view check view.js --app <app> --manifest manifest.json --seed <seed.json> --roles <role>` says each drop target the host would not offer: a kind or a `data-drop-field` its `accepts` does not name, or a `data-drop-connect` that is not `<relation>:<record id>` or names a record this seat was not shown.
 3. Open the place at a desk and drop a photo and a video on a target: see the records made and linked, then undo once and see them all gone. Drop a file no field takes and see it said.
 4. On a phone, tap the target: the picker opens, and a picked photo lands as a dropped one does. Open it as a seat that may not make the kind: no target.
@@ -141,7 +141,7 @@ Keep a picture in an `image` field, which holds the uploaded file (what `add_ima
 
 #### Then find out whether it worked
 
-1. `graview check` the app, and `checkManifest(manifest, store)` from `@graview/guest/host/views`: it says what is wrong with `pictures` (a kind the app lacks, or whose records the view is not handed).
+1. `graview check` the app, and `checkManifest(manifest, store)` from `@graview/guest/host/manifest`: it says what is wrong with `pictures` (a kind the app lacks, or whose records the view is not handed).
 2. `graview view check view.js --app <app> --manifest manifest.json --seed <seed.json> --roles <role>`: headless, a picture comes with a stand-in `src`, so its `<img>` is drawn and judged; one the page would leave out comes with `left`, said among the problems.
 3. Open the place and read the view's `refused` (`WorkerView.refused`, or `graview.refused` in its console): every address the host left out, and why.
 4. As each seat (`--seats`): are the pictures on records it may not see absent, not merely hidden? A kind in `props.unseen` gets a sentence, not a hole.
@@ -233,7 +233,7 @@ A page with a content security policy allows the two players' frames (`frame-src
 
 #### Then find out whether it worked
 
-1. `graview check` the app, and `checkManifest(manifest, store)` from `@graview/guest/host/views`: both must say nothing.
+1. `graview check` the app, and `checkManifest(manifest, store)` from `@graview/guest/host/manifest`: both must say nothing.
 2. `graview view check view.js --app <app> --manifest manifest.json --seed <seed.json> --roles <role>` lists each video it placed and whether it is playable — MP4 or WebM, with a poster to stand at — and why not, and says a list plays in turn. Confirm each there.
 3. Open the place at a desk and on a phone: press play; let an `autoplay` one start, Pause it from the keyboard; let a list play through and see the view hear `ended`.
 4. Turn on reduced motion (the system's setting): nothing starts on its own, and each stands at its poster.
