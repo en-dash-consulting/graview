@@ -1,5 +1,30 @@
 # @graview/ship
 
+## 0.4.16
+
+### Patch Changes
+
+- 66f7287: Security and reliability fixes to the Google Calendar sync.
+  
+  Compatibility: new on `@graview/core/sync`, `busyGuard`; new on `@graview/ship`, `holdKeptBusy`, which a host that opens a store outside `runConnections` calls with the connections' saved state. New fields: `RemoteLink.removedHere`, `Operation.keptBusy` and `ApplyOptions.keptBusy`.
+- c79486d: Security and reliability fixes.
+  
+  Compatibility: new optional `seatNow` on `StoreOptions` (and `Store.seatNow`) and on `createStoreHandler`'s options. Some requests from people who aren't members are now refused; details follow in the release notes.
+- bfd8a48: Security and reliability fixes to suggestions.
+  
+  Compatibility: new on `Store`, the `workflows` option (the app's workflows as declared), which `@graview/ship`'s handler passes; a host that opens its own store passes it too. New on `@graview/core/tidying`: `whyNotMadeByVotes` and `NOT_MADE_BY_VOTES`.
+- 850d635: Security and reliability fixes to what a seat is served.
+  
+  Compatibility: new on `Principal`, `seesPast`, which a host sets where an app's owner chooses to show its history; `servesPast` is new on `@graview/core/seat`. What a person who is not a member is served changes; details follow in the release notes.
+- Updated dependencies [5dc3bb7]
+- Updated dependencies [66f7287]
+- Updated dependencies [8f6d613]
+- Updated dependencies [c79486d]
+- Updated dependencies [bfd8a48]
+- Updated dependencies [850d635]
+- Updated dependencies [876e077]
+  - @graview/core@0.4.16
+
 ## 0.4.15
 
 ### Patch Changes

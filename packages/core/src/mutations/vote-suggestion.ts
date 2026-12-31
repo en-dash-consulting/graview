@@ -134,10 +134,12 @@ export interface VotingServed {
    * What the vote just kept has the app's own actor make, when the
    * declaration says a suggestion is made at `autoAcceptAt` votes for and
    * this one reached it: the suggestion's calls, the actor, and a lineage
-   * naming the suggestion and its voters. Undefined when nothing is to be
+   * naming the suggestion and its voters. Or, where whoever suggested it
+   * may not make it now, the suggestion's op to decline, as the app's own
+   * actor, in a sentence (`declines`). Undefined when nothing is to be
    * made.
    */
-  accepting?: (store: object, vote: Operation) => { readonly calls: readonly MutationCall[]; readonly author: Principal; readonly lineage: Lineage } | undefined;
+  accepting?: (store: object, vote: Operation) => { readonly calls: readonly MutationCall[]; readonly author: Principal; readonly lineage: Lineage } | { readonly declines: Operation; readonly author: Principal; readonly intent: string } | undefined;
   /**
    * What of a suggestion still waits for this author, as `acceptSuggestion`
    * finds it: each call still waiting by its place, and how many it

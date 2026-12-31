@@ -74,6 +74,20 @@ describe("importing the framework", () => {
     expect(worker.modules).toContain("core/dist/store.js");
   });
 
+  it("a view's manifest is judged on a server with none of the React or the view host a page registers views with: @graview/guest/host/manifest, which Cloud's worker imports lazily and a bundler then keeps whole", () => {
+    const carried = bundles.get("@graview/guest/host/manifest")!.modules;
+    // Every guest module it carries reaches neither React nor @graview/react, read from what each built module imports, so a new one that does fails here by name.
+    const drawing = carried.filter((module) => module.startsWith("guest/dist/") && /from "(react|react-dom|react\/jsx-runtime|@graview\/react[^"]*)"/.test(readFileSync(join(repo, "packages", module), "utf8")));
+    expect(drawing).toEqual([]);
+    // Nor the view's runtime a page hands its worker, nor the view host and the deck.
+    for (const module of ["guest/dist/host/view-runtime.generated.js", "guest/dist/host/view.js", "guest/dist/host/present.js", "guest/dist/host/worker-react.js"]) {
+      expect(existsSync(join(repo, "packages", module)), `packages/${module} is built`).toBe(true);
+      expect(carried).not.toContain(module);
+    }
+    // And the measure sees the checks at all.
+    expect(carried).toContain("guest/dist/host/manifest.js");
+  });
+
   it("each entry Cloud's worker imports loads within its budget of CPU, measured beside the reference, an overrun confirmed by a second, longer measure", () => {
     const over: string[] = [];
     for (const [entry, most] of Object.entries(budget)) {

@@ -1166,7 +1166,7 @@ graview.on("acted", "textarea", (e) =&gt; draw(e.pressed.ok ? "Saved" : e.presse
 <p>A quiz in progress, a favorite, "playing as": nobody else's, so not a record and not an act. <code>graview.mine</code> keeps it for this viewer in this view: <code>examples/remember.md</code>.</p>
 <h3>Then find out whether it worked</h3>
 <ol>
-<li><code>graview check</code> the app the view writes to: a form is only as sound as the acts it asks for. <code>checkManifest(manifest, store)</code> from <code>@graview/guest/host/views</code> must say nothing; it refuses an act the app does not declare.</li>
+<li><code>graview check</code> the app the view writes to: a form is only as sound as the acts it asks for. <code>checkManifest(manifest, store)</code> from <code>@graview/guest/host/manifest</code> must say nothing; it refuses an act the app does not declare.</li>
 <li>Run it headless as a member who may see less than you: `graview view check view.js --app &lt;app&gt; --manifest manifest.json --seed &lt;seed.json&gt; --roles &lt;role&gt;<code>. It reports </code>act` for an act its manifest does not name, and says when a field's <code>data-save</code> would save nothing: no <code>data-act</code> or <code>name</code>, no fieldset bound to a record, a <code>data-save</code> other than <code>input</code> or <code>change</code>, a <code>data-debounce</code> it does not read, or a <code>data-save</code> on what is not a field, or a <code>data-act</code> on what can never be pressed.</li>
 <li><code>graview view check</code> presses every control it drew, as the host would, and fails on one that does nothing, throws or is refused, by name; <code>--press "&lt;selector&gt;"</code> says what one press would do, and `--kept old.js` judges a revision on what it changes. How it presses, a control already in its state, and a host's gate are <code>examples/press-check.md</code>.</li>
 <li>Open it as that member, at a desk and on a phone. Press each with typed words, then again with a field the view filled. The first applies and the second is refused. A prefilled field is filled only for a seat that may write it: open it as one who may not, and it is empty.</li>
@@ -1190,7 +1190,7 @@ graview.on("acted", "textarea", (e) =&gt; draw(e.pressed.ok ? "Saved" : e.presse
 <p><code>runWorkerViewHeadless(…, { presses: checkPresses })</code>, with <code>checkPresses</code> from <code>@graview/guest/headless/presses</code>, is the same check for a host that gates a view before keeping it; a host that never gates carries none of it.</p>
 <h4>Then find out whether it worked</h4>
 <ol>
-<li><code>graview check</code> the app the view writes to: a press is only as sound as the acts it asks for. <code>checkManifest(manifest, store)</code> from <code>@graview/guest/host/views</code> must say nothing.</li>
+<li><code>graview check</code> the app the view writes to: a press is only as sound as the acts it asks for. <code>checkManifest(manifest, store)</code> from <code>@graview/guest/host/manifest</code> must say nothing.</li>
 <li>`graview view check view.js --app &lt;app&gt; --manifest manifest.json --seed &lt;seed.json&gt; --seats`: every control passes as every seat, or fails by name. A seat refused an act it may not take is the answer, not a fault.</li>
 <li>Revising? Add <code>--kept old.js</code>, and read what is new apart from <code>KEPT</code>.</li>
 <li>Press the ones that matter on the page itself, at a desk and on a phone, as <code>graview-view-forms</code> says.</li>
@@ -1220,7 +1220,7 @@ catch (refusal) { draw(refusal.message); } // the host's sentence</code></pre></
 </ul>
 <h4>Then find out whether it worked</h4>
 <ol>
-<li><code>graview check</code> the app, and <code>checkManifest(manifest, store)</code> from <code>@graview/guest/host/views</code>: the view's <code>name</code> is what its keys are kept under, so renaming it starts every viewer over.</li>
+<li><code>graview check</code> the app, and <code>checkManifest(manifest, store)</code> from <code>@graview/guest/host/manifest</code>: the view's <code>name</code> is what its keys are kept under, so renaming it starts every viewer over.</li>
 <li>`graview view check view.js --app &lt;app&gt; --manifest manifest.json --seed &lt;seed.json&gt; --seats`: it draws with no values kept, as a first visit does. Read what it drew for the empty state.</li>
 <li>Open the place, change something it keeps, and reload: it comes back. Open it as another member: it does not.</li>
 <li>Set a value past 4 KB on purpose and see the refusal said, not lost.</li>

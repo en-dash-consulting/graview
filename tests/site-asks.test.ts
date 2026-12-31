@@ -6,7 +6,8 @@ import { Store, type AnySchema, type GraviewApp, type Principal } from "@graview
 import { compileDocument } from "@graview/core/check";
 import { runWorkerViewHeadless } from "@graview/guest/headless";
 import { nodeIsolate } from "@graview/guest/headless/node";
-import { checkManifest, checkViewSource, type WorkerViewManifest } from "@graview/guest/host/views";
+import { checkManifest, type WorkerViewManifest } from "@graview/guest/host/manifest";
+import { checkViewSource } from "@graview/guest/host/views";
 import { describe, expect, it } from "vitest";
 
 /**

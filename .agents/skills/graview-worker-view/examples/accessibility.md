@@ -56,7 +56,7 @@ the page.
 ## Then find out whether it worked
 
 1. `graview check` the app the view names, and `checkManifest(manifest,
-   store)` from `@graview/guest/host/views`: both must say nothing.
+   store)` from `@graview/guest/host/manifest`: both must say nothing.
 2. `graview view check view.js --app <app> --manifest manifest.json --seed
    <seed.json> --roles <role> --audit` holds what it drew to the keyboard
    and screen-reader rules, as the host draws it: a `<div>` heard only by

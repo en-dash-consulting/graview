@@ -21,6 +21,36 @@ const quoted = (names: Iterable<string>): string => [...names].map((name) => `"$
 export const keyFields = (key: string): string[] => [...key.matchAll(/\{([^{}|\s]+)(?:\s*\|[^{}]*)?\}/g)].map((found) => found[1]!);
 
 
+/** Whether a step's value is worked out as it runs (`{ expr }`, `$subject`) rather than written as it is. */
+const workedOut = (value: unknown): boolean => value === "$subject" || (value !== null && typeof value === "object" && !Array.isArray(value) && "expr" in value);
+
+/**
+ * A RELATION TO ANOTHER APP AN ACT STEP SETS FROM A VALUE WORKED OUT AS IT
+ * RUNS (`workflow-far-target-worked-out`): the record it links is known
+ * only then, so the run judges it then, against who set the workflow.
+ */
+function workedOutLinks(step: ActStep, check: StepCheck): WorkflowFinding[] {
+  const { world, said, index } = check;
+  const kinds = [...new Set([...(world.actOn(step.act) ?? []), ...(world.actMakes(step.act) ?? [])])];
+  const out: WorkflowFinding[] = [];
+  for (const [arg, value] of Object.entries(step.args ?? {})) {
+    if (!workedOut(value)) continue;
+    const far = kinds.some((kind) => {
+      const to = world.relationTo(kind, arg);
+      return to !== undefined && to !== "*" && to.some(isFarReference);
+    });
+    if (!far) continue;
+    out.push({
+      code: "workflow-far-target-worked-out",
+      severity: "warning",
+      path: `steps.${index}.args.${arg}`,
+      message: `${said} links "${arg}" to a record of another app it works out as it runs, so which app it reaches is known only then. Each run judges it then, and only a workflow the app's owner set may link another app.`,
+      fix: `Write the record it links as it is, or have the app's owner set the workflow.`,
+    });
+  }
+  return out;
+}
+
 export const actStep: StepKind<ActStep> = {
   key: "act",
   title: "Run an act",
@@ -52,6 +82,7 @@ export const actStep: StepKind<ActStep> = {
         ...(near && step.act !== "publish" ? { edits: [{ op: "set-workflow", name: check.workflow, workflow: { ...check.declared, steps: steps.map((one, i) => (i === index ? { ...one, act: near } : one)) } }] } : {}),
       });
     }
+    if (!isFarReference(step.act)) out.push(...workedOutLinks(step, check));
     if (step.over) {
       const kind = world.kinds.get(step.over.kind);
       if (!kind) out.push({ code: "workflow-kind-unknown", severity: "error", path: `${at}.over.kind`, message: `${said} runs over "${step.over.kind}" records, and "${step.over.kind}" is not a kind of this app.`, fix: `Name one of its kinds: ${quoted(world.kinds.keys())}.` });

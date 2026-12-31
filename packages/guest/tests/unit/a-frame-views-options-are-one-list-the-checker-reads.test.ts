@@ -1,7 +1,7 @@
 import { createSchema, defineNode, imageField, z } from "@graview/core";
 import { describe, expect, it } from "vitest";
 import { frameViewCheck } from "../../src/frame-check.js";
-import { checkFrameView, checkFrameViewAlone, FRAME_VIEW_OPTIONS, type FrameViewManifest } from "../../src/host/views.js";
+import { checkFrameView, checkFrameViewAlone, FRAME_VIEW_OPTIONS, type FrameViewManifest } from "../../src/host/manifest-checks.js";
 
 /**
  * A FRAME VIEW'S MANIFEST HAS ONE LIST OF OPTIONS (HQ

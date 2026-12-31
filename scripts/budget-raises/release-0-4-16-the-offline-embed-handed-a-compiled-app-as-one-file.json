@@ -1,0 +1,6 @@
+{
+  "budget": "the offline embed handed a compiled app, as one file",
+  "minified": 13300,
+  "gzipped": 4500,
+  "note": "Raised by a views manifest judged on a server without React's weight (#1232) and security and reliability fixes (#1231, #1234, #1235, #1236, #1237, #1238) in the 0.4.16 batch, with a little room for gzip's drift between runs. Measured at 2,708,698 / 922,117, 12,195 / 4,001 over its ceiling, with every build of the batch merged."
+}

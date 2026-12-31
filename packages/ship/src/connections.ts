@@ -1,5 +1,5 @@
 import type { AnySchema, GraviewApp, Store } from "@graview/core";
-import { NOTION_AUTH_ENV, TODOIST_AUTH_ENV, connection, notionSourcesOf, sharedLinks, type ConnectionDeclaration, type Fetcher, type GoogleTokenRequest, type SyncReport, type SyncState } from "@graview/core/sync";
+import { NOTION_AUTH_ENV, TODOIST_AUTH_ENV, busyGuard, connection, notionSourcesOf, sharedLinks, type ConnectionDeclaration, type Fetcher, type GoogleTokenRequest, type SyncReport, type SyncState } from "@graview/core/sync";
 
 /**
  * THE APP'S DECLARED CONNECTIONS, RUN BESIDE ITS STORE (`connections.<name>`).
@@ -160,6 +160,22 @@ export function sayReport(report: SyncReport): string | undefined {
 /** The systems a connection's changes are authored by: a change of theirs landing here starts no pass. */
 const CONNECTION_SYSTEMS = new Set(["google-calendar", "notion", "todoist"]);
 
+/**
+ * THE HOLD EVERY GOOGLE CONNECTION THE APP DECLARES KEEPS on what it kept
+ * as Busy, from the states it saved (`busyGuard`), for a host that opens
+ * the store where no connection runs — `graview apply`, `graview mcp`.
+ * Returns the way back.
+ */
+export function holdKeptBusy<S extends AnySchema>(options: { readonly app: GraviewApp<S>; readonly store: Store<S>; readonly states: ConnectionStates }): () => void {
+  const holds = Object.entries(options.app.connections ?? {}).flatMap(([name, declaration]) => {
+    const release = busyGuard({ name, declaration, app: options.app, store: options.store, ...(options.states[name] ? { state: options.states[name] } : {}) });
+    return release ? [release] : [];
+  });
+  return () => {
+    for (const release of holds.splice(0)) release();
+  };
+}
+
 export function runConnections<S extends AnySchema>(options: RunConnectionsOptions<S>): RunningConnections {
   const say = options.say ?? (() => undefined);
   const declared = Object.entries(options.app.connections ?? {});
@@ -181,10 +197,22 @@ export function runConnections<S extends AnySchema>(options: RunConnectionsOptio
     links.add({ linkOf: (localId) => byLocal.get(localId), linkedTo: (id) => byId.get(id) });
   };
 
+  /*
+   * A GOOGLE CONNECTION NOT RUNNING still holds the records it kept as Busy
+   * (`busyGuard`), from the state it saved: only their times change here,
+   * whatever an act, an undo or a Restore to here would put back.
+   */
+  const holds: (() => void)[] = [];
+  const holdBusy = (name: string, declaration: ConnectionDeclaration) => {
+    const release = busyGuard({ name, declaration, app: options.app, store: options.store, ...(kept[name] ? { state: kept[name] } : {}) });
+    if (release) holds.push(release);
+  };
+
   for (const [name, declaration] of declared) {
     if (options.paused || declaration.paused) {
       say(`${name}: paused${options.paused ? " (--no-sync)" : " (declared)"}; nothing is synced`);
       notRunning(name, declaration);
+      holdBusy(name, declaration);
       continue;
     }
     const lookup = lookupFor(declaration, env, options.readFile);
@@ -259,6 +287,7 @@ export function runConnections<S extends AnySchema>(options: RunConnectionsOptio
     const calendarId =options.calendar?.({ connection: name, declaration }) ?? (typeof declaration.calendar === "string" ? declaration.calendar : lookup(declaration.calendar.env));
     if (!calendarId) {
       say(`${name}: not started: no calendar id in ${typeof declaration.calendar === "string" ? "the declaration" : declaration.calendar.env}`);
+      holdBusy(name, declaration);
       continue;
     }
     let token: (request?: GoogleTokenRequest) => Promise<string> | string;
@@ -272,6 +301,7 @@ export function runConnections<S extends AnySchema>(options: RunConnectionsOptio
       const missing = (Object.keys(keys) as (keyof typeof keys)[]).filter((key) => !values[key]).map((key) => keys[key]);
       if (missing.length > 0) {
         say(`${name}: not started: ${missing.join(", ")} ${missing.length === 1 ? "is" : "are"} not set${declaration.auth?.file ? ` in the environment or ${declaration.auth.file}` : " in the environment"}`);
+        holdBusy(name, declaration);
         continue;
       }
       token = refreshingToken(values as { clientId: string; clientSecret: string; refreshToken: string }, name, options.fetch ?? (globalThis.fetch as Fetcher));
@@ -367,6 +397,7 @@ export function runConnections<S extends AnySchema>(options: RunConnectionsOptio
       if (settling) clearTimeout(settling);
       unsubscribe?.();
       await going;
+      for (const release of holds.splice(0)) release();
     },
   };
 }

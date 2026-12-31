@@ -128,8 +128,8 @@ describe("a host that keeps visitors' votes advisory", () => {
     const store = storeOf(advisory);
     const op = suggested(store);
     const kept = voteSuggestion(store, op.id, "for", { author: stranger("cookie-a") });
-    expect(() => store.undo(kept.ops[0]!.batch, { author: stranger("cookie-b") })).toThrow("only whoever voted takes their vote back");
-    expect(() => store.undo(kept.ops[0]!.batch, { author: anonymous })).toThrow("only whoever voted takes their vote back");
+    expect(() => store.undo(kept.ops[0]!.batch, { author: stranger("cookie-b") })).toThrow("You can take back only a change you made yourself.");
+    expect(() => store.undo(kept.ops[0]!.batch, { author: anonymous })).toThrow("You can take back only a change you made yourself.");
     store.undo(kept.ops[0]!.batch, { author: stranger("cookie-a") });
     expect(suggestions(store, ria)[0]!.tally).toEqual({ for: 0, against: 0 });
   });

@@ -146,9 +146,9 @@ never typed: `graview-embed/examples/frame-view.md`.
 
 ## Then find out whether it worked
 
-1. `graview check` the app the view names. `checkManifest(manifest, store)` and
-   `checkViewSource(source)` from `@graview/guest/host/views` must both say
-   nothing.
+1. `graview check` the app the view names. `checkManifest(manifest, store)`
+   (`@graview/guest/host/manifest`) and `checkViewSource(source)`
+   (`@graview/guest/host/views`) must both say nothing.
 2. Run it headless, with no network, as each seat, over a seed:
    `graview view check view.js --app <app> --manifest manifest.json --seed
    <seed.json> --seats` (`--roles <role>`, one; `--shared views/_shared.js`).

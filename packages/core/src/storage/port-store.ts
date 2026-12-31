@@ -1,3 +1,4 @@
+import { keepsRemoved } from "../seat-past.js";
 import "../field-sight.js";
 import type { GraviewApp } from "../app.js";
 import { listed } from "../capital.js";
@@ -25,7 +26,7 @@ import { MESSAGE_KIND } from "../rooms/shape.js";
 import { anyBound, everBound, SOMEONE } from "../touches-said.js";
 import type { TakenIds } from "../mutations/define-mutation.js";
 import { Store, type CompactOptions, type StoreOptions } from "../store.js";
-import { UNDO_METHODS } from "../store/undo.js";
+import { toldOfUndo, UNDO_METHODS } from "../store/undo.js";
 import { UndoBlockedError } from "../ops/undo.js";
 import { VOTE_SUGGESTION } from "../mutations/vote-suggestion.js";
 import { findTargetsIn, goOnWithGesture, holdBehind, suggestionOps, suggestionsOf } from "./suggestions-kept.js";
@@ -39,6 +40,7 @@ import { PORT_SEARCH } from "../search.js";
 import { WORDS_SAID } from "../words-said.js";
 import { describeArg } from "../mutations/arg-shape.js";
 import { declarationPrint, holdMigration, holdOpening, MIGRATED_KEY, MIGRATION_KEY, migratedOf } from "./migration-hold.js";
+import { historyResetOf, type HistoryReset } from "./history-kept.js";
 import { passedStoreOptions, refusedStoreOption, talkedApp, type PortStoreOptionsPassed } from "./port-store-options.js";
 import { relationWithin, uniqueKeyOf, type UniqueAsk } from "../unique.js";
 import { compareKeys, decodeKey, decodeNumber, encodeKey, prefixRange, stringPrefixRange, type Bytes, type Key, type KeyPart, type KeyRange } from "./key.js";
@@ -273,6 +275,13 @@ export interface PortStoreOptions<S extends AnySchema = AnySchema> extends PortS
   readonly actBytes?: number;
   /** How far back an undo reaches (`PortStore.undo`): where `store.checkpoint` puts core's undo horizon, the last 1,000 ops or the last 90 days, whichever keeps more, unless said. */
   readonly undoHorizon?: Pick<CompactOptions, "keepOps" | "keepDays">;
+  /**
+   * Told when the port begins its history afresh: a change found the moments it keeps (`layout.H`) not whole at the head, as
+   * an older Graview leaves a port a later one wrote, so history before `toSeq` is no longer judged on them. It only reports:
+   * the change is written whatever it does, and one that throws is passed over. Unless said, `console.warn` says it.
+   * Told of what this store commits: a migration's step (`migration.ts`), written without a store, says nothing of one it begins.
+   */
+  readonly onHistoryReset?: (said: HistoryReset) => void;
 }
 
 /** How many reads of a kind's budget an arranged list reads on through before it is arranged within what it read (`readArranged`). */
@@ -1162,8 +1171,20 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     // A port filled from a checkpoint that kept no record of what was taken out before it judges a string it cannot place as core's store opened on one judges it (FR-199): a record of the kind it begins with, taken out.
     if (gone === null) gone = this.unplaced(id) ?? null;
     if (gone === null) return true;
-    if (off.has(gone)) return false;
-    return sees(this.policy, seated, { id, kind: gone } as AnyGraphNode, { out: () => [], in: () => [] } as never, this.seesOptions());
+    // A record taken out is none of a seat's that came by the link (`keepsRemoved`).
+    if (off.has(gone) || keepsRemoved(seated)) return false;
+    // As its sight would have shown it as it last stood, as the memory store judges it (`lastStateOf`); where the port no longer keeps that or a sight reads the clock, as a record of the kind it was.
+    const last = this.policy?.sees?.length && !readsSightClock(this.policy) ? this.lastStateOf(id) : undefined;
+    return sees(this.policy, seated, last ?? ({ id, kind: gone } as AnyGraphNode), { out: () => [], in: () => [] } as never, this.seesOptions());
+  }
+
+  /** A record taken out, as the op that took it out carried it: read from its last moment (`layout.H`), undefined where the port keeps none of its removal. */
+  private lastStateOf(id: string): AnyGraphNode | undefined {
+    const [last] = [...this.port.scan({ ...layout.H.momentsFrom(id, 0), reverse: true, limit: 1 })];
+    if (!last) return undefined;
+    const moment = parsed<{ readonly p: readonly (readonly [string, ...unknown[]])[] }>(last[1]);
+    const removal = [...moment.p].reverse().find((change) => change[0] === "r");
+    return removal ? (removal[1] as AnyGraphNode) : undefined;
   }
 
   /** The kind an id the port cannot place may be of, where the checkpoint it was filled from kept no record of what was taken out before it: the declared kind it begins with (`kind:…`). */
@@ -2133,6 +2154,12 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * again with what it read, and refused rather than judged on part of it.
    */
   undo(batchIds: string | readonly string[], by: { readonly author: Principal; readonly via?: Via; readonly batch?: string }): PortActResult {
+    const result = this.undoing(batchIds, by);
+    return result.ok ? result : { ok: false, error: toldOfUndo(result.error, by.author) as Error };
+  }
+
+  /** `undo` before its refusal is worded (`toldOfUndo`). */
+  private undoing(batchIds: string | readonly string[], by: { readonly author: Principal; readonly via?: Via; readonly batch?: string }): PortActResult {
     this.holdWrites(by.author);
     const named = this.batchNamedFree(by.batch);
     if (named) return { ok: false, error: named };
@@ -2420,9 +2447,25 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     return format === undefined ? this.head === 0 : format >= 2;
   }
 
+  /** Tells the host its history began afresh (`onHistoryReset`), once a commit: a host's callback that throws stops nothing. */
+  private historyReset(reset: HistoryReset): void {
+    const told = this.options.onHistoryReset;
+    if (!told) {
+      console.warn("history depth reset by an older Graview", { fromSeq: reset.fromSeq, toSeq: reset.toSeq });
+      return;
+    }
+    try {
+      told(reset);
+    } catch (error) {
+      console.error("onHistoryReset threw; the change was written all the same", error);
+    }
+  }
+
   /** @internal */ afterCommit(pending: Pending): void {
     const whole = historyWholeAfter(pending);
     this.historyWhole = whole !== undefined && whole === this.kept ? whole : undefined;
+    const reset = historyResetOf(pending);
+    if (reset) this.historyReset(reset);
     const keys = pending.keys();
     // Who each seat is bound to, and where its reads start, hold until a commit binds a seat, rebinds it or lets it go.
     if (keys.some((key) => within(key, EVERY_SEAT))) {

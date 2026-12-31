@@ -163,12 +163,35 @@ export function historyWholeAfter(pending: Pending): number | undefined {
   return knownWhole.get(pending);
 }
 
+/** Where the port's moments began, where they begin now, and why: said to the host when a port that kept them begins them again (`PortStoreOptions.onHistoryReset`). */
+export interface HistoryReset {
+  /** Where the moments were whole from before: null where the port did not say. */
+  readonly fromSeq: number | null;
+  /** The seq they are whole from now: the first change written since a build that keeps no moments wrote the head. */
+  readonly toSeq: number;
+  readonly reason: "not-whole-at-head" | (string & {});
+}
+const resets = new WeakMap<Pending, HistoryReset>();
+
+/** The moments a group's writes began again, where they did and still do: none where the writes were put back since (`Pending.try`). */
+export function historyResetOf(pending: Pending): HistoryReset | undefined {
+  const reset = resets.get(pending);
+  if (!reset) return undefined;
+  const from = pending.get(HISTORY_FROM);
+  return from !== undefined && decodeNumber(from) === reset.toSeq ? reset : undefined;
+}
+
 /** What an op's primitives keep of the moment before it: written before the primitives are. */
 export function keepMoments(pending: Pending, op: Operation): void {
   const seq = op.seq;
   // Not whole up to this op, where a change was written without them: they begin again here. The trail this op keeps says they are whole past it, and
   // the fingerprint's order with them (`snapshotOrderWholeAt`), so no mark is moved, and nothing is read where the store knows it.
-  if (knownWhole.get(pending) !== seq && historyWholeAt((keys) => pending.getMany(keys), seq) === undefined) pending.put(HISTORY_FROM, encodeNumber(seq));
+  if (knownWhole.get(pending) !== seq && historyWholeAt((keys) => pending.getMany(keys), seq) === undefined) {
+    // Moments kept before, not whole at the head: begun again from here, which the port store tells its host (`onHistoryReset`).
+    const [from] = pending.getMany([HISTORY_FROM]);
+    if (from !== undefined) resets.set(pending, { fromSeq: decodeNumber(from), toSeq: seq, reason: "not-whole-at-head" });
+    pending.put(HISTORY_FROM, encodeNumber(seq));
+  }
   knownWhole.set(pending, seq + 1);
   pending.put(layout.H.op(op.id), encodeNumber(seq));
   // A trail of its own, whatever an op written at this seq and refused before it left.

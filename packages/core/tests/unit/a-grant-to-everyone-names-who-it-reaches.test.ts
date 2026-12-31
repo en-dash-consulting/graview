@@ -141,7 +141,7 @@ describe("taking a change back from the visitor seat", () => {
     expect(store.mayUndo(one, keyed("two")).ok).toBe(false);
     expect(store.mayUndo(one, seat).ok).toBe(false);
     expect(store.mayUndo(theirs, keyed("one")).ok).toBe(false);
-    expect(() => store.undo(one, { author: keyed("two") })).toThrow(/Not permitted/);
+    expect(() => store.undo(one, { author: keyed("two") })).toThrow(/Not permitted|Cannot undo a change you cannot see|You can take back only a change you made yourself/);
     expect(store.graph.getNode("note:one")).toBeDefined();
   });
 });

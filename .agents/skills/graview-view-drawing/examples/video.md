@@ -68,7 +68,7 @@ picture-in-picture"`) and sends no `Permissions-Policy` that turns
 ## Then find out whether it worked
 
 1. `graview check` the app, and `checkManifest(manifest, store)` from
-   `@graview/guest/host/views`: both must say nothing.
+   `@graview/guest/host/manifest`: both must say nothing.
 2. `graview view check view.js --app <app> --manifest manifest.json --seed
    <seed.json> --roles <role>` lists each video it placed and whether it
    is playable — MP4 or WebM, with a poster to stand at — and why not, and

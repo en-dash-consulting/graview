@@ -84,7 +84,7 @@ export { FORMS_PATH, remoteForms } from "./remote-forms.js";
 export type { RemoteFormsOptions } from "./remote-forms.js";
 export { fileViews } from "./file-views.js";
 export { fileFrameViews } from "./file-frame-views.js";
-export { GOOGLE_TOKEN_URL, runConnections, sayReport } from "./connections.js";
+export { GOOGLE_TOKEN_URL, holdKeptBusy, runConnections, sayReport } from "./connections.js";
 export type { ConnectionStates, ConnectionStateStore, ConnectionTokenRequest, RunConnectionsOptions, RunningConnections } from "./connections.js";
 export { fileConnectionState, readEnvFile } from "./connections-file.js";
 export type { AdapterStoreHandlerOptions, DeclarationChange, FormTaken, HeldStoreHandlerOptions, StoreHandler, StoreHandlerOptions } from "./handler.js";
