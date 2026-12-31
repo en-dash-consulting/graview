@@ -41,6 +41,10 @@
       "types": "./dist/host/views.d.ts",
       "default": "./dist/host/views.js"
     },
+    "./host/manifest": {
+      "types": "./dist/host/manifest-checks.d.ts",
+      "default": "./dist/host/manifest-checks.js"
+    },
     "./headless": {
       "types": "./dist/headless/index.d.ts",
       "default": "./dist/headless/index.js"

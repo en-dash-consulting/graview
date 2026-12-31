@@ -272,7 +272,7 @@ A finished page is put on an app whole with `graview view push page.html
 and nothing is sent when that fails, then the file goes to the app's host
 (`POST /api/apps/{app}/views`), which checks it again and keeps it under
 its name. The token is read from the environment (`GRAVIEW_TOKEN=…`) or stdin. What a manifest may
-say is one list, `FRAME_VIEW_OPTIONS` on `@graview/guest/host/views`: each
+say is one list, `FRAME_VIEW_OPTIONS` on `@graview/guest/host/manifest`: each
 option's name, title, what it does, what it takes, and what is wrong with
 it, which `checkFrameView` reads in order and a host's settings form can
 draw itself from.

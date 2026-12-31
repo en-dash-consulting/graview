@@ -81,7 +81,7 @@ A view with `attach: "home"` is the home's own view, the page the app opens on. 
 
 ### Then find out whether it worked
 
-1. `graview check` the app the view names. `checkManifest(manifest, store)` and `checkViewSource(source)` from `@graview/guest/host/views` must both say nothing.
+1. `graview check` the app the view names. `checkManifest(manifest, store)` (`@graview/guest/host/manifest`) and `checkViewSource(source)` (`@graview/guest/host/views`) must both say nothing.
 2. Run it headless, with no network, as each seat, over a seed: `graview view check view.js --app <app> --manifest manifest.json --seed <seed.json> --seats` (`--roles <role>`, one; `--shared views/_shared.js`). It says what it drew, said as `graview describe` says a place, or why it will not do: `error` (what it threw), `nodes`, `flood`, `slow`, `act` (an act its manifest does not name), `manifest` or `source`. A view of one record runs over the first of its kind the seat sees, or `--record <id>`. It presses each control (`graview-view-forms`). In code, `runWorkerViewHeadless` and `runWorkerViewForEachSeat` from `@graview/guest/headless` do the same in an isolate you supply.
 3. Open the place as that member, as a page and on the Map. Is anything shown that they should not see? Does the region carry no `data-worker-view-failed`? `start` there means it never ran: the note under the plain face names what the page's Content-Security-Policy lacks (`examples/host.md`).
 4. Toggle to dark: does it restyle?

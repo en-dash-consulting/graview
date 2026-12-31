@@ -10,7 +10,7 @@
  */
 export { registerWorkerView, workerHome, workerView } from "./worker-react.js";
 export type { WorkerHomeContext, WorkerViewDefinition } from "./worker-react.js";
-export { checkFrameView, checkFrameViewAlone, FRAME_VIEW_OPTIONS, unknownFrameOptions, checkManifest, checkProposedManifest, placeProblems, edgesReadWithoutTheirKinds, edgesReadWithoutTheirKindsProblems, edgesReadWithoutTheirKindsSaid, farKindKey, manifestActs, ownKindRelations, readsComputed, unreadEdges, unreadEdgesSentence, workerViewProps } from "./manifest.js";
+/* What a manifest may say and is handed, judged with no page, is `@graview/guest/host/manifest` (`manifest-checks.ts`): a server that judges one carries none of the React this entry registers with. */
 export type { ComputedOn, FrameOptionTakes, FrameViewApp, FrameViewManifest, FrameViewOption, ManifestAccept, ManifestAct, WorkerViewManifest, WorkerViewPropsInput } from "./manifest.js";
 export { judgeCodeAct, sightIsTotal } from "./writes.js";
 export type { CodeActContext, Judged, Prefilled, Press, PressedField } from "./writes.js";

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { runWorkerViewHeadless } from "../../src/headless/index.js";
 import { nodeIsolate } from "../../src/headless/node.js";
 import { mountWorkerView } from "../../src/host/view.js";
-import { checkManifest, checkProposedManifest, farKindKey, type WorkerViewManifest } from "../../src/host/views.js";
+import { checkManifest, checkProposedManifest, farKindKey, type WorkerViewManifest } from "../../src/host/manifest-checks.js";
 import type { ViewProblem } from "../../src/host/problems.js";
 
 /**
