@@ -1,4 +1,5 @@
 import { type AnySchema, type Author, type Presence, type PresenceCaret, type Principal, type Store, VISITOR_PRESENCE_TTL_MS, boundPeopleFor, deckOf, hidesFrom, hueFor, isSharedSeat, labelOf, nameKey, parseParticipant, participantKey, profileOf, readsPublished, recordsOf, seatLens, seenBy, seesId, sha256Hex, visitorAskerOf } from "@graview/core";
+import { servesPast } from "@graview/core/seat";
 import type { LiveSocketState } from "./shape.js";
 import { keptField } from "./wire.js";
 
@@ -199,8 +200,45 @@ export function whoFor<S extends AnySchema>(store: Store<S>, principal: Principa
   const now = Date.now();
   const standing = who.filter((presence) => presence.until === undefined || now < Date.parse(presence.until));
   const behind = readsPublished(store.publishing, principal);
+  if (!servesPast(principal)) return presentPresence(store, principal, standing, behind);
   if (!hidesFrom(store, principal) && !behind) return standing;
   return seenPresence(store, principal, boundPresence(store, principal, standing), behind);
+}
+
+/** Who is here, to a seat served the app as it is now (`servesPast`). */
+function presentPresence<S extends AnySchema>(store: Store<S>, principal: Principal, standing: readonly Presence[], behind: boolean): Presence[] {
+  const hides = hidesFrom(store, principal) || behind;
+  const told = (one: Presence): Presence[] => (hides ? seenPresence(store, principal, boundPresence(store, principal, [one]), behind) : [one]);
+  const someone = seatLens(store, principal).present?.someone;
+  return standing.flatMap((presence) => {
+    if (ownsParticipant(principal, presence.participant)) return told(presence);
+    if (!someone) return [];
+    const key = parseParticipant(presence.participant);
+    if (!key) return [];
+    return told(presence).map((seen) => someoneHere(seen, key, someone));
+  });
+}
+
+/** One presence as `PresentNow.someone` says its author. */
+function someoneHere(seen: Presence, key: NonNullable<ReturnType<typeof parseParticipant>>, someone: (author: Author) => Author): Presence {
+  const kind = seen.kind ?? key.kind;
+  const figure = someone({ kind, ...(key.id !== undefined ? { id: key.id } : {}) } as Author);
+  const session = someone({ kind: "presence" as Author["kind"], id: participantKey(key) } as Author).id?.replace(/^someone~/, "").slice(0, 16) ?? "s";
+  const id = key.id !== undefined ? figure.id : undefined;
+  return {
+    participant: participantKey({ kind, ...(id !== undefined ? { id } : {}), session }),
+    kind,
+    name: figure.name ?? "Someone",
+    hue: hueFor(id ?? session),
+    stop: seen.stop,
+    ...(seen.over !== undefined ? { over: seen.over } : {}),
+    ...(seen.robot !== undefined ? { robot: seen.robot } : {}),
+    ...(seen.caret !== undefined ? { caret: seen.caret } : {}),
+    ...(seen.deck !== undefined ? { deck: seen.deck } : {}),
+    at: seen.at,
+    ...(seen.until !== undefined ? { until: seen.until } : {}),
+    ...(seen.held !== undefined ? { held: seen.held } : {}),
+  };
 }
 
 /**
