@@ -2,7 +2,7 @@ import type { AnyGraphNode, GraphEdge } from "../graph/types.js";
 import { canonicalLink, canonicalRecord } from "../integrity.js";
 import { Sha256, type Sha256State } from "../sha256.js";
 import { decodeKey, decodeNumber, encodeKey, encodeNumber, prefixRange, type Bytes, type Key, type KeyRange } from "./key.js";
-import { SNAPSHOT_ORDER_AT } from "./history-kept.js";
+import { SNAPSHOT_ORDER_AT, snapshotOrderWholeAt } from "./history-kept.js";
 import { decodeRecord, parsed } from "./kept.js";
 import { INDEX_FORMATS, layout } from "./layouts.js";
 import { formatKey, keptHead, type StoragePort, type Write } from "./port.js";
@@ -57,9 +57,9 @@ const toHex = (key: Key): string => [...key].map((byte) => byte.toString(16).pad
 
 /** Whether the port keeps Z whole: written from its first change, or built since (`stepSnapshotOrder`). */
 export function keepsSnapshotOrder(port: Pick<StoragePort, "get">): boolean {
-  const [format, at] = port.get([formatKey("Z"), SNAPSHOT_ORDER_AT]);
+  const [format] = port.get([formatKey("Z")]);
   // Whole only where every change since it was whole kept it: a change a build that keeps none wrote leaves it to be built again.
-  return format !== undefined && decodeNumber(format) >= INDEX_FORMATS.Z && at !== undefined && decodeNumber(at) === keptHead(port);
+  return format !== undefined && decodeNumber(format) >= INDEX_FORMATS.Z && snapshotOrderWholeAt((keys) => port.get(keys), keptHead(port));
 }
 
 /**
@@ -150,9 +150,9 @@ export interface SnapshotOrderStep {
 export function stepSnapshotOrder(port: StoragePort, ask: { readonly entries?: number } = {}): SnapshotOrderStep {
   if (keepsSnapshotOrder(port)) return { read: 0, done: true };
   const head = keptHead(port);
-  const [kept, keptAt] = port.get([BUILDING_KEY, SNAPSHOT_ORDER_AT]);
+  const [kept] = port.get([BUILDING_KEY]);
   // Begun, or begun again where a change since was written without keeping it: what Z held is taken out, and every change from here keeps it.
-  if (kept === undefined || keptAt === undefined || decodeNumber(keptAt) !== head) {
+  if (kept === undefined || !snapshotOrderWholeAt((keys) => port.get(keys), head)) {
     port.batch([{ deleteRange: ORDER_KEYS }, { delete: formatKey("Z") }, { put: SNAPSHOT_ORDER_AT, value: encodeNumber(head) }, { put: BUILDING_KEY, value: json({ stage: "records" }) }], { head });
     return { read: 0, done: false };
   }

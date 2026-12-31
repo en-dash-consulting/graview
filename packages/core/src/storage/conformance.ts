@@ -1,6 +1,6 @@
 import { compareKeys, decodeKey, decodeNumber, encodeKey, encodeNumber, EVERY_KEY, type Bytes, type Key, type KeyPart } from "./key.js";
 import { formatKey, HEAD_KEY, type StoragePort, type Write } from "./port.js";
-import { actsDownALongChain, actsOnASeenRecord, actsOnItsOwnWords, DISTANT, distanceStores, findsAndPagesAsInMemory, fingerprintsAsInMemory, holdsASeenRecordToItsSeq, pagesHistoryAtAnyDepth, trimsHistoryWithTheLog, refusesAnUnseenRecord } from "./conformance-acts.js";
+import { actsDownALongChain, actsOnASeenRecord, actsOnItsOwnWords, DISTANT, distanceStores, findsAndPagesAsInMemory, fingerprintsAsInMemory, holdsASeenRecordToItsSeq, pagesHistoryAtAnyDepth, trimsHistoryWithTheLog, refusesAnUnseenRecord, keepsHistoryWholeWithoutAMark, keepsHistoryWholeAcrossATrim, readsHistoryAsEarlierVersionsLeftIt } from "./conformance-acts.js";
 
 /**
  * THE PORT'S CONFORMANCE SUITE (docs/larger-apps.md, D2): the claims a
@@ -417,6 +417,27 @@ export const PORT_CLAIMS: readonly PortClaim[] = [
     claim: "a trim takes the history's moments with the log, keeping nothing of the changes behind the horizon, and the history in front of it is paged as the store in memory serves the seat its log",
     run(make) {
       const differs = trimsHistoryWithTheLog(make);
+      hold(differs === undefined, differs ?? "");
+    },
+  },
+  {
+    claim: "a change through the port moves no mark of where its history is whole, and a store opened afresh pages each seat's history and takes the fingerprint as the one that wrote it",
+    run(make) {
+      const differs = keepsHistoryWholeWithoutAMark(make);
+      hold(differs === undefined, differs ?? "");
+    },
+  },
+  {
+    claim: "right after a trim, after the change that follows it, and once the history is forgotten up to the head, the port's moments begin where they began, each seat's history is paged as the store in memory serves it, and the fingerprint needs no order built again",
+    run(make) {
+      const differs = keepsHistoryWholeAcrossATrim(make);
+      hold(differs === undefined, differs ?? "");
+    },
+  },
+  {
+    claim: "a port whose history marks stand as 0.4.15 left them pages each seat's history and takes the fingerprint as before, and after a change written without history the moments begin again with the next and the fingerprint's order is built again",
+    run(make) {
+      const differs = readsHistoryAsEarlierVersionsLeftIt(make);
       hold(differs === undefined, differs ?? "");
     },
   },

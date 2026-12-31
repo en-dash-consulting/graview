@@ -10,6 +10,7 @@ import { sqlitePort } from "../../src/storage/sqlite-port.js";
 import type { CheckpointFilled } from "../../src/storage/from-checkpoint.js";
 import { comparePortShapes, portShapeOf } from "../../src/storage/port-shape.js";
 import { trimLog } from "../../src/storage/trim.js";
+import { keepsSnapshotOrder } from "../../src/storage/snapshot-hash.js";
 import { checkpointGaps, fillFromCheckpoint } from "../../src/storage/fill.js";
 import { portWindows } from "../../src/storage/windows.js";
 
@@ -270,9 +271,9 @@ function placesOf(port: StoragePort): { readonly record: (rank: string) => numbe
 function ranges(port: StoragePort): Record<string, string[]> {
   const places = placesOf(port);
   const out: Record<string, string[]> = {};
-  // The log's moments (H) are the log's own: a port filled from a checkpoint keeps them from the first change after it.
+  // The log's moments (H) are the log's own: a port filled from a checkpoint keeps them from the first change after it, and the fingerprint's order whole from its checkpoint (`z-at`), where the replayed port keeps it from 0.
   const LEFT = new Set(["log", "S", "Sk", "Ss", "Sq", "Sd", "Sr", "Sn", "Sp", "H", "Hr", "Hl", "Hn", "Hs", "Hq", "Hx", "Hc", "Hk"]);
-  const META_LEFT = new Set(["rank", "link", "wrote", "log-start", "checkpoint", "declined", "declined-id", "declined-lifted", "bound-before", "far", "head", "history-from", "history-at"]);
+  const META_LEFT = new Set(["rank", "link", "wrote", "log-start", "checkpoint", "declined", "declined-id", "declined-lifted", "bound-before", "far", "head", "history-from", "history-at", "z-at"]);
   for (const [key, value] of port.scan({ ...EVERY_KEY, limit: Number.MAX_SAFE_INTEGER })) {
     const parts = decodeKey(key).map(partText) as unknown[];
     const family = parts[0] as string;
@@ -341,6 +342,8 @@ describe.each(PORTS)("a port filled from a checkpoint, through %s", (_name, make
     const [got, want] = [ranges(fill.port), ranges(whole.port)];
     expect(Object.keys(got).sort()).toEqual(Object.keys(want).sort());
     for (const range of Object.keys(want)) expect({ range, rows: got[range] }).toEqual({ range, rows: want[range] });
+    // Each keeps the fingerprint's order whole at the head, from wherever it was made whole.
+    expect([keepsSnapshotOrder(fill.port), keepsSnapshotOrder(whole.port)]).toEqual([true, true]);
     // The log from the horizon on is the same bytes.
     const log = (store: PortStore<AnySchema>) => strip(store.logPage({ reason: "test", from: 0, limit: 10_000 }));
     expect(log(fill.store)).toEqual(log(whole.store));

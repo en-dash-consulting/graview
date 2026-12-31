@@ -35,20 +35,51 @@ import type { StoragePort, Write } from "./port.js";
  * touches it.
  *
  * The moments are whole from the seq `HISTORY_FROM` holds: the first op a
- * port wrote with them, 0 for a port that has always kept them.
+ * port wrote with them, 0 for a port that has always kept them. Whether
+ * they are whole up to the head is read from the trail the last op kept
+ * (`historyWholeAt`), never from a mark each op moves: a mark is written
+ * only where a trim takes that trail out (`forgetStep`).
  */
 
 /** The first seq from which the port keeps every moment of the log (`layout.H`): written by the first op that keeps them. */
 export const HISTORY_FROM: Key = encodeKey(["meta", "history-from"]);
 
 /**
- * The head the moments are whole at: each op that keeps them moves it on. An op that finds it behind the head, a change a build
- * that keeps no moments wrote, begins the moments again from itself (`HISTORY_FROM`), since none before it can be judged on them.
+ * A head the moments were whole at, where no trail says so (`historyWholeAt`): written by a trim that takes out the last op's
+ * trail (`forgetStep`). 0.4.15 moved it on with every op; this version reads what it left and moves it no more.
  */
 export const HISTORY_AT: Key = encodeKey(["meta", "history-at"]);
 
-/** The head the order a fingerprint reads (`layout.Z`) is whole at: written where it is whole, moved on by each op that keeps it. */
+/**
+ * The head from which the order a fingerprint reads (`layout.Z`) is whole: written where it is made whole, and whole at the head
+ * while every op since kept it, which the moments say (`snapshotOrderWholeAt`). 0.4.15 moved it on with every op.
+ */
 export const SNAPSHOT_ORDER_AT: Key = encodeKey(["meta", "z-at"]);
+
+/** Where the moments stand at `head`: the seq they are whole from, or undefined where they are not whole up to it. */
+export function historyWholeAt(get: (keys: readonly Key[]) => readonly (Uint8Array | undefined)[], head: number): number | undefined {
+  // The last op's trail, written with its moments by every op that keeps them: an op a build that keeps none wrote leaves none.
+  const [from, trail] = get(head > 0 ? [HISTORY_FROM, layout.H.trail(head - 1)] : [HISTORY_FROM]);
+  if (from === undefined) return undefined;
+  if (trail !== undefined) return decodeNumber(from);
+  // No trail: a trim took it out and said so, or 0.4.15 moved the mark on with the op.
+  const [at] = get([HISTORY_AT]);
+  return at !== undefined && decodeNumber(at) === head ? decodeNumber(from) : undefined;
+}
+
+/**
+ * Whether the order a fingerprint reads is whole at `head`: made whole at `head`, or from a seq every op since kept it, which the
+ * moments being whole from at or before it says (each op that keeps moments keeps the order too, from 0.4.15 on, the first to keep either).
+ */
+export function snapshotOrderWholeAt(get: (keys: readonly Key[]) => readonly (Uint8Array | undefined)[], head: number): boolean {
+  const [ordered] = get([SNAPSHOT_ORDER_AT]);
+  if (ordered === undefined) return false;
+  const at = decodeNumber(ordered);
+  if (at === head) return true;
+  if (at > head) return false;
+  const from = historyWholeAt(get, head);
+  return from !== undefined && from <= at;
+}
 
 /**
  * What an op changed of one record, enough to take it back: each of its primitives on the record, in order, said as its
@@ -106,16 +137,30 @@ const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 const json = (value: unknown): Uint8Array => encoder.encode(JSON.stringify(value));
 
+/**
+ * The head a group's moments are known whole at, unread: the head the store's own last commit left, where it kept them for every op
+ * it wrote (`historyKnownWhole`), then the seq after each op the group writes. A group's batch is held to the head it read, so what is
+ * known holds wherever the batch commits: a change another writer made in between moves the head, and the batch is refused.
+ */
+const knownWhole = new WeakMap<Pending, number>();
+
+/** Says the moments are whole at `head` for the group `pending` writes: the store wrote the op before it, and kept them. */
+export function historyKnownWhole(pending: Pending, head: number): void {
+  knownWhole.set(pending, head);
+}
+
+/** The head the moments are whole at once `pending` commits, where the group knows it: what the store hands the next group it writes. */
+export function historyWholeAfter(pending: Pending): number | undefined {
+  return knownWhole.get(pending);
+}
+
 /** What an op's primitives keep of the moment before it: written before the primitives are. */
 export function keepMoments(pending: Pending, op: Operation): void {
   const seq = op.seq;
-  // The three marks every op moves, read in one read of the port by its group's first op.
-  const [from, at, ordered] = pending.getMany([HISTORY_FROM, HISTORY_AT, SNAPSHOT_ORDER_AT]);
-  if (from === undefined || at === undefined || decodeNumber(at) !== seq) pending.put(HISTORY_FROM, encodeNumber(seq));
-  pending.put(HISTORY_AT, encodeNumber(seq + 1));
-  // The fingerprint's order, kept whole only while every op since it was whole kept it: else it is built again (`stepSnapshotOrder`).
-  if (ordered !== undefined && decodeNumber(ordered) === seq) pending.put(SNAPSHOT_ORDER_AT, encodeNumber(seq + 1));
-  else if (ordered !== undefined) pending.delete(SNAPSHOT_ORDER_AT);
+  // Not whole up to this op, where a change was written without them: they begin again here. The trail this op keeps says they are whole past it, and
+  // the fingerprint's order with them (`snapshotOrderWholeAt`), so no mark is moved, and nothing is read where the store knows it.
+  if (knownWhole.get(pending) !== seq && historyWholeAt((keys) => pending.getMany(keys), seq) === undefined) pending.put(HISTORY_FROM, encodeNumber(seq));
+  knownWhole.set(pending, seq + 1);
   pending.put(layout.H.op(op.id), encodeNumber(seq));
   // A trail of its own, whatever an op written at this seq and refused before it left.
   const trail: KeptTrail = { seq, ids: new Set(), named: new Map(), spliced: new Set(), op: op.id };
@@ -258,6 +303,11 @@ export function forgetStep(port: StoragePort, head: number, below: number, most:
       break;
     }
     writes.push({ delete: layout.H.op(trail.q) }, { delete: key }, { delete: FORGETTING_KEY });
+    // The last op's trail is what says the moments are whole at the head: taken out, the mark says it in its place.
+    if (seq === head - 1) {
+      const whole = historyWholeAt((keys) => port.get(keys), head) !== undefined;
+      if (whole) writes.push({ put: HISTORY_AT, value: encodeNumber(head) });
+    }
     parts++;
   }
   // Only where it was last said or spliced behind the horizon: a later change that said it again keeps its own.
