@@ -645,6 +645,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       bind(pending, undefined, node);
       keepRecordOrder(pending, node.id, true);
       if (pending.get(goneKey(node.id)) !== undefined) pending.delete(goneKey(node.id));
+      if (pending.get(lastGoneKey(node.id)) !== undefined) pending.delete(lastGoneKey(node.id));
       const unkept = pending.shape?.unkeptBy(node.id);
       if (unkept && pending.get(unkeptKey(node.id)) === undefined) pending.put(unkeptKey(node.id), json(unkept));
       namingWrites(pending, was?.node, node);
@@ -677,6 +678,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       keepRecordOrder(pending, record.node.id, false);
       if (record.wrote) pending.put(wroteGoneKey(record.node.id), json(record.wrote));
       pending.put(goneKey(record.node.id), bytesOf(record.node.kind));
+      pending.put(lastGoneKey(record.node.id), json({ s: seq, n: record.node } satisfies LastGone));
       namingWrites(pending, record.node, undefined);
       fieldWrites(pending, record, undefined);
       wordWrites(pending, record, undefined);
@@ -783,6 +785,7 @@ export function writeCheckpointRecord(pending: Pending, folded: AnyGraphNode, sa
   bind(pending, undefined, node);
   keepRecordOrder(pending, node.id, true);
   if (pending.get(goneKey(node.id)) !== undefined) pending.delete(goneKey(node.id));
+  if (pending.get(lastGoneKey(node.id)) !== undefined) pending.delete(lastGoneKey(node.id));
   const unkept = pending.shape?.unkeptBy(node.id);
   if (unkept && pending.get(unkeptKey(node.id)) === undefined) pending.put(unkeptKey(node.id), json(unkept));
   namingWrites(pending, undefined, node);
@@ -1151,6 +1154,13 @@ function bind(pending: Pending, before: AnyGraphNode | undefined, after: AnyGrap
  */
 /** The kind a record was, kept once it is taken out: an id a field still names is judged as a record of that kind, as the memory store judges it from its log. */
 export const goneKey = (id: string): Key => encodeKey(["meta", "gone", id]);
+/** A record as it last stood, kept once it is taken out: a seat's sight judges what it may be told of the record by it, as the memory store judges it from its log (`lastStateOf`). */
+export const lastGoneKey = (id: string): Key => encodeKey(["meta", "last", id]);
+/** What `lastGoneKey` keeps: the seq of the removal, so a trim of the log past it forgets it (`trimStep`), and the record. */
+export interface LastGone {
+  readonly s: number;
+  readonly n: { readonly id: string; readonly kind: string } & Record<string, unknown>;
+}
 export const valKey = (value: string, id: string): Key => encodeKey(["meta", "val", value, id]);
 export const valRange = (value: string): KeyRange => prefixRange(["meta", "val", value]);
 export const namesKey = (kind: string, id: string): Key => encodeKey(["meta", "names", kind, id]);

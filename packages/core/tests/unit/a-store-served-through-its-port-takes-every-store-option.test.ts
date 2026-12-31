@@ -7,6 +7,8 @@ import type { WindowUpdate } from "../../src/storage/port-windows.js";
 import { passedStoreOptions, STORE_OPTION_ROUTES } from "../../src/storage/port-store-options.js";
 import "../../src/publishing.js";
 import { portWindows } from "../../src/storage/windows.js";
+import { keptAuthorsApartKey } from "../../src/seen.js";
+import { sha256Hex } from "../../src/sha256.js";
 
 /*
  * A STORE SERVED THROUGH ITS PORT TAKES EVERY STORE OPTION (Graview HQ
@@ -89,6 +91,7 @@ const REACHES: { readonly [K in Passed]-?: { readonly given: NonNullable<StoreOp
   workflows: { given: { keep: { title: "Keep the list", when: [], steps: [] } }, on: (store) => store.workflows },
   seatNow: { given: seatNow, on: (store) => store.seatNow },
   votes: { given: { advisory: "visitors" }, on: (store) => store.votes },
+  authorsApartKey: { given: "host-key", on: (store) => keptAuthorsApartKey(store), is: sha256Hex("graview:someone\u0000host-key") },
   modules: { given: modules, on: (store) => store.declaredModules },
   enabledModules: { given: ["people"], on: (store) => store.startingModules },
   chat: { given: false, on: (store) => store.chat },

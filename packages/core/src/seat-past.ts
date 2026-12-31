@@ -1,4 +1,4 @@
-import { anyInChain, cameByLink, isSystem } from "./permissions/policy.js";
+import { anyInChain, cameByLink, isBounded, isSystem, NO_SEAT, seatsOf } from "./permissions/policy.js";
 import type { Principal } from "./permissions/types.js";
 import { recordsOf, type RecordedLog } from "./permissions/sight.js";
 
@@ -13,10 +13,18 @@ import { recordsOf, type RecordedLog } from "./permissions/sight.js";
  * nobody's account in who made or changed what, but its own. A host says
  * otherwise for one seat with `Principal.seesPast`: `true` serves such a
  * seat the past as a member's sight would, `false` serves any seat the
- * present alone.
+ * present alone. A seat bounded by another's sight (`Principal.boundBy`) is
+ * served the past only where every seat it is judged as is.
  */
 export function servesPast(principal: Principal): boolean {
   if (isSystem(principal)) return true;
+  if (!isBounded(principal)) return servesPastAlone(principal);
+  // A bound that cannot be read (`NO_SEAT`) is judged as the least it could be: the present alone.
+  return seatsOf(principal).every((seat) => seat !== NO_SEAT && (isSystem(seat) || servesPastAlone(seat)));
+}
+
+/** `servesPast` of one seat, its bounds aside. */
+function servesPastAlone(principal: Principal): boolean {
   if (anyInChain(principal, (one) => one.seesPast === false)) return false;
   return !anyInChain(principal, (one) => (one.shared === true || one.linkVisitor === true) && one.seesPast !== true);
 }
@@ -28,7 +36,9 @@ export function servesPast(principal: Principal): boolean {
  */
 export function keepsRemoved(principal: Principal): boolean {
   // Served the present alone, it is served nothing of a record not there now already (`presentOnly`).
-  return !isSystem(principal) && cameByLink(principal) && servesPast(principal);
+  if (isSystem(principal) || !servesPast(principal)) return false;
+  // Bounded by such a seat's sight, as that seat is.
+  return cameByLink(principal) || (isBounded(principal) && seatsOf(principal).some((seat) => !isSystem(seat) && cameByLink(seat)));
 }
 
 /**

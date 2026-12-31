@@ -8,7 +8,8 @@ import type { AnySchema } from "./schema/schema.js";
 import { edgeId, type AnyGraphNode, type GraphEdge, type GraphNodeBase, type GraphReader, type GraphSnapshot } from "./graph/types.js";
 import type { Violation } from "./invariants/types.js";
 import { batchesOf, epochForExport, undoneIn, type Epoch, type LogReading, type OperationLog } from "./ops/log.js";
-import { checkUndo, type UndoCheckOptions } from "./ops/undo.js";
+import { checkUndo, type UndoCheck, type UndoCheckOptions } from "./ops/undo.js";
+import { NO_LONGER } from "./store/undo-sentences.js";
 import type { Author, Batch, Operation } from "./ops/types.js";
 import type { FieldWriter, Timeline } from "./ops/served.js";
 import { writersOf, type Writers } from "./ops/writers.js";
@@ -563,7 +564,7 @@ export function presentNow(store: Pick<Judged, "graph" | "log"> & { readonly sch
       return graph.outEdges?.(edge.from).some((one) => edgeId(one) === key) ?? false;
     },
     own: (op) => authoredBySeat(op.author, principal),
-    someone: (author) => someoneFor(store.schema ?? store, author),
+    someone: (author) => someoneFor(store.schema ?? store, author, store),
     waiting: (suggestion) => waitingIn(store.log).has(suggestion),
   };
 }
@@ -612,14 +613,22 @@ function waitingIn(reading: object): ReadonlySet<string> {
   return held.ids;
 }
 
-/** The key each store names authors apart by, for a seat told no account (`PresentNow.someone`): minted once a store, and never served. */
+/** The key each store names authors apart by, for a seat told no account (`PresentNow.someone`): the host's (`StoreOptions.authorsApartKey`), else minted once a store; never served. */
 const SOMEONE_KEYS = new WeakMap<object, string>();
 
+/** The host's key a store names authors apart by (`StoreOptions.authorsApartKey`): kept apart from the store, so no reading of it hands it on. */
+export function keepAuthorsApartKey(store: object, key: string): void {
+  SOMEONE_KEYS.set(store, sha256Hex(`graview:someone\u0000${key}`));
+}
+
+/** The key a store names authors apart by, where its host handed one (`keepAuthorsApartKey`): as kept, never as handed. */
+export const keptAuthorsApartKey = (store: object): string | undefined => SOMEONE_KEYS.get(store);
+
 /** An author as a seat told no account is told it: its kind, and a name of its own in this store that no other store shares; the app's own actors, and the seat signed-out visitors share, as they are. */
-function someoneFor(store: object, author: Author): Author {
+function someoneFor(store: object, author: Author, held?: object): Author {
   // The seat every signed-out visitor shares is no account: which visitor it was is kept apart as it is served (`visitorsApart`).
   if (author.kind === "system" || isSharedSeat(author)) return author;
-  let key = SOMEONE_KEYS.get(store);
+  let key = (held && SOMEONE_KEYS.get(held)) ?? SOMEONE_KEYS.get(store);
   if (key === undefined) SOMEONE_KEYS.set(store, (key = [...globalThis.crypto.getRandomValues(new Uint8Array(16))].map((byte) => byte.toString(16).padStart(2, "0")).join("")));
   const seat = `${author.kind}\u0000${actingAs(author as Principal).id ?? ""}\u0000${visitorAskerOf(author as Principal) ?? ""}`;
   return { kind: author.kind, id: `someone~${sha256Hex(`${key}\u0000${seat}`).slice(0, 24)}`, name: SOMEONE.name };
@@ -887,6 +896,11 @@ function presentServed(store: Judged, principal: Principal, ops: readonly Operat
     for (const primitive of op.primitives) {
       // A record taken away, or put back: every op that touched it is served again.
       if (primitive.op === "remove-node" || primitive.op === "add-node") for (const was of held.at.get(primitive.node.id) ?? []) again.add(was);
+      // A record written: the change that added it, which adds it as it is now.
+      else if (primitive.op === "patch-node" || primitive.op === "splice-text") {
+        const added = held.latest.adds.get(primitive.id);
+        if (added !== undefined && added !== at) again.add(added);
+      }
     }
     for (const id of touchedIds([op])) {
       let list = held.at.get(id);
@@ -2154,7 +2168,16 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
           return subscribe;
         // Judged over what this seat sees, so the sentence never names a change it may not (FR-16).
         case "canUndo":
-          return (batchIds: string | readonly string[]) => checkUndo(reading(), typeof batchIds === "string" ? [batchIds] : batchIds, (store as { undoChecking?(): UndoCheckOptions }).undoChecking?.());
+          return (batchIds: string | readonly string[]) => {
+            const ids = typeof batchIds === "string" ? [batchIds] : batchIds;
+            const check = checkUndo(reading(), ids, (store as { undoChecking?(): UndoCheckOptions }).undoChecking?.());
+            // A seat served the app as it is now is answered in the store's fixed sentences (`mayUndo`), which say nothing of what came since.
+            const may = (target as { mayUndo?(ids: readonly string[], principal: Principal): { readonly ok: boolean; readonly check?: UndoCheck; readonly refusal?: { readonly message: string } } }).mayUndo;
+            if (check.ok || servesPast(principal) || isSystem(principal) || !may) return check;
+            const told = may.call(target, ids, principal);
+            if (told.check && !told.check.ok) return told.check;
+            return { ok: false, ops: [], blockedBy: [], includeBatches: [], reason: "forbidden", code: "unseen", message: told.refusal?.message ?? NO_LONGER } as UndoCheck;
+          };
         /*
          * JUDGED OVER WHAT THIS SEAT SEES, its lines and its facts with it,
          * as a page served only what its seat sees judges (FR-55): over the

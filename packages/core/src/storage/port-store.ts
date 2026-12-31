@@ -45,7 +45,7 @@ import { declarationPrint, holdMigration, holdOpening, MIGRATED_KEY, MIGRATION_K
 import { passedStoreOptions, refusedStoreOption, talkedApp, type PortStoreOptionsPassed } from "./port-store-options.js";
 import { relationWithin, uniqueKeyOf, type UniqueAsk } from "../unique.js";
 import { compareKeys, decodeKey, decodeNumber, encodeKey, prefixRange, stringPrefixRange, type Bytes, type Key, type KeyPart, type KeyRange } from "./key.js";
-import { json, namedBatchKey, WORDS_KEY, boundBeforeKey, decodeRecord, decodeTotals, writerBefore, writerNow, totalsIn, hexOf, MODULES_KEY, SHAPE_KEY, EVERY_SEAT, EVERY_UNKEPT, formatWrites, goneKey, idShaped, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming } from "./kept.js";
+import { json, namedBatchKey, WORDS_KEY, boundBeforeKey, decodeRecord, decodeTotals, writerBefore, writerNow, totalsIn, hexOf, MODULES_KEY, SHAPE_KEY, EVERY_SEAT, EVERY_UNKEPT, formatWrites, goneKey, idShaped, lastGoneKey, type LastGone, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming } from "./kept.js";
 import { isUnset } from "../graph/primitives.js";
 import { indexedFields, indexedPart, leadingTest, onlyWhere, scopedField, scopedOf } from "./field-index.js";
 import { reachOf, type RankedReach, type ReachContext } from "./sight-reach.js";
@@ -490,6 +490,7 @@ const exactly = (key: Key): KeyRange => ({ from: key, to: Uint8Array.from([...ke
 export const within = (key: Key, range: KeyRange): boolean => compareKeys(key, range.from) >= 0 && compareKeys(key, range.to) < 0;
 const EVERY_RECORD: KeyRange = prefixRange(["records"]);
 const EVERY_GONE: KeyRange = prefixRange(["meta", "gone"]);
+const EVERY_LAST_GONE: KeyRange = prefixRange(["meta", "last"]);
 /** The first key past every key that begins with `key`. */
 export const past = (key: Key): Key => Uint8Array.from([...key, 0xff]);
 
@@ -561,6 +562,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   private optional?: (kind: string, field: string) => boolean;
   /** The kind each id asked of was when taken out, or null for an id never taken out: read once, and again only after a commit takes it out or adds it back. */
   private readonly gone = new Map<string, string | null>();
+  private readonly lastGone = new Map<string, AnyGraphNode | null>();
   /** The person each seat asked of is bound to, and whether any seat is: read once, and again after the next commit, the only writer of the port. */
   private readonly boundTo = new Map<string, string | undefined>();
   /** Where each seat's read of a kind starts, until a commit binds a seat. */
@@ -1164,7 +1166,26 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     if (gone === null) return true;
     // A record taken out is none of a seat's that came by the link (`keepsRemoved`).
     if (off.has(gone) || keepsRemoved(seated)) return false;
-    return sees(this.policy, seated, { id, kind: gone } as AnyGraphNode, { out: () => [], in: () => [] } as never, this.seesOptions());
+    if (!this.policy?.sees?.length) return true;
+    // As it last stood, where the port kept that and no sight reads the clock; else as a record of the kind it was (`removedSeen`).
+    const last = (this.readsClock ??= readsSightClock(this.policy as never)) ? undefined : this.lastOf(id);
+    return sees(this.policy, seated, last ?? ({ id, kind: gone } as AnyGraphNode), { out: () => [], in: () => [] } as never, this.seesOptions());
+  }
+
+  /** @internal Forgets what was read of records taken out as they last stood: a trim of the log deletes some (`trimStep`). */
+  forgetLastGone(): void {
+    this.lastGone.clear();
+  }
+
+  /** A record taken out as it last stood, where the port kept it (`lastGoneKey`); read once an id. */
+  private lastOf(id: string): AnyGraphNode | undefined {
+    let last = this.lastGone.get(id);
+    if (last === undefined) {
+      if (this.lastGone.size > 100_000) this.lastGone.clear();
+      const value = this.port.get([lastGoneKey(id)])[0];
+      this.lastGone.set(id, (last = value === undefined ? null : (parsed<LastGone>(value).n as AnyGraphNode)));
+    }
+    return last ?? undefined;
   }
 
   /** The kind an id the port cannot place may be of, where the checkpoint it was filled from kept no record of what was taken out before it: the declared kind it begins with (`kind:…`). */
@@ -2443,6 +2464,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       if (within(key, EVERY_RECORD)) this.forget(decodeKey(key)[1] as string);
       // An id taken out, or added again: what it was is read afresh.
       else if (within(key, EVERY_GONE)) this.gone.delete(decodeKey(key)[2] as string);
+      else if (within(key, EVERY_LAST_GONE)) this.lastGone.delete(decodeKey(key)[2] as string);
     }
     // The windows open on this store, told of the commit (`portWindows`, `@graview/core/storage/windows`): none where the host never opened one.
     this.committedKeys?.(keys);
