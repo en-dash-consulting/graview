@@ -1,3 +1,4 @@
+import type { BusyMark } from "./kept-busy.js";
 import { assertKnownPrimitives } from "../format-error.js";
 import { bareOp } from "./inverse.js";
 import { Graph } from "../graph/graph.js";
@@ -126,6 +127,16 @@ export interface Epoch {
    * `store.checkpoint` in an app that publishes, once something was.
    */
   readonly publishedThrough?: number;
+  /**
+   * THE RECORDS KEPT AS BUSY BEHIND IT, on a checkpoint (`horizon`): each
+   * record a connection kept as Busy by a change before its seq, what of it
+   * is kept so, and what it read once kept so (`BusyMark`). The change that
+   * said it goes to the archive with the ops before it, and without this a
+   * store opened on the checkpoint would serve what the archive holds of
+   * the record as it was before. Written by `store.checkpoint`, carried from
+   * the checkpoint before; never served to a seat but the owner's.
+   */
+  readonly keptBusy?: readonly BusyMark[];
   /**
    * THE APP AS READERS WERE SERVED IT BEHIND IT, on a checkpoint
    * (`horizon`, Roadmap f-publishing-lifecycle): a checkpoint at each

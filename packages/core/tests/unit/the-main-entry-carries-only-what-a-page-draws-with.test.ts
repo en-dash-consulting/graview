@@ -123,7 +123,7 @@ const OFF_THE_PAGE = {
   "@graview/core/markdown": { from: markdown, names: ["escapeHtml", "headingLevel", "inlineOf", "markdownBlocks", "markdownHtml", "safeHref"] },
   // A seat's declaration as it may see it, edited from the whole one: a host's, on no page.
   "@graview/core/declaration-seen": { from: declarationSeen, names: ["declarationSeenBy", "keepsTheDeclaration", "NOTHING_KIND"] },
-  "@graview/core/seat": { from: seat, names: ["answerSeenBy", "archivedSeenBy", "archiveFrom", "beginning", "forgetSeatView", "heldServedTo", "leftOut", "mayRun", "mayRunEach", "placesFrom", "placesOf", "rolesHeld", "servesPast", "sightKeyOf", "viewPlaceOf"] },
+  "@graview/core/seat": { from: seat, names: ["answerSeenBy", "archivedSeenBy", "archiveFrom", "beginning", "busyServedTo", "forgetSeatView", "heldServedTo", "leftOut", "mayRun", "mayRunEach", "placesFrom", "placesOf", "rolesHeld", "servesPast", "sightKeyOf", "viewPlaceOf"] },
   // Roadmap f-ai-candidate-catalog: what the inline AI may pick from, the state a model reads and what an interaction leaves behind, fetched when somebody first opens it.
   // Roadmap f-notify-subscriptions: what a person asked to be told of, matched against a commit under their sight — the host's and a sheet's, fetched when somebody first subscribes.
   "@graview/core/subscriptions": { from: subscriptions, names: ["holdTypingRuns", "matchSubscriptions", "subscribersNow", "subscriptionProblem", "subscriptionWords", "TYPING_QUIET_MS", "watchSubscriptions", "mentionSubscriptions"] },

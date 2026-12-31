@@ -12,7 +12,9 @@ import { actingAs, isBounded, isSharedSeat, isSystem, seatedIn, seatsOf } from "
 import { FIELD_SIGHT, keptOnEveryRecord } from "../permissions/sight.js";
 import { type Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
-import { hidesFrom, presentNow, seesEveryRecord, toldTouches } from "../seen.js";
+import { busyExempt, hidesFrom, presentNow, seesEveryRecord, toldTouches } from "../seen.js";
+import { busyOps, type BusyMarks } from "../ops/kept-busy.js";
+import { busyMarksKept } from "./busy-kept.js";
 import { servesPast } from "../seat-past.js";
 import { MESSAGE_KIND } from "../rooms/shape.js";
 import { PORT_SEARCH, touchWeights } from "../search.js";
@@ -255,7 +257,8 @@ export class PortHistory<S extends AnySchema = AnySchema> {
      * Whether a message was ever said, or a seat ever bound, is the whole log's to say, which the port does not hold:
      * where the app has talk or people, each change is judged, as a seat from whom something may be kept.
      */
-    if (!hidesFrom(judged, seated) && !this.mayHaveKept()) return done(visitorsApart(seat, opsOf(from, to)));
+    // What is kept as Busy is served as it read once kept so, to every seat but the owner and the host (`busyOp`).
+    if (!hidesFrom(judged, seated) && !this.mayHaveKept()) return done(visitorsApart(seat, [...busyOps(opsOf(from, to), this.busyFor(seat))]));
     const page = from >= deep ? opsOf(from, to) : [];
     // An undo on the page whose change the moments cannot place, from before they began, is judged along the log where the walk reaches it.
     const placed = from < deep || from < Math.max(horizon, head - HISTORY_REACH) || this.undoesPlaced(page, momentsFrom);
@@ -517,6 +520,16 @@ export class PortHistory<S extends AnySchema = AnySchema> {
     return false;
   }
 
+  /** What the port keeps as Busy, for a seat served it as it read once kept so: undefined for the owner and the host, or where nothing is. Read once a head. */
+  private busyFor(seat: Principal): BusyMarks | undefined {
+    if (busyExempt(seat)) return undefined;
+    const head = this.store.head;
+    if (this.busyAt?.head !== head) this.busyAt = { head, marks: busyMarksKept(this.store.port) };
+    return this.busyAt.marks.size > 0 ? this.busyAt.marks : undefined;
+  }
+
+  private busyAt?: { readonly head: number; readonly marks: BusyMarks };
+
   /** Whether the app has talk or people: then whether anything was ever kept from a seat is the whole log's to say, which the port does not hold. */
   private mayHaveKept(): boolean {
     const definitions = (this.store.options.app.schema as AnySchema).definitions as readonly { readonly kind: string; readonly people?: boolean }[];
@@ -623,6 +636,7 @@ export class PortHistory<S extends AnySchema = AnySchema> {
       ...(actor !== undefined ? { actor } : {}),
       timeline,
       hides: () => true,
+      busy: () => this.busyFor(seat),
       toldTouches: () => told,
       reboundTouches: <N extends object>(node: N): N => {
         if (!told) return node;

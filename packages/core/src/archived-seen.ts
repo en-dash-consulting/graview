@@ -28,6 +28,7 @@
  * view's modules — it makes the whole store with the store's own class.
  */
 import { servesPast } from "./seat-past.js";
+import { busyMarksOf, lendBusyMarks } from "./ops/kept-busy.js";
 import type { ArchivedOps } from "./history.js";
 import { onPublish, readsPublished } from "./publish.js";
 import { servesReaders, touchesRebound } from "./seen.js";
@@ -188,6 +189,8 @@ function servedAlone<S extends AnySchema>(store: Store<S>, epoch: Epoch, princip
     // The present's sight clock: what a seat may see is judged as of now, at every moment (Graview HQ feature:f-sights-say-a-control-plane).
     sightClock: () => store.wallClock(),
   });
+  // What the store keeps as Busy, which an epoch alone does not hold.
+  lendBusyMarks(alone, busyMarksOf(store));
   // What only the store judges by is never the seat's, whether or not its view is kept from anything (FR-199).
   const served = epochForExport(unmarked(alone.seenBy(principal).log.epochs()[0]!) as Epoch) as Epoch;
   // Who made or touched each record, as the store now binds them: a store opened on that epoch alone knows none of the bindings made since.

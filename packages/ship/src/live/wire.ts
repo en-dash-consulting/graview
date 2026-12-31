@@ -1,6 +1,6 @@
 import { argumentWords, lowerFirst } from "@graview/core/words";
 import { type AnySchema, type Author, type Primitive, type FieldConflict, type FieldRevision, FieldRevisions, InvalidArguments, type MutationCall, type Operation, type Presence, type Principal, type SeatLens, type Store, TYPE_TEXT, UnknownMutationError, type WireRefusal, applySplice, isSharedSeat, visitorAskerOf, hidesFrom, isUnset, namedAuthors, namesUnseen, redact, refusalOf, seatLens, seenBy, sha256Hex, toldTouches, visitorsApart } from "@graview/core";
-import { type ServedHeld, heldServedTo, servesPast } from "@graview/core/seat";
+import { type ServedHeld, busyServedTo, heldServedTo, servesPast } from "@graview/core/seat";
 import { ownServedTo } from "@graview/core/field-sight";
 import { type ServedStops, servedStops } from "@graview/core/tidying";
 import { type Cursor, cursorAt } from "../cursor.js";
@@ -126,7 +126,8 @@ export function wireOf<S extends AnySchema>(store: Store<S>, withheldKey?: strin
    * and an author bound to a person said as that record, never as the account (Roadmap f-invite-binds-existing-person).
    */
   const shownAtHead = (principal: Principal, ops: readonly Operation[]): Operation[] => {
-    if (!sighted(principal)) return visitorsKept(principal, ops);
+    // What is kept as Busy is served withheld, under no session's batch, as a withheld op is below.
+    if (!sighted(principal)) return visitorsKept(principal, unattributed(principal, busyServedTo(store, principal, ops), (_op, at) => ops[at]?.author));
     const lens = seatLens(store, principal);
     return visitorsKept(principal, [...namedAuthors(store, lens, unattributed(principal, redact(ops, lens), (_op, at) => ops[at]?.author))]);
   };
@@ -298,9 +299,10 @@ export function wireOf<S extends AnySchema>(store: Store<S>, withheldKey?: strin
     seenLog(principal) {
       const log = seenBy(store, principal).log.all();
       // Which visitor did what is the host's and that visitor's (`visitorsApart`), however the seat's view was held.
-      if (!sighted(principal)) return visitorsKept(principal, log);
-      // The seat's log holds every op in its place: who made one is the store's op at the same place.
       const all = store.log.all();
+      // Unsighted, an op is withheld only where it is kept as Busy (`busyServedTo`): it too names no session.
+      if (!sighted(principal)) return visitorsKept(principal, log.some((op) => op.withheld) ? unattributed(principal, log, (op, at) => (all[at]?.id === op.id ? all[at]!.author : all.find((one) => one.id === op.id)?.author)) : log);
+      // The seat's log holds every op in its place: who made one is the store's op at the same place.
       return visitorsKept(principal, unattributed(principal, log, (op, at) => (all[at]?.id === op.id ? all[at]!.author : all.find((one) => one.id === op.id)?.author)));
     },
     whoFor: (principal, who) => whoFor(store, principal, who),

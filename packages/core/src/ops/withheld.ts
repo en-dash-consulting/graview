@@ -7,6 +7,7 @@ import { serveAlong, type FieldWriter, type Timeline } from "./served.js";
 import { DECLINES } from "./tidying.js";
 import { unseatedOp } from "../binding-served.js";
 import type { Author, Operation } from "./types.js";
+import { busyOps, type BusyMarks } from "./kept-busy.js";
 
 /**
  * A LOG A SEAT MAY NOT FULLY SEE IS REDACTED, NOT GAPPED (FR-16).
@@ -84,6 +85,8 @@ export interface SeatLens {
   readonly reboundTouches?: <N extends object>(node: N) => N;
   /** The app as it is now, for a seat served nothing of its past (`servesPast`): absent, the seat is served the past its sight shows. */
   readonly present?: PresentNow;
+  /** What the store keeps as Busy, for a seat served it as it read once kept so (`busyOp`): absent or undefined, nothing is. */
+  readonly busy?: () => BusyMarks | undefined;
 }
 
 /**
@@ -246,11 +249,14 @@ export function redact(ops: readonly Operation[], seeing: SeatLens | ((id: strin
 export function redactSighted(ops: readonly Operation[], seeing: SeatLens | ((id: string) => boolean)): Operation[] {
   // One reading of the store, whatever its length: every id and record judged once in it.
   const given = lensOf(seeing);
+  // What is kept as Busy is served as it read once kept so, whatever else is kept from the seat (`busyOp`).
+  const busy = given.busy?.();
   // A seat from whom nothing is kept is served the log as it is (FR-67).
-  if (given.hides?.() === false) return [...ops];
+  if (given.hides?.() === false) return [...busyOps(ops, busy)];
   const lens = given.pin?.() ?? given;
   // And no seat a person is bound to, in any op: that is the host's alone (Roadmap f-invite-binds-existing-person).
-  return undoesFollow(judgedOps(ops, lens), lens).map((op) => unseatedOp(op, lens.keepsSeat)).map((op) => (lens.toldTouches?.() === false ? untouchedOp(op) : op)).map(saysOnlyWhatItServes);
+  const served = undoesFollow(judgedOps(ops, lens), lens).map((op) => unseatedOp(op, lens.keepsSeat)).map((op) => (lens.toldTouches?.() === false ? untouchedOp(op) : op)).map(saysOnlyWhatItServes);
+  return busy ? [...busyOps(served, busy)] : served;
 }
 
 /**
