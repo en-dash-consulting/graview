@@ -1,5 +1,7 @@
 import { layer, siteFaceFor, type AnySchema, type SiteDeclaration, type SiteFace } from "@graview/core";
 import type { ReactNode } from "react";
+import { useLocation } from "react-router";
+import type { ReportLink } from "./report-link.js";
 import type { PageContext } from "./page-context.js";
 import { createPageRegistry, type PageRegistry, type ShellComponent } from "./registry.js";
 import type { FaceControl } from "./face-placed.js";
@@ -37,7 +39,7 @@ export function siteFaceOf<S extends AnySchema>(context: PageContext<S>, site: S
 const VISITOR_HANDED = [
   "store", "principal", "brand", "locale", "timeZone", "inBox", "panel", "sceneRules", "invariantContext", "remembers", "embedded", "framed",
   "barAbove", "titleLevel", "views", "settings", "displayOptions", "signature", "viewerState", "reel", "forms", "assetsAt", "resolveApp",
-  "linkedRecords", "app", "signIn", "support",
+  "linkedRecords", "app", "signIn", "support", "reportLink",
 ] as const satisfies readonly (keyof PageContext<AnySchema>)[];
 
 /** A visitor's context: only what `VISITOR_HANDED` names, with no city under the page and no quick ask. */
@@ -62,10 +64,28 @@ function bareShell<S extends AnySchema>(Own: ShellComponent<S> | undefined, mark
             {children}
           </main>
         )}
+        {context.reportLink ? <ReportFoot link={context.reportLink} /> : null}
         {mark ? <SiteMark href={mark.href} name={context.brand?.name} /> : null}
       </>
     );
   };
+}
+
+/**
+ * THE HOST'S "REPORT THIS APP" AT A VISITOR'S FOOT (Graview HQ
+ * feature:f-report-this-app-hook): a visitor has no menu to find it in, so
+ * the one link the host hands is drawn small under the design, in the
+ * page's flow, to the page the visitor is on.
+ */
+function ReportFoot({ link }: { readonly link: ReportLink }) {
+  const { pathname, search } = useLocation();
+  return (
+    <footer data-graview-report="" style={{ padding: "16px 20px 24px", textAlign: "center", font: "12px/1.4 system-ui, sans-serif" }}>
+      <a href={link.href(`${pathname}${search}`)} style={{ color: "inherit", opacity: 0.72 }}>
+        {link.label}
+      </a>
+    </footer>
+  );
 }
 
 /**

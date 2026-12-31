@@ -2,7 +2,7 @@ import type { IntentGuesser, RequestAction, SupportDeclaration, TalkSwitch } fro
 import type { HistoryHost } from "@graview/core/history";
 import type { DisplayOptionsHost } from "@graview/core";
 import { assetSrc, faviconHref, siteFaceFor, type SiteDeclaration, type Store, type AnySchema, type Brand, type GraviewApp, type HostFiles, type HostForms, type KeptViews, type ResolveApp, type LinkedRecords, type Person, type PresenceChannel, type Principal, type SignIn, type ViewerState, type AppVideo, type SubscriptionStore, type DismissalStore } from "@graview/core";
-import type { NavigationHow, PageComponent, PageRegistry } from "@graview/pages";
+import type { NavigationHow, PageComponent, PageRegistry, ReportLink } from "@graview/pages";
 import { AppBar, appKeyOf, barPlaceAt, barPlaces, FirstLookDoor, Notices, registerDeclaredLenses, registerReaderLenses, Standing, themeBaseCss, useFavicon, useScenePlaces, useThemeColor, useViewportHeight, type BarAction, type BarFaces, type BarFind, type BarGo, type BarMenu, type BarScheme, type BarMenuItem, type BarShare, type BarStatus, type FirstLook, type NoticeBoard, type NoticeReport, type NoticeReporting } from "@graview/primitives/frame";
 import { keepTopLayerAcross, layerViews, useGraph, useTidiedViews, useGraview, useTheKeyboardLandsSomewhere, type AwaySummary, type ErrorReport, type FieldTyping, type KeepLensHost, type ProposeChangeHost, type ComposeChangeHost, type DraftChangeHost, type HostMenuItem, type MenuSectionSource, type OnExport, type HostNotification, type ReactViewRegistry, type ReaderMemory, type Scheme, type WorkflowRuns } from "@graview/react/provider";
 import type { HostAi } from "@graview/tools/frame";
@@ -163,6 +163,13 @@ export interface FrameOptions<S extends AnySchema = AnySchema> {
    * the one a visitor came for.
    */
   readonly site?: SiteDeclaration | false;
+  /**
+   * THE HOST'S "REPORT THIS APP" (Graview HQ feature:f-report-this-app-hook),
+   * where a reader has no menu: drawn small at the foot of a site's
+   * visitor's page, to the page they are on (`PageContext.reportLink`).
+   * A member finds it where the host puts it in the one menu.
+   */
+  readonly reportLink?: ReportLink;
   /**
    * WHO ELSE IS HERE, if the host wants that: an embed broadcasts nothing
    * and draws nobody unless it is handed a channel — a page that puts a

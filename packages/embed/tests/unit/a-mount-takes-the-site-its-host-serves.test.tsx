@@ -82,6 +82,14 @@ describe.each(["embed", "pages"] as const)("a %s mount of an app whose pages dec
     expect(themed(host)).toBe(true);
   });
 
+  it("draws a visitor the host's report link at the foot, and a member none (Graview HQ feature:f-report-this-app-hook)", async () => {
+    const reportLink = { label: "Report this app", href: (path: string) => `https://host.example/report?page=${encodeURIComponent(path)}` };
+    const host = await open(how, { app: declaredSite, principal: visitor, reportLink });
+    expect(host.querySelector("[data-graview-report] a")?.getAttribute("href")).toBe("https://host.example/report?page=%2F");
+    const member = await open(how, { app: declaredSite, principal: owner, reportLink });
+    expect(member.querySelector("[data-graview-report]")).toBeNull();
+  });
+
   it("draws a member the app, themed", async () => {
     const host = await open(how, { app: declaredSite, principal: owner });
     expect(designAlone(host)).toBe(false);

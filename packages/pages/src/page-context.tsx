@@ -8,6 +8,7 @@ import type { HostAi } from "@graview/tools/frame";
 import type { BarMenu } from "@graview/primitives/pages";
 import type { ToolCall } from "@graview/tools";
 import { Onward } from "./onward.js";
+import type { ReportLink } from "./report-link.js";
 
 
 /**
@@ -242,6 +243,14 @@ export interface PageContext<S extends AnySchema> {
    * Unsaid, nothing shows.
    */
   readonly support?: SupportDeclaration;
+  /**
+   * THE HOST'S "REPORT THIS APP" (Graview HQ feature:f-report-this-app-hook),
+   * where a reader has no menu to find it in: drawn small at the foot of a
+   * site's visitor's page, to the page they are on. A member, who has the
+   * one menu, is drawn none: the host puts the link there (`menu.app`).
+   * Unsaid, nothing is drawn.
+   */
+  readonly reportLink?: ReportLink;
   /**
    * THE ONE MENU AS THE HOST FILLS IT (Graview HQ feature:f-one-menu-top-right),
    * as a `Shell`'s and an embed's `menu`: the host's mark at the bar's right

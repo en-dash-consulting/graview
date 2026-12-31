@@ -16,6 +16,10 @@ them, in the same words, under the same sight. Lists themselves are
    `design` puts it in the product's own markup — `records[kind](record,
    site)` writes a record's page, `document(page)` what goes around it —
    which is how graview.dev renders its pages (`apps/site/design.mjs`).
+   A public page has no menu: hand `reportLink: { label: "Report this
+   app", href: (path) => … }` and a reader who is no member gets it small
+   at the page's foot (a `document` is handed it as `reportLink`). The
+   embed and `PagesApp` take the same `reportLink` for a site's visitor.
 
 2. **Draw it on a screen on a wall.** `renderScreen(store, app, place,
    { profile: "eink", viewport: { width: 758, height: 1024 }, viewer })` from
