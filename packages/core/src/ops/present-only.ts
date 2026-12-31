@@ -76,7 +76,7 @@ function presentOp(op: Operation, now: PresentNow, lens: SeatLens, placed: Place
    */
   if (!op.withheld && op.primitives.length === 0 && (op.suggests !== undefined || op.vote !== undefined)) {
     const waits = now.waiting(op.suggests !== undefined ? op.id : op.vote!.suggestion);
-    if (waits) return peopleApart(own ? op : { ...op, author: now.someone(op.author) }, now, own, op.author);
+    if (waits) return peopleApart(own ? op : { ...op, author: now.someone(op.author), batch: now.batchApart(op.batch) }, now, own, op.author);
   }
   let whole = own;
   const primitives: Primitive[] = [];

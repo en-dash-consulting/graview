@@ -996,7 +996,9 @@ function waitingFor<S extends AnySchema>(
     throw new GraphError(
       "That suggestion is no longer waiting: it was accepted or declined, or it is not one you can see.",
     );
-  return found;
+  // Answered under the batch the store keeps it in, which a seat may be served otherwise.
+  const kept = (seatOf(store)?.store ?? store).log.get(id)?.batch;
+  return kept === undefined || kept === found.batch ? found : { ...found, batch: kept };
 }
 
 /**

@@ -85,6 +85,21 @@ describe("security and reliability fixes", () => {
       expect(JSON.stringify(served)).not.toContain(helper.id);
       expect(served.lineage?.proposedBy).toBe(served.author.id);
     });
+    it(`holds case 7 for ${who}`, () => {
+      const { store, asked } = waiting();
+      const vote = voteSuggestion(store, asked.id, "for", { author: RHEA }) as unknown as { ops?: readonly Operation[] };
+      const kept = store.log.all().filter((op) => op.id === asked.id || op.vote?.suggestion === asked.id);
+      expect(kept).toHaveLength(2);
+      expect(vote).toBeDefined();
+      const served = { ...servedTo(store, visitor), suggestions: suggestions(store.seenBy(visitor)) };
+      for (const [where, payload] of Object.entries(served)) {
+        const text = JSON.stringify(payload);
+        for (const op of kept) expect(text, `${where} holds ${op.batch}`).not.toContain(`"${op.batch}"`);
+      }
+      for (const op of logSeenBy(store as never, visitor).filter((one) => kept.some((was) => was.id === one.id))) expect(op.batch).toMatch(/^withheld:[0-9a-f]{16}$/);
+      // The same batch is said alike each time.
+      expect(logSeenBy(store as never, visitor).find((op) => op.id === asked.id)!.batch).toBe(store.seenBy(visitor).log.all().find((op) => op.id === asked.id)!.batch);
+    });
     for (const by of ["votes", "the owner"] as const) {
       it(`holds case 2 for ${who}, by ${by}`, () => {
         const { store } = landed(by);
@@ -113,6 +128,7 @@ describe("security and reliability fixes", () => {
       const op = served.find((one) => one.id === asked.id)!;
       expect(op.lineage).toEqual(asked.lineage);
       expect(op.lineage?.proposedBy).toBe(pia.id);
+      expect(op.batch).toBe(asked.batch);
     }
     expect(suggestions(store.seenBy(pia)).map((one) => one.id)).toEqual([asked.id]);
   });

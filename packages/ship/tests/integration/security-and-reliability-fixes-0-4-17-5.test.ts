@@ -1,6 +1,6 @@
 import { compileDocument } from "@graview/core/check";
 import { logSeenBy, Store, type AnySchema, type GraviewApp, type Principal } from "@graview/core";
-import { acceptSuggestion, propose, voteSuggestion } from "@graview/core/tidying";
+import { acceptSuggestion, propose, suggestions, voteSuggestion } from "@graview/core/tidying";
 import { describe, expect, it } from "vitest";
 import { liveProtocol, type LivePeer, type LiveServerMessage } from "../../src/index.js";
 
@@ -61,17 +61,13 @@ describe("security and reliability fixes", () => {
         live.publish(store.log.opsFrom(before), [peer]);
         const asking = { seat: visitor, via: "web", opFormat: 3 };
         holds({ since: live.since(before - 1, asking).body, state: live.state(asking).body, seen: store.seenBy(visitor).log.all(), logSeenBy: logSeenBy(store as never, visitor) });
-        let one = store.log.length;
-        if (by === "votes") {
-          for (const voter of [RHEA, RORY]) {
-            voteSuggestion(store, asked.id, "for", { author: voter });
-            live.publish(store.log.opsFrom(one), [peer]);
-            one = store.log.length;
-          }
-        } else {
-          acceptSuggestion(store, asked.id, { author: OWNER });
-          live.publish(store.log.opsFrom(one), [peer]);
-        }
+        const voted = voteSuggestion(store, asked.id, "for", { author: RHEA }) && store.log.all().at(-1)!;
+        for (const payload of [live.since(before - 1, asking).body, live.state(asking).body, suggestions(store.seenBy(visitor))]) for (const op of [asked, voted]) expect(JSON.stringify(payload)).not.toContain(`"${op.batch}"`);
+        const one = store.log.length - 1;
+        if (by === "votes") voteSuggestion(store, asked.id, "for", { author: RORY });
+        else acceptSuggestion(store, asked.id, { author: OWNER });
+        live.publish(store.log.opsFrom(one), [peer]);
+        for (const op of [asked, voted]) expect(JSON.stringify(heard)).not.toContain(`"${op.batch}"`);
         expect(store.log.all().find((op) => op.lineage?.suggestion === asked.id)?.lineage?.proposedBy).toBe(VI.id);
         holds({
           socket: heard.slice(1),
