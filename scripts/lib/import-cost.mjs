@@ -87,7 +87,7 @@ export const WORKER_SHAPED = join(ROOT, "scripts/fixtures/cloud-worker-imports.m
 // 2_026_000 since text is typed together (collaborative text, phase 2: `@graview/ship/runtime` loads `@graview/core/typing`, the `type-text` act and a whole write merged as a splice, so `transformSplices`, `diffSplice` and `text/since.ts` are in the worker): 2_021_456 B measured, 15_725 more than before it (2_005_731).
 // 2_020_000 since the 0.1.49 batch came together (every form in one order, act spellings, suggestion and lineage shapes): 2_010_374 B measured.
 // 2_250_000 — Nick, 2026-10-23: one deliberate raise for the road to 1.0; the 75 ms startup CPU still guards cold starts. The 0.1.50 batch together measured 2_059_703 B.
-// Since 2026-12-31 the bytes are the names Cloud imports at 0.4.15, the `@graview/guest/host/views` it judges a view's manifest with among them, bundled minified as wrangler bundles them (`bundleWorker`): 2_477_948 B, against 3_748_476 B unminified for the 0.1.41 names before. The base stands; a raise file below 0 brings the ceiling to the new measure.
+// Since 2026-12-31 the bytes are the names Cloud imports at 0.4.15, the `@graview/guest/host/views` it judges a view's manifest with among them, bundled minified as wrangler bundles them (`bundleWorker`): 2_477_950 B, against 3_748_476 B unminified for the 0.1.41 names before. The base stands; a raise file below 0 brings the ceiling to the new measure.
 /**
  * What the worker's bytes are held to past that base: raise files, like the
  * bundles' (`scripts/budget-raises/`), that name `"Cloud's worker"`, the
@@ -96,7 +96,8 @@ export const WORKER_SHAPED = join(ROOT, "scripts/fixtures/cloud-worker-imports.m
  * them back the same way, as a file whose bytes are below 0.
  */
 export const WORKER_BUDGET_NAME = "Cloud's worker";
-const WORKER_BASE = { cpu: 75, bytes: 2_250_000, zod: 260_000 };
+// zod's share is held where it is measured, minified since the fixture's refresh: 38_982 B then, against 219 KB unminified before; whole zod would be several times the ceiling.
+const WORKER_BASE = { cpu: 75, bytes: 2_250_000, zod: 60_000 };
 export const WORKER_BUDGET = { ...WORKER_BASE, bytes: WORKER_BASE.bytes + workerRaises(readRaises()).reduce((sum, raise) => sum + raise.bytes, 0) };
 
 /** The raises filed for the worker's bytes, each judged: whole bytes, above 0 for a raise and below 0 for bytes given back, and a note. */
@@ -143,7 +144,8 @@ export function entryFile(entry) {
   const key = rest.length ? `./${rest.join("/")}` : ".";
   // A pattern export (core's `./starters/*`, a starter's template as Cloud imports it) maps the rest of the path as it is.
   const pattern = Object.keys(manifest.exports ?? {}).find((one) => one.endsWith("/*") && key.startsWith(one.slice(0, -1)));
-  const target = manifest.exports?.[key] ?? (pattern ? manifest.exports[pattern].replace("*", key.slice(pattern.length - 1)) : undefined);
+  const patterned = pattern && typeof manifest.exports[pattern] === "string" ? manifest.exports[pattern].replace("*", key.slice(pattern.length - 1)) : undefined;
+  const target = manifest.exports?.[key] ?? patterned;
   const file = typeof target === "string" ? target : (target?.import ?? target?.default);
   if (!file) throw new Error(`${entry}: no export ${key} in packages/${pkg}/package.json`);
   return join(dir, file);
@@ -201,7 +203,7 @@ export async function bundleEntry(entry, dir, { minify = false } = {}) {
     // Every module's path comment is written from the checkout's root, wherever this runs: the bytes do not depend on the working directory.
     absWorkingDir: ROOT,
     metafile: true,
-    // Cloud's wrangler.jsonc says `"minify": true`, so the worker's bytes are measured minified (`bundleWorker`); an entry's CPU budget was set on a bundle that is not.
+    // Cloud's worker is deployed minified, so the worker is measured minified (`bundleWorker`), its bytes and its CPU, which the reference beside it is not; an entry's CPU budget was set on a bundle that is not minified, and is measured so.
     minify,
     logLevel: "error",
   });
