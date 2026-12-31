@@ -1,4 +1,4 @@
-import { diffSnapshots, isEmptyDiff, isSystem, Store, untouched, type AnySchema, type Batch, type GraphSnapshot, type GraviewApp, type MigrationDeclaration, type MutationCall, type Principal } from "@graview/core";
+import { diffSnapshots, isEmptyDiff, isSystem, Store, untouched, type AnySchema, type Batch, type GraphSnapshot, type GraviewApp, type HostView, type MigrationDeclaration, type MutationCall, type Principal } from "@graview/core";
 import { checkApp, type CheckResult, compileDocument } from "@graview/core/check";
 import { documentOf, error, heldRoles, isOwnersChange, toDocument, warning, type CompiledDocument, type RefusedDocument, type DocumentEdit, type EditOutcome, type Fill, type Finding, type GraviewDocument } from "@graview/core/document";
 import { resolveProposal } from "@graview/tools";
@@ -142,6 +142,20 @@ export interface StudioOptions {
    * (`ai-room-kind-taken`, Graview HQ feature:f-host-turns-chat-off).
    */
   readonly held?: { nodesOfKind(kind: string): readonly unknown[] };
+  /**
+   * Web fonts the host serves itself, beyond `DOCUMENT_FONTS` (FR-124): a
+   * brand naming one is judged as `compileDocument(…, { fonts })` and
+   * `editDocument(…, { fonts })` judge it, so the studio takes a face the
+   * host serves where a chat would (Graview HQ
+   * feature:f-studio-takes-host-fonts). Unsaid, such a face is `brand-font`.
+   */
+  readonly fonts?: readonly string[];
+  /**
+   * The views the host keeps (`HostView`): what `view:<name>` in `pages`
+   * may name, told to every compile and edit the studio makes. Unsaid, a
+   * view the declaration names is a note.
+   */
+  readonly views?: readonly HostView[];
 }
 
 /**
@@ -180,7 +194,9 @@ export function createStudio<S extends AnySchema>(base: GraviewApp<S>, options: 
   let against: GraviewDocument | undefined;
   const reference = () => opened ?? (against ??= toDocument(base).document);
   const made = () => documentEdits(reference(), seed, held(store));
-  const by = options.by ? { by: options.by } : {};
+  // What the host serves and keeps, told to every edit and compile the studio makes, so its verdict is the one the host's own compile gives.
+  const hosted = { ...(options.fonts ? { fonts: options.fonts } : {}), ...(options.views ? { views: options.views } : {}) };
+  const by = { ...hosted, ...(options.by ? { by: options.by } : {}) };
   const document = (): EditOutcome | undefined => (opened ? documentAfter(opened, made(), by) : undefined);
   /*
    * ONE JUDGE, AND FOR A DOCUMENT IT IS THE DOCUMENT'S. The studio's own
@@ -194,7 +210,7 @@ export function createStudio<S extends AnySchema>(base: GraviewApp<S>, options: 
    * A change no edit can say has no document to compile: it is judged as
    * the studio's reading, as a TypeScript app is.
    */
-  const holding = options.held ? { held: options.held } : {};
+  const holding = { ...hosted, ...(options.held ? { held: options.held } : {}) };
   // The fallback judge reads the studio's base as the version a change follows: an act it already held under a name the store answers is warned, as the document's compile warns of it.
   const following = { ...holding, previous: base };
   // A seat that is not the app's owner changes only what its document says it may: never judged again as the studio's own reading.
