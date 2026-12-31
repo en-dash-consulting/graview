@@ -4,6 +4,7 @@ import { isArchived } from "../graph/archived.js";
 import { splicedRecord } from "../graph/primitives.js";
 import { PermissionDeniedError } from "../permissions/types.js";
 import type { AppendOp, ApplyOptions, PlannedChange, Store } from "../store.js";
+import type { KeptBusy } from "../ops/types.js";
 import { labelOf, nounOf, pluralOf } from "../schema/define-node.js";
 import { passSaid, recordSaid, refusedSaid } from "./guest-words.js";
 import type { AnySchema, NodeOfSchema } from "../schema/schema.js";
@@ -250,6 +251,8 @@ function shortHash(value: unknown): string {
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 /** A value as a form leaves it empty: "" and an empty list are no value, as nothing is. */
 const blank = (value: unknown) => (value === "" || (Array.isArray(value) && value.length === 0) ? null : value);
+/** What the history says of a record kept as Busy that was removed here: gone from this app only. */
+const removedHereSaid = (label: string, system: string) => `Removed ${label} from this app only: it stays in ${system}`;
 /** Where a conflict is held: by node and field, and a record deleted here by node alone. */
 const heldKey = (localId: string, field = "") => `${localId}\u0000${field}`;
 const keyOf = (conflict: SyncConflict) => heldKey(conflict.localId, conflict.field);
@@ -561,13 +564,13 @@ export class SyncEngine<S extends AnySchema> {
    * system, and holds the links it could not make yet. Undefined when this
    * store refused it (said in `refused`, or thrown without it).
    */
-  private landInbound(inbound: Inbound, intent: string, about: { readonly localId: string; readonly resource: string; readonly id: string }, refused?: SyncRefusal[]): { readonly result?: ReturnType<Store<S>["apply"]> } | undefined {
+  private landInbound(inbound: Inbound, intent: string, about: { readonly localId: string; readonly resource: string; readonly id: string }, refused?: SyncRefusal[], keptBusy?: KeptBusy): { readonly result?: ReturnType<Store<S>["apply"]> } | undefined {
     const { calls, held } = this.inboundCalls(inbound);
     if (calls.length === 0) {
       this.hold(inbound.localId, held);
       return {};
     }
-    const result = this.land(calls, intent, about, refused);
+    const result = this.land(calls, intent, about, refused, keptBusy);
     if (!result) return undefined;
     this.hold(inbound.localId, held);
     return { result };
@@ -856,6 +859,8 @@ export class SyncEngine<S extends AnySchema> {
     // delete held against the remote's edit waits for `resolve`.
     for (const [localId, link] of Object.entries(this.state.links)) {
       if (seen.has(localId) || this.mappingFor(link.resource)?.readonly || held.has(heldKey(localId)) || alone.has(localId) || this.isAside(localId, this.mappingFor(link.resource))) continue;
+      // Kept as Busy: removed here, it is gone from this app only (`run` says so), and nothing is deleted there.
+      if (link.removedHere || (link.busy && this.mappingFor(link.resource)?.busy)) continue;
       writes.push({ resource: link.resource, id: link.id, localId, deleted: true, ...(link.busy ? { busy: true as const } : {}) });
     }
     return writes;
@@ -1069,6 +1074,13 @@ export class SyncEngine<S extends AnySchema> {
             links[localId] = { ...link, version: change.version, fields: record, busy: true };
             continue;
           }
+          if (link.removedHere) {
+            // Removed here while it was kept as Busy, and shared in whole there since: still gone from this app only, and what it shows is what is agreed.
+            for (const key of [...held.keys()]) if (held.get(key)!.localId === localId) held.delete(key);
+            const { busy: _was, ...unmarked } = link;
+            links[localId] = { ...unmarked, version: change.version, fields: record };
+            continue;
+          }
           if (mapping.readonly) continue;
           links[localId] = { ...link, version: change.version };
           if (Object.keys(record).every((field) => same(record[field], link.fields[field]))) continue;
@@ -1146,7 +1158,9 @@ export class SyncEngine<S extends AnySchema> {
           // Refused here, the link keeps what was last agreed, so the field is still news on the next change there.
           const intent = `${this.options.mapping.system}: ${Object.keys(lands).join(", ")}`;
           const about = { localId, resource: change.resource, id: change.id };
-          const landed = this.landInbound({ localId, mapping, values: lands }, intent, about, refused);
+          // Kept as Busy from this change on, said on the change itself: the record, and what of it is kept as Busy.
+          const keptBusy = change.busy ? this.keptBusyOf(localId, mapping) : undefined;
+          const landed = this.landInbound({ localId, mapping, values: lands }, intent, about, refused, keptBusy);
           if (landed?.result) applied.push(localId);
           if (!landed && change.busy) {
             /*
@@ -1157,7 +1171,7 @@ export class SyncEngine<S extends AnySchema> {
              */
             let any = false;
             for (const [field, value] of Object.entries(lands)) {
-              const one = this.landInbound({ localId, mapping, values: { [field]: value } }, `${this.options.mapping.system}: ${field}`, about, refused);
+              const one = this.landInbound({ localId, mapping, values: { [field]: value } }, `${this.options.mapping.system}: ${field}`, about, refused, keptBusy);
               any ||= one?.result !== undefined;
             }
             if (any) applied.push(localId);
@@ -1227,6 +1241,44 @@ export class SyncEngine<S extends AnySchema> {
       refused.push({ localId, error: this.because(mapping) });
       const { [localId]: _gone, ...rest } = links;
       links = rest;
+    }
+    /*
+     * A RECORD KEPT AS BUSY, REMOVED HERE: gone from this app only. Nothing
+     * is sent, the link stays (so a change there does not bring it back as
+     * new, and an undo of the removal brings back the same record), and the
+     * history says so once, credited to the connection.
+     */
+    const removedHere: AppendOp[] = [];
+    for (const [localId, link] of Object.entries(links)) {
+      const mapping = this.mappingFor(link.resource);
+      if (!mapping?.busy || (!link.busy && !link.removedHere)) continue;
+      const there = this.options.store.graph.getNode(localId) !== undefined;
+      if (there && link.removedHere) {
+        const { removedHere: _was, ...still } = link;
+        links = { ...links, [localId]: still };
+        // Brought back after its event was shared in whole there: it reads as the event now does, and nothing of it is sent.
+        if (!link.busy) {
+          const ours = this.valuesOf(this.options.store.graph.getNode(localId) as never, mapping);
+          const lands = Object.fromEntries(Object.entries(link.fields).filter(([field, value]) => !this.alike(mapping, field, value, ours[field])));
+          if (Object.keys(lands).length > 0) {
+            const landed = this.landInbound({ localId, mapping, values: lands }, `${this.options.mapping.system}: ${Object.keys(lands).join(", ")}`, { localId, resource: link.resource, id: link.id }, refused);
+            if (landed?.result) applied.push(localId);
+          }
+        }
+      } else if (link.busy && !there && !link.removedHere) {
+        links = { ...links, [localId]: { ...link, removedHere: true } };
+        const sentence = removedHereSaid(labelOf(this.options.store.schema.tryDefinition(mapping.kind) as never, { id: localId, kind: mapping.kind, ...link.fields } as never), this.options.mapping.name ?? this.options.mapping.system);
+        say(sentence, mapping.kind);
+        const name = this.options.mapping.name;
+        removedHere.push({ author: { ...systemAuthor(this.options.mapping.system), ...(name ? { name } : {}) }, intent: sentence, primitives: [], reads: [], writes: [], described: [localId] });
+      }
+    }
+    if (removedHere.length > 0) {
+      try {
+        this.options.store.append(removedHere);
+      } catch {
+        // Said in the report either way: only the history's line is lost.
+      }
     }
 
     // -------------------------------------------------------------- outbound
@@ -1493,9 +1545,10 @@ export class SyncEngine<S extends AnySchema> {
     intent: string,
     about: { readonly localId: string; readonly resource: string; readonly id: string },
     refused?: SyncRefusal[],
+    keptBusy?: KeptBusy,
   ): ReturnType<Store<S>["apply"]> | undefined {
     try {
-      return this.options.store.applyAll(Array.isArray(call) ? call : [call as MutationCall], { author: systemAuthor(this.options.mapping.system), intent });
+      return this.options.store.applyAll(Array.isArray(call) ? call : [call as MutationCall], { author: systemAuthor(this.options.mapping.system), intent, ...(keptBusy ? { keptBusy } : {}) });
     } catch (error) {
       if (!refused) throw error;
       refused.push({ ...about, error: error instanceof Error ? error.message : String(error) });
@@ -1619,9 +1672,20 @@ export class SyncEngine<S extends AnySchema> {
          * sends (its times) is refused — typed, or put back by an undo or a
          * Restore to here.
          */
-        if (primitive.op === "patch-node" && mapping?.busy && this.state.links[primitive.id]?.busy) {
+        const busyLink = mapping?.busy ? this.state.links[String(node["id"])] : undefined;
+        if (mapping?.busy && busyLink?.busy) {
           const busy = mapping.busy;
-          const changes = Object.entries(mapping.fields).some(([ours, theirs]) => !busy.sends(theirs) && ours in primitive.after && !same(blank(primitive.after[ours]), blank(primitive.before[ours])));
+          const held = Object.entries(mapping.fields).filter(([, theirs]) => !busy.sends(theirs)).map(([ours]) => ours);
+          const changes =
+            primitive.op === "patch-node"
+              ? held.some((ours) => ours in primitive.after && !same(blank(primitive.after[ours]), blank(primitive.before[ours])))
+              : primitive.op === "splice-text"
+                ? // Part of a text typed in: a change to it whatever it inserts.
+                  held.includes(primitive.field) && primitive.removed !== primitive.inserted
+                : primitive.op === "add-node"
+                  ? // Brought back (an undo of its removal): only as it was last agreed, which is all this app has of it.
+                    held.some((ours) => !this.alike(mapping, ours, blank(primitive.node[ours as keyof typeof primitive.node]), blank(busyLink.fields[ours])))
+                  : false;
           if (changes) throw new PermissionDeniedError({ mutation: op.mutation?.name ?? "", kind: mapping.kind, message: busy.because, wouldNeed: [] });
         }
         // Judged as it was and as it would be: a patch that moves a record out of what `match` reads is still a write to it.
@@ -1687,6 +1751,15 @@ export class SyncEngine<S extends AnySchema> {
         else delete held[name];
       }
     };
+  }
+
+  /** What of a record kept as Busy is kept so: every field and link its mapping does not still send (its times are). */
+  private keptBusyOf(localId: string, mapping: ResourceMapping): KeptBusy | undefined {
+    const busy = mapping.busy;
+    if (!busy) return undefined;
+    const edges = Object.entries(mapping.edges ?? {}).filter(([, theirs]) => !busy.sends(theirs)).map(([ours]) => ours);
+    const fields = Object.entries(mapping.fields).filter(([ours, theirs]) => !busy.sends(theirs) && !edges.includes(ours)).map(([ours]) => ours);
+    return { id: localId, fields, ...(edges.length > 0 ? { edges } : {}) };
   }
 
   /** Whether the asker is the remote's own system: the author every inbound change is applied as. */

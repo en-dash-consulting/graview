@@ -338,6 +338,8 @@ export interface RemoteLink {
    * what its mapping's `busy.sends`, and an undo is held to the same.
    */
   readonly busy?: true;
+  /** Kept as Busy and removed here: gone from this app only, said once, and nothing is deleted there. */
+  readonly removedHere?: true;
 }
 
 export const EMPTY_SYNC_STATE: SyncState = { links: {}, outbox: [] };
