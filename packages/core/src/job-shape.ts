@@ -46,7 +46,19 @@ export interface JobDeclaration {
   readonly act?: string;
   /** The roles the job is for. Everybody, unsaid. */
   readonly roles?: readonly string[];
+  /**
+   * HOW THE BAR SAYS IT (Graview HQ feature:f-job-without-a-bar-item): while
+   * the home is the app's own, each job stands on the bar as a place. A
+   * short name ("Easy carols", 1–40 characters) is said there in place of
+   * the question; `false` keeps the job off the bar, its page still at
+   * `/~jobs/<name>` and the home and the checks reading it as before. The
+   * question, unsaid. The job's own page always asks the question.
+   */
+  readonly bar?: string | false;
 }
+
+/** The longest short name a job says on the bar (`JobDeclaration.bar`). */
+export const JOB_BAR_MOST = 40;
 
 /** Whether a job is for a seat holding these roles: one that names no roles is everybody's. */
 export const jobIsFor = (job: { readonly roles?: readonly string[] }, held: readonly string[] | undefined): boolean =>

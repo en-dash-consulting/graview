@@ -14,6 +14,9 @@ Each step has a skill and a worked chapter in `apps/seedbed` behind it:
    document: the questions its people bring, each a `kind`, a rule-language
    `where`, a `sort` and the next `act`. `graview check` holds each
    (`job-*`); describe and the seat read them (`@graview/core/jobs`).
+   While the home is your own, each job is a place on the bar: a long
+   question there takes `bar: "Easy carols"`, a short name the bar says
+   instead, or `bar: false` to keep it off the bar (its page stays).
 2. **The words.** Every edge gets `description` and `inverse` — how it reads
    from each end — or `graview check` says `edge-without-inverse` and the
    far end is captioned with the edge kind's name. Every mutation gets a

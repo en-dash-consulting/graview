@@ -185,10 +185,11 @@ export function barPlaces(input: {
     const offered = (title: string) => seen.some((place) => place.title === title);
     let standing = 0;
     for (const job of jobsOffered(app, principal?.roles, offered)) {
-      if (!live.includes(job.kind)) continue;
+      // A job that says `bar: false` stands nowhere on the bar, and takes no place on its row (Graview HQ feature:f-job-without-a-bar-item).
+      if (!live.includes(job.kind) || job.bar === false) continue;
       const stands = declared === undefined && standing < JOBS_STANDING && (!store.graph.size.nodes || store.graph.count(job.kind) > 0);
       if (stands) standing += 1;
-      out.push({ key: `job:${job.name}`, label: job.ask, path: jobPath(job.name), group: "lists", kind: job.kind, primary: stands });
+      out.push({ key: `job:${job.name}`, label: job.bar ?? job.ask, path: jobPath(job.name), group: "lists", kind: job.kind, primary: stands });
     }
   }
   /*

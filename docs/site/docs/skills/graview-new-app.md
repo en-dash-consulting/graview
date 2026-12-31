@@ -99,7 +99,7 @@ Report the real output. On a new app the useful early findings are `mutation-unt
 
 Each step has a skill and a worked chapter in `apps/seedbed` behind it:
 
-1. **Who it is for.** `purpose: { for, jobs }` on `defineApp` or the document: the questions its people bring, each a `kind`, a rule-language `where`, a `sort` and the next `act`. `graview check` holds each (`job-*`); describe and the seat read them (`@graview/core/jobs`).
+1. **Who it is for.** `purpose: { for, jobs }` on `defineApp` or the document: the questions its people bring, each a `kind`, a rule-language `where`, a `sort` and the next `act`. `graview check` holds each (`job-*`); describe and the seat read them (`@graview/core/jobs`). While the home is your own, each job is a place on the bar: a long question there takes `bar: "Easy carols"`, a short name the bar says instead, or `bar: false` to keep it off the bar (its page stays).
 2. **The words.** Every edge gets `description` and `inverse` — how it reads from each end — or `graview check` says `edge-without-inverse` and the far end is captioned with the edge kind's name. Every mutation gets a `title` and `description`; they are the button and the tool schema. (`graview-node-kind`.)
 3. **A lens with a name.** A lens registered over a group with a `title` is a PLACE — a tab on the app bar, one press from anywhere. Start from the three that ship; write your own when the domain has a picture of itself, the way the garden has a map. (`graview-lens`, chapters 10-13.)
 4. **The pages.** One page in the product's words first, then, when the product needs to look like a product, every surface: the shell, the home, the lists, the records, the problems — over the same store, acts, rules and permissions. (`graview-pages`, chapters 9 and 13.)
