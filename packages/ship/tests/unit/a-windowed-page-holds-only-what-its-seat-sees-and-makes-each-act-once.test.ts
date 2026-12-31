@@ -108,6 +108,8 @@ class Host {
   readonly peers = new Set<PortPeer & { closedWith?: number }>();
   /** Every message sent down any socket, as it was sent. */
   readonly sent: { readonly to: string; readonly message: Record<string, unknown> }[] = [];
+  /** Every message a page sent up its socket, as it was sent. */
+  readonly received: Record<string, unknown>[] = [];
   /** Loses the next ack on its way back, and drops the socket it was for. */
   loseNextAck = false;
   /** What the protocol is told a host's hook threw: thrown into the test unless a test says otherwise. */
@@ -142,6 +144,7 @@ class Host {
         onerror: null,
         send: (text) => {
           if (!open) return;
+          this.received.push(JSON.parse(text));
           receiving = receiving.then(() => new Promise<void>((done) => setTimeout(() => void this.protocol.receive(peer, text).then(() => done(), () => done()), 0)));
         },
         close: (code = 1000) => drop(code),
@@ -239,7 +242,7 @@ describe.each(PORTS)("a windowed page, through %s", (_, makePort) => {
     const first = openTasks["rea"]!.state().items[0]!.id;
     const purged: string[] = [];
     rea.cache.subscribe((change) => purged.push(...change.purged));
-    expect((await settled(kay.send([{ name: "close-task", args: { id: first } }]))).value).toMatchObject({ batch: expect.stringMatching(/^batch:/) });
+    expect((await settled(kay.send([{ name: "close-task", args: { id: first } }]))).value).toMatchObject({ batch: expect.stringMatching(/^served:named:/) });
     await until(() => !rea.cache.has(first) && !guest.cache.has(first));
     expect(openTasks["rea"]!.state().items.map((node) => node.id)).not.toContain(first);
     expect(openTasks["guest"]!.state().items.map((node) => node.id)).not.toContain(first);
@@ -532,7 +535,7 @@ describe.each(PORTS)("a windowed page, through %s", (_, makePort) => {
     expect(sent.error).toBeUndefined();
     expect(sent.value!.made).toHaveLength(1);
     // The batch the page named, made its own.
-    expect(sent.value!.batch).toMatch(/^batch:[0-9a-z]+:\d+~[0-9a-f]{16}$/);
+    expect(sent.value!.batch).toMatch(/^served:named:[0-9a-f]{32}$/);
     // Asked twice, made once.
     const calls = host.sent.filter((one) => one.message["t"] === "ack");
     expect(calls).toHaveLength(2);
@@ -548,7 +551,8 @@ describe.each(PORTS)("a windowed page, through %s", (_, makePort) => {
     const kay = host.page("kay", keeper);
     const acked = await settled(kay.send([{ name: "relabel", args: { id: "task-0000", label: "Kay's" } }]));
     const batch = acked.value!.batch!;
-    const name = batch.slice(0, batch.indexOf("~"));
+    const name = host.received.find((one) => one["t"] === "call")!["batch"] as string;
+    expect(name).toMatch(/^batch:[0-9a-z]+:\d+$/);
     host.seats.set("rea", reader);
     const peer = { ...host.protocol.open("rea", "page"), said: [] as Record<string, unknown>[], send(text: string) { this.said.push(JSON.parse(text)); } };
     await host.protocol.receive(peer, JSON.stringify({ t: "hello", windows: 1 }));
@@ -562,7 +566,8 @@ describe.each(PORTS)("a windowed page, through %s", (_, makePort) => {
     expect(store.recordOf("task-0000")?.node).toMatchObject({ label: "Kay's" });
     // The name the keeper's page gave is the reader's to give too: its own batch, answered as any other, and the keeper's left as it was.
     await host.protocol.receive(peer, JSON.stringify({ t: "call", cid: "z", batch: name, calls: [{ name: "relabel", args: { id: "task-0002", label: "Rea's" } }] }));
-    expect(peer.said.at(-1)).toMatchObject({ t: "ack", cid: "z", batch: expect.not.stringMatching(batch) });
+    expect(peer.said.at(-1)).toMatchObject({ t: "ack", cid: "z", batch: expect.stringMatching(/^served:named:/) });
+    expect(peer.said.at(-1)!["batch"]).not.toBe(batch);
     expect(store.recordOf("task-0002")?.node).toMatchObject({ label: "Rea's" });
     expect(store.namedBatch(name, keeper)?.ops.map((op) => op.batch)).toEqual([batch]);
     // And the port refuses a batch its seat made already.

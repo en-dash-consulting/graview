@@ -44,9 +44,9 @@ describe.each(PORTS)("a gesture named a batch, through %s", (_, makePort) => {
     const made = store.applyAll([{ name: "add-note", args: { title: "One" } }, { name: "add-note", args: { title: "Two" } }], { author: ada, via: "web", batch: "batch:page1:1" });
     expect(made.ok).toBe(true);
     if (!made.ok) return;
-    // One batch, the name made the seat's own.
+    // One batch of its own, kept for the name.
     const landed = made.ops[0]!.batch!;
-    expect(landed).toMatch(/^batch:page1:1~[0-9a-f]{16}$/);
+    expect(landed).toMatch(/^served:named:[0-9a-f]{32}$/);
     expect(made.ops.map((op) => [op.batch, op.via])).toEqual([
       [landed, "web"],
       [landed, "web"],
@@ -76,7 +76,7 @@ describe.each(PORTS)("a gesture named a batch, through %s", (_, makePort) => {
     const undone = store.undo([landed], { author: ada, via: "web", batch: "undo:page1:2" });
     expect(undone.ok).toBe(true);
     expect(store.namedBatch("undo:page1:2", ada)?.ops.map((op) => op.batch)).toEqual([undone.ok && undone.ops[0]!.batch]);
-    expect(store.namedBatch("undo:page1:2", ada)?.batch).toMatch(/^undo:page1:2~/);
+    expect(store.namedBatch("undo:page1:2", ada)?.batch).toMatch(/^served:named:/);
     expect(store.undo([landed], { author: ada, batch: "undo:page1:2" }).ok).toBe(false);
   });
 

@@ -23,7 +23,6 @@ const agentFor = (person: Principal): Principal => ({ kind: "agent", id: "agent:
 const fresh = () => openPortStore<AnySchema>({ port: memoryPort(), app: app as never });
 const add = (store: ReturnType<typeof fresh>, author: Principal, batch: string, title: string) => store.applyAll([{ name: "add-note", args: { title } }], { author, batch });
 const landed = (result: ReturnType<typeof add>): string => (result.ok ? result.ops[0]!.batch! : `refused: ${result.error.message}`);
-const suffix = (batch: string): string => batch.slice(batch.indexOf("~") + 1);
 
 describe("security and reliability fixes 0.4.17, batches", () => {
   it("case 1: one name, two seats", () => {
@@ -31,8 +30,8 @@ describe("security and reliability fixes 0.4.17, batches", () => {
     const first = add(store, ada, "batch:tab:1", "Ada's");
     const second = add(store, bo, "batch:tab:1", "Bo's");
     expect(first.ok && second.ok).toBe(true);
-    expect(landed(first)).toMatch(/^batch:tab:1~[0-9a-f]{16}$/);
-    expect(landed(second)).toMatch(/^batch:tab:1~[0-9a-f]{16}$/);
+    expect(landed(first)).toMatch(/^served:named:[0-9a-f]{32}$/);
+    expect(landed(second)).toMatch(/^served:named:[0-9a-f]{32}$/);
     expect(landed(second)).not.toBe(landed(first));
     expect(store.namedBatch("batch:tab:1", ada)).toMatchObject({ batch: landed(first), ops: [expect.objectContaining({ batch: landed(first) })] });
     expect(store.namedBatch("batch:tab:1", bo)).toMatchObject({ batch: landed(second), ops: [expect.objectContaining({ batch: landed(second) })] });
@@ -63,8 +62,9 @@ describe("security and reliability fixes 0.4.17, batches", () => {
   it("case 4: what a batch says", () => {
     const store = fresh();
     const batches = [add(store, ada, "batch:tab:1", "One"), add(store, ada, "batch:tab:2", "Two"), add(store, bo, "batch:tab:3", "Three")].map(landed);
-    // Each part after the name its own, the same seat's two alike in nothing.
-    expect(new Set(batches.map(suffix)).size).toBe(3);
+    // Each its own, and none says the name it was given.
+    expect(new Set(batches).size).toBe(3);
+    for (const batch of batches) expect(batch).not.toMatch(/tab/);
     expect(add(fresh(), ada, "batch:tab:1", "One").ok && landed(add(fresh(), ada, "batch:tab:1", "One"))).not.toBe(batches[0]);
   });
 });

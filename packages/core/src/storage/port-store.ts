@@ -158,7 +158,7 @@ export interface PortGestureOptions {
 
 /** A batch an asker named, as the port keeps it: the batch its ops landed in, who made it, and the ops it holds that the log still keeps (none once it was trimmed past them). */
 export interface NamedBatch {
-  /** The batch its ops landed in, which its seat takes it back by: the name it was given, made its own. */
+  /** The batch its ops landed in, which its seat takes it back by. */
   readonly batch: string;
   readonly author: Operation["author"];
   readonly ops: readonly Operation[];
@@ -170,11 +170,11 @@ function batchSeatOf(author: Principal): string {
   return sha256Hex(`graview:batch-seat\u0000${JSON.stringify([author.kind, author.id ?? "", author.kind === "agent" ? (author.onBehalfOf?.id ?? "") : "", shared ? 1 : 0, shared ? (visitorAskerOf(author) ?? "") : "", isBounded(author) ? 1 : 0])}`).slice(0, 32);
 }
 
-/** A batch for a named gesture to land in: the name, and a part of its own. */
-function mintedBatch(name: string): string {
-  const bytes = new Uint8Array(8);
+/** A batch for a named gesture to land in: one of its own, which only its result says. */
+function mintedBatch(): string {
+  const bytes = new Uint8Array(16);
   globalThis.crypto.getRandomValues(bytes);
-  return `${name}~${[...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+  return `served:named:${[...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("")}`;
 }
 
 /** The longest batch name the port keeps by name. */
@@ -2096,7 +2096,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       }
       return { ok: true, ops: [], seq: this.head };
     }
-    return this.committed([{ act: acts[0]!, also: acts.slice(1), author: by.author, ...(by.at !== undefined && Number.isFinite(by.at) ? { at: by.at } : {}), ...(by.batch !== undefined ? { batch: mintedBatch(by.batch), named: by.batch } : {}), ...(by.via !== undefined ? { via: by.via } : {}) }])[0]!;
+    return this.committed([{ act: acts[0]!, also: acts.slice(1), author: by.author, ...(by.at !== undefined && Number.isFinite(by.at) ? { at: by.at } : {}), ...(by.batch !== undefined ? { batch: mintedBatch(), named: by.batch } : {}), ...(by.via !== undefined ? { via: by.via } : {}) }])[0]!;
   }
 
   /**
@@ -2196,7 +2196,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const head = this.head;
     this.targetsFor(pending, head);
     try {
-      const batch = by.batch !== undefined ? mintedBatch(by.batch) : undefined;
+      const batch = by.batch !== undefined ? mintedBatch() : undefined;
       const ops = this.run(pending, { act: { name: "undo", args: {} }, author: by.author, ...(batch !== undefined ? { batch } : {}), ...(by.via !== undefined ? { via: by.via } : {}) }, batches);
       this.written(pending, ops);
       if (batch !== undefined && by.batch !== undefined && ops.length > 0) this.keepNamed(pending, by.batch, by.author, batch, ops);
