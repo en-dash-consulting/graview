@@ -279,6 +279,10 @@ export interface Records {
   readonly knowsAll: boolean;
   /** Whether the log ever held a record of this kind: added, or removed behind its checkpoint. */
   held(kind: string): boolean;
+  /** A record the log removed and has not put back, as its last removal took it: every field it held. Undefined for one removed behind the horizon. */
+  lastOf(id: string): ({ readonly id: string; readonly kind: string } & Record<string, unknown>) | undefined;
+  /** Whether the log holds the removal of any record it has not put back. */
+  removedAny(): boolean;
 }
 
 /** A log as `recordsOf` reads it: its ops, and, for an `OperationLog`, the seq it has reached (FR-23). */
@@ -295,7 +299,12 @@ interface Entry {
   readonly seq: number;
   readonly id: string;
   readonly creator: boolean;
+  /** For a removal or a putting back: what the index held of the record removed before it, to put back where the log is cut. */
+  readonly removed?: { readonly was: RemovedNode | undefined };
 }
+
+/** A record as the removal that took it carried it. */
+type RemovedNode = { readonly id: string; readonly kind: string } & Record<string, unknown>;
 
 /** The index one log keeps: the ops it read from seq `base` up to `end`, and what each wrote. */
 interface Index {
@@ -306,6 +315,8 @@ interface Index {
   /** How many of the records it read are of each kind. */
   readonly counts: Map<string, number>;
   readonly creators: Map<string, string>;
+  /** Each record removed and not put back, as its removal took it. */
+  readonly removed: Map<string, RemovedNode>;
   readonly entries: Entry[];
   readonly records: Records;
 }
@@ -324,7 +335,8 @@ function indexFrom(base: number, checkpoint: Epoch | undefined): Index {
   const knowsAll = base === 0 || checkpoint?.removed !== undefined;
   const counts = new Map<string, number>();
   for (const kind of kinds.values()) counts.set(kind, (counts.get(kind) ?? 0) + 1);
-  return { base, end: base, read: [], kinds, counts, creators, entries: [], records: { kindOf: (id) => kinds.get(id), creatorOf: (id) => creators.get(id), knowsAll, held: (kind) => (counts.get(kind) ?? 0) > 0 } };
+  const removed = new Map<string, RemovedNode>();
+  return { base, end: base, read: [], kinds, counts, creators, removed, entries: [], records: { kindOf: (id) => kinds.get(id), creatorOf: (id) => creators.get(id), knowsAll, held: (kind) => (counts.get(kind) ?? 0) > 0, lastOf: (id) => removed.get(id), removedAny: () => removed.size > 0 } };
 }
 
 /** Reads one op into the index: the kind of each record it first adds or removes, and who first made one. */
@@ -333,6 +345,12 @@ function readInto(index: Index, op: Operation): void {
   for (const primitive of op.primitives) {
     if (primitive.op !== "add-node" && primitive.op !== "remove-node") continue;
     const { id, kind } = primitive.node;
+    // What it was as it was removed, or that it is back.
+    if (primitive.op === "remove-node" || index.removed.has(id)) {
+      index.entries.push({ seq, id, creator: false, removed: { was: index.removed.get(id) } });
+      if (primitive.op === "remove-node") index.removed.set(id, primitive.node as RemovedNode);
+      else index.removed.delete(id);
+    }
     if (!index.kinds.has(id)) {
       index.kinds.set(id, kind);
       index.counts.set(kind, (index.counts.get(kind) ?? 0) + 1);
@@ -352,6 +370,11 @@ function readInto(index: Index, op: Operation): void {
 function cutBack(index: Index, seq: number): void {
   while (index.entries.length > 0 && index.entries.at(-1)!.seq >= seq) {
     const entry = index.entries.pop()!;
+    if (entry.removed) {
+      if (entry.removed.was === undefined) index.removed.delete(entry.id);
+      else index.removed.set(entry.id, entry.removed.was);
+      continue;
+    }
     if (!entry.creator) {
       const kind = index.kinds.get(entry.id);
       if (kind !== undefined) index.counts.set(kind, (index.counts.get(kind) ?? 1) - 1);
@@ -436,7 +459,7 @@ export function behind(log: RecordedLog, seq: number, held: (id: string) => bool
   recordsOf(log);
   const index = INDEXES.get(log)!;
   const after = [new Set<string>(), new Set<string>()];
-  for (let at = index.entries.length - 1; at >= 0 && index.entries[at]!.seq >= seq; at--) after[+index.entries[at]!.creator]!.add(index.entries[at]!.id);
+  for (let at = index.entries.length - 1; at >= 0 && index.entries[at]!.seq >= seq; at--) if (!index.entries[at]!.removed) after[+index.entries[at]!.creator]!.add(index.entries[at]!.id);
   const creators: Record<string, string> = {};
   const removed: Record<string, string> = {};
   for (const [id, by] of index.creators) if (!after[1]!.has(id)) creators[id] = by;

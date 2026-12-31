@@ -1148,7 +1148,7 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
 <p>Past what one push holds (<code>limits.records</code>, as many as the app holds by default), the view is handed the first of them and told so: <code>props.total</code> is <code>{ count, exact }</code> (<code>exact: false</code>: at least <code>count</code>), <code>props.cut</code> whether fewer were handed, <code>props.asOf</code> the seq. Say "the first 500 of 2,340" from <code>nodes.length</code> and <code>total</code>, never as if that were all. Where <code>props.more</code> is there, <code>await graview.more()</code> hands the next page as the seat sees it (<code>nodes</code>, <code>edges</code>, <code>total</code>, <code>more</code>, and <code>moved</code> where the app changed since); the next push hands every page asked for, so draw from props.</p>
 <h3>Then find out whether it worked</h3>
 <ol>
-<li><code>graview check</code> the app, and <code>checkManifest(manifest, store)</code> from <code>@graview/guest/host/views</code>: both must say nothing. A face the brand lends that cannot be loaded is <code>brand-views-font</code>.</li>
+<li><code>graview check</code> the app, and <code>checkManifest(manifest, store)</code> from <code>@graview/guest/host/manifest</code>: both must say nothing. A face the brand lends that cannot be loaded is <code>brand-views-font</code>.</li>
 <li>`graview view check view.js --app &lt;app&gt; --manifest manifest.json --seed &lt;seed.json&gt; --roles &lt;role&gt;` says what it drew, and what the host would refuse of it.</li>
 <li>Open the place and read the view's <code>refused</code> (<code>WorkerView.refused</code>, or <code>graview.refused</code> in its console): every element, attribute, rule and address the host left out, and why.</li>
 <li>Toggle the app to dark; change the brand. Does the view follow, logo, faces and all?</li>
@@ -1177,7 +1177,7 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
 <p>Keep a picture in an <code>image</code> field (what <code>add_image</code> stores), never its bytes as words: a <code>data:</code> URI in a text field is cut at 20,000 characters. How a view then draws the pictures is <code>examples/images.md</code>.</p>
 <h4>Then find out whether it worked</h4>
 <ol>
-<li><code>graview check</code> the app, and <code>checkManifest(manifest, store)</code> from <code>@graview/guest/host/views</code>: it refuses an <code>accepts</code> that names a kind or field the app lacks.</li>
+<li><code>graview check</code> the app, and <code>checkManifest(manifest, store)</code> from <code>@graview/guest/host/manifest</code>: it refuses an <code>accepts</code> that names a kind or field the app lacks.</li>
 <li>`graview view check view.js --app &lt;app&gt; --manifest manifest.json --seed &lt;seed.json&gt; --roles &lt;role&gt;` says each drop target the host would not offer: a kind or a <code>data-drop-field</code> its <code>accepts</code> does not name, or a <code>data-drop-connect</code> that is not <code>&lt;relation&gt;:&lt;record id&gt;</code> or names a record this seat was not shown.</li>
 <li>Open the place at a desk and drop a photo and a video on a target: see the records made and linked, then undo once and see them all gone. Drop a file no field takes and see it said.</li>
 <li>On a phone, tap the target: the picker opens, and a picked photo lands as a dropped one does. Open it as a seat that may not make the kind: no target.</li>
@@ -1214,7 +1214,7 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
 <p>Keep a picture in an <code>image</code> field, which holds the uploaded file (what <code>add_image</code> stores), never its bytes as words: a <code>data:</code> URI in a text field is cut at 20,000 characters, and in the view's source it counts against its size. Files a person drops on the view are <code>examples/drop.md</code>.</p>
 <h4>Then find out whether it worked</h4>
 <ol>
-<li><code>graview check</code> the app, and <code>checkManifest(manifest, store)</code> from <code>@graview/guest/host/views</code>: it says what is wrong with <code>pictures</code> (a kind the app lacks, or whose records the view is not handed).</li>
+<li><code>graview check</code> the app, and <code>checkManifest(manifest, store)</code> from <code>@graview/guest/host/manifest</code>: it says what is wrong with <code>pictures</code> (a kind the app lacks, or whose records the view is not handed).</li>
 <li>`graview view check view.js --app &lt;app&gt; --manifest manifest.json --seed &lt;seed.json&gt; --roles &lt;role&gt;`: headless, a picture comes with a stand-in <code>src</code>, so its <code>&lt;img&gt;</code> is drawn and judged; one the page would leave out comes with <code>left</code>, said among the problems.</li>
 <li>Open the place and read the view's <code>refused</code> (<code>WorkerView.refused</code>, or <code>graview.refused</code> in its console): every address the host left out, and why.</li>
 <li>As each seat (<code>--seats</code>): are the pictures on records it may not see absent, not merely hidden? A kind in <code>props.unseen</code> gets a sentence, not a hole.</li>
@@ -1275,7 +1275,7 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
 <p>A page with a content security policy allows the two players' frames (<code>frame-src</code>). A host that frames the whole app in a page of its own lets that frame autoplay (<code>allow="autoplay; fullscreen; encrypted-media; picture-in-picture"</code>) and sends no <code>Permissions-Policy</code> that turns <code>autoplay</code> off.</p>
 <h4>Then find out whether it worked</h4>
 <ol>
-<li><code>graview check</code> the app, and <code>checkManifest(manifest, store)</code> from <code>@graview/guest/host/views</code>: both must say nothing.</li>
+<li><code>graview check</code> the app, and <code>checkManifest(manifest, store)</code> from <code>@graview/guest/host/manifest</code>: both must say nothing.</li>
 <li>`graview view check view.js --app &lt;app&gt; --manifest manifest.json --seed &lt;seed.json&gt; --roles &lt;role&gt;` lists each video it placed and whether it is playable — MP4 or WebM, with a poster to stand at — and why not, and says a list plays in turn. Confirm each there.</li>
 <li>Open the place at a desk and on a phone: press play; let an <code>autoplay</code> one start, Pause it from the keyboard; let a list play through and see the view hear <code>ended</code>.</li>
 <li>Turn on reduced motion (the system's setting): nothing starts on its own, and each stands at its poster.</li>

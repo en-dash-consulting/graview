@@ -60,9 +60,9 @@ and the note under its plain face names what the policy lacks.
 
 ## Then find out whether it worked
 
-1. `graview check` the app, and `checkManifest(manifest, store)` and
-   `checkViewSource(source)` from `@graview/guest/host/views` for each view:
-   all must say nothing.
+1. `graview check` the app, and `checkManifest(manifest, store)`
+   (`@graview/guest/host/manifest`) and `checkViewSource(source)`
+   (`@graview/guest/host/views`) for each view: all must say nothing.
 2. `graview view check view.js --app <app> --manifest manifest.json --seed
    <seed.json> --seats`, handed the origins your definition opens, says
    what each view drew and what it would be refused.

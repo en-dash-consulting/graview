@@ -57,7 +57,7 @@ your markup writes is never taken for one.
 ## Then find out whether it worked
 
 1. `graview check` the app, and `checkManifest(manifest, store)` from
-   `@graview/guest/host/views`: both must say nothing.
+   `@graview/guest/host/manifest`: both must say nothing.
 2. Run it over a full graph, not the seed: `graview view check view.js
    --app <app> --manifest manifest.json --seed <full.json> --seats`. It
    says what it drew, or why it will not do: `error`, `nodes`, `flood`,

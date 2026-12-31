@@ -43,16 +43,18 @@ export function isWorkflowOwner(seat: Principal, owners: readonly string[] | "*"
  * actor or reaches another app. A seat that only looks, a visitor and a person on the link may
  * set none. Undefined where it may; else why not, in the words the app's
  * owner reads (a run says everybody else less, `WORKFLOW_SETTER_REFUSED`).
- * No seat at all is somebody who is no longer a member.
+ * No seat at all is somebody who is no longer a member. `reached` is the
+ * address of another app a run found a step's change reaching, judged as
+ * a reach the steps say (`reachedByWrites`).
  */
-export function workflowSetterRefusal(workflow: { readonly title: string; readonly runsAs?: string; readonly steps?: readonly unknown[] }, setter: Principal | undefined, owners: readonly string[] | "*"): string | undefined {
+export function workflowSetterRefusal(workflow: { readonly title: string; readonly runsAs?: string; readonly steps?: readonly unknown[] }, setter: Principal | undefined, owners: readonly string[] | "*", reached?: string): string | undefined {
   if (setter === undefined) return `“${workflow.title}” was last set by somebody who is no longer a member of the app. Set it again to run it.`;
   if (isSystem(setter)) return undefined;
   const who = setter.onBehalfOf?.name ?? setter.name ?? "whoever last set it";
   if (cameByLink(setter) || isVisitorSeat(setter) || isBounded(setter)) return `“${workflow.title}” was set by ${who}, who is not a member who may change the app.`;
   if (isWorkflowOwner(setter, owners)) return undefined;
   // A role's name means what it does here only: in another app the same name may give more.
-  if (reachesAnotherApp(workflow.steps)) return `“${workflow.title}” reaches another app, which only the app's owner may have a workflow do, and ${who} is not the owner. Have the owner set it.`;
+  if (reached !== undefined || reachesAnotherApp(workflow.steps)) return `“${workflow.title}” reaches another app${reached !== undefined ? ` (${reached})` : ""}, which only the app's owner may have a workflow do, and ${who} is not the owner. Have the owner set it.`;
   if (workflow.runsAs !== undefined) return heldRoles(setter).includes(workflow.runsAs) ? undefined : `“${workflow.title}” runs as “${workflow.runsAs}”, a role ${who} does not hold: a workflow acts with no more than whoever set it may. Somebody who holds “${workflow.runsAs}” can set it again, or it can run as a role ${who} holds.`;
   return `“${workflow.title}” says no role to run as, so it runs as the app's own actor, which only the app's owner may set, and ${who} is not the owner. Say the role it runs as (runsAs), or have the owner set it.`;
 }

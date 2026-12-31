@@ -1,0 +1,6 @@
+{
+  "budget": "embed with the studio handed in",
+  "minified": 14400,
+  "gzipped": 5600,
+  "note": "Raised by a views manifest judged on a server without React's weight (#1232) and security and reliability fixes (#1231, #1234, #1235, #1236, #1237, #1238) in the 0.4.16 batch, with a little room for gzip's drift between runs. Measured at 2,617,526 / 919,012, 13,165 / 5,018 over its ceiling, with every build of the batch merged."
+}

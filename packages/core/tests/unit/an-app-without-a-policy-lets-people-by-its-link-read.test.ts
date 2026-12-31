@@ -86,7 +86,7 @@ describe("an app that declares no permissions", () => {
   it("lets people who came by its link take back nothing a member did", () => {
     const store = storeOf();
     const done = store.apply(jotCall("note:m"), { author: member });
-    for (const one of [seat, linkVisitor, agentFor(linkVisitor)]) expect(() => store.undo(done.batch, { author: one })).toThrow(/Not permitted to undo/);
+    for (const one of [seat, linkVisitor, agentFor(linkVisitor)]) expect(() => store.undo(done.batch, { author: one })).toThrow(/Not permitted to undo|You can take back only a change you made yourself/);
     expect(store.graph.getNode("note:m")).toBeDefined();
     store.undo(done.batch, { author: member });
     expect(store.graph.has("note:m")).toBe(false);

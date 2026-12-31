@@ -9,6 +9,7 @@ import { servedHeld, servedTold, TOLD_TO, UNSEATED } from "./served-touches.js";
 import { frozenDeclaration } from "./frozen-declaration.js";
 import { isoToday } from "./days.js";
 import type { IntelligenceProviderDeclaration } from "./app.js";
+import type { AppWorkflows } from "./workflow-shape.js";
 import { Graph, GraphError, MissingRecordError, type GraphTouched, type GraphTrial, type GraphWrites } from "./graph/graph.js";
 import type { KeptJudgment } from "./invariants/kept.js";
 import { resolveModules, type ModuleMap, type ModuleProjection } from "./modules.js";
@@ -28,7 +29,7 @@ import { compileMutation, signInToDo, type TakenIds } from "./mutations/define-m
 import { deriveMutations } from "./mutations/derive-edits.js";
 import type { ActingSeat, AnyMutationDefinition, HeldDay, MutationCall } from "./mutations/types.js";
 import { OperationLog, type Epoch, type LogArchive } from "./ops/log.js";
-import type { Author, Batch, HostActedOp, Operation, SentOut, Via } from "./ops/types.js";
+import type { Author, Batch, HostActedOp, KeptBusy, Operation, SentOut, Via } from "./ops/types.js";
 import { type Lineage } from "./ops/lineage.js";
 import { KEEP_LINK, keepLinkMutation } from "./mutations/keep-link.js";
 import { isBindingAct, rootOfChain } from "./binding-served.js";
@@ -194,6 +195,22 @@ export interface StoreOptions<S extends AnySchema> {
    * log is the one that makes it.
    */
   readonly tidying?: AppTidying;
+  /**
+   * THE APP'S WORKFLOWS AS DECLARED (`declaredWorkflows`): who set each, so a
+   * change a workflow suggested that people's votes make (`autoAcceptAt`) is
+   * made only as that workflow, set as it is now, may make it. A store not
+   * handed them leaves such a change that links another app waiting for a
+   * person to accept.
+   */
+  readonly workflows?: AppWorkflows;
+  /**
+   * WHO A SEAT IS NOW, IN THE HOST: the seat as the host knows it now,
+   * with the roles it holds now, or undefined for one that may no longer
+   * act. Asked of a person, never of an agent (for an agent, of the person
+   * it acts for). A seat the host keeps no members for is answered as it
+   * is. Read when people's votes make a suggestion (`autoAcceptAt`).
+   */
+  readonly seatNow?: (seat: Principal) => Principal | undefined;
   /**
    * WHAT THE HOST SAYS OF VOTES (Roadmap f-votes-shared-seat): a vote on a
    * suggestion from a shared or signed-out seat (`Principal.shared`, a
@@ -414,6 +431,8 @@ export interface ApplyOptions {
    * person touches it.
    */
   readonly lineage?: Lineage;
+  /** A record a connection keeps as Busy from this change on (`Operation.keptBusy`): recorded on each op, set by the connection's own landing alone. */
+  readonly keptBusy?: KeptBusy;
   /**
    * A HOST'S LAST WORD, BY WHAT THE CHANGE WOULD DO. Asked once the calls
    * (or the undo) are compiled and applied, before anything is kept, with
@@ -653,6 +672,10 @@ export class Store<S extends AnySchema> {
   readonly publishing: Publishing | undefined;
   /** What the declaration says of suggestions as a whole (`StoreOptions.tidying`). */
   readonly tidying: AppTidying | undefined;
+  /** @internal The app's workflows as declared (`StoreOptions.workflows`). */
+  readonly workflows: AppWorkflows | undefined;
+  /** Who a seat is now, in the host (`StoreOptions.seatNow`). */
+  readonly seatNow: ((seat: Principal) => Principal | undefined) | undefined;
   /** What the host says of votes from a shared or signed-out seat (`StoreOptions.votes`). */
   readonly votes: VotesOptions | undefined;
   /**
@@ -793,6 +816,8 @@ export class Store<S extends AnySchema> {
     this.policy = FIELD_SIGHT.points?.(options.policy, options.schema) ?? options.policy;
     this.publishing = options.publishing;
     this.tidying = options.tidying;
+    this.workflows = options.workflows;
+    this.seatNow = options.seatNow;
     this.votes = options.votes;
     this.by = options.principal ?? UNSEATED;
     this.intelligence = options.intelligence ?? [];

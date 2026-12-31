@@ -1,5 +1,25 @@
 # @graview/tools
 
+## 0.4.16
+
+### Patch Changes
+
+- 66f7287: Security and reliability fixes to the Google Calendar sync.
+  
+  Compatibility: new on `@graview/core/sync`, `busyGuard`; new on `@graview/ship`, `holdKeptBusy`, which a host that opens a store outside `runConnections` calls with the connections' saved state. New fields: `RemoteLink.removedHere`, `Operation.keptBusy` and `ApplyOptions.keptBusy`.
+- 876e077: Security and reliability fixes to workflows.
+  
+  Compatibility: new on `@graview/core/workflows`, `reachedByWrites`, `linksAnotherApp` and an optional fourth argument to `workflowSetterRefusal`; `WorkflowRun.ownerNote` is new, and the check code `workflow-far-target-worked-out` (a warning) is new.
+- Updated dependencies [5dc3bb7]
+- Updated dependencies [66f7287]
+- Updated dependencies [8f6d613]
+- Updated dependencies [c79486d]
+- Updated dependencies [bfd8a48]
+- Updated dependencies [850d635]
+- Updated dependencies [876e077]
+  - @graview/core@0.4.16
+  - @graview/ship@0.4.16
+
 ## 0.4.15
 
 ### Patch Changes

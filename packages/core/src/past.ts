@@ -12,6 +12,7 @@
  * classes — since a bundler puts what a fetched part uses of a module a
  * page also reaches in what that page loads first.
  */
+import { servesPast } from "./seat-past.js";
 import type { Graph } from "./graph/graph.js";
 import type { GraphSnapshot } from "./graph/types.js";
 import type { ArchivedOps, DeclarationMark, HistoryHost } from "./history.js";
@@ -119,6 +120,9 @@ export function seqAt(store: Pick<Store<AnySchema>, "log">, when: string | Date)
   return after === -1 ? store.log.length : store.log.horizon + after;
 }
 
+/** What a seat served the app as it is now is told when it asks for a moment before now. */
+const PRESENT_ALONE = "This app shows you how it is now, not how it was before.";
+
 /**
  * THE APP AS IT STOOD (Roadmap f-playback): a store read, never changed,
  * holding the graph and the log as they were before `when` — a seq (the
@@ -145,6 +149,8 @@ export function pastOf<S extends AnySchema>(store: Store<S>, when: number | stri
     // Never past where the seat is served through: a reader of an app that publishes looks back over what was published (Roadmap f-publishing-lifecycle).
     const seq = typeof when === "number" ? when : seqAt(store, when);
     if (seq > store.servedSeq) throw new RangeError(`No moment at seq ${seq}: this seat is served through seq ${store.servedSeq}`);
+    // A seat served the app as it is now looks back over nothing (`servesPast`).
+    if (seq < store.log.length && !servesPast(seat.principal)) throw new RangeError(PRESENT_ALONE);
     return pastOf(seat.store, seq, options).seenBy(seat.principal);
   }
   const log = store.log;
@@ -427,6 +433,7 @@ export function keptOf(store: Pick<Store<AnySchema>, "log">, host: HistoryHost |
 /** The moment at `seq` behind the horizon, folded from what the archive handed; refused, saying why, while it cannot be. */
 function archivedPast<S extends AnySchema>(store: Store<S>, seq: number, host: HistoryHost & { readonly archived: Asks }, declared: PastDeclaration | undefined): Store<S> {
   const seat = seatOf(store);
+  if (seat && !servesPast(seat.principal)) throw new RangeError(PRESENT_ALONE);
   if (seat) return archivedPast(seat.store, seq, host, declared).seenBy(seat.principal);
   if (!Number.isInteger(seq) || seq < 0) throw new RangeError(`No moment at seq ${seq}`);
   const archive = archiveOf(host.archived);

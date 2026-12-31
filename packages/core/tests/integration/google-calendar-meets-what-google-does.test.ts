@@ -68,7 +68,7 @@ describe("an access token Google refuses", () => {
     const { changes, cursor } = await remote.pull();
 
     expect(changes.map((change) => change.id)).toEqual(["a"]);
-    expect(cursor).toBe("s1");
+    expect(cursor).toBe("v2b:s1");
     expect(source.asked).toEqual([{}, { refresh: true }]);
     expect(seen.map((one) => one.authorization)).toEqual(["Bearer stale", "Bearer fresh-2"]);
   });
@@ -101,7 +101,7 @@ describe("a calendar longer than one page", () => {
     const { changes, cursor } = await remote.pull();
 
     expect(changes.map((change) => change.id)).toEqual(["a", "b", "c", "d"]);
-    expect(cursor).toBe("s-end");
+    expect(cursor).toBe("v2b:s-end");
     expect(new URL(seen[0]!.url).searchParams.get("maxResults")).toBe("2");
     expect(new URL(seen[1]!.url).searchParams.get("pageToken")).toBe("p2");
     expect(new URL(seen[2]!.url).searchParams.get("pageToken")).toBe("p3");
@@ -115,9 +115,9 @@ describe("a calendar longer than one page", () => {
       { status: 200, body: { items: [event("b")], nextSyncToken: "s2" } },
     ]);
     const remote = googleCalendar({ calendarId: "c", token: () => "t", fetch });
-    const { changes, cursor } = await remote.pull("s1");
+    const { changes, cursor } = await remote.pull("v2b:s1");
     expect(changes).toHaveLength(2);
-    expect(cursor).toBe("s2");
+    expect(cursor).toBe("v2b:s2");
     expect(seen.map((one) => new URL(one.url).searchParams.get("syncToken"))).toEqual(["s1", "s1"]);
   });
 
@@ -128,9 +128,9 @@ describe("a calendar longer than one page", () => {
       { status: 200, body: { items: [event("b")], nextSyncToken: "fresh" } },
     ]);
     const remote = googleCalendar({ calendarId: "c", token: () => "t", fetch });
-    const { changes, cursor } = await remote.pull("stale");
+    const { changes, cursor } = await remote.pull("v2b:stale");
     expect(changes.map((change) => change.id)).toEqual(["a", "b"]);
-    expect(cursor).toBe("fresh");
+    expect(cursor).toBe("v2b:fresh");
     expect(new URL(seen[1]!.url).searchParams.get("syncToken")).toBeNull();
   });
 });
