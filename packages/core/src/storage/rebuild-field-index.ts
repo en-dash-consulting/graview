@@ -5,7 +5,7 @@ import { INDEX_FORMATS, layout } from "./layouts.js";
 import { formatKey, keptHead, type Write } from "./port.js";
 import { PortStore, type PortStoreOptions } from "./port-store.js";
 import { rebuildCursorKey, rebuildReadKey } from "./format-steps.js";
-import { splitShape } from "./port-shape.js";
+import { splitShape } from "./shape-compare.js";
 import { holdMigrationWritesOver } from "./migration-hold.js";
 import type { Cursor } from "./seams.js";
 

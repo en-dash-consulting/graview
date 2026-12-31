@@ -6,6 +6,7 @@ import { shownList } from "../../src/shown.js";
 import { createSchema, defineApp, defineMutation, defineNode, kindListOf, Store, z, type AnySchema, type GraviewApp, type Operation, type Principal } from "../../src/index.js";
 import { memoryPort } from "../../src/storage/memory.js";
 import { openPortStore, type PortStore, type SeatPage } from "../../src/storage/port-store.js";
+import { arrangedLists } from "../../src/storage/arranged.js";
 import type { WindowUpdate } from "../../src/storage/port-windows.js";
 import { sqlitePort } from "../../src/storage/sqlite-port.js";
 import type { StoragePort } from "../../src/storage/port.js";
@@ -103,7 +104,7 @@ interface Fixture {
 
 function fixture(port: StoragePort, app = appOf(), tasks: readonly Record<string, unknown>[] = TASKS, budget?: number): Fixture {
   const memory = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations as never, policy: app.policy, now: () => NOW });
-  const store = openPortStore<AnySchema>({ port, app, now: () => NOW, sightClock: () => Date.parse(NOW), ...(budget !== undefined ? { budget } : {}) });
+  const store = openPortStore<AnySchema>({ parts: [arrangedLists], port, app, now: () => NOW, sightClock: () => Date.parse(NOW), ...(budget !== undefined ? { budget } : {}) });
   const act = (name: string, args: Record<string, unknown>) => void store.commitOps(memory.apply({ name, args }, { author: keeper }).ops as Operation[]);
   /* The tasks are seeded by the system: a keeper who does not see every kind makes records only under ids of its own. */
   store.commitOps(memory.apply({ name: "add", args: { tasks } }, { author: { kind: "system" } as never }).ops as Operation[]);
@@ -384,7 +385,7 @@ describe("a list in its declared arrangement over a day turning and a long list"
     const app = defineApp({ name: "Slots", schema: slotSchema, mutations: [addSlot] as never, policy: { grants: [{ roles: ["keeper"], mutations: "*" }], sees: [{ roles: ["keeper"], kinds: ["slot"] }] }, viewItems: [{ id: "slots", of: "slot", draws: "list", options: { sort: "until" } }] } as never) as GraviewApp<AnySchema>;
     let now = Date.parse("2026-12-24T10:00:00.000Z");
     const memory = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations as never, policy: app.policy, now: () => NOW });
-    const store = openPortStore<AnySchema>({ port: memoryPort(), app, now: () => NOW, sightClock: () => now });
+    const store = openPortStore<AnySchema>({ parts: [arrangedLists], port: memoryPort(), app, now: () => NOW, sightClock: () => now });
     for (const [id, until] of [["a", "2026-12-24"], ["b", "2026-12-26"]]) store.commitOps(memory.apply({ name: "add-slot", args: { id, label: id, until } }, { author: keeper }).ops as Operation[]);
     const told: WindowUpdate[] = [];
     portWindows(store).onWindow((update) => told.push(update));

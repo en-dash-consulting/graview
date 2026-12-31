@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { defineMutation, nodeRef, NotUniqueError, Store, z, type AnySchema, type GraviewApp, type Operation, type Principal } from "@graview/core";
 import { compileDocument } from "@graview/core/check";
 import { encodeNumber, formatKey, layout, memoryPort, openPortStore, PortNotReady, sqlitePort, type StoragePort } from "@graview/core/storage";
+import { uniqueWithin } from "@graview/core/storage/unique-within";
 import { indexesToRebuild, stepIndexRebuild } from "@graview/core/storage/rebuild";
 
 /*
@@ -97,7 +98,7 @@ function world(port: StoragePort) {
   const declared = app();
   const log: Operation[] = [];
   const count = { n: 0 };
-  const open = () => openPortStore<AnySchema>({ port, app: declared, now: () => NOW, ids: () => `p${++count.n}`, seatMarks: (me) => `m${me.length}` });
+  const open = () => openPortStore<AnySchema>({ parts: [uniqueWithin], port, app: declared, now: () => NOW, ids: () => `p${++count.n}`, seatMarks: (me) => `m${me.length}` });
   const run = (name: string, args: Record<string, unknown>, author: Principal = ADMIN): string => {
     const done = open().apply({ name, args }, { author });
     if (!done.ok) throw done.error;

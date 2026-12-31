@@ -1,11 +1,11 @@
 import { isArchived } from "../graph/archived.js";
-import { bytesOf, decodeRecord, decodeTotals, dropFarEnds, wordsKept, WORDS_KEY, EVERY_NAMES, EVERY_NAMES_COUNT, EVERY_VAL, farSide, fieldEntries, fieldsKept, goneKey, idShaped, json, keepFarEnds, KEPT_INDEXES, linksOf, makerKept, makerKey, namingKept, Pending, rebuildCursorKey, rebuildReadKey, rebuildUnderKey, text, unkeptKey, type KeptShape, type LinkDirection } from "./kept.js";
-import { splitShape } from "./port-shape.js";
+import { bytesOf, decodeRecord, dropFarEnds, wordsKept, WORDS_KEY, EVERY_NAMES, EVERY_NAMES_COUNT, EVERY_VAL, farSide, fieldEntries, fieldsKept, goneKey, idShaped, json, keepFarEnds, KEPT_INDEXES, linksOf, makerKept, makerKey, namingKept, Pending, rebuildCursorKey, rebuildReadKey, rebuildUnderKey, text, unkeptKey, type KeptShape, type LinkDirection } from "./kept.js";
+import { splitShape } from "./shape-compare.js";
 import { decodeKey, decodeNumber, encodeNumber, prefixRange, type Bytes, type Key, type KeyRange } from "./key.js";
 import { INDEX_FORMATS, layout, type IndexName } from "./layouts.js";
 import { formatKey, keptHead, type StoragePort, type Write } from "./port.js";
 import type { PortStore } from "./port-store.js";
-import { PortNotReady } from "./not-ready.js";
+import { builtFormat, notReady, STEP_WALL_MS } from "./format-before.js";
 import { holdMigrationWritesOver } from "./migration-hold.js";
 
 /*
@@ -171,6 +171,7 @@ export function formatPathOf(index: string, format: number): FormatPath | undefi
 }
 
 export { rebuildCursorKey, rebuildReadKey };
+export { notReady, STEP_WALL_MS };
 
 /** The indexes a port keeps in the format before this version's whose new part is built in steps, in the order they are built. */
 export function indexesToRebuild(store: Pick<PortStore, "formats"> & { readonly wordsStale?: () => boolean }, formats: Record<string, number> = store.formats()): readonly IndexName[] {
@@ -178,11 +179,6 @@ export function indexesToRebuild(store: Pick<PortStore, "formats"> & { readonly 
     const format = builtFormat(store, formats, index);
     return format !== undefined && format < INDEX_FORMATS[index] && formatPathOf(index, format)?.steps !== undefined;
   });
-}
-
-/** The format an index is read in: T, written under other words than the declaration's reads (`PortStore.wordsStale`), as though it kept none. */
-function builtFormat(store: { readonly wordsStale?: () => boolean }, formats: Record<string, number>, index: IndexName): number | undefined {
-  return index === "T" && formats["T"] === INDEX_FORMATS.T && store.wordsStale?.() === true ? INDEX_FORMATS.T - 1 : formats[index];
 }
 
 /** What a step reads and writes of a store opened through its port, of any schema. */
@@ -202,7 +198,6 @@ export interface IndexRebuildStep {
 
 /** How many entries a step reads at most, and how long it reads, unless the host says: short enough that a step, which holds the port while it runs, keeps a request waiting no longer than a moment. */
 export const STEP_ROWS = 1000;
-export const STEP_WALL_MS = 1000;
 /** How many entries a step reads at a time, between looks at the clock. */
 const STEP_PAGE = 100;
 
@@ -313,14 +308,6 @@ export function holdIndexesBuilt(store: SteppedStore, { retryAfter = STEP_WALL_M
   if (index !== undefined) throw notReady(store, index, formats, retryAfter);
 }
 
-/** @internal That `index` is being built in steps, with how far along it is. */
-export function notReady(store: SteppedStore, index: IndexName, formats: Record<string, number> = store.formats(), retryAfter = STEP_WALL_MS): PortNotReady {
-  const steps = formatPathOf(index, builtFormat(store, formats, index) ?? 0)?.steps;
-  const readSoFar = store.port.get([rebuildReadKey(index)])[0];
-  const fromRecords = steps?.over === EVERY_RECORD;
-  const of = fromRecords && store.keepsTotals() ? decodeTotals(store.port.get([layout.N.totals()])[0]).records : undefined;
-  return new PortNotReady({ phase: `index ${index}`, done: readSoFar === undefined ? 0 : decodeNumber(readSoFar), ...(of === undefined ? {} : { of }), retryAfter });
-}
 
 /*
  * WHAT A CHANGE TO THE APP CHANGED OF THE SHAPE, BUILT AGAIN IN STEPS (Cloud
