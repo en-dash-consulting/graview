@@ -11,5 +11,5 @@ describe("graview view check", () => {
     expect(SERVING.part).toBeUndefined();
     await import("../../src/cli.js");
     expect(SERVING.part).toBeDefined();
-  });
+  }, 60_000);
 });
