@@ -35,3 +35,8 @@ store draws a key as it opens, and the names change when it opens again.
 
 Taking back a change of its own that somebody changed since is refused in
 fixed sentences that say nothing of the later change.
+
+A store a host opens itself, not through `@graview/ship`, imports
+`@graview/core/serving` once (`import "@graview/core/serving";`). Without
+it, serving a seat that sees the app only as it is now, or a log holding
+records kept as Busy, throws `ServingPartNotLoaded` rather than serving it.

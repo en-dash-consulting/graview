@@ -252,6 +252,8 @@ Who made a change is named apart to a seat served the present alone (a waiting s
 
 Taking back a change of its own that somebody changed since is refused in fixed sentences that say nothing of the later change.
 
+A store a host opens itself, not through `@graview/ship`, imports `@graview/core/serving` once (`import "@graview/core/serving";`). Without it, serving a seat that sees the app only as it is now, or a log holding records kept as Busy, throws `ServingPartNotLoaded` rather than serving it.
+
 *From `examples/the-past-a-seat-is-served.md`.*
 
 ### A sight read through another record, by name
