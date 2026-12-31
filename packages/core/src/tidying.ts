@@ -390,7 +390,7 @@ const seatKey = (who: Principal): string =>
       ? seatsOf(who).map(seatKey).join("|within:")
       : JSON.stringify([
           // Every seat down a chain of agents, to the person at its end (`chainOf`).
-          ...(chainOf(who) ?? [NO_SEAT]).map((one) => [one.kind, one.id, one.roles, one.shared, one.linkVisitor]),
+          ...(chainOf(who) ?? [NO_SEAT]).map((one) => [one.kind, one.id, one.roles, one.shared, one.linkVisitor, one.seesPast]),
           visitorAskerOf(who),
           profileOf(who)?.id,
           // The record the seat came in on (Graview HQ feature:f-principal-names-its-grant).

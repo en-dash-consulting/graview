@@ -27,6 +27,7 @@
  * `@graview/core/seat`, and imports nothing of the store's or the seat
  * view's modules — it makes the whole store with the store's own class.
  */
+import { servesPast } from "./seat-past.js";
 import type { ArchivedOps } from "./history.js";
 import { onPublish, readsPublished } from "./publish.js";
 import { servesReaders, touchesRebound } from "./seen.js";
@@ -248,8 +249,10 @@ export function archivedSeenBy<S extends AnySchema>(store: Store<S>, archive: Ar
   const ops = visitorsApart(principal, view.log.all());
   const first = view.log.horizon;
   const at = (seq: number) => Math.min(Math.max(seq - first, 0), ops.length);
-  const epochs = view.log.epochs().filter((epoch) => epoch.seq >= from && epoch.seq < to && reaches(epoch));
-  if (from >= begins) return { ops: ops.slice(at(from), at(to)), epochs };
+  // A seat served the app as it is now is served no moment of its past (`servesPast`): its changes alone, each as the present says it.
+  const past = servesPast(principal);
+  const epochs = past ? view.log.epochs().filter((epoch) => epoch.seq >= from && epoch.seq < to && reaches(epoch)) : [];
+  if (from >= begins || !past) return { ops: ops.slice(at(from), at(to)), epochs, ...(from < begins ? { keptFrom: begins } : {}) };
   // A reader served behind where the archive begins is served the epoch its beginning kept of the last publish (`Epoch.published`) once.
   const held = new Set(epochs.map((epoch) => epoch.seq));
   const earlier = (archive.epochs ?? [])

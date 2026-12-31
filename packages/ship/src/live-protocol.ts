@@ -5,7 +5,7 @@ import { holdToLimits, LimitError, limitsHeldBy } from "@graview/core/limits";
 // What a host binding reads and acts through comes with the binding (`HostBinding.door`): a server handed none carries none of it.
 import { HostBusy, HostUnreached, isHostAct, type HostBinding } from "@graview/core/host";
 // Whether a seat bounded by another's sight was served less than the seat alone (Graview HQ feature:f-seat-bounded-by-another-seat), said beside what it is served.
-import { sightKeyOf } from "@graview/core/seat";
+import { servesPast, sightKeyOf } from "@graview/core/seat";
 import { historyFullFor } from "./history-full.js";
 // What a seat is served keeps the fields its sight keeps (Roadmap f-field-sight): the protocol judges them.
 import "@graview/core/publishing";
@@ -174,6 +174,8 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
    */
   const settle = (peer: LivePeer, seat: Principal, ops: readonly Operation[], sight?: Sight): void => {
     if (peer.cursor === undefined) return;
+    // A seat served the present alone is told of no link taken away (`presentOnly`): a page that held it is sent the state again.
+    if (!servesPast(seat) && ops.some((op) => op.primitives.some((primitive) => primitive.op === "remove-edge"))) return reset(peer, seat);
     const weighing = weighingOf(seat, ops, sight ? seatKeyOf(peer) : undefined, sight);
     if (!weighing.sighted) return;
     // Not caught up to the head (an op still being flushed): what it holds is weighed again from the app as it stood, once it is.

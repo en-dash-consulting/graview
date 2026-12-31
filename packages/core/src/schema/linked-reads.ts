@@ -8,7 +8,7 @@ import { MOST_WALKED, type LinkedRead, type LinkedReader, type LinkedRecord, typ
 
 /** The most seats a bounded seat is judged as (`MOST_BOUNDS`, `permissions/policy.ts`), said here: this module carries nothing of the policy's. */
 const MOST_BOUNDS = 8;
-const oneKey = (viewer: LinkedViewer): string => `${viewer.kind}\u0000${viewer.id ?? ""}${viewer.shared ? "\u0000shared" : ""}${viewer.linkVisitor ? "\u0000link" : ""}`;
+const oneKey = (viewer: LinkedViewer): string => `${viewer.kind}\u0000${viewer.id ?? ""}${viewer.shared ? "\u0000shared" : ""}${viewer.linkVisitor ? "\u0000link" : ""}${viewer.seesPast === undefined ? "" : `\u0000past:${viewer.seesPast}`}`;
 /** A viewer and the seats it is bounded by, `MOST_BOUNDS` of them at most: one bounded deeper is keyed as no seat it could be read as. */
 const viewerKey = (viewer: LinkedViewer): string => {
   const keys: string[] = [];

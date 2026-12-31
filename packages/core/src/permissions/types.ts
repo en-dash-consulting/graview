@@ -46,6 +46,17 @@ export interface Principal extends Author {
    */
   readonly linkVisitor?: true;
   /**
+   * WHETHER THIS SEAT IS SERVED THE APP'S PAST (`servesPast`): the values a
+   * record held before, and who made each change. Unsaid, a member is and a
+   * seat that came by the link (`shared`, `linkVisitor`) is not: it is
+   * served the app as it is now. The host says `true` to serve a seat that
+   * came by the link the past as a member's sight shows it (an owner's
+   * choice to show visitors the app's history), or `false` to serve any
+   * seat the present alone. A record since removed is never served to a
+   * seat that came by the link, whatever this says.
+   */
+  readonly seesPast?: boolean;
+  /**
    * A SEAT BOUNDED BY ANOTHER SEAT'S SIGHT (Graview HQ
    * feature:f-seat-bounded-by-another-seat): served only what this seat AND
    * the bound may both see. How an owner views the app as a member without
