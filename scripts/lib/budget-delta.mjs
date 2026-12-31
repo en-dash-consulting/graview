@@ -11,7 +11,7 @@
  *
  * Every entry here is measured by the function its test measures it with
  * (`bundleSize`, `measureHostedPage`, `measureComposerDoor`,
- * `measureComposerAlone`, `bundleEntry`), never a copy of it, and
+ * `measureComposerAlone`, `bundleWorker`), never a copy of it, and
  * `tests/a-builds-report-names-every-byte-budget.test.ts` fails when a test
  * holds a ceiling this list does not name.
  */
@@ -29,7 +29,7 @@ import {
   measureComposerDoor,
   measureHostedPage,
 } from "./hosted-page.mjs";
-import { bundleEntry, WORKER_BUDGET, WORKER_BUDGET_NAME, WORKER_SHAPED } from "./import-cost.mjs";
+import { bundleWorker, WORKER_BUDGET, WORKER_BUDGET_NAME } from "./import-cost.mjs";
 
 /** The hosted page before each face draws, as `a-hosted-page-keeps-to-its-budget.test.ts` names it. */
 export const beforeFaceName = (face) => `a hosted page before its ${face} face draws`;
@@ -89,7 +89,7 @@ export async function measureEveryBudget(repo, { log = () => {} } = {}) {
   log(WORKER_BUDGET_NAME);
   const dir = mkdtempSync(join(tmpdir(), "graview-budget-delta-"));
   try {
-    const worker = await bundleEntry(WORKER_SHAPED, dir);
+    const worker = await bundleWorker(dir);
     rows.push(row(WORKER_BUDGET_NAME, "one bundle", { minified: worker.bytes }, { budget: { minified: WORKER_BUDGET.bytes } }));
   } finally {
     rmSync(dir, { recursive: true, force: true });
