@@ -1,7 +1,0 @@
----
-"@graview/core": patch
----
-
-A small change through a storage port writes two fewer rows of history. A port used to keep two marker rows, one saying how far its history is complete and one saying how far the order its fingerprint reads is complete, and every change rewrote both. Both are now worked out from the trail row each change already writes, so a change no longer rewrites them, and a store skips reading them for a change that follows its own. A relabel through the SQLite port now costs about 1.1 times what it did before the port kept history, down from about 1.2. Each seat's history pages, where the history begins, and the fingerprint are what they were, right after a trim too. The port conformance suite gains three claims that hold a host's port to this.
-
-Compatibility: answers unchanged; faster. A port 0.4.15 wrote opens and reads as it did, and nothing is migrated; the fingerprint's marker now stays at the change from which its order was made complete, instead of moving with every change. Going back to 0.4.15 still opens the port and serves every change, but once 0.4.15 writes, both versions read the port's history as beginning at 0.4.15's first change: further back, history is paged only as far as the walk from the head reaches, and 0.4.15 rebuilds the fingerprint's order before it takes a fingerprint. Run one version against a port at a time: while both write to it, each 0.4.15 change after one from this version begins the history again.
