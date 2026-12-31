@@ -173,6 +173,29 @@ export const WRITES_METHODS = {
           intents.push(op.intent);
           // At the declaration's `autoAcceptAt`, the suggestion is made here, in the same gesture, by the app's own actor — when the actor would be let.
           const accept = VOTING.accepting?.(this, op);
+          if (accept && "declines" in accept) {
+            // Not made, as whoever suggested it may not make it now: declined in the vote's own gesture, so taking the vote back brings it back.
+            const declined: Operation = {
+              id: this.nextId(),
+              seq: this.log.length,
+              batch,
+              author: keptAuthor(accept.author),
+              intent: accept.intent,
+              mutation: null,
+              primitives: [],
+              reads: [],
+              writes: [],
+              ...(op.described ? { described: op.described } : {}),
+              at: this.now(),
+              undoes: accept.declines.id,
+              ...given("via", options.via),
+              ...given("undoneLineage", accept.declines.lineage),
+            };
+            this.log.append(declined);
+            ops.push(declined);
+            intents.push(declined.intent);
+            continue;
+          }
           if (accept && this.wouldKeep(accept.calls, accept.author, accept.lineage)) for (const made of accept.calls) queue.push({ sent: made, as: accept.author, lineage: lineageOf(accept.lineage), decided: true });
           continue;
         }
