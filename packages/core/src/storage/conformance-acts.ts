@@ -8,7 +8,7 @@ import { logSeenBy } from "../seen.js";
 import { Store } from "../store.js";
 import { graphHash } from "../integrity.js";
 import { keepsSnapshotOrder, snapshotHashOf, stepSnapshotOrder } from "./snapshot-hash.js";
-import { forgetStep, HISTORY_AT, SNAPSHOT_ORDER_AT } from "./history-kept.js";
+import { HISTORY_AT, SNAPSHOT_ORDER_AT } from "./history-kept.js";
 import { momentsFrom } from "./port-history.js";
 import { memoryPort } from "./memory.js";
 import { openPortStore, type PortStore, type PortStoreOptions } from "./port-store.js";
@@ -451,11 +451,10 @@ export function keepsHistoryWholeWithoutAMark(makePort: () => StoragePort): stri
 /**
  * THE HISTORY STAYS WHOLE ACROSS A TRIM (Graview HQ
  * feature:f-port-small-writes-keep-fewer-history-rows): right after a trim
- * as far as the head allows, after the change that follows it, and once
- * the moments are forgotten up to the head itself, the last change's trail
- * with them, the moments begin where they began, each seat's history in
- * front of the horizon is the store in memory's, and the fingerprint is
- * core's without its order built again.
+ * as far as the head allows (the last change stays in front of it), and
+ * after the change that follows it, the moments begin where they began,
+ * each seat's history in front of the horizon is the store in memory's,
+ * and the fingerprint is core's without its order built again.
  */
 export function keepsHistoryWholeAcrossATrim(makePort: () => StoragePort): string | undefined {
   const made = renamedThrough(makePort, 30);
@@ -465,15 +464,7 @@ export function keepsHistoryWholeAcrossATrim(makePort: () => StoragePort): strin
   const trimmed = historyAsInMemory(made.store, made.memory, 0, "right after a trim") ?? historyAsInMemory(made.afresh(), made.memory, 0, "through a store opened afresh right after a trim");
   if (trimmed) return trimmed;
   made.rename(30);
-  const after = historyAsInMemory(made.store, made.memory, 0, "after a change that followed a trim");
-  if (after) return after;
-  const now = made.store.head;
-  for (let steps = 0; steps < 1_000 && !forgetStep(made.inner, now, now, 1_000); ) steps++;
-  if (made.inner.get([layout.H.trail(now - 1)])[0] !== undefined) return "the last change's trail outlived the moments forgotten up to the head";
-  const store = made.afresh();
-  if (momentsFrom(store) !== 0) return `once the moments were forgotten up to the head, the port said they begin at seq ${momentsFrom(store)}, not at seq 0`;
-  if (!keepsSnapshotOrder(made.inner)) return "once the moments were forgotten up to the head, the port asked for the fingerprint's order to be built again";
-  return undefined;
+  return historyAsInMemory(made.store, made.memory, 0, "after a change that followed a trim");
 }
 
 /**

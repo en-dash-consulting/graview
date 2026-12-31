@@ -347,10 +347,11 @@ describe("the port store keeps only what can name a record, and reads a seat's l
     // The record, the log entry, the head, the kind's last change and the app's totals: a state and a title in words name no record, so neither is kept as one that may.
     // A task's state is a field the reader's `where` leads with: its entry moves from one value to the other, and both values' counts change.
     // Since the port keeps a words index (T, #1212), a change to a field a find reads also takes the record's old words out and puts its new ones in: three rows for a state, fifteen for a title of four words.
-    // Since the port keeps the log's moments (H, Graview HQ feature:f-port-log-page-for-a-seat), an op also keeps its seq by its id and the record as it stood before it, and each string shaped as an id that a version of the record says in its fields, the head its moments and the fingerprint's order are whole at, what a trim takes out with the op, and the record's count since its last copy: six rows more for a title, eight for a state.
-    expect(rows({ name: "set-status", args: { id: task, status: "done" } })).toBe(20);
-    expect(rows({ name: "set-status", args: { id: task, status: "todo" } })).toBe(20);
-    expect(rows({ name: "rename-task", args: { id: task, title: "Mend the quiet lantern" } })).toBe(26);
+    // Since the port keeps the log's moments (H, Graview HQ feature:f-port-log-page-for-a-seat), an op also keeps its seq by its id and the record as it stood before it, and each string shaped as an id that a version of the record says in its fields, what a trim takes out with the op, and the record's count since its last copy: four rows more for a title, six for a state.
+    // Where the moments and the fingerprint's order are whole is read from what the trim takes out (feature:f-port-small-writes-keep-fewer-history-rows): no mark of either is moved.
+    expect(rows({ name: "set-status", args: { id: task, status: "done" } })).toBe(18);
+    expect(rows({ name: "set-status", args: { id: task, status: "todo" } })).toBe(18);
+    expect(rows({ name: "rename-task", args: { id: task, title: "Mend the quiet lantern" } })).toBe(24);
   });
 
   it("reads no more of what a count leaves out than the count's budget, and never counts a record withheld", () => {

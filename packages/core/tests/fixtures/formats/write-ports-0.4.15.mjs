@@ -1,5 +1,5 @@
 // Writes `ports-0.4.15.json`: ports as @graview/core 0.4.15 wrote them, the first version to keep a port's history,
-// for `a-port-an-earlier-version-wrote-pages-its-history-as-it-did.test.ts`.
+// for `a-port-keeps-its-history-whole-without-a-mark-each-change-moves.test.ts`.
 //
 //   node packages/core/tests/fixtures/formats/write-ports-0.4.15.mjs <a 0.4.15 core package, built> <this checkout's core package, built>
 //

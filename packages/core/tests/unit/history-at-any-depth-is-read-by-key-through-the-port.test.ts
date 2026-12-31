@@ -314,7 +314,9 @@ describe("history through the port, on a few tasks", () => {
     const { memory, port, store: first, act: actFirst } = small();
     const moved = actFirst("move-team", { id: "task-1", team: "b" });
     actFirst("relabel", { id: "task-2", label: "Written by a build that keeps no moments" });
-    // As a build that keeps none leaves the port: the head moved on, the moments not with it, and no trail kept of the change; served from here by a store opened since.
+    // As a build that keeps none leaves the port: the head moved on, the moments not with it, and no trail kept of the change. Such a change is
+    // another writer's, so it is served by a store opened since: the store that wrote the change before it knows its own moments whole, and a
+    // writer that moves the head under it has its next batch refused.
     port.batch([{ put: encodeKey(["meta", "history-at"]), value: encodeNumber(first.head - 1) }, { delete: encodeKey(["Hx", first.head - 1]) }]);
     const store = openPortStore<AnySchema>({ port, app: appOf(false) as never, now: () => NOW });
     const act = (name: string, args: Record<string, unknown>) => store.commitOps(memory.apply({ name, args }, { author: keeper }).ops as Operation[]);

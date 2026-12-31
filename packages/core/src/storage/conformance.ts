@@ -421,21 +421,21 @@ export const PORT_CLAIMS: readonly PortClaim[] = [
     },
   },
   {
-    claim: "a change through the port moves no mark of where its history is whole, and a store opened afresh pages each seat's history and takes the fingerprint as the one that wrote it",
+    claim: "a change through the port writes no marker row for its history, and a store opened afresh pages each seat's history and takes the fingerprint as the store that wrote it does",
     run(make) {
       const differs = keepsHistoryWholeWithoutAMark(make);
       hold(differs === undefined, differs ?? "");
     },
   },
   {
-    claim: "right after a trim, after the change that follows it, and once the history is forgotten up to the head, the port's moments begin where they began, each seat's history is paged as the store in memory serves it, and the fingerprint needs no order built again",
+    claim: "right after a trim and after the change that follows it, the port's history begins where it began, each seat's history is paged as the store in memory serves it, and the fingerprint is taken without rebuilding anything",
     run(make) {
       const differs = keepsHistoryWholeAcrossATrim(make);
       hold(differs === undefined, differs ?? "");
     },
   },
   {
-    claim: "a port whose history marks stand as 0.4.15 left them pages each seat's history and takes the fingerprint as before, and after a change written without history the moments begin again with the next and the fingerprint's order is built again",
+    claim: "a port 0.4.15 wrote pages each seat's history and takes the fingerprint as before, and after a change a build that keeps no history wrote, the history begins again with the next change and the fingerprint's order is rebuilt first",
     run(make) {
       const differs = readsHistoryAsEarlierVersionsLeftIt(make);
       hold(differs === undefined, differs ?? "");

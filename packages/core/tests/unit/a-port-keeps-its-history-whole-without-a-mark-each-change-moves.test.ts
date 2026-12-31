@@ -127,7 +127,7 @@ function backward(store: PortStore<AnySchema>, seat: Principal): readonly Operat
 
 /** Each seat's history as the memory store serves it, from the port's horizon on. */
 function sameHistory(store: PortStore<AnySchema>, memory: Store<AnySchema>): void {
-  for (const seat of SEATS) expect({ seat: seat.roles[0], ops: backward(store, seat) }).toEqual({ seat: seat.roles[0], ops: logSeenBy(memory, seat).slice(store.horizon) });
+  for (const seat of SEATS) expect({ seat: seat.id, ops: backward(store, seat) }).toEqual({ seat: seat.id, ops: logSeenBy(memory, seat).slice(store.horizon) });
 }
 
 /** Acts on the same tasks again: what a history has to judge across two versions' writes. */
@@ -263,7 +263,7 @@ describe.each(PORTS)("this version's history, through %s", (_name, make) => {
     expect(snapshotHashOf(port)).toBe(snapshotHash(memory.graph.snapshot()));
   });
 
-  it("never writes on what it knew of its own last change once another writer made one without moments, and begins the moments again after it", () => {
+  it("refuses a change from a store another writer has got ahead of, and a store opened again begins the moments again after a change written without them", () => {
     const { port, memory, store, act } = recorded(make);
     act("add-many", { from: 0, count: 12 });
     act("relabel", { id: "task-1", label: "Kept" });
@@ -272,7 +272,7 @@ describe.each(PORTS)("this version's history, through %s", (_name, make) => {
     other.act("relabel", { id: "task-2", label: "Written without moments" });
     const foreign = other.store.head - 1;
     port.batch([{ delete: encodeKey(["Hx", foreign]) }, { put: HISTORY_AT, value: encodeNumber(foreign) }], { head: other.store.head });
-    // This store knew the moments whole at the head it last wrote: its next change is refused whole, never written on that.
+    // This store last wrote at the head before the other writer's change: its next change is refused whole by the port.
     const before = port.get([HISTORY_FROM]);
     expect(() => store.apply({ name: "relabel", args: { id: "task-3", label: "After" } }, { author: keeper })).toThrow(/another writer committed/);
     expect(port.get([HISTORY_FROM])).toEqual(before);

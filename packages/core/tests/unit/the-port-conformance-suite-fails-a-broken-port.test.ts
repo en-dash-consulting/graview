@@ -62,7 +62,7 @@ describe("the port's conformance suite", () => {
       "ten thousand keys put in one batch scan back in order, and in pages that join up exactly",
       "every byte from 0x00 to 0xFF round-trips in a key, keys that differ only in length are distinct, and core's tuples decode as written",
       // Building the fingerprint's order again reads the records a page at a time in key order.
-      "a port whose history marks stand as 0.4.15 left them pages each seat's history and takes the fingerprint as before, and after a change written without history the moments begin again with the next and the fingerprint's order is built again",
+      "a port 0.4.15 wrote pages each seat's history and takes the fingerprint as before, and after a change a build that keeps no history wrote, the history begins again with the next change and the fingerprint's order is rebuilt first",
     ]);
   });
 
@@ -76,9 +76,9 @@ describe("the port's conformance suite", () => {
       "core over the port finds a seat's words by the words index as the store in memory finds them, never a record or a field the seat may not see, and pages its history as the store in memory serves the seat its log",
       "core over the port pages a seat's history at any depth, back from the head and forward from the first change, as the store in memory serves the seat its log, reading a page of the first changes in fewer rows than the changes between it and the head",
       "a trim takes the history's moments with the log, keeping nothing of the changes behind the horizon, and the history in front of it is paged as the store in memory serves the seat its log",
-      "a change through the port moves no mark of where its history is whole, and a store opened afresh pages each seat's history and takes the fingerprint as the one that wrote it",
-      "right after a trim, after the change that follows it, and once the history is forgotten up to the head, the port's moments begin where they began, each seat's history is paged as the store in memory serves it, and the fingerprint needs no order built again",
-      "a port whose history marks stand as 0.4.15 left them pages each seat's history and takes the fingerprint as before, and after a change written without history the moments begin again with the next and the fingerprint's order is built again",
+      "a change through the port writes no marker row for its history, and a store opened afresh pages each seat's history and takes the fingerprint as the store that wrote it does",
+      "right after a trim and after the change that follows it, the port's history begins where it began, each seat's history is paged as the store in memory serves it, and the fingerprint is taken without rebuilding anything",
+      "a port 0.4.15 wrote pages each seat's history and takes the fingerprint as before, and after a change a build that keeps no history wrote, the history begins again with the next change and the fingerprint's order is rebuilt first",
       "core over the port takes the app's fingerprint in steps of any size as core's snapshotHash of the same graph, and another once a record differs",
     ]);
   });
