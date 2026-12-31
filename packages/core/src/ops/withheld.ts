@@ -365,8 +365,14 @@ function presentPrimitive(primitive: Primitive, now: PresentNow, placed: Placed 
   switch (primitive.op) {
     case "add-node": {
       const node = now.node(primitive.node.id);
-      if (placed && placed.latest.adds.get(primitive.node.id) !== placed.at) return undefined;
-      return node && sameValue(node, primitive.node) ? primitive : undefined;
+      if (!node || (placed && placed.latest.adds.get(primitive.node.id) !== placed.at)) return undefined;
+      // Changed since, it is added as it is now: a page that folds what it is served holds it, as it holds it now.
+      if (sameValue(node, primitive.node)) return primitive;
+      if (!placed) return { op: "add-node", node: node as AnyGraphNode };
+      // Not a field the record was added without that a later change wrote: that change serves it.
+      const added: Record<string, unknown> = { ...node };
+      for (const field of Object.keys(node)) if (field !== "id" && field !== "kind" && !Object.hasOwn(primitive.node, field) && placed.latest.fields.get(`${primitive.node.id}\u0000${field}`) !== undefined && !last(primitive.node.id, field)) delete added[field];
+      return { op: "add-node", node: added as AnyGraphNode };
     }
     case "patch-node": {
       const node = now.node(primitive.id);
@@ -384,7 +390,8 @@ function presentPrimitive(primitive: Primitive, now: PresentNow, placed: Placed 
       const node = now.node(primitive.id);
       if (!node || !last(primitive.id, primitive.field)) return undefined;
       // Text put in, the last written there: as it is. Text taken out is the past: the field as it is now instead.
-      if (placed && primitive.removed === "") return primitive;
+      // Not where the record's add is served with it, which adds it with the text as it is now.
+      if (placed && primitive.removed === "" && placed.latest.adds.get(primitive.id) === undefined) return primitive;
       return { op: "patch-node", id: primitive.id, before: {}, after: { [primitive.field]: Object.hasOwn(node, primitive.field) ? node[primitive.field] : UNSET } };
     }
     case "add-edge":

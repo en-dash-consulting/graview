@@ -407,6 +407,8 @@ export async function openStore<S extends AnySchema>(
     // A stored history is read back later, so its timestamps are real ones.
     now: () => new Date().toISOString(),
     seatMarks: (me: string) => seatMark(me, idSecret),
+    // Who made a change is named apart by the app's own secret, so a name holds across a restart (`StoreOptions.authorsApartKey`).
+    authorsApartKey: idSecret,
     ...storeOptions,
   });
 

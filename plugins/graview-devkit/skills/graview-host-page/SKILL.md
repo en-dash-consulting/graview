@@ -133,7 +133,9 @@ then knows a link to a titled view's place; unsaid, it says such a link
 as a doubt, not as going nowhere. Say whether the app's link lets people in
 signed out as `visitors` to `compileDocument` and `checkApp`, so a grant to
 everyone that does not say whom it reaches is asked, and an app with no
-policy is told its link visitors only read.
+policy is told its link visitors only read. A link visitor is served the app as it
+is now; `Principal.seesPast` says otherwise:
+`graview-sight/examples/the-past-a-seat-is-served.md`.
 A finished HTML page is delivered as a file: `graview view push page.html
 --app <address> --manifest m.json` posts it to `/api/apps/{app}/views`,
 which your host answers with `hostApi({ frameViews: { store, check, max } })`

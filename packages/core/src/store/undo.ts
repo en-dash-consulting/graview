@@ -20,6 +20,7 @@ import { personaWriteRefusal, sameSeat } from "../rooms/persona-writes.js";
 import { isPersonaAct } from "../rooms/persona-acts.js";
 import type { ApplyOptions, ApplyResult, Store, UndoPreview } from "../store.js";
 import { given, keptAuthor, putsBack } from "./common.js";
+import { CHANGED_SINCE, NO_LONGER, NOTHING_LEFT, ONLY_YOUR_OWN } from "./undo-sentences.js";
 
 /** What an undo is refused with where a later change the seat cannot see stands in its way. */
 const UNSEEN_LATER = "Cannot undo on its own — a later change you cannot see depends on it, which only somebody who can see it can take back.";
@@ -40,11 +41,7 @@ function busyRefusal(check: UndoCheck): UndoCheck & { readonly ok: false } {
   return check.ok ? { ok: false, ops: [], blockedBy: [], includeBatches: [], reason: "forbidden", code: "unseen", message: BUSY_HELD } : { ok: false, ops: [], blockedBy: [], includeBatches: [], code: "depends-on-unseen", message: UNSEEN_LATER };
 }
 
-/** Fixed sentences for an undo a seat served the app as it is now may not make. */
-export const ONLY_YOUR_OWN = "You can take back only a change you made yourself.";
-export const CHANGED_SINCE = "This can no longer be taken back: what it changed has been changed since.";
-export const NOTHING_LEFT = "Nothing of this is left to take back.";
-export const NO_LONGER = "This can no longer be taken back.";
+export { CHANGED_SINCE, NO_LONGER, NOTHING_LEFT, ONLY_YOUR_OWN };
 
 /** Whether a seat is served the app as it is now (`servesPast`). */
 const presentAlone = (principal: Principal): boolean => !isSystem(principal) && !servesPast(principal);
@@ -311,7 +308,8 @@ export const UNDO_METHODS = {
 
   mayUndo<S extends AnySchema>(this: Store<S>, batchIds: string | readonly string[], principal: Principal = this.by as Principal): MayUndo {
     const ids = typeof batchIds === "string" ? [batchIds] : batchIds;
-    if (!presentAlone(principal) || isBounded(principal)) return seatMayUndo(this, ids, principal);
+    // A seat bounded by another's sight that is served the app as it is now is told what such a seat is: it made none of it.
+    if (!presentAlone(principal)) return seatMayUndo(this, ids, principal);
     const owned = ownBatches(this, ids, principal);
     if (!owned) return { ok: false, refusal: notYours() };
     const told = seatMayUndo(this, ids, principal);

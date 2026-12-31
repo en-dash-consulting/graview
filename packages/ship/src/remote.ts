@@ -48,7 +48,7 @@ import { copyKeyOf, type KeptCopies } from "./kept-copy.js";
 import { heldDigestOf } from "./held-digest.js";
 import { LIVE_PATH, LIVE_SUBPROTOCOL, LIVE_WIRE, type LiveClientMessage, type LiveServerMessage } from "./live.js";
 import type { RemoteTyping, TypingInsides, Unplaced, UnplacedInsides } from "./remote-typing.js";
-import { boundSaid, SEAT_HEADERS, SERVE_KEY, servedAddress } from "./seat-headers.js";
+import { boundSaid, pastSaid, SEAT_HEADERS, SERVE_KEY, servedAddress } from "./seat-headers.js";
 import type { GraphSnapshot } from "./snapshot.js";
 
 /**
@@ -2501,6 +2501,9 @@ export function seatHeaders(principal: Principal | undefined): Record<string, st
   // The record each came in on (`Principal.credential`).
   if (principal.credential) headers[SEAT_HEADERS.credential] = encodeURIComponent(principal.credential);
   if (person?.credential) headers[SEAT_HEADERS.forCredential] = encodeURIComponent(person.credential);
+  // Whether each is served the app's past (`Principal.seesPast`).
+  if (typeof principal.seesPast === "boolean") headers[SEAT_HEADERS.past] = pastSaid(principal.seesPast);
+  if (typeof person?.seesPast === "boolean") headers[SEAT_HEADERS.forPast] = pastSaid(person.seesPast);
   // The seat whose sight bounds this one, and the one bounding the person it acts for: every part of each its sight reads.
   if (principal.boundBy) headers[SEAT_HEADERS.within] = boundSaid(principal.boundBy);
   if (person?.boundBy) headers[SEAT_HEADERS.forWithin] = boundSaid(person.boundBy);

@@ -67,7 +67,7 @@ import {
 } from "./live-protocol.js";
 import { openStore, type Compaction, type OpenedStore } from "./open-store.js";
 import type { HostApi, HostApiContext } from "./host-api.js";
-import { boundRead, SEAT_HEADERS, SERVE_KEY } from "./seat-headers.js";
+import { boundRead, pastRead, SEAT_HEADERS, SERVE_KEY } from "./seat-headers.js";
 import { answerSubscriptions } from "./subscriptions.js";
 import { frictionDoor } from "./friction.js";
 import { FRICTION_PATH } from "./remote-friction.js";
@@ -685,7 +685,8 @@ export function seatFromHeaders(request: Request, { system = false }: { readonly
     ...(credential ? { credential } : {}),
     ...profile(SEAT_HEADERS.profile, SEAT_HEADERS.profileName),
     ...visitorOf(SEAT_HEADERS.visitor),
-    ...(forId ? { onBehalfOf: { kind: forKind, ...visitorOf(SEAT_HEADERS.forVisitor), ...withinOf(header(SEAT_HEADERS.forWithin)), id: forId, ...(forRoles ? { roles: forRoles } : {}), ...(forName ? { name: forName } : {}), ...(forCredential ? { credential: forCredential } : {}), ...profile(SEAT_HEADERS.forProfile, SEAT_HEADERS.forProfileName) } } : {}),
+    ...pastRead(header(SEAT_HEADERS.past)),
+    ...(forId ? { onBehalfOf: { kind: forKind, ...visitorOf(SEAT_HEADERS.forVisitor), ...pastRead(header(SEAT_HEADERS.forPast)), ...withinOf(header(SEAT_HEADERS.forWithin)), id: forId, ...(forRoles ? { roles: forRoles } : {}), ...(forName ? { name: forName } : {}), ...(forCredential ? { credential: forCredential } : {}), ...profile(SEAT_HEADERS.forProfile, SEAT_HEADERS.forProfileName) } } : {}),
   });
 }
 
