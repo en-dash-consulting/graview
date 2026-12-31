@@ -40,6 +40,7 @@ import { PORT_SEARCH } from "../search.js";
 import { WORDS_SAID } from "../words-said.js";
 import { describeArg } from "../mutations/arg-shape.js";
 import { declarationPrint, holdMigration, holdOpening, MIGRATED_KEY, MIGRATION_KEY, migratedOf } from "./migration-hold.js";
+import { historyResetOf, type HistoryReset } from "./history-kept.js";
 import { passedStoreOptions, refusedStoreOption, talkedApp, type PortStoreOptionsPassed } from "./port-store-options.js";
 import { relationWithin, uniqueKeyOf, type UniqueAsk } from "../unique.js";
 import { compareKeys, decodeKey, decodeNumber, encodeKey, prefixRange, stringPrefixRange, type Bytes, type Key, type KeyPart, type KeyRange } from "./key.js";
@@ -273,6 +274,12 @@ export interface PortStoreOptions<S extends AnySchema = AnySchema> extends PortS
   readonly actBytes?: number;
   /** How far back an undo reaches (`PortStore.undo`): where `store.checkpoint` puts core's undo horizon, the last 1,000 ops or the last 90 days, whichever keeps more, unless said. */
   readonly undoHorizon?: Pick<CompactOptions, "keepOps" | "keepDays">;
+  /**
+   * Told when the port begins its history afresh: a change found the moments it keeps (`layout.H`) not whole at the head, as
+   * an older Graview leaves a port a later one wrote, so history before `toSeq` is no longer judged on them. It only reports:
+   * the change is written whatever it does, and one that throws is passed over. Unless said, `console.warn` says it.
+   */
+  readonly onHistoryReset?: (said: HistoryReset) => void;
 }
 
 /** How many reads of a kind's budget an arranged list reads on through before it is arranged within what it read (`readArranged`). */
@@ -2423,7 +2430,23 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     return format === undefined ? this.head === 0 : format >= 2;
   }
 
+  /** Tells the host its history began afresh (`onHistoryReset`), once a commit: a host's callback that throws stops nothing. */
+  private historyReset(reset: HistoryReset): void {
+    const told = this.options.onHistoryReset;
+    if (!told) {
+      console.warn("history depth reset by an older Graview", { fromSeq: reset.fromSeq, toSeq: reset.toSeq });
+      return;
+    }
+    try {
+      told(reset);
+    } catch (error) {
+      console.error("onHistoryReset threw; the change was written all the same", error);
+    }
+  }
+
   /** @internal */ afterCommit(pending: Pending): void {
+    const reset = historyResetOf(pending);
+    if (reset) this.historyReset(reset);
     const keys = pending.keys();
     // Who each seat is bound to, and where its reads start, hold until a commit binds a seat, rebinds it or lets it go.
     if (keys.some((key) => within(key, EVERY_SEAT))) {

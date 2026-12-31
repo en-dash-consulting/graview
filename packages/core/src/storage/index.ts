@@ -24,6 +24,7 @@ export { cursorAfter, cursorKey, MOST_DRAW_PASSES, NeedRecords } from "./seams.j
 export type { Count, Cursor, EdgeRef, Need, Page, PagedAsk, SeamAsk, SeamReason, StorageSeams, WindowDeclaration } from "./seams.js";
 export { BatchNamedRefused, ChangedSince, openPortStore, PortStore, ReadsPastItsWorkingSet } from "./port-store.js";
 export type { CountedRows, Lead, NamedBatch, PortAct, PortGestureOptions, PortActAsked, PortActResult, PortStoreOptions, SeatPage, SeatPageAsk } from "./port-store.js";
+export type { HistoryReset } from "./history-kept.js";
 export type { SeatPageGroup } from "./arranged-page.js";
 export { keepsSnapshotOrder, snapshotHashOf, snapshotHashStep, stepSnapshotOrder } from "./snapshot-hash.js";
 export type { SnapshotHashCursor, SnapshotHashStep, SnapshotOrderStep } from "./snapshot-hash.js";
