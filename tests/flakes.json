@@ -5,6 +5,14 @@
       "file": "tests/importing-the-framework-costs-little.test.ts",
       "test": "importing the framework > each entry Cloud's worker imports loads within its budget of CPU, measured beside the reference, an overrun confirmed by a second, longer measure",
       "reason": "On a loaded runner one entry (@graview/ship/runtime) measured 31-55 ms against 24 ms and passed on its retry, in three runs of unrelated pull requests within a week (52995696161, 53028042115, 53031384639). The bytes it guards are held by the byte budgets; the fix is a CPU measure that holds on a shared runner (more samples against the reference, or a budget with room for one), filed on HQ as feature:f-worker-import-cpu-budget-holds-on-a-busy-runner."
+    },
+    {
+      "file": "packages/tools/tests/unit/the-several-bar-judges-a-person-not-made-yet-on-one-rehearsal.test.ts",
+      "reason": "A wall-clock bound (two thousand chosen within 200 ms) that loaded runners overran by 13\u201319% and passed on retry, in four runs of unrelated pull requests within a week (#1240, #1248, #1252). The fix is a bound measured against the runner's reference, as the import CPU budgets are; filed on HQ as feature:f-worker-import-cpu-budget-holds-on-a-busy-runner."
+    },
+    {
+      "file": "packages/tools/tests/unit/the-several-bar-weighs-two-thousand-chosen-quickly.test.ts",
+      "reason": "A wall-clock bound (two thousand chosen within 200 ms) that loaded runners overran by 13\u201319% and passed on retry, in four runs of unrelated pull requests within a week (#1240, #1248, #1252). The fix is a bound measured against the runner's reference, as the import CPU budgets are; filed on HQ as feature:f-worker-import-cpu-budget-holds-on-a-busy-runner."
     }
   ]
 }

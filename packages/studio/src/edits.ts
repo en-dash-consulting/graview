@@ -1,5 +1,4 @@
-import { canonicalize, editDocument, error, upgradeDocument, parseExpr, printExpr, renameIn, type DeclaredKinds, type DocumentEdit, type EditOutcome, type Finding, type GraviewDocument } from "@graview/core/document";
-import type { Principal } from "@graview/core";
+import { canonicalize, editDocument, error, upgradeDocument, parseExpr, printExpr, renameIn, type DeclaredKinds, type DocumentEdit, type EditOptions, type EditOutcome, type Finding, type GraviewDocument } from "@graview/core/document";
 import { label, Read, type Node } from "./source.js";
 import { keptBy } from "./uneditable.js";
 import { heldInOf, membershipOf, sightHeld } from "./sight-held.js";
@@ -659,7 +658,7 @@ export function documentEdits(document: GraviewDocument, before: Reading, after:
 }
 
 /** The document the studio's changes make: the one it opened on with its edits applied, or why there is none. */
-export function documentAfter(document: GraviewDocument, made: StudioEdits, options: { readonly by?: Principal } = {}): EditOutcome {
+export function documentAfter(document: GraviewDocument, made: StudioEdits, options: Pick<EditOptions, "by" | "fonts" | "views"> = {}): EditOutcome {
   if (made.unsaid.length > 0) return { ok: false, findings: made.unsaid };
-  return editDocument(document, made.edits, options.by ? { by: options.by } : {});
+  return editDocument(document, made.edits, options);
 }

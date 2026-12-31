@@ -13,7 +13,7 @@ import type { AnySchema } from "./schema/schema.js";
 import { analyzeExpr } from "./document/expr/analyze.js";
 import { ExprSyntaxError, parseExpr } from "./document/expr/parse.js";
 import { gridSortOf } from "./grid-sort.js";
-import { MOST_JOBS, type AppPurpose, type JobDeclaration } from "./job-shape.js";
+import { JOB_BAR_MOST, MOST_JOBS, type AppPurpose, type JobDeclaration } from "./job-shape.js";
 
 /*
  * A DECLARATION'S JOBS, JUDGED (Roadmap f-app-jobs), in one vocabulary for a
@@ -44,7 +44,7 @@ export interface JobWorld {
   readonly roles: ReadonlySet<string>;
 }
 
-export type JobFindingCode = "job-kind" | "job-where" | "job-sort" | "job-act" | "job-act-kind" | "job-role" | "job-name-taken" | "jobs-too-many";
+export type JobFindingCode = "job-kind" | "job-where" | "job-sort" | "job-act" | "job-act-kind" | "job-role" | "job-bar" | "job-name-taken" | "jobs-too-many";
 
 export interface JobFinding {
   readonly code: JobFindingCode;
@@ -144,6 +144,12 @@ export function jobFindings(purpose: AppPurpose | undefined, world: JobWorld): J
       }
     }
 
+    // How the bar says it (Graview HQ feature:f-job-without-a-bar-item): a short name, or false.
+    const bar: unknown = job.bar;
+    if (bar !== undefined && bar !== false && (typeof bar !== "string" || bar.trim() === "" || bar.length > JOB_BAR_MOST)) {
+      out.push({ code: "job-bar", index, key: "bar", message: `${said} says ${JSON.stringify(bar)} on the bar, which is not a short name of 1 to ${JOB_BAR_MOST} characters.`, fix: `Give it a short name the bar says in place of its question ("Easy carols"), false to keep it off the bar, or leave bar out for the question.` });
+    }
+
     for (const role of job.roles ?? []) {
       if (world.roles.has(role)) continue;
       out.push({ code: "job-role", index, key: "roles", message: `${said} is for "${role}", which is not one of the app's roles.`, fix: world.roles.size > 0 ? `Name one of ${quotedList(world.roles)}, or leave roles out for everybody.` : "The app declares no roles; leave roles out, and the job is everybody's." });
@@ -165,7 +171,7 @@ export function documentJobFindings(document: GraviewDocument): Finding[] {
     return parsed.error.issues.map((issue) => {
       const path = ["purpose", ...issue.path.map(String)].join(".");
       const keys = (issue as { keys?: readonly string[] }).keys;
-      return keys ? error("unknown-key", path, `${keys.map((k) => `"${k}"`).join(", ")} ${keys.length === 1 ? "is" : "are"} not part of a Graview document here`, "a purpose says for and jobs; a job says name, ask, kind, where, sort, act and roles") : error("shape", path, issue.message);
+      return keys ? error("unknown-key", path, `${keys.map((k) => `"${k}"`).join(", ")} ${keys.length === 1 ? "is" : "are"} not part of a Graview document here`, "a purpose says for and jobs; a job says name, ask, kind, where, sort, act, roles and bar") : error("shape", path, issue.message);
     });
   }
   if (!document.purpose.jobs) return [];

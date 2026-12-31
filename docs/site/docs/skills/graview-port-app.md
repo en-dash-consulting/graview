@@ -28,7 +28,7 @@ The hard part of a port is not the code. It is deciding what your existing schem
 
 1. Build the domain tier first, with no UI. Get `graview check` clean before anything renders.
 2. Load your real data through a `snapshot`, not a fixture you invented. A port that works on twelve made-up nodes and falls over on the real graph has proved nothing.
-3. Register default views, look at it, and only then write custom ones.
+3. Register default views, look at it, and only then write custom ones. A custom page or view marks each part that shows a record (`data-graview-record="<id>"` in a page of your own, as the built-in pages do; `data-record="<id>"` in a worker or frame view, which its host reports), or a link to the record's page: Nearby draws lines only from those, and a ported screen whose rows open on a click handler draws none.
 4. Port the rules LAST, and port them as tests first.
 
 ### Worked example

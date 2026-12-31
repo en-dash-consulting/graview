@@ -23,6 +23,7 @@ const refusedFormat = (format: string, type: string): string => {
 import { farEnd } from "./far-end.js";
 import { jobFindings, jobWorldOfDocument } from "../job-findings.js";
 import { JobSpec } from "./purpose-spec.js";
+import { JOB_BAR_MOST } from "../job-shape.js";
 import { DeviceScreenSpec } from "./devices-spec.js";
 import { deviceFindings } from "../device-findings.js";
 import { screenGo, screenPlaceOf, type ScreenPlace } from "../device-screens.js";
@@ -572,6 +573,8 @@ function buildShapes(): Record<EditOp, z.ZodMiniType> {
         sort: z.optional(z.union([listKey, z.strictObject({ by: listKey, direction: listDirection }), z.null()])),
         act: z.optional(z.union([actName, z.null()])),
         roles: z.optional(z.union([z.array(z.string().check(z.regex(NAME))).check(z.minLength(1), z.maxLength(40)), z.null()])),
+        // What the bar says of it (Graview HQ feature:f-job-without-a-bar-item): a short name, false for off the bar, null for its question again.
+        bar: z.optional(z.union([z.string().check(z.minLength(1), z.maxLength(JOB_BAR_MOST)), z.literal(false), z.null()])),
       }),
     "remove-job": z.strictObject({ op: z.literal("remove-job"), name: jobName }),
     // A device's screen (`devices.screens[]`, Roadmap f-device-nav-bar): a place and the word under its press, placed at `at` or last.
@@ -1742,8 +1745,8 @@ class Editor {
     const index = this.jobIndex(i, e.name);
     if (index < 0) return;
     const job: Doc = { ...this.doc.purpose.jobs[index] };
-    const changed = (["ask", "kind", "where", "sort", "act", "roles"] as const).filter((key) => e[key] !== undefined);
-    if (changed.length === 0) return this.fail(i, "", "an edit-job names at least one of ask, kind, where, sort, act or roles to change", `{"op": "edit-job", "name": "${e.name}", "ask": "…"}`);
+    const changed = (["ask", "kind", "where", "sort", "act", "roles", "bar"] as const).filter((key) => e[key] !== undefined);
+    if (changed.length === 0) return this.fail(i, "", "an edit-job names at least one of ask, kind, where, sort, act, roles or bar to change", `{"op": "edit-job", "name": "${e.name}", "ask": "…"}`);
     for (const key of changed) {
       if (e[key] === null) {
         if (key === "ask" || key === "kind") return this.fail(i, key, `a job always has its ${key}`);

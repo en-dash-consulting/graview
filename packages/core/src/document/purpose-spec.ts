@@ -1,5 +1,6 @@
 import * as z from "../schema/zod.js";
 import { NAME } from "./schema.js";
+import { JOB_BAR_MOST } from "../job-shape.js";
 
 /*
  * A PURPOSE'S SHAPE, apart from the document's (Roadmap f-app-jobs): a page
@@ -18,7 +19,8 @@ function build() {
    * answered by the records of one kind (`kind`) its rule-language condition
    * holds for (`where`, the record as subject), in an order (`sort`, as a
    * kind's list takes one), with the act they usually take next on one
-   * (`act`), for some roles or everybody (`roles`).
+   * (`act`), for some roles or everybody (`roles`), said on the bar by a
+   * short name or kept off it (`bar`).
    */
   const JobSpec = z.strictObject({
     name: name("job"),
@@ -28,6 +30,7 @@ function build() {
     sort: z.optional(z.union([key, z.strictObject({ by: key, direction: z.optional(z.enum(["asc", "desc"])) })])),
     act: z.optional(name("act")),
     roles: z.optional(z.array(name("role")).check(z.minLength(1), z.maxLength(40))),
+    bar: z.optional(z.union([str(1, JOB_BAR_MOST), z.literal(false)])),
   });
   /** Who the app is for, in words, and the jobs they come to it to do — a dozen at most, which the checker says (`jobs-too-many`). */
   const PurposeSpec = z.strictObject({

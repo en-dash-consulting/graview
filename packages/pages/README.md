@@ -15,6 +15,14 @@ this package serves lists, records, forms, problems and history as ordinary link
   too, and `inBox` holds every layer of it to the element marked
   `data-graview-one-face-box` that holds it, as `@graview/embed` does in a box of somebody
   else's page. `onTheOneFace(context)` says which a context draws. `graview create` writes one `PagesApp` at `/`, and so does `apps/todo`.
+- **Lines at Nearby come from marks.** At Nearby the one face draws a line from each part
+  of the page in sight to its record's building, and finds those parts only by their marks:
+  a built-in page's rows carry `data-graview-record`, a shipped lens's parts
+  `data-graview-pick`. A page, a design's surface or a home of your own marks each part
+  that shows a record with `data-graview-record="<id>"` (or `data-record="<id>"`), or links
+  it to the record's page; a card that opens on a click handler alone draws no line. A
+  worker view or a frame view marks `data-record`, and its host reports where each marked
+  part is (`graview-pages/examples/nearby-lines.md`).
 - **The seat and the studio, on the bar.** `seat` on the context (handed the call
   recorder, as the Scene's `Shell` takes it) is held in the bell's Activity under "The
   agent's seat", with the calls it makes; `studio` (`<StudioPlace app={…} />` from

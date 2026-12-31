@@ -30,6 +30,8 @@ Each node has an **Authentication** field: **Access Token** for any Graview host
 
 ### Graview OAuth2 API (Graview Cloud)
 
+Graview Cloud's own page for n8n, https://graview.cloud/docs/n8n, walks through it.
+
 Choose **Create new credential**, leave **Graview Cloud Address** as `https://graview.cloud`,
 and press **Connect my account**. n8n registers itself with Graview Cloud, and Graview asks
 you which apps n8n may reach and whether it may have events sent to your workflows. Leave
@@ -96,8 +98,7 @@ A host holds one person to 10 webhooks on one app. When the trigger says so, tur
 workflow that listens to the same app, or remove a webhook in the app's settings under
 **Webhook**.
 
-Graview Cloud sends new messages today; record events come from Graview Cloud as it adds
-them, and from `graview serve` now.
+Graview Cloud and `graview serve` both send new messages and record events.
 
 ## Graview
 
