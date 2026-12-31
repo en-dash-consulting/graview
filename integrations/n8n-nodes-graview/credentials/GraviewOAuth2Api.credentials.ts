@@ -15,7 +15,7 @@ export class GraviewOAuth2Api implements ICredentialType {
 
 	icon: Icon = { light: 'file:../icons/graview.svg', dark: 'file:../icons/graview.dark.svg' };
 
-	documentationUrl = 'https://github.com/en-dash-consulting/graview/tree/main/integrations/n8n-nodes-graview#credentials';
+	documentationUrl = 'https://graview.cloud/docs/n8n';
 
 	properties: INodeProperties[] = [
 		{
