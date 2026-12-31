@@ -4,9 +4,9 @@ import { FIELD_SIGHT } from "./permissions/sight.js";
 import type { Principal } from "./permissions/types.js";
 import { seatOf } from "./seat-of.js";
 import type { BusyMark, BusyMarks } from "./ops/busy-held.js";
-import type { Latest, PresentNow, SeatLens } from "./ops/withheld.js";
+import type { Latest, PresentNow, SeatLens, TalkApart } from "./ops/withheld.js";
 import type { Epoch } from "./ops/log.js";
-import type { Operation } from "./ops/types.js";
+import type { Author, Operation } from "./ops/types.js";
 
 /**
  * WHAT ONLY A STORE THAT SERVES SEATS RUNS, apart from what a page draws
@@ -37,6 +37,8 @@ export interface ServingPart {
   busyAt(seq: number, marks: BusyMarks | undefined): boolean;
   busyMarksBehind(marks: BusyMarks, seq: number): BusyMark[];
   takesBackBusy(ops: readonly Operation[], marks: BusyMarks): boolean;
+  talkApart(principal: Principal, someone: (author: Author) => Author, person: (id: string) => boolean): TalkApart;
+  someoneIn(store: object, author: Author): Author;
 }
 
 /** Filled in by `@graview/core/serving`. */

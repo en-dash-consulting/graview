@@ -371,6 +371,8 @@ const fresh = (): Judgments => ({ judged: new Map(), shown: new Map() });
 function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens; readonly pinWith: (memo: Judgments) => SeatLens } {
   const optional = optionalIn(store.schema);
   const presentAlone = !servesPast(principal);
+  // A message as a seat served the app as it is now is served it: nobody's account but its own (`talkApart`).
+  const apart = presentAlone ? servingFor(store)?.talkApart(principal, (author) => servingPart().someoneIn(store, author), (id) => peopleRecord(store, id)) : undefined;
   /*
    * A SEAT IS SERVED ITS OWN WORDS (FR-55). A field whose value this seat
    * wrote — or the person an agent acts for — is served as written, though
@@ -412,7 +414,8 @@ function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens
     const servedAsWritten = <N extends { readonly id: string; readonly kind: string }>(given: N, writer: FieldWriter): N | undefined => {
       if (!sees(given.id)) return undefined;
       // A message's asker as it is served and matched (`servedAsker`), whatever form it was kept in.
-      const node = given.kind === MESSAGE_KIND ? askersServed(given) : given;
+      const asked = given.kind === MESSAGE_KIND ? askersServed(given) : given;
+      const node = apart && asked.kind === MESSAGE_KIND ? apart.node(asked) : asked;
       let without: string[] | undefined;
       for (const field in node) {
         // The four are taken off below, whatever they name: never a reason to keep a record from the seat.
@@ -525,7 +528,7 @@ function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens
     // And served the app as it is now alone, a seat that is served nothing of its past (`servesPast`).
     // Through `@graview/core/serving` (`servingFor`): a store that holds only what its host served is served as it holds it.
     const part = presentAlone ? servingFor(store) : undefined;
-    return part ? { ...kept, present: part.presentNow(store, principal, kept) } : kept;
+    return part ? { ...kept, present: part.presentNow(store, principal, kept), ...(apart ? { talk: apart } : {}) } : kept;
   };
   function pinWith(memo: Judgments): SeatLens {
     // Who wrote what is read once a field holds a text or a value that may name a record, for a seat whose own words are said back.
@@ -560,6 +563,12 @@ function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens
     (id) => graph.getNode(id)?.kind ?? recordsOf(store.log).kindOf(id),
   );
   return { lens, pinWith };
+}
+
+/** Whether an id is a record of a kind that holds the app's people: a seat a message names as one is that record, judged by sight. */
+function peopleRecord(store: Judged, id: string): boolean {
+  const kind = store.graph.getNode(id)?.kind ?? recordsOf(store.log).kindOf(id);
+  return kind !== undefined && (store.schema?.tryDefinition?.(kind) as { readonly people?: unknown } | undefined)?.people === true;
 }
 
 /** The key each store names authors apart by, for a seat told no account (`PresentNow.someone`): the host's (`StoreOptions.authorsApartKey`), else minted once a store; never served. */
