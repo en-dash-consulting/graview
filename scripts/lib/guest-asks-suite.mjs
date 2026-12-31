@@ -71,7 +71,7 @@ const PANEL = (client) => `<!doctype html><html lang="en"><head><meta charset="u
 <style>html, body { margin: 0 } .stall { height: 600px }</style></head><body>
 <div class="stall">Pies</div><div class="stall">Books</div><div class="stall">Plants</div><div class="stall">Cider</div><div class="stall">Cakes</div>
 ${inlined(client)}
-<script>window.__seen = []; window.__told = []; const guest = GraviewGuest.connect(); guest.subscribe((props) => window.__seen.push(props)); guest.onViewport((viewport) => { window.__told.push(viewport); guest.size(Math.max(200, viewport.height)); });</script></body></html>`;
+<script>window.__seen = []; window.__told = []; const guest = GraviewGuest.connect(); guest.subscribe((props) => window.__seen.push(props)); guest.onViewport((viewport) => { window.__told.push({ ...viewport, at: Date.now() }); guest.size(Math.max(200, viewport.height)); });</script></body></html>`;
 
 /* A worker view with the form drawn in it. */
 const WORKER = `graview.onProps(() => graview.render(graview.html\`<fieldset>
@@ -266,14 +266,19 @@ export const serve = () => createStoreHandler({ app: fairApp, adapter: createMem
       await until(inPanel, (now) => now && now.level === level && now.inPanel === (level === 1), 15_000);
       /* Until the panel has come to rest: WebKit slides it into place for longer than a second. */
       let was = await inPanel();
+      const looked = [{ at: Date.now(), panel: was.panel }];
       for (let tries = 0; tries < 40; tries += 1) {
         await tab.waitForTimeout(250);
         const now = await inPanel();
+        looked.push({ at: Date.now(), panel: now.panel });
         const still = Math.abs(now.panel.top - was.panel.top) < 0.5 && Math.abs(now.panel.height - was.panel.height) < 0.5 && now.frame.height === was.frame.height;
         was = now;
         if (still && tries >= 3) break;
       }
       await frames(6);
+      /* When the panel was first seen in the box it rests in. */
+      const rest = looked.at(-1).panel;
+      return looked.find((one) => Math.abs(one.panel.top - rest.top) < 0.5 && Math.abs(one.panel.height - rest.height) < 0.5).at;
     };
 
     // ── a frame that sizes itself to the window it is told of, at Nearby ──
@@ -282,9 +287,11 @@ export const serve = () => createStoreHandler({ app: fairApp, adapter: createMem
       frame = await guest("panel");
       await until(inPanel, (now) => now && now.frame.height > 300);
       await frames(10);
-      await atLevel(1);
+      const toldBefore = await frame.evaluate(() => window.__told.length);
+      const rested = await atLevel(1);
       const settled = await inPanel();
-      const toldThere = await frame.evaluate(() => window.__told.map((one) => one.height));
+      const toldAt = await frame.evaluate(() => window.__told.map((one) => ({ height: one.height, at: one.at })));
+      const toldThere = toldAt.map((one) => one.height);
       await tab.waitForTimeout(1_000);
       const later = await inPanel();
       const toldLater = await frame.evaluate(() => window.__told.length);
@@ -293,6 +300,14 @@ export const serve = () => createStoreHandler({ app: fairApp, adapter: createMem
       const said = { settled, later, told: toldThere.slice(-12), seen };
       claim(`${where}, a frame that sizes itself to the window it is told of fills Nearby's side panel: it is told the panel's height, not its own`, later.level === 1 && later.inPanel && Math.abs(later.frame.height - seen) <= 2, said);
       claim(`${where}, it holds still in the panel: told nothing more once it fits`, settled.frame.height === later.frame.height && toldLater === toldThere.length, { ...said, more: toldLater - toldThere.length });
+      /* The panel takes no pointer while it moves: what is drawn beneath it (the city) was once read as held over the frame's top, and the frame told half a window. */
+      const sinceNearby = toldThere.slice(toldBefore);
+      const arrived = sinceNearby.findIndex((height) => Math.abs(height - seen) <= 2);
+      /* Shorter than the panel once it had filled it, or once the panel stood in the box it rests in; and what it was told last is the panel's height. */
+      const dipped = arrived < 0 ? [] : sinceNearby.slice(arrived).filter((height) => height < seen - 2);
+      const atRest = toldAt.slice(toldBefore).filter((one) => one.at >= rested && one.height < seen - 2).map((one) => one.height);
+      const last = sinceNearby.at(-1);
+      claim(`${where}, once it has filled the panel it is never told a shorter window as the panel comes to rest`, arrived >= 0 && dipped.length === 0 && atRest.length === 0 && last !== undefined && Math.abs(last - seen) <= 2, { told: sinceNearby.slice(-12), seen, dipped, atRest, last });
     }
 
     // ── the window a tall frame is seen through ──

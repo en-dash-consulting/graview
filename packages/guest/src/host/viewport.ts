@@ -66,7 +66,7 @@ export function watchViewport(window: Window & typeof globalThis, options: Watch
     const bottom = Math.min(window.innerHeight || root.clientHeight, box?.bottom ?? Infinity);
     const left = Math.max(0, box?.left ?? 0);
     const right = Math.min(root.clientWidth || window.innerWidth, box?.right ?? Infinity);
-    return { top: Math.min(bottom, stuckOver(window, iframe, top)), bottom, left, right };
+    return { top: Math.min(bottom, stuckOver(window, iframe, top, { throughNoPointer: true })), bottom, left, right };
   };
 
   let said = "";
@@ -144,7 +144,7 @@ export function bringIntoView(window: Window & typeof globalThis, iframe: HTMLIF
   const scale = iframe.offsetWidth > 0 ? box.width / iframe.offsetWidth || 1 : 1;
   const scroller = frameScrollerOf(window, iframe);
   const area = scroller?.getBoundingClientRect();
-  const seenTop = stuckOver(window, iframe, Math.max(0, area?.top ?? 0));
+  const seenTop = stuckOver(window, iframe, Math.max(0, area?.top ?? 0), { throughNoPointer: true });
   const seenHeight = Math.max(0, Math.min(window.innerHeight || 0, area?.bottom ?? Infinity) - seenTop) / scale;
   /* No further than leaves the frame filling what is seen: the page's own parts are never scrolled under the person's pointer in its place. */
   const within = Math.max(0, Math.min(Math.round(top), Math.max(0, iframe.offsetHeight - seenHeight)));
