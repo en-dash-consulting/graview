@@ -1,0 +1,8 @@
+schema: "rex/v2"
+items:
+  "9929f9af-c5a8-416c-af0e-99d95917ab36":
+    status: "completed"
+    startedAt: "2026-12-30T21:10:00Z"
+    lastModified: "2026-12-31T02:03:59Z"
+    completedAt: "2026-12-31T02:03:59Z"
+    resolutionDetail: "Built in #1229; published in 0.4.15 (batch #1227)."
