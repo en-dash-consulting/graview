@@ -2,7 +2,7 @@ import { sentenceToSeat, ARCHIVED, hostNodeOf, isAutomated, type AnyGraphNode, t
 import { refuseHostLinksJudgedElsewhere } from "@graview/core/linked";
 import { suggest } from "@graview/core/tidying";
 import { hostSentence } from "./refusal.js";
-import { declaredWorkflows, policiesOf, resolveWorkflow, setterAsKept, workflowAuthor, workflowSeat, WORKFLOW_SETTER_REFUSED, workflowSetterRefusal, workflowSpecHash, workflowWorldOfApp } from "@graview/core/workflows";
+import { declaredWorkflows, linksAnotherApp, policiesOf, reachedByWrites, resolveWorkflow, setterAsKept, workflowAuthor, workflowSeat, WORKFLOW_SETTER_REFUSED, workflowSetterRefusal, workflowSpecHash, workflowWorldOfApp } from "@graview/core/workflows";
 import { routeOf } from "../tidy/policy.js";
 import { askedOf } from "./ask.js";
 import { noteHostAsk } from "./host-echo.js";
@@ -153,15 +153,26 @@ export async function runWorkflow<S extends AnySchema>(options: RunWorkflowOptio
 
   // Set by somebody who may not set it as it is: it does not run, and only the owner is told why.
   const setBy = declared.setBy;
+  // Who set it, as the run judges each change by: none to judge for the declaration's own, which no seat set.
+  let setter: { readonly seat: Principal | undefined } | undefined;
   if (options.setter || setBy !== undefined) {
-    const setter = options.setter ? await options.setter(setBy) : setterAsKept(setBy!);
-    const beyond = workflowSetterRefusal(workflow, setter, world.owners);
+    try {
+      setter = { seat: options.setter ? await options.setter(setBy) : setterAsKept(setBy!) };
+    } catch (error) {
+      // Who set it cannot be told: it does not run, rather than run as nobody judged.
+      notes.push(`“${workflow.title}” ${WORKFLOW_SETTER_REFUSED}`);
+      ownerNote = `“${workflow.title}” did not run: who last set it could not be told (${said(error)}).`;
+      return finish("held", true, cursor);
+    }
+    const beyond = workflowSetterRefusal(workflow, setter.seat, world.owners);
     if (beyond !== undefined) {
       notes.push(`“${workflow.title}” ${WORKFLOW_SETTER_REFUSED}`);
       ownerNote = beyond;
       return finish("held", true, cursor);
     }
   }
+  // Whether a change can link a record of another app at all: where none can, a change is not rehearsed to find one.
+  const farLinkable = linksAnotherApp(store.schema);
 
   // It reaches what the host keeps with no seat to act as: the host would answer the app's own actor as the system.
   const hostKinds = [...new Set([...workflow.when.flatMap((one) => ("hostChanged" in one ? [one.hostChanged] : [])), ...(trigger.kind === "hostChanged" ? [trigger.of] : []), ...workflow.reads, ...workflow.writes])].filter((kind) => world.hosted.has(kind));
@@ -217,6 +228,18 @@ export async function runWorkflow<S extends AnySchema>(options: RunWorkflowOptio
     }
   };
 
+  /** Why a change that writes these may not be made by this workflow as it is set: a record of another app it links, judged as a reach its setter must be allowed; undefined where it may. */
+  const beyondItsSetter = (primitives: readonly Primitive[]): string | undefined => {
+    const reach = reachedByWrites(store.schema, primitives, (id) => store.graph.getNode(id)?.kind as string | undefined);
+    if (reach.unjudged) return `“${workflow.title}” would link a record in another app that could not be told, so it was not linked.`;
+    if (!setter) return undefined;
+    for (const address of new Set(reach.records.map((ref) => ref.address))) {
+      const why = workflowSetterRefusal(workflow, setter.seat, world.owners, address);
+      if (why !== undefined) return why;
+    }
+    return undefined;
+  };
+
   let outcome: WorkflowOutcome | undefined;
   try {
     for (const [index, step] of workflow.steps.entries()) {
@@ -256,10 +279,20 @@ export async function runWorkflow<S extends AnySchema>(options: RunWorkflowOptio
           } as Lineage;
           const calls: MutationCall[] = [...change.calls];
           try {
+            // What it links in another app, read off what it would write as it stands now, and judged against who set the workflow.
+            const rehearsed = dry || farLinkable ? store.previewAll(calls, { author: principal, lineage, via, at: now }) : undefined;
+            if (rehearsed && farLinkable) {
+              const beyond = beyondItsSetter(rehearsed.primitives);
+              if (beyond !== undefined) {
+                refused = true;
+                ownerNote ??= beyond;
+                heldBack.push({ step: index, why: `${at}: “${workflow.title}” ${WORKFLOW_SETTER_REFUSED}` });
+                return { as: "refused", error: WORKFLOW_SETTER_REFUSED };
+              }
+            }
             if (dry) {
-              const preview = store.previewAll(calls, { author: principal, lineage, via, at: now });
-              count(preview.primitives);
-              return { as: "previewed", ops: preview.ops };
+              count(rehearsed!.primitives);
+              return { as: "previewed", ops: rehearsed!.ops };
             }
             const route = change.ask ? "ask" : change.apply || approve === "apply" ? "act" : approve === "ask" ? "ask" : routeOf(change.confidence ?? 1, change.severity ?? "categorize");
             if (route === "drop") return { as: "dropped" };

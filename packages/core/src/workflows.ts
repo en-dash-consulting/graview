@@ -36,4 +36,5 @@ export { triggerWords, workflowWords } from "./workflows/words.js";
 export { triggeredBy, workflowOrigin, type FiredTrigger, type HostChange, type WorkflowCommit, type WorkflowOrigin } from "./workflows/triggered.js";
 export { documentWorkflowFindings, workflowFindings, workflowFindingsOf, type WorkflowCheckOptions } from "./workflows/findings.js";
 export { farArgsFindings, farNamesOf, farReachOf, farReferenceFindings, farReferenceOf, farWords, isFarReference, type FarActShape, type FarAppResolver, type FarAppShape, type FarCheck, type FarReach, type FarReference } from "./workflows/far.js";
+export { linksAnotherApp, reachedByWrites, type ReachedByWrites } from "./workflows/reached.js";
 export { keyedId, recordsOver, workflowKey, workflowSpecHash, workflowValue } from "./workflows/values.js";
