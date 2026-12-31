@@ -96,6 +96,8 @@ import { registerWorkerView } from "@graview/guest/host/views";
 import { remoteForms } from "@graview/ship/browser";
 import { committee, fairApp, fairSeed, passerBy } from ${fair};
 const mode = new URLSearchParams(location.search).get("mode");
+/* Somebody passing by is served the app as it is now, and so nobody's account of who wrote what; with past=1 the host serves them its past (Principal.seesPast). */
+const past = new URLSearchParams(location.search).get("past") === "1";
 /* Against the window, as a page is (hash routing); in a box of its own by default, as an embed is. */
 const routing = new URLSearchParams(location.search).get("routing");
 const el = document.getElementById("app");
@@ -116,7 +118,7 @@ if (mode === "form") {
   const draw = () => { window.__handle = mount(el, {
     app: fairApp,
     store,
-    principal: passerBy,
+    principal: past ? { ...passerBy, seesPast: true } : passerBy,
     face: "pages",
     ...(routing === "hash" ? { routing: "hash" } : {}),
     scheme: "light",
@@ -375,7 +377,16 @@ export const serve = () => createStoreHandler({ app: fairApp, adapter: createMem
     await until(told, (all) => all?.length > 0);
     const onPage = await jump();
     claim("on a page, it scrolls the window to that part, under the one bar", atTop(onPage) && onPage.stands.top < -4000, onPage);
-    await open("tall");
+    /* Served the app as it is now, the page is told nobody's account of who wrote the stall's page, so it cannot know it is somebody else's word. */
+    await tab.waitForTimeout(5_300);
+    await frame.click("#site");
+    const unsure = await until(async () => (await frame.evaluate(() => window.__answers.site !== undefined)) || ((await tab.locator("dialog[data-graview-confirm-act][open]").count()) > 0 ? "asked" : undefined));
+    const shownFirst = unsure === "asked" && (await tab.locator("dialog[data-graview-confirm-act][open]").textContent())?.includes("https://pies.example/menu");
+    if (unsure === "asked") await tab.keyboard.press("Escape");
+    const unsureAnswer = await until(() => frame.evaluate(() => window.__answers.site));
+    claim("to somebody passing by, served the app as it is now, an address somebody else wrote is shown before it is opened", shownFirst === true && unsureAnswer?.ok === false && unsureAnswer.reason === "declined" && tabs.length === 0, { unsure, shownFirst, answer: unsureAnswer, tabs: tabs.map((one) => one.url()) });
+    /* Served its past, the page knows whose word each address is. */
+    await open("tall&past=1");
     frame = await guest("tall");
     await until(stands, (now) => now?.height === 7000);
     await frames(5);
@@ -438,6 +449,8 @@ export const serve = () => createStoreHandler({ app: fairApp, adapter: createMem
     if (both) await agree("second");
     const second = await answer("second");
     claim("one press opens one thing: the second is put to the person in the host's own dialog", both && (await answer("first"))?.ok === true && second !== undefined, { both, second });
+    /* Whatever that found, no dialog of it is left over what follows. */
+    if ((await tab.locator(`${DIALOG}[open]`).count()) > 0) await tab.keyboard.press("Escape");
     await tab.bringToFront();
     for (const one of tabs.splice(0)) await one.close();
 
