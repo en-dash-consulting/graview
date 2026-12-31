@@ -80,7 +80,7 @@ function bareShell<S extends AnySchema>(Own: ShellComponent<S> | undefined, mark
 function ReportFoot({ link }: { readonly link: ReportLink }) {
   const { pathname, search } = useLocation();
   return (
-    <footer className="gv-report" data-graview-report="" style={{ padding: "16px 20px 24px", textAlign: "center", font: "12px/1.4 system-ui, sans-serif" }}>
+    <footer className="gv-report" data-graview-report="" style={{ padding: "16px 20px 24px", textAlign: "center", font: "0.75rem/1.4 system-ui, sans-serif" }}>
       <a href={link.href(`${pathname}${search}`)} style={{ color: "inherit", opacity: 0.72 }}>
         {link.label}
       </a>

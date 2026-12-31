@@ -781,7 +781,7 @@ ${variables}
 html, body { margin: 0; background: var(--graview-ground-deep); color: var(--graview-ink); }
 body { font: var(--graview-weight-body) 1rem/1.5 var(--graview-font-body); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .gv-page { max-width: 60rem; margin: 0 auto; padding: 24px 16px 48px; }
-.gv-report { margin-top: 48px; text-align: center; font-size: 12px; }
+.gv-report { margin-top: 3rem; text-align: center; font-size: 0.75rem; }
 .gv-report a { color: var(--graview-ink-muted); }
 .gv-masthead a { display: inline-flex; align-items: center; gap: 10px; color: var(--graview-ink-muted); text-decoration: none; font-weight: 600; }
 .gv-mark { height: 28px; width: auto; }
