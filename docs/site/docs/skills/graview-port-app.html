@@ -1155,7 +1155,7 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
 <ol>
 <li>Build the domain tier first, with no UI. Get <code>graview check</code> clean before anything renders.</li>
 <li>Load your real data through a <code>snapshot</code>, not a fixture you invented. A port that works on twelve made-up nodes and falls over on the real graph has proved nothing.</li>
-<li>Register default views, look at it, and only then write custom ones.</li>
+<li>Register default views, look at it, and only then write custom ones. A custom page or view marks each part that shows a record (<code>data-graview-record="&lt;id&gt;"</code> in a page of your own, as the built-in pages do; <code>data-record="&lt;id&gt;"</code> in a worker or frame view, which its host reports), or a link to the record's page: Nearby draws lines only from those, and a ported screen whose rows open on a click handler draws none.</li>
 <li>Port the rules LAST, and port them as tests first.</li>
 </ol>
 <h3>Worked example</h3>

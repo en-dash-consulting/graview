@@ -5224,6 +5224,7 @@ Entry points: `@graview/pages`, `@graview/pages/static`, `@graview/pages/device`
 The traditional face: a routed webapp derived from the same declaration that drives the spatial scene. From one `defineApp` — schema, mutations, invariants, permissions, op log — this package serves lists, records, forms, problems and history as ordinary linked pages: `/` the gallery, `/:plural` per kind, `/:plural/:id` per node, `/places/:as` per picture, `/map` the relations, `/problems`.
 
 - **One face, by default.** `PagesApp` handed `views` and owning its page is the one face: the page over the Scene's own city, and one control at the bottom left — `Page · Nearby · Map`, Alt+↑ and Alt+↓, a pinch — moves the same page into a panel beside its records' buildings, then out onto the whole city. There is no Scene/Pages switch and no way to another address. `sceneUnderPages: false` keeps the routed face alone, with its switch and its links to the Scene at `sceneHref`; an embedded face (`embedded`) is the one face too, and `inBox` holds every layer of it to the element marked `data-graview-one-face-box` that holds it, as `@graview/embed` does in a box of somebody else's page. `onTheOneFace(context)` says which a context draws. `graview create` writes one `PagesApp` at `/`, and so does `apps/todo`.
+- **Lines at Nearby come from marks.** At Nearby the one face draws a line from each part of the page in sight to its record's building, and finds those parts only by their marks: a built-in page's rows carry `data-graview-record`, a shipped lens's parts `data-graview-pick`. A page, a design's surface or a home of your own marks each part that shows a record with `data-graview-record="<id>"` (or `data-record="<id>"`), or links it to the record's page; a card that opens on a click handler alone draws no line. A worker view or a frame view marks `data-record`, and its host reports where each marked part is (`graview-pages/examples/nearby-lines.md`).
 - **The seat and the studio, on the bar.** `seat` on the context (handed the call recorder, as the Scene's `Shell` takes it) is held in the bell's Activity under "The agent's seat", with the calls it makes; `studio` (`<StudioPlace app={…} />` from `@graview/studio`) is the one menu's "Edit this app" row. `graview create` writes both in `src/ui/seat.tsx`.
 
 - **One store, no second path.** Pages read through the same `Store` and write through the same mutations with the same principal; withheld actions render disabled with their refusal. `recordFacts` composes the derivations the scene already uses (labels, readable fields, violations touching, derived affordances) — the parity tests hold a record page and the spatial detail to identical facts.
@@ -7776,6 +7777,7 @@ Both are the face's, whichever shell draws it: a shell that places `<PageFind>` 
 - **Style through the theme's tokens** (`--graview-ground`, `-panel`, `-ink`, `-edge`, `-warn`, `-accent`, `-font-display`, `-font-body`), tinted with `color-mix` for the design's own paper. Never a color that works in one scheme only — nor a logo: `<AppMark brand={context.brand} />` draws the brand's, the dark one in the dark (`graview-logo`).
 - **Keep landmarks and targets honest.** One `main` — a `section` when `context.embedded`, and UNNAMED, or a page holding two embeds has two regions with one name. Controls at least 24px, AA contrast. Every size in `rem`: at 200% text a flex or grid item's automatic minimum is its CONTENT's, so one un-wrappable row pushes the whole column off the screen — `minmax(0, 1fr)` and `min-width: 0` on the column, `flex-wrap` on the row. Measure rather than trust: `-ink-faint` fails AA on an 11px label, and the accent fails on the warning ground. `node scripts/verify-pages.mjs` runs axe over every route, both widths, both schemes.
 - **Say where a person is on every page, derived or not**, as above — one trail, not one from the design and one from the face.
+- **Mark each part that shows a record**, or Nearby draws it no line: the one face draws lines only from a part marked `data-graview-record="<id>"` (the built-in pages' mark) or `data-record="<id>"`, or a link to the record's page. A card that opens on a click handler alone draws none. A worker or frame view marks `data-record`, and its host reports where (`graview-pages/examples/nearby-lines.md`).
 
 ### Then find out whether it worked
 
@@ -7834,7 +7836,7 @@ The app bar, one row over any shell (`barAbove`): the name, the place you are on
 
 **Arrange it, declared**: which kinds and lenses stand on the bar and in what order, which hide, where a visit lands and what the home opens on (blocks, or the jobs its people bring) is `examples/arrange-places.md`.
 
-**Say how the nav is drawn**: `pages: { nav: { style, omit } }` — the full-width `"bar"` (unsaid), a `"pill"` that ends before the menu's control, or a `"side"` nav listing the app's views (`appViews`) at the page's left; on a phone every style is the pill, a side nav's views a sheet from it. `omit` leaves out `"places"`, `"people"`, `"inbox"` or `"talk"`; `graview check` refuses any other word, and the `set-nav` edit switches it in place: `examples/nav-styles.md`.
+**Say how the nav is drawn**: `pages: { nav: { style, omit } }` — the full-width `"bar"` (unsaid), a `"pill"` that ends before the menu's control, or a `"side"` nav listing the app's views (`appViews`) at the page's left; on a phone every style is the pill, a side nav's views a sheet from it. `omit` leaves out `"places"`, `"people"`, `"inbox"` or `"talk"`; `graview check` refuses any other word, and the `set-nav` edit switches it in place: `examples/nav-styles.md`. Lines at Nearby leave only a part marked with its record (`data-graview-record`, `data-record`) or a link to its page: `examples/nearby-lines.md`.
 
 **With `views`** (plus `settings`/`presence`) the face puts the scene's provider under its routes:
 
@@ -8014,6 +8016,27 @@ An agent switches the nav with one document edit, checked as it is made:
 Then open it at a desk's width and a phone's, in the light scheme and the dark: the bar's `data-nav-drawn` says which style was drawn (`pnpm verify nav-styles` holds each, with the keyboard and axe).
 
 *From `examples/nav-styles.md`.*
+
+### Lines at Nearby come from parts marked with their record
+
+At Nearby the one face draws a line from each part of the page in sight to its record's building (Graview HQ feature:f-docs-nearby-lines-need-record-marks). It finds those parts by their marks, not by what they look like, so a page of your own draws no line until it marks them:
+
+```tsx
+// code: a home or page drawn in React, in the host's own page
+<li data-graview-record={task.id}>
+  <a href={`/tasks/${task.id}`}>{task.label}</a>
+</li>
+```
+
+- **A page or home of your own** (a React page, a design's surface, a `Shell`'s home): mark each part that shows a record with `data-graview-record="<id>"`, the mark the built-in pages put on their rows, or `data-record="<id>"`. A link whose address is the record's own page (`/tasks/t1`) draws one too. A card that opens on a click handler and carries neither draws none, and Nearby's camera, which frames the records a page marks, leaves it out.
+- **A worker view or a frame view** cannot be read by the page: it marks `data-record="<id>"` (`graview-view-links`), and its host reports where each marked part is, in sight or not, so the line leaves from it. A view of one record that marks nothing still has its one line, to that record.
+- **The shipped lenses and a declared home's blocks** mark themselves (`data-graview-pick`, `data-graview-record`): nothing to add.
+
+#### Then find out whether it worked
+
+Open the page on the one face, go to Nearby, and see a line from each part in sight to its building. A part with no line is a part with no mark.
+
+*From `examples/nearby-lines.md`.*
 
 ### Type a record's prose together
 
@@ -8293,7 +8316,7 @@ The hard part of a port is not the code. It is deciding what your existing schem
 
 1. Build the domain tier first, with no UI. Get `graview check` clean before anything renders.
 2. Load your real data through a `snapshot`, not a fixture you invented. A port that works on twelve made-up nodes and falls over on the real graph has proved nothing.
-3. Register default views, look at it, and only then write custom ones.
+3. Register default views, look at it, and only then write custom ones. A custom page or view marks each part that shows a record (`data-graview-record="<id>"` in a page of your own, as the built-in pages do; `data-record="<id>"` in a worker or frame view, which its host reports), or a link to the record's page: Nearby draws lines only from those, and a ported screen whose rows open on a click handler draws none.
 4. Port the rules LAST, and port them as tests first.
 
 ### Worked example
