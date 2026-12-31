@@ -106,12 +106,34 @@ const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 const json = (value: unknown): Uint8Array => encoder.encode(JSON.stringify(value));
 
+/** Where the port's moments began, where they begin now, and why: said to the host when a port that kept them begins them again (`PortStoreOptions.onHistoryReset`). */
+export interface HistoryReset {
+  /** Where the moments were whole from before: null where the port did not say. */
+  readonly fromSeq: number | null;
+  /** The seq they are whole from now: the first change written since a build that keeps no moments wrote the head. */
+  readonly toSeq: number;
+  readonly reason: "not-whole-at-head" | (string & {});
+}
+const resets = new WeakMap<Pending, HistoryReset>();
+
+/** The moments a group's writes began again, where they did and still do: none where the writes were put back since (`Pending.try`). */
+export function historyResetOf(pending: Pending): HistoryReset | undefined {
+  const reset = resets.get(pending);
+  if (!reset) return undefined;
+  const from = pending.get(HISTORY_FROM);
+  return from !== undefined && decodeNumber(from) === reset.toSeq ? reset : undefined;
+}
+
 /** What an op's primitives keep of the moment before it: written before the primitives are. */
 export function keepMoments(pending: Pending, op: Operation): void {
   const seq = op.seq;
   // The three marks every op moves, read in one read of the port by its group's first op.
   const [from, at, ordered] = pending.getMany([HISTORY_FROM, HISTORY_AT, SNAPSHOT_ORDER_AT]);
-  if (from === undefined || at === undefined || decodeNumber(at) !== seq) pending.put(HISTORY_FROM, encodeNumber(seq));
+  if (from === undefined || at === undefined || decodeNumber(at) !== seq) {
+    // Moments kept before, not whole at the head: begun again from here, which the port store tells its host (`onHistoryReset`).
+    if (from !== undefined) resets.set(pending, { fromSeq: decodeNumber(from), toSeq: seq, reason: "not-whole-at-head" });
+    pending.put(HISTORY_FROM, encodeNumber(seq));
+  }
   pending.put(HISTORY_AT, encodeNumber(seq + 1));
   // The fingerprint's order, kept whole only while every op since it was whole kept it: else it is built again (`stepSnapshotOrder`).
   if (ordered !== undefined && decodeNumber(ordered) === seq) pending.put(SNAPSHOT_ORDER_AT, encodeNumber(seq + 1));
