@@ -8,6 +8,7 @@ import { formatKey, HEAD_KEY, type StoragePort } from "./port.js";
 import { boundBeforeKey, formatWrites, json, MODULES_KEY, Pending, writeCheckpointGone, writeCheckpointLink, writeCheckpointRecord, type KeptShape } from "./kept.js";
 import { LOG_START_KEY, type LogStart } from "./log-start.js";
 import { keepDecline } from "./declines-kept.js";
+import { keepBusyMark } from "./busy-kept.js";
 import { CHECKPOINT_KEY, FILLING_KEY, fillingOf, STAGES, type Filling, type KeptCheckpoint } from "./fill-kept.js";
 
 /*
@@ -269,6 +270,8 @@ export function fillStep(port: StoragePort, schema: AnySchema, shape: KeptShape,
     const start: LogStart = { seq: checkpoint.seq, ...(checkpoint.at !== undefined ? { at: checkpoint.at } : {}) };
     if (checkpoint.seq > 0) pending.put(LOG_START_KEY, json(start));
     pending.put(MODULES_KEY, json(checkpoint.enabledModules ?? null));
+    // What it keeps as Busy, as the port keeps what an op keeps so.
+    for (const mark of checkpoint.keptBusy ?? []) keepBusyMark(pending, mark);
     const kept: KeptCheckpoint = { seq: checkpoint.seq, ...(gaps.length > 0 ? { gaps } : {}) };
     pending.put(CHECKPOINT_KEY, json(kept));
     pending.delete(FILLING_KEY);

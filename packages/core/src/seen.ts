@@ -20,7 +20,8 @@ import { labelOf } from "./schema/define-node.js";
 import { actingAs, sameVisitor, askersServed, chainMade, chainOf, personOf, grantsTo, isBounded, isSharedSeat, MOST_BOUNDS, NO_SEAT, isLinkVisitor, isSystem, meOf, profileOf, seatedIn, seatPersonOf, seatsOf, visitorAskerOf, visitorMeOf } from "./permissions/policy.js";
 import { PERSON_SEAT } from "./graph/archived.js";
 import { seatsKept, unseated } from "./binding-served.js";
-import { FIELD_SIGHT, fieldsJudged, linksJudgedEach, movedElsewhere, partialSight, readsSightClock, recordsOf, scopedSight, sees, sightOptions, sightReaches, type Judged, type Records } from "./permissions/sight.js";
+import { busyAt, busyBase, busyLinkShown, busyMarksOf, busyNode, busyOps, type BusyMarks } from "./ops/kept-busy.js";
+import { FIELD_SIGHT, fieldsJudged, holdsOwner, linksJudgedEach, movedElsewhere, partialSight, readsSightClock, recordsOf, scopedSight, sees, sightOptions, sightReaches, type Judged, type Records } from "./permissions/sight.js";
 import type { Principal } from "./permissions/types.js";
 import { credentialIdOf } from "./permissions/conditions/credential.js";
 import { diffSnapshots, EMPTY_DIFF, type GraphDiff, type NodeChange } from "./graph/diff.js";
@@ -37,6 +38,32 @@ import { holdsVisitorKeys, keepsAskersOtherwise, keepsVisitorMakers, visitorsApa
 import { keepsRemoved, lastStateOf, removalsHeld, servesPast } from "./seat-past.js";
 
 export { everBound, touchesRebound, touchesSaid };
+
+/**
+ * WHO IS SERVED WHAT IS KEPT AS BUSY AS IT WAS (`busyOp`): the host's own
+ * system, and the app's owner — but an owner viewing the app as another
+ * seat (`Principal.boundBy`), who is served what that seat is.
+ */
+export const busyExempt = (principal: Principal): boolean => isSystem(principal) || (!isBounded(principal) && holdsOwner(principal));
+
+/** What a store keeps as Busy, for a seat served it as it read once kept so: undefined for the owner and the host, or where nothing is. */
+export function busyFor(store: { readonly log: unknown }, principal: Principal): BusyMarks | undefined {
+  if (busyExempt(principal)) return undefined;
+  const marks = busyMarksOf(store as never);
+  return marks.size > 0 ? marks : undefined;
+}
+
+/** Ops of a store as one seat is served them, given what it keeps as Busy (`busyOp`): the same list for the owner and the host, or where nothing is. */
+export function busyServedTo(store: { readonly log: unknown }, principal: Principal, ops: readonly Operation[]): readonly Operation[] {
+  return busyOps(ops, busyFor(store, principal));
+}
+
+/** Whether the app as a store holds it now reads otherwise to this seat: a moment of it at or before a change that kept a record as Busy. */
+const busyGraphFor = (store: { readonly log: unknown }, principal: Principal): BusyMarks | undefined => {
+  const marks = busyFor(store, principal);
+  const length = (store.log as { readonly length?: number }).length ?? (store.log as OperationLog).all().length;
+  return marks && busyAt(length, marks) ? marks : undefined;
+};
 
 const NOTHING: ReadonlySet<string> = new Set();
 
@@ -362,7 +389,14 @@ function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens
    * record once and is thrown away after the reading it was made for.
    */
   const over = (sees: (id: string) => boolean, writers: () => Writers, now: () => number, kindOf: (id: string) => string | undefined, pinned?: Judgments): SeatLens => {
+    // A moment of the app at or before a change that kept a record as Busy: the record as it read once kept so (`busyNode`).
     const servedWith = <N extends { readonly id: string; readonly kind: string }>(given: N, writer: FieldWriter): N | undefined => {
+      const out = servedAsWritten(given, writer);
+      if (out === undefined) return out;
+      const marks = busyGraphFor(store, principal);
+      return marks ? busyNode(out, length(), marks) : out;
+    };
+    const servedAsWritten = <N extends { readonly id: string; readonly kind: string }>(given: N, writer: FieldWriter): N | undefined => {
       if (!sees(given.id)) return undefined;
       // A message's asker as it is served and matched (`servedAsker`), whatever form it was kept in.
       const node = given.kind === MESSAGE_KIND ? askersServed(given) : given;
@@ -462,6 +496,7 @@ function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens
       ...(actor !== undefined ? { actor } : {}),
       ...(timeline ? { timeline } : {}),
       hides: () => hidesFrom(store, principal),
+      busy: () => busyFor(store, principal),
       toldTouches: told,
       reboundTouches,
       keepsSeat,
@@ -631,6 +666,8 @@ interface ServedLog {
   /** The ops served, grown in place as the log grows: never handed to a reader, which is handed a copy (`logSeenBy`). */
   readonly ops: Operation[];
   readonly judgments: Judgments;
+  /** What was kept as Busy when it was served (`busyFor`): something new kept so serves it again whole. */
+  readonly busy: BusyMarks | undefined;
 }
 
 const SERVED_LOGS = new WeakMap<object, Map<string, ServedLog>>();
@@ -691,7 +728,9 @@ export function logSeenBy(store: Judged, principal: Principal): readonly Operati
 function servedLog(store: Judged, principal: Principal): readonly Operation[] {
   // Which visitor did what is the host's and that visitor's (`visitorsApart`), whatever else is kept from the seat.
   const all = store.log.all();
-  if (!hidesFrom(store, principal)) return visitorsApart(principal, all);
+  // What is kept as Busy as it read once kept so, to every seat but the owner and the host (`busyOp`), whatever else is kept from it.
+  const busy = busyFor(store, principal);
+  if (!hidesFrom(store, principal)) return visitorsApart(principal, busy ? busyAll(store.log, busy, all) : all);
   const length = (store.log as { readonly length?: number }).length ?? all.length;
   const horizon = length - all.length;
   const off = [...turnedOff(store, principal)].sort().join("\u0000");
@@ -706,7 +745,7 @@ function servedLog(store: Judged, principal: Principal): readonly Operation[] {
   const { pinWith } = lensFor(store, principal);
   let unnamed = UNNAMED.get(store.log);
   if (!unnamed) UNNAMED.set(store.log, (unnamed = new Set()));
-  const grown = held !== undefined && held.horizon === horizon && held.off === off && held.clock === clock && held.length <= length && (held.length === horizon || all[held.length - 1 - horizon] === held.last);
+  const grown = held !== undefined && held.busy === busy && held.horizon === horizon && held.off === off && held.clock === clock && held.length <= length && (held.length === horizon || all[held.length - 1 - horizon] === held.last);
   if (held && grown) {
     if (held.length === length) return visitorsApart(principal, presentServed(store, principal, held.ops));
     const added = all.slice(held.length - horizon);
@@ -758,14 +797,31 @@ function servedLog(store: Judged, principal: Principal): readonly Operation[] {
       // Grown in place, so what reads it after (`visitorsApart`, `namedAuthors`) reads only what is new.
       const ops = held.ops;
       for (const op of redactSighted(added, pinWith(held.judgments))) ops.push(op);
-      keepSeat(seats, key, { horizon, off, clock, length, last: all.at(-1), ops, judgments: held.judgments });
+      keepSeat(seats, key, { horizon, off, clock, length, last: all.at(-1), ops, judgments: held.judgments, busy });
       return visitorsApart(principal, presentServed(store, principal, ops));
     }
   }
   const judgments: Judgments = { ...fresh(), unnamed };
   const ops = redactSighted(all, pinWith(judgments));
-  keepSeat(seats, key, { horizon, off, clock, length, last: all.at(-1), ops, judgments });
+  keepSeat(seats, key, { horizon, off, clock, length, last: all.at(-1), ops, judgments, busy });
   return visitorsApart(principal, presentServed(store, principal, ops));
+}
+
+/** A log's ops as `busyOp` serves them, kept while the log grows and nothing new is kept as Busy: one list for every seat it is served to, grown in place. */
+const BUSY_ALL = new WeakMap<object, { readonly marks: BusyMarks; readonly first: Operation | undefined; length: number; last: Operation | undefined; readonly ops: Operation[] }>();
+function busyAll(log: object, marks: BusyMarks, all: readonly Operation[]): readonly Operation[] {
+  const held = BUSY_ALL.get(log);
+  if (held && held.marks === marks && held.first === all[0] && held.length <= all.length && (held.length === 0 || all[held.length - 1] === held.last)) {
+    if (held.length < all.length) {
+      for (const op of busyOps(all.slice(held.length), marks)) held.ops.push(op);
+      held.length = all.length;
+      held.last = all.at(-1);
+    }
+    return held.ops;
+  }
+  const ops = [...busyOps(all, marks)];
+  BUSY_ALL.set(log, { marks, first: all[0], length: all.length, last: all.at(-1), ops });
+  return ops;
 }
 
 /** A checkpoint's graph as a seat served the app as it is now is served it (`servesPast`): the records it holds as they are now, and the links there now between them; the graph as it is otherwise. */
@@ -1279,7 +1335,7 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
 const keepsNothing = (store: Viewed, principal: Principal): boolean => !hidesFrom(store, principal) && !hasPeople(store) && (store.policy?.sees?.length ?? 0) === 0;
 
 /** Whether a seat other than the host's is served the store as it is: nothing kept from it, and nothing of one visitor's in its log, its checkpoints or its messages' askers that it would be served otherwise. */
-const servedAsItIs = (store: Viewed, principal: Principal): boolean => keepsNothing(store, principal) && !holdsVisitorKeys(store.log) && !keepsVisitorMakers(store.log as never) && !keepsAskersOtherwise(store as never);
+const servedAsItIs = (store: Viewed, principal: Principal): boolean => keepsNothing(store, principal) && !holdsVisitorKeys(store.log) && !keepsVisitorMakers(store.log as never) && !keepsAskersOtherwise(store as never) && busyFor(store, principal) === undefined;
 
 /** Where a seat's view is kept while it reads the store as it is (`openView`). */
 const openKey = (principal: Principal): string => `${viewKey(principal, "head")}|open`;
@@ -1750,6 +1806,7 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
   if (held) return held as T;
 
   const full = store.graph;
+  const logLength = (): number => (store.log as { readonly length?: number }).length ?? store.log.all().length;
   /*
    * WHAT THIS SEAT IS SERVED (FR-55): a record its sight reaches, with any
    * field that names one it may not see cleared — or, when that field is
@@ -1765,7 +1822,7 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
     const served = <N>(node: N | undefined): N | undefined => (node === undefined ? undefined : (seat.served(node as never) as N | undefined));
     const seenNode = (node: { id: string; kind: string } | undefined): boolean => served(node) !== undefined;
     const seenId = (id: string): boolean => seenNode(full.getNode(id) as never);
-    const judgeEdge = (edge: GraphEdge): boolean => seenId(edge.from) && seenId(edge.to) && !namesUnseen(edge, seat.sees);
+    const judgeEdge = (edge: GraphEdge): boolean => seenId(edge.from) && seenId(edge.to) && !namesUnseen(edge, seat.sees) && busyLinkShown(edge, logLength(), busyGraphFor(store, principal));
     // Pinned, a link is judged once however often a reading asks for it: no record or link changes under a pin.
     const edgesSeen = ofOneMoment ? new WeakMap<GraphEdge, boolean>() : undefined;
     const seenEdge = (edge: GraphEdge): boolean => {
@@ -1788,9 +1845,11 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
     return reads;
   };
   /** A graph of another moment — an epoch's base, at `seq` — as this seat is served it: its records, as who wrote them then, and its links between them. */
-  const servedGraph = (snapshot: GraphSnapshot, seq: number): GraphSnapshot => {
+  const servedGraph = (given: GraphSnapshot, seq: number): GraphSnapshot => {
     const writers = writersOf(store.log as never);
     const seat = lens.pin?.() ?? lens;
+    // What is kept as Busy, as it read once kept so (`busyBase`).
+    const snapshot = busyBase(given, seq, busyFor(store, principal));
     const nodes = snapshot.nodes.flatMap((node) => seat.servedWith(node, (field) => writers.writerAt(node.id, field, seq)) ?? []);
     const kept = new Set(nodes.map((node) => node.id));
     return { nodes, edges: snapshot.edges.filter((edge) => kept.has(edge.from) && kept.has(edge.to) && !namesUnseen(edge, seat.sees)) };
@@ -1807,7 +1866,10 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
     // What each record removed behind a checkpoint was, and who wrote what, are the store's own to judge by, never the seat's (FR-199): they name every record.
     // So is the app as readers were served it behind the checkpoint (Roadmap f-publishing-lifecycle): a reader is served it through its own view of that past.
     // And the changes other apps made here (`far`): a far act's door judges by them. A seat's epoch keeps none of those, so it never says it is whole.
-    const rest = epochForExport(epoch as unknown as Epoch);
+    const exported = epochForExport(epoch as unknown as Epoch);
+    // What is kept as Busy is the store's and the owner's to read (`Epoch.keptBusy`).
+    const { keptBusy: _busy, ...unmarked } = exported;
+    const rest = busyExempt(principal) ? exported : unmarked;
     const base = presentBase(servedGraph(epoch.base, epoch.seq), lens);
     if (!epoch.creators) return { ...rest, base } as unknown as E;
     const kept = new Set(base.nodes.map((node) => node.id));
@@ -1834,11 +1896,13 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
    */
   // Nothing kept from this seat now: every read is the store's own, as it is for a seat no view is made for.
   // Not while the store keeps a message whose asker is served otherwise than it is kept (`keepsAskersOtherwise`): every record is then served through the lens.
-  const open = (): boolean => !hidesFrom(store, principal) && (isSystem(principal) || !keepsAskersOtherwise(store as never));
+  // Nor a moment of the app at or before a change that kept a record as Busy, to a seat served it as it read once kept so (`busyNode`).
+  const open = (): boolean => !hidesFrom(store, principal) && (isSystem(principal) || !keepsAskersOtherwise(store as never)) && busyGraphFor(store, principal) === undefined;
   // With nothing kept from it, a seat is still served which visitor did what as `visitorsApart` says: its log's ops are read through here.
-  const apart = (): boolean => !isSystem(principal) && holdsVisitorKeys(store.log);
-  // And its checkpoints, once they keep what one visitor made (`makerIdOf`): another seat is served only its own.
-  const makersKept = (): boolean => !isSystem(principal) && keepsVisitorMakers(store.log as never);
+  // And what is kept as Busy as it read once kept so (`busyOp`).
+  const apart = (): boolean => !isSystem(principal) && (holdsVisitorKeys(store.log) || busyFor(store, principal) !== undefined);
+  // And its checkpoints, once they keep what one visitor made (`makerIdOf`): another seat is served only its own; or once anything is kept as Busy.
+  const makersKept = (): boolean => !isSystem(principal) && (keepsVisitorMakers(store.log as never) || busyFor(store, principal) !== undefined);
   // Read here and never handed on as it is: what leaves this view is a copy, or a list of its own.
   const ops = (): readonly Operation[] => (open() ? servedLog(store as never, principal) : namedAuthors(store, lens, servedLog(store as never, principal)));
   const reading = (): LogReading => readingOf(ops(), () => store.log.epochs());

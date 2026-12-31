@@ -1,4 +1,6 @@
 import { keepsRemoved } from "../seat-past.js";
+import { lendBusyMarks } from "../ops/kept-busy.js";
+import { busyMarksKept } from "./busy-kept.js";
 import "../field-sight.js";
 import type { GraviewApp } from "../app.js";
 import { listed } from "../capital.js";
@@ -2814,7 +2816,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     // What people declined behind the checkpoint the port was filled from, as the memory store opened on it holds them (`Epoch.declines`): their ops went to the archive, so S does not name them.
     const declined = this.keptDeclines();
     const declines = declined ? { declines: declined } : {};
-    return new Store<S>({
+    const store = new Store<S>({
       schema: app.schema,
       ...(app.mutations ? { mutations: app.mutations } : {}),
       ...(app.invariants ? { invariants: app.invariants } : {}),
@@ -2830,6 +2832,9 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       log: history?.ops ?? [],
       horizon: history?.from ?? head,
     });
+    // An undo's store knows what the port keeps as Busy, whatever of the log it holds (`takesBackBusy`).
+    if (history) lendBusyMarks(store, busyMarksKept(this.port));
+    return store;
   }
 
   /** Each seat bound to a person, as the group's writes so far and the port keep them (`$seat`): one entry a bound person, read for an act's working set. */

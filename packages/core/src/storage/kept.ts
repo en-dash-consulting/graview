@@ -14,6 +14,7 @@ import { layout, type IndexName, INDEX_FORMATS, type LinkDirection } from "./lay
 import { keepForSuggestions } from "./suggestions-kept.js";
 import { keepLinkMoment, keepLinkOrder, keepMoments, keepRecordOrder, keepTrail, SNAPSHOT_ORDER_AT } from "./history-kept.js";
 import { keepForKeptDeclines } from "./declines-kept.js";
+import { keepForKeptBusy } from "./busy-kept.js";
 import { formatKey, HEAD_KEY, keptHead, type StoragePort, type Write } from "./port.js";
 
 /**
@@ -542,6 +543,7 @@ export function writeOp(pending: Pending, op: Operation): void {
   if (op.enabledModules !== undefined) pending.put(MODULES_KEY, json(op.enabledModules));
   keepForSuggestions(pending, op);
   keepForKeptDeclines(pending, op);
+  keepForKeptBusy(pending, op);
   const logged = json(op);
   if (pending.keepsTotals) moveTotals(pending, 0, 0, logged.length);
   pending.put(layout.log.entry(seq), logged);
