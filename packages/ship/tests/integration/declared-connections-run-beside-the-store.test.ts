@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { Store, type AnySchema, type GraviewApp } from "@graview/core";
 import { compileDocument } from "@graview/core/check";
 import { scriptedNotion, scriptedTodoist, type Fetcher } from "@graview/core/sync";
-import { fileConnectionState, readEnvFile, runConnections, sayReport } from "../../src/index.js";
+import { fileConnectionState, holdKeptBusy, readEnvFile, runConnections, sayReport } from "../../src/index.js";
 
 /**
  * THE DECLARED CONNECTIONS, RUN BESIDE A SERVED STORE: credentials from the
@@ -169,6 +169,13 @@ describe("a served store's declared connections", () => {
       expect(() => one.store.apply({ name: "edit-meeting", args: { id, name: "Dentist" } }, as)).toThrow(/kept as Busy/);
       one.store.apply({ name: "edit-meeting", args: { id, starts: "2026-11-02T17:00:00Z" } }, as);
     }
+
+    // A host that opens the store where no connection runs (`graview apply`, `graview mcp`) holds it the same way, until it lets go.
+    const alone = open(document(), opened.store.snapshot() as never);
+    const release = holdKeptBusy({ ...alone, states: { team: states.team } as never });
+    expect(() => alone.store.apply({ name: "edit-meeting", args: { id, name: "Dentist" } }, as)).toThrow(/kept as Busy/);
+    release();
+    alone.store.apply({ name: "edit-meeting", args: { id, name: "Dentist" } }, as);
   });
 
   it("start a pass soon after a change made here", async () => {

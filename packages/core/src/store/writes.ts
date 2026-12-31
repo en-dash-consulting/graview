@@ -246,7 +246,8 @@ export const WRITES_METHODS = {
           at: this.now(),
           ...given("via", options.via),
           ...given("lineage", lined),
-          ...given("keptBusy", options.keptBusy),
+          // Said by a connection's own landing alone: a system author.
+          ...given("keptBusy", (as as Principal | undefined)?.kind === "system" ? options.keptBusy : undefined),
         };
         rememberCall(op, call);
         this.log.append(op);

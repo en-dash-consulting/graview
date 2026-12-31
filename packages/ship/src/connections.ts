@@ -160,6 +160,22 @@ export function sayReport(report: SyncReport): string | undefined {
 /** The systems a connection's changes are authored by: a change of theirs landing here starts no pass. */
 const CONNECTION_SYSTEMS = new Set(["google-calendar", "notion", "todoist"]);
 
+/**
+ * THE HOLD EVERY GOOGLE CONNECTION THE APP DECLARES KEEPS on what it kept
+ * as Busy, from the states it saved (`busyGuard`), for a host that opens
+ * the store where no connection runs — `graview apply`, `graview mcp`.
+ * Returns the way back.
+ */
+export function holdKeptBusy<S extends AnySchema>(options: { readonly app: GraviewApp<S>; readonly store: Store<S>; readonly states: ConnectionStates }): () => void {
+  const holds = Object.entries(options.app.connections ?? {}).flatMap(([name, declaration]) => {
+    const release = busyGuard({ name, declaration, app: options.app, store: options.store, ...(options.states[name] ? { state: options.states[name] } : {}) });
+    return release ? [release] : [];
+  });
+  return () => {
+    for (const release of holds.splice(0)) release();
+  };
+}
+
 export function runConnections<S extends AnySchema>(options: RunConnectionsOptions<S>): RunningConnections {
   const say = options.say ?? (() => undefined);
   const declared = Object.entries(options.app.connections ?? {});
@@ -186,8 +202,10 @@ export function runConnections<S extends AnySchema>(options: RunConnectionsOptio
    * (`busyGuard`), from the state it saved: only their times change here,
    * whatever an act, an undo or a Restore to here would put back.
    */
+  const holds: (() => void)[] = [];
   const holdBusy = (name: string, declaration: ConnectionDeclaration) => {
-    busyGuard({ name, declaration, app: options.app, store: options.store, ...(kept[name] ? { state: kept[name] } : {}) });
+    const release = busyGuard({ name, declaration, app: options.app, store: options.store, ...(kept[name] ? { state: kept[name] } : {}) });
+    if (release) holds.push(release);
   };
 
   for (const [name, declaration] of declared) {
@@ -379,6 +397,7 @@ export function runConnections<S extends AnySchema>(options: RunConnectionsOptio
       if (settling) clearTimeout(settling);
       unsubscribe?.();
       await going;
+      for (const release of holds.splice(0)) release();
     },
   };
 }

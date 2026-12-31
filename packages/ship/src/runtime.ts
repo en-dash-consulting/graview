@@ -58,7 +58,7 @@ export { openWindowed, WindowedAskRefused, WindowedRefusal } from "./windowed/op
 export type { WindowedAcked, WindowedAnswer, WindowedCall, WindowedLimits, WindowedOptions, WindowedRemote, WindowedStatus } from "./windowed/open-windowed.js";
 export { WindowCache, windowKeyOf } from "./windowed/cache.js";
 export type { CacheChange, WindowCacheOptions, WindowHandle, WindowLink, WindowState } from "./windowed/cache.js";
-export { GOOGLE_TOKEN_URL, runConnections, sayReport } from "./connections.js";
+export { GOOGLE_TOKEN_URL, holdKeptBusy, runConnections, sayReport } from "./connections.js";
 export type { ConnectionStates, ConnectionStateStore, ConnectionTokenRequest, RunConnectionsOptions, RunningConnections } from "./connections.js";
 export { openStore } from "./open-store.js";
 export type { Compaction, OpenStoreOptions, OpenedStore } from "./open-store.js";

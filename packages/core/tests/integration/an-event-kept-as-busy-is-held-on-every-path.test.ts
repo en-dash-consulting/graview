@@ -200,8 +200,10 @@ describe("every way a change reaches a record kept as Busy here", () => {
     expect(kept.length).toBeGreaterThan(0);
     expect(kept.every((one) => one!.id === id)).toBe(true);
     expect(kept[0]!.fields).toEqual(["name", "where", "notes", "guests"]);
-    // A change a person makes says nothing of the sort.
+    // A change a person makes says nothing of the sort, even when it asks to.
     store.apply({ name: "edit-meeting", args: { id, starts: at(11) } }, { author: { kind: "human", id: "nick" } });
+    expect(store.log.all().at(-1)!.keptBusy).toBeUndefined();
+    store.apply({ name: "add-meeting", args: { id: "meeting:mine", name: "Lunch" } }, { author: { kind: "human", id: "nick" }, keptBusy: { id: "meeting:mine", fields: ["name"] } });
     expect(store.log.all().at(-1)!.keptBusy).toBeUndefined();
   });
 });
@@ -236,5 +238,26 @@ describe("a record kept as Busy, removed here", () => {
     expect(back.pushed.every((pushed) => pushed === id)).toBe(true);
     expect(remote.sent.filter((write) => write.method === "POST" || write.method === "DELETE")).toEqual([]);
     expect(carries(nodes())).toEqual([]);
+  });
+
+  it("stays gone from this app when its event is shared in whole there since, and comes back as the event reads if it is brought back", async () => {
+    const { remote, engine, nodes, store, as } = opened(meetings(calendar()));
+    const one = remote.add(dentist({ visibility: "private" }));
+    await engine.run();
+    const id = nodes()[0]!["id"] as string;
+    const removal = store.apply({ name: "remove-meeting", args: { id } }, as);
+    await engine.run();
+
+    remote.change(one.id, { visibility: "default" });
+    const shared = await engine.run();
+    expect([shared.conflicts, shared.refused, shared.applied]).toEqual([[], [], []]);
+    expect(nodes()).toEqual([]);
+
+    store.undo(removal.batch, as);
+    const back = await engine.run();
+    expect(back.conflicts).toEqual([]);
+    expect(nodes()[0]!["name"]).toBe("Dentist: root canal");
+    expect(remote.sent).toEqual([]);
+    expect(remote.events.get(one.id)!["summary"]).toBe("Dentist: root canal");
   });
 });

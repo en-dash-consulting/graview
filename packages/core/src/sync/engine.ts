@@ -860,7 +860,7 @@ export class SyncEngine<S extends AnySchema> {
     for (const [localId, link] of Object.entries(this.state.links)) {
       if (seen.has(localId) || this.mappingFor(link.resource)?.readonly || held.has(heldKey(localId)) || alone.has(localId) || this.isAside(localId, this.mappingFor(link.resource))) continue;
       // Kept as Busy: removed here, it is gone from this app only (`run` says so), and nothing is deleted there.
-      if (link.busy && this.mappingFor(link.resource)?.busy) continue;
+      if (link.removedHere || (link.busy && this.mappingFor(link.resource)?.busy)) continue;
       writes.push({ resource: link.resource, id: link.id, localId, deleted: true, ...(link.busy ? { busy: true as const } : {}) });
     }
     return writes;
@@ -1074,6 +1074,13 @@ export class SyncEngine<S extends AnySchema> {
             links[localId] = { ...link, version: change.version, fields: record, busy: true };
             continue;
           }
+          if (link.removedHere) {
+            // Removed here while it was kept as Busy, and shared in whole there since: still gone from this app only, and what it shows is what is agreed.
+            for (const key of [...held.keys()]) if (held.get(key)!.localId === localId) held.delete(key);
+            const { busy: _was, ...unmarked } = link;
+            links[localId] = { ...unmarked, version: change.version, fields: record };
+            continue;
+          }
           if (mapping.readonly) continue;
           links[localId] = { ...link, version: change.version };
           if (Object.keys(record).every((field) => same(record[field], link.fields[field]))) continue;
@@ -1244,12 +1251,21 @@ export class SyncEngine<S extends AnySchema> {
     const removedHere: AppendOp[] = [];
     for (const [localId, link] of Object.entries(links)) {
       const mapping = this.mappingFor(link.resource);
-      if (!link.busy || !mapping?.busy) continue;
+      if (!mapping?.busy || (!link.busy && !link.removedHere)) continue;
       const there = this.options.store.graph.getNode(localId) !== undefined;
       if (there && link.removedHere) {
         const { removedHere: _was, ...still } = link;
         links = { ...links, [localId]: still };
-      } else if (!there && !link.removedHere) {
+        // Brought back after its event was shared in whole there: it reads as the event now does, and nothing of it is sent.
+        if (!link.busy) {
+          const ours = this.valuesOf(this.options.store.graph.getNode(localId) as never, mapping);
+          const lands = Object.fromEntries(Object.entries(link.fields).filter(([field, value]) => !this.alike(mapping, field, value, ours[field])));
+          if (Object.keys(lands).length > 0) {
+            const landed = this.landInbound({ localId, mapping, values: lands }, `${this.options.mapping.system}: ${Object.keys(lands).join(", ")}`, { localId, resource: link.resource, id: link.id }, refused);
+            if (landed?.result) applied.push(localId);
+          }
+        }
+      } else if (link.busy && !there && !link.removedHere) {
         links = { ...links, [localId]: { ...link, removedHere: true } };
         const sentence = removedHereSaid(labelOf(this.options.store.schema.tryDefinition(mapping.kind) as never, { id: localId, kind: mapping.kind, ...link.fields } as never), this.options.mapping.name ?? this.options.mapping.system);
         say(sentence, mapping.kind);
