@@ -49,7 +49,8 @@ function brokenPort(wrong: "keeps insertion order" | "applies a batch write by w
 
 const brokenClaims = (port: () => StoragePort) => checkStoragePort(port).broken.map(({ claim }) => claim);
 
-describe("the port's conformance suite", () => {
+// Each case runs every claim over a port, as a host would: a minute each, since a loaded runner took past five seconds.
+describe("the port's conformance suite", { timeout: 60_000 }, () => {
   it("passes the memory port whole", () => {
     expect(checkStoragePort(() => memoryPort())).toEqual({ held: PORT_CLAIMS.map(({ claim }) => claim), broken: [] });
   });
