@@ -1,3 +1,4 @@
+import { keepsRemoved } from "../seat-past.js";
 import "../field-sight.js";
 import type { GraviewApp } from "../app.js";
 import { listed } from "../capital.js";
@@ -1159,7 +1160,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     // A port filled from a checkpoint that kept no record of what was taken out before it judges a string it cannot place as core's store opened on one judges it (FR-199): a record of the kind it begins with, taken out.
     if (gone === null) gone = this.unplaced(id) ?? null;
     if (gone === null) return true;
-    if (off.has(gone)) return false;
+    // A record taken out is none of a seat's that came by the link (`keepsRemoved`).
+    if (off.has(gone) || keepsRemoved(seated)) return false;
     return sees(this.policy, seated, { id, kind: gone } as AnyGraphNode, { out: () => [], in: () => [] } as never, this.seesOptions());
   }
 

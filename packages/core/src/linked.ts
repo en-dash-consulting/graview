@@ -78,6 +78,8 @@ const asPrincipal = (viewer: LinkedViewer): Principal =>
       // A signed-out visitor, or one on a link, is one there too.
       ...(one.shared === true ? { shared: true } : {}),
       ...(one.linkVisitor === true ? { linkVisitor: true } : {}),
+      // And served the app's past or not, as here (`servesPast`).
+      ...(typeof one.seesPast === "boolean" ? { seesPast: one.seesPast } : {}),
       ...(typeof one.visitorKey === "string" ? { visitorKey: one.visitorKey } : {}),
     }) as unknown as LinkedViewer,
   ) as unknown as Principal;

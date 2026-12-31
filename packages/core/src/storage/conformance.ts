@@ -1,6 +1,6 @@
 import { compareKeys, decodeKey, decodeNumber, encodeKey, encodeNumber, EVERY_KEY, type Bytes, type Key, type KeyPart } from "./key.js";
 import { formatKey, HEAD_KEY, type StoragePort, type Write } from "./port.js";
-import { actsDownALongChain, actsOnASeenRecord, actsOnItsOwnWords, DISTANT, distanceStores, findsAndPagesAsInMemory, fingerprintsAsInMemory, holdsASeenRecordToItsSeq, pagesHistoryAtAnyDepth, trimsHistoryWithTheLog, refusesAnUnseenRecord } from "./conformance-acts.js";
+import { actsDownALongChain, actsOnASeenRecord, actsOnItsOwnWords, DISTANT, distanceStores, findsAndPagesAsInMemory, fingerprintsAsInMemory, holdsASeenRecordToItsSeq, pagesAVisitorsHistoryAsInMemory, pagesHistoryAtAnyDepth, trimsHistoryWithTheLog, refusesAnUnseenRecord } from "./conformance-acts.js";
 
 /**
  * THE PORT'S CONFORMANCE SUITE (docs/larger-apps.md, D2): the claims a
@@ -410,6 +410,13 @@ export const PORT_CLAIMS: readonly PortClaim[] = [
     claim: "core over the port pages a seat's history at any depth, back from the head and forward from the first change, as the store in memory serves the seat its log, reading a page of the first changes in fewer rows than the changes between it and the head",
     run(make) {
       const differs = pagesHistoryAtAnyDepth(make);
+      hold(differs === undefined, differs ?? "");
+    },
+  },
+  {
+    claim: "core over the port pages the history of a seat that came by the app's link as the store in memory serves that seat its log",
+    run(make) {
+      const differs = pagesAVisitorsHistoryAsInMemory(make);
       hold(differs === undefined, differs ?? "");
     },
   },
