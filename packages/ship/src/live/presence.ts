@@ -213,8 +213,12 @@ function presentPresence<S extends AnySchema>(store: Store<S>, principal: Princi
   const someone = seatLens(store, principal).present?.someone;
   return told.flatMap(({ [TOLD_AS]: was, ...seen }) => {
     if (!was) return [];
-    if (was.kind === "system" || seatsOwnPresence(principal, was)) return [seen];
+    if (seatsOwnPresence(principal, was)) return [seen];
     const key = parseParticipant(was.participant);
+    if (key?.kind === "system" && (was.kind ?? "system") === "system") {
+      const { onBehalfOf: _for, onBehalfOfName: _forName, ...system } = seen;
+      return [system];
+    }
     if (!someone || !key || key.kind === "system") return [];
     return [someoneHere(seen, key, someone)];
   });
@@ -230,7 +234,7 @@ function seatsOwnPresence(principal: Principal, presence: Presence): boolean {
 
 /** One presence as `PresentNow.someone` says its author. */
 function someoneHere(seen: Presence, key: NonNullable<ReturnType<typeof parseParticipant>>, someone: (author: Author) => Author): Presence {
-  const kind = seen.kind ?? key.kind;
+  const kind = key.kind;
   const figure = someone({ kind, ...(key.id !== undefined ? { id: key.id } : {}) } as Author);
   const session = someone({ kind: "presence" as Author["kind"], id: participantKey(key) } as Author).id?.replace(/^someone~/, "").slice(0, 16) ?? "s";
   const id = key.id !== undefined ? figure.id : undefined;
