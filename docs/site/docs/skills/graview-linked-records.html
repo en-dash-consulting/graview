@@ -1151,7 +1151,7 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
 <li><strong>Show it.</strong> A record's page and the scene's record panel draw the far record with its own card — label, describe line, a glance at its fields, its app's name — and <code>{ "field": "forHouse" }</code> in a card names it. Pressing it opens it in its own app through the host. A viewer who may not open that app sees "linked record (no access)" and nothing of it.</li>
 </ol>
 <ol>
-<li><strong>Read it in a worker view.</strong> Name the relation in the manifest's <code>reads.edges</code> as you would one of this app's — `"reads": { "edges": ["person"] }` — and the host hands each linked record beside the view's records: an edge `{ kind: "person", from: &lt;record id&gt;, to: "@nick/org/person:p1" }<code> and </code>props.linked[to]`, the record as its app told this viewer (<code>label</code>, <code>describe</code>, <code>fields</code>, <code>href</code>, <code>app</code>) or `{ denied: true }<code> / </code>{ unread: true }` in its place. Read it from a record with <code>graview.linked(node, "person")</code> (a list, in the link's order), and say the marker rather than drawing nothing. Computed values the view is handed walk the link too (<code>who = person.name</code>). A frame view (<code>registerFrameView</code>) reads it the same way: its manifest names the relation in <code>reads.edges</code>, and its client reads it with <code>guest.linked(props.node, "person")</code>.</li>
+<li><strong>Read it in a worker view.</strong> Name the relation in the manifest's <code>reads.edges</code> as you would one of this app's — `"reads": { "edges": ["person"] }` — and the host hands each linked record beside the view's records: an edge `{ kind: "person", from: &lt;record id&gt;, to: "@nick/org/person:p1" }<code> and </code>props.linked[to]`, the record as its app told this viewer (<code>label</code>, <code>describe</code>, <code>fields</code>, <code>href</code>, <code>app</code>) or `{ denied: true }<code> / </code>{ unread: true }` in its place. Read it from a record with <code>graview.linked(node, "person")</code> (a list, in the link's order), and say the marker rather than drawing nothing. To be handed only some of its fields, list them under <code>reads.fields["@nick/org/person"]</code> (<code>examples/far-fields-in-a-view.md</code>). Computed values the view is handed walk the link too (<code>who = person.name</code>). A frame view (<code>registerFrameView</code>) reads it the same way: its manifest names the relation in <code>reads.edges</code>, and its client reads it with <code>guest.linked(props.node, "person")</code>.</li>
 </ol>
 <p>``<code>js    graview.onProps((p) =&gt; {      const [person] = graview.linked(p.node, "person");      const who = !person ? "no one" : person.denied ? "linked record (no access)" : person.unread ? "…" : person.label;      graview.render(graview.html</code>&lt;p&gt;Leaving: ${who}&lt;/p&gt;<code>);    });    </code>``</p>
 <ol>
@@ -1174,6 +1174,24 @@ npx graview describe ./app.gdd.json   # "Linked from other apps" says each relat
 <li>Whether a far field the expression names (<code>listPrice</code>), or a relation a walk names (<code>'owner'</code>), is one the other app has: one it lacks, or hides from this viewer, reads as nothing.</li>
 <li>Whether linking across apps was the right shape at all. If both kinds change together and the same people keep them, one app with a local relation is simpler.</li>
 </ul>
+<h3>Only the far fields a view reads</h3>
+<p>A worker or frame view that lists fields in its manifest's <code>reads.fields</code> can list a far kind's fields too, under the kind as the relation names it:</p>
+<div class="code" data-scroller><pre><code class="language-json">"reads": {
+  "edges": ["person"],
+  "fields": {
+    "departure": ["lastDay", "person"],
+    "@nick/org/person": ["name", "label"]
+  }
+}</code></pre></div>
+<ul>
+<li>Each linked record of that kind is handed in <code>props.linked</code> with only the fields listed, whatever else its app would tell this viewer.</li>
+<li>Its <code>label</code> is its app's name for it only where the list says <code>label</code>, and <code>describe</code> only where it says <code>describe</code>; otherwise the record is named by its id there (<code>p1</code>).</li>
+<li>A computed value that names the record (<code>leaver = person</code>) names it the same way, and one that reads its fields (<code>who = person.name</code>) is handed only where the list holds each field it reads, judged by the relation it reads through, whatever this kind's own fields are called.</li>
+<li>A record the app's host keeps is listed under its own kind here (<code>"app": ["name"]</code>, with <code>describe</code> for its line), and named by that kind's own label where that label reads only fields listed; else by its id.</li>
+<li>A far kind listed by no relation in <code>reads.edges</code> is refused by the check. Once a view lists any fields, a far kind it lists nothing of is handed by its id alone, and a computed value that reads its fields is left out. A view that lists no fields is handed far records whole.</li>
+</ul>
+<p>The relation itself is a field of the record that links: list it (<code>"departure": ["person"]</code>) or nothing of it is handed.</p>
+<p>*From <code>examples/far-fields-in-a-view.md</code>.*</p>
     </section>
 
   </main>

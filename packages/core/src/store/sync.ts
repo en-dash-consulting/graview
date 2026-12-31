@@ -1,4 +1,5 @@
 import { keptMaking } from "../graph/touched.js";
+import { PUBLISHING } from "../publish.js";
 import { GraphError } from "../graph/graph.js";
 import { diffSnapshots } from "../graph/diff.js";
 import { bareOp, inverseOf } from "../ops/inverse.js";
@@ -246,7 +247,9 @@ export const SYNC_METHODS = {
     // Typing that could not be carried for sure (`TypingConflict`): refused, and said, rather than put back where it stood.
     if (calls instanceof Error) throw calls;
     const head = ops[0]!;
+    // Applied again as it was made, at the head, as it was answered when it was made.
     const options: ApplyOptions = {
+      ...(PUBLISHING.atHead !== undefined ? { [PUBLISHING.atHead]: true } : {}),
       author: head.author,
       batch,
       ...given("intent", head.batchIntent),

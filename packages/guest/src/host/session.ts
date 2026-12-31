@@ -1,5 +1,5 @@
 import type { ViewProblem } from "./problems.js";
-import { TOUCHED_FIELDS, chainOf, personOf, choiceWords, isLinkVisitor, madeByFor, citedFieldsOf, dayZoneFor, holdsValue, InvalidArguments, isRepeat, isRoomAct, isSharedSeat, isSystem, isVisitorSeat, listSeenBy, profileOf, occurrences, repeatedBy, sightMayKeep, isoToday, localeFor, offersTouches, PermissionDeniedError, roomsOpenToPrincipal, sentenceToSeat, timeZoneFor, unseated, zoneFor, type AnySchema, type LinkedReader, type Policy, type Principal, type Store, touchesSaid, valuesSaid, type ViewItem, type GraphDiff } from "@graview/core";
+import { HOST_ADDRESS, TOUCHED_FIELDS, chainOf, personOf, choiceWords, isLinkVisitor, madeByFor, citedFieldsOf, dayZoneFor, holdsValue, InvalidArguments, isRepeat, isRoomAct, isSharedSeat, isSystem, isVisitorSeat, listSeenBy, profileOf, occurrences, repeatedBy, sightMayKeep, isoToday, localeFor, offersTouches, PermissionDeniedError, roomsOpenToPrincipal, sentenceToSeat, timeZoneFor, unseated, zoneFor, type AnySchema, type LinkedReader, type Policy, type Principal, type Store, touchesSaid, valuesSaid, type ViewItem, type GraphDiff } from "@graview/core";
 import type { GuestPictureLimits } from "./pictures.js";
 import type { Arrival, Destination } from "./links.js";
 import type { Mine } from "./mine.js";
@@ -148,7 +148,7 @@ export interface GuestHostOptions<S extends AnySchema> {
    * (`mountGuestView`), so a worker guest's host, which builds no props
    * of its own here, carries none of it. Left out, none is handed.
    */
-  readonly handLinked?: (schema: AnySchema, records: readonly unknown[], read: ReadonlySet<string>, reader: LinkedReader | undefined) => { readonly edges: readonly GuestEdge[]; readonly linked: Readonly<Record<string, GuestLinked>> };
+  readonly handLinked?: (schema: AnySchema, records: readonly unknown[], read: ReadonlySet<string>, reader: LinkedReader | undefined, reads?: ReadsFields) => { readonly edges: readonly GuestEdge[]; readonly linked: Readonly<Record<string, GuestLinked>> };
   /**
    * A record's computed values over the viewer's graph (`computedOn`,
    * `@graview/guest/host/computed`), read on every push: handed beside its
@@ -664,6 +664,14 @@ export function labelAsRead<S extends AnySchema>(store: Store<S>, reads: ReadsFi
   return typeof named === "string" && named.trim() !== "" ? named : plain.id;
 }
 
+/** A far record a computed value names (`@nick/org/person:p1`, or the host's `@~host/app:a1`): the kind its fields are listed under, and its id there. */
+function farNamed(value: { readonly id: string; readonly kind: string }): { readonly listedAs: string; readonly id: string } | undefined {
+  if (!value.kind.startsWith("@") || !value.id.startsWith(`${value.kind}:`)) return undefined;
+  const id = value.id.slice(value.kind.length + 1);
+  const host = `@${HOST_ADDRESS}/`;
+  return { listedAs: value.kind.startsWith(host) ? value.kind.slice(host.length) : value.kind, id };
+}
+
 /** A record a computed value names, as `computedValues` says one: its id, kind and name, and nothing else. */
 const isNamedRecord = (value: unknown): value is { readonly id: string; readonly kind: string; readonly label: string } =>
   typeof value === "object" && value !== null && !Array.isArray(value) && Object.keys(value).length === 3 && typeof (value as { id?: unknown }).id === "string" && typeof (value as { kind?: unknown }).kind === "string" && typeof (value as { label?: unknown }).label === "string";
@@ -687,7 +695,15 @@ export function computedNamedAsRead<S extends AnySchema, V extends Readonly<Reco
   let touches: ReturnType<typeof touchesSaid> | undefined;
   const renamed = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.some((one) => isNamedRecord(one) || Array.isArray(one)) ? value.map(renamed) : value;
-    if (!isNamedRecord(value) || fieldsListed(reads, value.kind) === undefined) return value;
+    if (!isNamedRecord(value)) return value;
+    // A far record (another app's, or the host's): named as its app names it only where the view lists `label` of its kind, else by its id there (`linkedHanded`).
+    const far = farNamed(value);
+    if (far) {
+      // A far kind the view lists nothing for is handed by its id alone.
+      const listed = fieldsListed(reads, far.listedAs);
+      return listed?.has("label") ? value : { id: value.id, kind: value.kind, label: far.id };
+    }
+    if (fieldsListed(reads, value.kind) === undefined) return value;
     const held = graph.getNode(value.id);
     return { id: value.id, kind: value.kind, label: held ? (labelAsRead(store, reads, held, (touches ??= touchesSaid(store))(plainNode(store, held))) ?? value.id) : value.id };
   };
@@ -838,7 +854,7 @@ export const GROWTH_QUIET_MS = 600;
  */
 export function createGuestHost<S extends AnySchema>(given: GuestHostOptions<S>): GuestHost {
   // What the frame reads, judged once: a `fields` naming no kind of the app, or no plain object, cuts every kind (`sealedReads`).
-  const options: GuestHostOptions<S> = given.reads?.fields === undefined ? given : { ...given, reads: sealedReads(given.store.schema.kinds as readonly string[], given.reads) };
+  const options: GuestHostOptions<S> = given.reads?.fields === undefined ? given : { ...given, reads: sealedReads(given.store.schema as never, given.reads) };
   /*
    * Somebody who has not joined — a signed-out visitor, the seat they share,
    * or an agent for either; a person on the link is a member's guest — and
@@ -916,7 +932,7 @@ export function createGuestHost<S extends AnySchema>(given: GuestHostOptions<S>)
      */
     const reader = options.linked?.();
     // A relation to another app's kind is a field: one the frame does not read hands nothing (`reads.fields`).
-    const far = options.handLinked?.(options.store.schema, cutAllToFieldsRead(options.reads, [...(node ? [node] : []), ...(listed ?? [])] as GuestNode[]), new Set(options.reads?.edges ?? []), reader) ?? { edges: [], linked: {} };
+    const far = options.handLinked?.(options.store.schema, cutAllToFieldsRead(options.reads, [...(node ? [node] : []), ...(listed ?? [])] as GuestNode[]), new Set(options.reads?.edges ?? []), reader, options.reads) ?? { edges: [], linked: {} };
     edges.push(...far.edges);
     const computed = options.computed?.();
     /* Which records the viewer made, and who made each where the seat is told its maker as Activity tells it (HQ feature:f-views-know-who-made-a-record). */

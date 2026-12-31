@@ -127,7 +127,7 @@ describe("a reader's acts answer as the app was published", () => {
     expect(label(view, "note:one")).toBe("Uno");
   });
 
-  it("refuses a change the head would make otherwise in the words of any change that came too late", () => {
+  it("refuses a change the head cannot make in the words of any change that came too late", () => {
     const { store, draft } = drafted();
     const view = store.seenBy(reader);
     // An id of the reader's own (ending in its mark, ".m" here), free before anything waits to be published.
@@ -141,9 +141,8 @@ describe("a reader's acts answer as the app was published", () => {
     expect(taken).not.toMatch(/duplicate|note:mine|Two/i);
     // An id not its own is refused whatever holds it.
     expect(refusal(() => view.apply({ name: "add-note", args: { id: "note:two", label: "Mine" } }, { author: reader }))).toBe(refusal(() => view.apply({ name: "add-note", args: { id: "note:nobody", label: "Mine" } }, { author: reader })));
-    // The same words as for a record the head changed under a call that would do otherwise.
-    const late = refusal(() => view.apply(renamed("One again"), { author: reader }));
-    expect(late).toBe(taken);
+    // A record the head changed since is changed as the head has it: the call lands there, as the head does it.
+    expect(refusal(() => view.apply(renamed("One again"), { author: reader }))).toBeUndefined();
     expect(label(store, "note:one")).toBe("One again");
     expect(store.graph.getNode(mine)).toMatchObject({ label: "Two" });
   });
@@ -195,8 +194,9 @@ describe("a reader's acts answer as the app was published", () => {
     const before = view.personOf(reader);
     // The host binds the reader to a record, and nothing of it is published yet.
     store.append([{ primitives: [{ op: "add-node", node: { id: "member:rae", kind: "member", label: "Rae", $seat: "rae" } }], author: editor, intent: "Bind Rae" }] as never);
-    expect(store.personOf(reader)).toBe("member:rae");
+    expect(store.personOfHere(reader)).toBe("member:rae");
     expect(view.personOf(reader)).toBe(before);
+    expect(store.personOf(reader)).toBe(before);
     expect((view.personOf as (seat?: Principal) => string | undefined)()).toBe(before);
   });
 
