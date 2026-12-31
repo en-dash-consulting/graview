@@ -78,7 +78,7 @@ A quiz in progress, a favorite, "playing as": nobody else's, so not a record and
 
 ### Then find out whether it worked
 
-1. `graview check` the app the view writes to: a form is only as sound as the acts it asks for. `checkManifest(manifest, store)` from `@graview/guest/host/views` must say nothing; it refuses an act the app does not declare.
+1. `graview check` the app the view writes to: a form is only as sound as the acts it asks for. `checkManifest(manifest, store)` from `@graview/guest/host/manifest` must say nothing; it refuses an act the app does not declare.
 2. Run it headless as a member who may see less than you: `graview view check view.js --app <app> --manifest manifest.json --seed <seed.json> --roles <role>`. It reports `act` for an act its manifest does not name, and says when a field's `data-save` would save nothing: no `data-act` or `name`, no fieldset bound to a record, a `data-save` other than `input` or `change`, a `data-debounce` it does not read, or a `data-save` on what is not a field, or a `data-act` on what can never be pressed.
 3. `graview view check` presses every control it drew, as the host would, and fails on one that does nothing, throws or is refused, by name; `--press "<selector>"` says what one press would do, and `--kept old.js` judges a revision on what it changes. How it presses, a control already in its state, and a host's gate are `examples/press-check.md`.
 4. Open it as that member, at a desk and on a phone. Press each with typed words, then again with a field the view filled. The first applies and the second is refused. A prefilled field is filled only for a seat that may write it: open it as one who may not, and it is empty.
@@ -120,7 +120,7 @@ A control already in the state it shows — an "All" chip pressed while nothing 
 
 #### Then find out whether it worked
 
-1. `graview check` the app the view writes to: a press is only as sound as the acts it asks for. `checkManifest(manifest, store)` from `@graview/guest/host/views` must say nothing.
+1. `graview check` the app the view writes to: a press is only as sound as the acts it asks for. `checkManifest(manifest, store)` from `@graview/guest/host/manifest` must say nothing.
 2. `graview view check view.js --app <app> --manifest manifest.json --seed <seed.json> --seats`: every control passes as every seat, or fails by name. A seat refused an act it may not take is the answer, not a fault.
 3. Revising? Add `--kept old.js`, and read what is new apart from `KEPT`.
 4. Press the ones that matter on the page itself, at a desk and on a phone, as `graview-view-forms` says.
@@ -166,7 +166,7 @@ Writes to one key go one at a time on a page, and only the newest waiting is sen
 
 #### Then find out whether it worked
 
-1. `graview check` the app, and `checkManifest(manifest, store)` from `@graview/guest/host/views`: the view's `name` is what its keys are kept under, so renaming it starts every viewer over.
+1. `graview check` the app, and `checkManifest(manifest, store)` from `@graview/guest/host/manifest`: the view's `name` is what its keys are kept under, so renaming it starts every viewer over.
 2. `graview view check view.js --app <app> --manifest manifest.json --seed <seed.json> --seats`: it draws with no values kept, as a first visit does. Read what it drew for the empty state.
 3. Open the place, change something it keeps, and reload: it comes back. Open it as another member: it does not.
 4. Set a value past 4 KB on purpose and see the refusal said, not lost.

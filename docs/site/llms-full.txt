@@ -837,7 +837,7 @@ What is stored carries the format it was written in (FR-31). `FORMATS` names the
 - A host's own actions on a request to the owners are a seam on the page (0.2.29, Graview HQ feature:f-talk-host-request-actions): `requestActions: readonly RequestAction[]` on `mount`, `<Embed>` (`FrameOptions`) and the routed face's context — `{ id, label, run(request: RequestAsked) => { said } | { refused } | Promise<…> }`, the types on `@graview/core` and `@graview/core/rooms`. Talk draws each beside where a request stands, to the seats `answersRequests` admits (the host's own seat and the app's owners who joined), and says what `run` answered in place. How the button and its answer look is a judgment a version may change, and that is not a break; who it is drawn to is the seam.
 - A worker view's manifest and what it is handed are held to the guest protocol's rules: a key may be added when it is optional and a manifest without it means what it meant; a build that predates a key passes it over (one before 0.1.18 draws a view with `replaces` as it drew every view of one: alone). `replaces` arrived this way (FR-149): `"page"` on a view of one record draws it alone in place of the record's own fields, and `checkManifest` refuses any other value and the key on a view of the home. Since FR-203 a view of many may say it too, and is then drawn on its kind's list page (`/<plural>`) in place of the list, a titled one at its own place as well; before, `checkManifest` refused it there, so no manifest that worked reads differently, and an earlier build refuses it. What a view of one record replaces changed without the manifest's text: since FR-149 a view of one is drawn above the record's own editable fields on the scene (on Pages it always was), where it was drawn alone; a host that relied on the record being the view alone adds `replaces: "page"`. `data-prefill` (FR-150) is an attribute a view draws, judged by the host: it fills only an empty `input` or `textarea` whose `name` is the field, from a record the view was shown, read through the viewer's sight, when an act in its `fieldset` named in the manifest writes that field of that record and the viewer may run it there; a press carries the value only back into that field, and any other press carrying it is refused `untyped`. A view's props are as they were: each record's fields on it by name, beside `id`, `kind` and `label` (FR-151 corrected the guide, not the props). `GUEST_PROTOCOL` does not move.
 - A frame view hears the window and asks its host to act (HQ feature:f-frame-view-window-open-form-file), still guest protocol 1: the hello may carry `asks`, the list of what the host does of `open`, `open-form`, `submit-form`, `file` and `viewport`, and a client sends only what is in it, answering `unsupported` for the rest; a guest's four new requests are answered by one new message, `asked`, with the request's `id` and its `answer`; and `viewport` is sent only to a guest that asked for it. A host that predates them drops nothing and is sent nothing, and a guest that predates them is sent nothing new. A manifest may say `height: "window"`, `files` and `forms`, and a worker view's `forms`; a build that predates a key passes it over. The sandbox is `allow-scripts` as before. `POST /graview/forms/<name>` on the wire takes an answer only where the host says so (`createStoreHandler({ forms })`), sent as `application/json`, and counts it as whoever sent it: a host's `limit` and `admit` are asked of it with the asking seat.
-- A view proposed that reads a relation whose far kind its manifest never hands it is refused before it is kept (HQ f-view-check-refuses-unread-relation-kind): `checkProposedManifest` on `@graview/guest/host/views` is `checkManifest` and that, naming the relation and the kind to add to `reads.kinds`; `runWorkerViewHeadless` (and `graview view check`) refuses it `manifest`, and so does `mountWorkerView` a `draft`. A relation to any kind (`to: "*"`) names no kind and stays a problem. `checkManifest` itself, and so a page mounting a view already kept, refuses nothing it passed: the view is drawn and the fault said to `onProblem` as `far-kind-not-handed`. A view's problem may carry `key` (`ViewProblem.key`, and `key` on a headless run's problem, `DescribedProblem.key`), which names one fault the same in every version of the app and whatever the sentence says — `far-kind-not-handed:<view>:<relation>:<kinds sorted and joined by |>` (`farKindKey`), `*` for a relation to any kind — so a host files it once, until the relation itself is declared between other kinds; its shape is held as a code is, never reused for another fault. A host that judges a view already kept headlessly passes `standing: true` (`graview view check --standing`), and the fault is among its problems with that key; without it such a run is refused `manifest`.
+- A view proposed that reads a relation whose far kind its manifest never hands it is refused before it is kept (HQ f-view-check-refuses-unread-relation-kind): `checkProposedManifest` on `@graview/guest/host/manifest` (on `@graview/guest/host/views` before 0.4.16) is `checkManifest` and that, naming the relation and the kind to add to `reads.kinds`; `runWorkerViewHeadless` (and `graview view check`) refuses it `manifest`, and so does `mountWorkerView` a `draft`. A relation to any kind (`to: "*"`) names no kind and stays a problem. `checkManifest` itself, and so a page mounting a view already kept, refuses nothing it passed: the view is drawn and the fault said to `onProblem` as `far-kind-not-handed`. A view's problem may carry `key` (`ViewProblem.key`, and `key` on a headless run's problem, `DescribedProblem.key`), which names one fault the same in every version of the app and whatever the sentence says — `far-kind-not-handed:<view>:<relation>:<kinds sorted and joined by |>` (`farKindKey`), `*` for a relation to any kind — so a host files it once, until the relation itself is declared between other kinds; its shape is held as a code is, never reused for another fault. A host that judges a view already kept headlessly passes `standing: true` (`graview view check --standing`), and the fault is among its problems with that key; without it such a run is refused `manifest`.
 - A view's video on a provider (HQ f-view-video-embeds) arrived the same way, additive: `<graview-video data-provider data-video>` or `data-watch`, drawn by the host from the closed list `EMBED_PROVIDERS`, and turned off by a host with `embeds`. A provider may be added within a major, and a view of a build without it is refused that one in words (`embed-refused`); the origins a host's `frame-src` lists are `EMBED_ORIGINS`.
 - What a view may name in `data-place` and `graview.navigate` is one vocabulary since FR-235 — `placeNamesOf(app)` and `placeNamesFrom(schema, places)` on `@graview/core/navigate`: `overview` (the Scene), `home`, each kind's list by its slug and each titled place by its slug, less what the viewer is kept from — and the headless check and the live host read the same list, so a name the check passes the page follows. A view's `props.places` lists that vocabulary (`{ as, title, kind }` each, the Scene's and the home's `kind` empty) on the page as a headless run handed `placesOf` already did; a view that read only titled places from it reads the same entries among more. A version may add a name to the vocabulary and says so in the changelog; it never takes `overview`, `home`, a list's slug or a place's slug away.
 - What a change broke, said with the change (Roadmap f-revisions-say-what-broke), is `@graview/core/revisions`, a host's and on no page: `compareViewRevision(before, after)` reads two versions of a worker view — each its `source`, and where the host has them a run's `css`, its `drawing` (`HeadlessDescribed.drawing.root`, or a page's element) or a `classes` list, and the page's `height` — and answers `unstyled` (a class the revision still draws that a rule styled before and none styles now; a class no rule styled before is never said), `selectorsRemoved` (a rule taken out whose classes and ids are still drawn), `sectionsMissing` (a heading or a named landmark drawn before and not now), `height` (`{ before, after, change, ratio }`), `regressed`, `said` and `text`; `MEASURE_PICTURED_PAGE`, evaluated in a page as it is pictured, and `picturedCoverage(measure, pictured?)` answer `{ whole, height, pictured, above, below, said }`, and `graview shots` prints `said` under a picture that holds less than the place; `problemsMade(before, after, { rules })` sets two judgments (`{ rules?: Violation[], views?: { view, at?, says }[] }`) apart as `made` and `mended`, each keyed as it is keyed next time (`violationKey`, `viewProblemKey`) with a rule's first repair as `{ act, label, args?, missing? }`, and a rule that could not judge is never `made`; `beyondAsked(answer, { asked?, label? })` reads an act's or a batch's answer and lists every record added, removed or changed and every link made or taken beyond each asked act's own (the records its arguments name and the record it made). Within a major the entries' keys only grow; the words are display only and may be tuned.
@@ -4426,7 +4426,7 @@ Source: https://graview.dev/docs/packages/guest.html
 pnpm add @graview/guest
 ```
 
-Entry points: `@graview/guest`, `@graview/guest/react`, `@graview/guest/host`, `@graview/guest/host/frame`, `@graview/guest/host/worker`, `@graview/guest/host/views`, `@graview/guest/headless`, `@graview/guest/headless/presses`, `@graview/guest/host/pressing`, `@graview/guest/headless/pressed-here`, `@graview/guest/headless/node`, `@graview/guest/worker`, `@graview/guest/worker/view`, `@graview/guest/audit`, `@graview/guest/build`, `@graview/guest/cli`, `@graview/guest/client`, `@graview/guest/client.js`
+Entry points: `@graview/guest`, `@graview/guest/react`, `@graview/guest/host`, `@graview/guest/host/frame`, `@graview/guest/host/worker`, `@graview/guest/host/views`, `@graview/guest/host/manifest`, `@graview/guest/headless`, `@graview/guest/headless/presses`, `@graview/guest/host/pressing`, `@graview/guest/headless/pressed-here`, `@graview/guest/headless/node`, `@graview/guest/worker`, `@graview/guest/worker/view`, `@graview/guest/audit`, `@graview/guest/build`, `@graview/guest/cli`, `@graview/guest/client`, `@graview/guest/client.js`
 
 ## What it is
 
@@ -4524,7 +4524,7 @@ A guest is handed what it is drawn over and the edges among those records. With 
 
 A finished page is put on an app whole with `graview view push page.html
 
---app <address> --manifest manifest.json`: its manifest is checked first and nothing is sent when that fails, then the file goes to the app's host (`POST /api/apps/{app}/views`), which checks it again and keeps it under its name. The token is read from the environment (`GRAVIEW_TOKEN=…`) or stdin. What a manifest may say is one list, `FRAME_VIEW_OPTIONS` on `@graview/guest/host/views`: each option's name, title, what it does, what it takes, and what is wrong with it, which `checkFrameView` reads in order and a host's settings form can draw itself from.
+--app <address> --manifest manifest.json`: its manifest is checked first and nothing is sent when that fails, then the file goes to the app's host (`POST /api/apps/{app}/views`), which checks it again and keeps it under its name. The token is read from the environment (`GRAVIEW_TOKEN=…`) or stdin. What a manifest may say is one list, `FRAME_VIEW_OPTIONS` on `@graview/guest/host/manifest`: each option's name, title, what it does, what it takes, and what is wrong with it, which `checkFrameView` reads in order and a host's settings form can draw itself from.
 
 A relation to another app's kind among the edges it reads (`"to": ["@nick/org/person"]`) hands each record it links as the page's reader says it for the viewer (`linkedReads`, passed by `guestView` and `registerFrameView` from the provider, or `MountGuestViewOptions.linked`): an edge `{ kind: "person", from, to: "@nick/org/person:p1" }` and `props.linked[to]`, the record as its own app tells the viewer, `{ denied: true }` where they may not open that app, or `{ unread: true }` until it is read. `guest.linked(node, "person")` reads them from a record. A record's computed values are handed beside its fields, a link to another app walked through the same reader. A computed value is worked out over everything the viewer may see, so it may count or name records of kinds the frame does not read, as a script view's do.
 
@@ -6656,7 +6656,7 @@ views.register("package", { cardinality: "many", fidelity: "full" },
 views.home(guestView({ url: frontUrl, name: "front", reads: { kinds: ["package"] } }));
 ```
 
-Or keep it by a manifest, as a script view's: `registerFrameView(views, { url, manifest })`, `attach` a kind or `"home"`, judged first by `checkFrameView` (`@graview/guest/host/views`). `bleed`, `heading: "own"` and `create: false` (no add forms) say its place as a script view's do (`graview-worker-view`); `guestView` takes them too. `present: true` opens a place as a deck: the client shows one of the frame's own `data-slide`s at a time, stepped by the host's keys or keys in the frame, and says which, so the count agrees. The guest reads `props.deck` and opens it with `guest.present(n)`.
+Or keep it by a manifest, as a script view's: `registerFrameView(views, { url, manifest })`, `attach` a kind or `"home"`, judged first by `checkFrameView` (`@graview/guest/host/manifest`). `bleed`, `heading: "own"` and `create: false` (no add forms) say its place as a script view's do (`graview-worker-view`); `guestView` takes them too. `present: true` opens a place as a deck: the client shows one of the frame's own `data-slide`s at a time, stepped by the host's keys or keys in the frame, and says which, so the count agrees. The guest reads `props.deck` and opens it with `guest.present(n)`.
 
 `FRAME_VIEW_OPTIONS`, beside `checkFrameView`, lists every option a manifest takes, with what each does and its values.
 
@@ -6709,7 +6709,7 @@ A view written as one plain script in a worker instead, drawn by the host from w
 pnpm build && npx graview check ./dist/domain/app.js   # the declaration is still whole
 ```
 
-`graview check` judges the declaration the frame reads; it does not open the frame. Judge its manifest with `checkFrameView(manifest, store)` (`@graview/guest/host/views`): it returns each sentence the host would refuse it with — a kind or an edge the app lacks, a role the policy does not know, a `bleed`, `heading`, `flows`, `create`, `present` or `height` said on a view that is not a place, a `files` entry that is no file field, a form the app does not declare, a `poster` that is no image field — and nothing when it is whole. `graview view check page.html --app <app> --manifest manifest.json` makes each call the page makes of its host once, on the seed, and fails what would be refused. Then open the place: the frame draws under the app's theme in both schemes, a press applies as the viewer and is undone by undo, a seat without the act sees it refused with the policy's sentence, and a link lands on the record.
+`graview check` judges the declaration the frame reads; it does not open the frame. Judge its manifest with `checkFrameView(manifest, store)` (`@graview/guest/host/manifest`): it returns each sentence the host would refuse it with — a kind or an edge the app lacks, a role the policy does not know, a `bleed`, `heading`, `flows`, `create`, `present` or `height` said on a view that is not a place, a `files` entry that is no file field, a form the app does not declare, a `poster` that is no image field — and nothing when it is whole. `graview view check page.html --app <app> --manifest manifest.json` makes each call the page makes of its host once, on the seed, and fails what would be refused. Then open the place: the frame draws under the app's theme in both schemes, a press applies as the viewer and is undone by undo, a seat without the act sees it refused with the policy's sentence, and a link lands on the record.
 
 #### What the check cannot see
 
@@ -6759,7 +6759,7 @@ Waiting for `data-graview-drawn` or `onDrawn` rather than a timer, a view propos
 
 The declaration names a kept view as `view:<its manifest name>` in `pages.order`, `pages.first` and `pages.primary`; the page lists it among the lists where it is ordered once `registerWorkerView` has registered it under that name. The host knows its views and the declaration does not, so it hands their manifests (`HostView`: `name`, `title`, `attach`) as `views` to `editDocument` (a title resolves: `"To do"` is written `view:to-do`), `compileDocument` (a name it does not keep is a warning; unsaid, a note), `placesOf(app, { views })` (each listed with `view`), `describePlace(…, { views })` (a titled view's `/places/<slug>` described as a view's place) and `runWorkerViewHeadless({ …, views })`, whose check then knows a link to a titled view's place; unsaid, it says such a link as a doubt, not as going nowhere. Say whether the app's link lets people in signed out as `visitors` to `compileDocument` and `checkApp`, so a grant to everyone that does not say whom it reaches is asked, and an app with no policy is told its link visitors only read. A finished HTML page is delivered as a file: `graview view push page.html
 
---app <address> --manifest m.json` posts it to `/api/apps/{app}/views`, which your host answers with `hostApi({ frameViews: { store, check, max } })` (`@graview/ship`): who may add a view, the size and the whole check are judged there, whatever the client checked. Serve the page with `FRAME_VIEW_HEADERS` and yours that draws it with `FRAME_VIEWS_PAGE_POLICY`, register it with `registerFrameView`, and draw your settings form from `FRAME_VIEW_OPTIONS` (`@graview/guest/host/views`), the list `checkFrameView` reads. The place menu's Hide on a kind's list reaches `keptViews.lens` as `{ op: "set-view-hidden", title: "<kind>", hidden }`: written into `pages.hide`, as any declared lens's is.
+--app <address> --manifest m.json` posts it to `/api/apps/{app}/views`, which your host answers with `hostApi({ frameViews: { store, check, max } })` (`@graview/ship`): who may add a view, the size and the whole check are judged there, whatever the client checked. Serve the page with `FRAME_VIEW_HEADERS` and yours that draws it with `FRAME_VIEWS_PAGE_POLICY`, register it with `registerFrameView`, and draw your settings form from `FRAME_VIEW_OPTIONS` (`@graview/guest/host/manifest`), the list `checkFrameView` reads. The place menu's Hide on a kind's list reaches `keptViews.lens` as `{ op: "set-view-hidden", title: "<kind>", hidden }`: written into `pages.hide`, as any declared lens's is.
 
 ### Then find out whether it worked
 
@@ -9539,7 +9539,7 @@ Past what one push holds (`limits.records`, as many as the app holds by default)
 
 ### Then find out whether it worked
 
-1. `graview check` the app, and `checkManifest(manifest, store)` from `@graview/guest/host/views`: both must say nothing. A face the brand lends that cannot be loaded is `brand-views-font`.
+1. `graview check` the app, and `checkManifest(manifest, store)` from `@graview/guest/host/manifest`: both must say nothing. A face the brand lends that cannot be loaded is `brand-views-font`.
 2. `graview view check view.js --app <app> --manifest manifest.json --seed <seed.json> --roles <role>` says what it drew, and what the host would refuse of it.
 3. Open the place and read the view's `refused` (`WorkerView.refused`, or `graview.refused` in its console): every element, attribute, rule and address the host left out, and why.
 4. Toggle the app to dark; change the brand. Does the view follow, logo, faces and all?
@@ -9589,7 +9589,7 @@ Keep a picture in an `image` field (what `add_image` stores), never its bytes as
 
 #### Then find out whether it worked
 
-1. `graview check` the app, and `checkManifest(manifest, store)` from `@graview/guest/host/views`: it refuses an `accepts` that names a kind or field the app lacks.
+1. `graview check` the app, and `checkManifest(manifest, store)` from `@graview/guest/host/manifest`: it refuses an `accepts` that names a kind or field the app lacks.
 2. `graview view check view.js --app <app> --manifest manifest.json --seed <seed.json> --roles <role>` says each drop target the host would not offer: a kind or a `data-drop-field` its `accepts` does not name, or a `data-drop-connect` that is not `<relation>:<record id>` or names a record this seat was not shown.
 3. Open the place at a desk and drop a photo and a video on a target: see the records made and linked, then undo once and see them all gone. Drop a file no field takes and see it said.
 4. On a phone, tap the target: the picker opens, and a picked photo lands as a dropped one does. Open it as a seat that may not make the kind: no target.
@@ -9640,7 +9640,7 @@ Keep a picture in an `image` field, which holds the uploaded file (what `add_ima
 
 #### Then find out whether it worked
 
-1. `graview check` the app, and `checkManifest(manifest, store)` from `@graview/guest/host/views`: it says what is wrong with `pictures` (a kind the app lacks, or whose records the view is not handed).
+1. `graview check` the app, and `checkManifest(manifest, store)` from `@graview/guest/host/manifest`: it says what is wrong with `pictures` (a kind the app lacks, or whose records the view is not handed).
 2. `graview view check view.js --app <app> --manifest manifest.json --seed <seed.json> --roles <role>`: headless, a picture comes with a stand-in `src`, so its `<img>` is drawn and judged; one the page would leave out comes with `left`, said among the problems.
 3. Open the place and read the view's `refused` (`WorkerView.refused`, or `graview.refused` in its console): every address the host left out, and why.
 4. As each seat (`--seats`): are the pictures on records it may not see absent, not merely hidden? A kind in `props.unseen` gets a sentence, not a hole.
@@ -9732,7 +9732,7 @@ A page with a content security policy allows the two players' frames (`frame-src
 
 #### Then find out whether it worked
 
-1. `graview check` the app, and `checkManifest(manifest, store)` from `@graview/guest/host/views`: both must say nothing.
+1. `graview check` the app, and `checkManifest(manifest, store)` from `@graview/guest/host/manifest`: both must say nothing.
 2. `graview view check view.js --app <app> --manifest manifest.json --seed <seed.json> --roles <role>` lists each video it placed and whether it is playable — MP4 or WebM, with a poster to stand at — and why not, and says a list plays in turn. Confirm each there.
 3. Open the place at a desk and on a phone: press play; let an `autoplay` one start, Pause it from the keyboard; let a list play through and see the view hear `ended`.
 4. Turn on reduced motion (the system's setting): nothing starts on its own, and each stands at its poster.
@@ -9833,7 +9833,7 @@ A quiz in progress, a favorite, "playing as": nobody else's, so not a record and
 
 ### Then find out whether it worked
 
-1. `graview check` the app the view writes to: a form is only as sound as the acts it asks for. `checkManifest(manifest, store)` from `@graview/guest/host/views` must say nothing; it refuses an act the app does not declare.
+1. `graview check` the app the view writes to: a form is only as sound as the acts it asks for. `checkManifest(manifest, store)` from `@graview/guest/host/manifest` must say nothing; it refuses an act the app does not declare.
 2. Run it headless as a member who may see less than you: `graview view check view.js --app <app> --manifest manifest.json --seed <seed.json> --roles <role>`. It reports `act` for an act its manifest does not name, and says when a field's `data-save` would save nothing: no `data-act` or `name`, no fieldset bound to a record, a `data-save` other than `input` or `change`, a `data-debounce` it does not read, or a `data-save` on what is not a field, or a `data-act` on what can never be pressed.
 3. `graview view check` presses every control it drew, as the host would, and fails on one that does nothing, throws or is refused, by name; `--press "<selector>"` says what one press would do, and `--kept old.js` judges a revision on what it changes. How it presses, a control already in its state, and a host's gate are `examples/press-check.md`.
 4. Open it as that member, at a desk and on a phone. Press each with typed words, then again with a field the view filled. The first applies and the second is refused. A prefilled field is filled only for a seat that may write it: open it as one who may not, and it is empty.
@@ -9875,7 +9875,7 @@ A control already in the state it shows — an "All" chip pressed while nothing 
 
 #### Then find out whether it worked
 
-1. `graview check` the app the view writes to: a press is only as sound as the acts it asks for. `checkManifest(manifest, store)` from `@graview/guest/host/views` must say nothing.
+1. `graview check` the app the view writes to: a press is only as sound as the acts it asks for. `checkManifest(manifest, store)` from `@graview/guest/host/manifest` must say nothing.
 2. `graview view check view.js --app <app> --manifest manifest.json --seed <seed.json> --seats`: every control passes as every seat, or fails by name. A seat refused an act it may not take is the answer, not a fault.
 3. Revising? Add `--kept old.js`, and read what is new apart from `KEPT`.
 4. Press the ones that matter on the page itself, at a desk and on a phone, as `graview-view-forms` says.
@@ -9921,7 +9921,7 @@ Writes to one key go one at a time on a page, and only the newest waiting is sen
 
 #### Then find out whether it worked
 
-1. `graview check` the app, and `checkManifest(manifest, store)` from `@graview/guest/host/views`: the view's `name` is what its keys are kept under, so renaming it starts every viewer over.
+1. `graview check` the app, and `checkManifest(manifest, store)` from `@graview/guest/host/manifest`: the view's `name` is what its keys are kept under, so renaming it starts every viewer over.
 2. `graview view check view.js --app <app> --manifest manifest.json --seed <seed.json> --seats`: it draws with no values kept, as a first visit does. Read what it drew for the empty state.
 3. Open the place, change something it keeps, and reload: it comes back. Open it as another member: it does not.
 4. Set a value past 4 KB on purpose and see the refusal said, not lost.
@@ -10337,7 +10337,7 @@ A view with `attach: "home"` is the home's own view, the page the app opens on. 
 
 ### Then find out whether it worked
 
-1. `graview check` the app the view names. `checkManifest(manifest, store)` and `checkViewSource(source)` from `@graview/guest/host/views` must both say nothing.
+1. `graview check` the app the view names. `checkManifest(manifest, store)` (`@graview/guest/host/manifest`) and `checkViewSource(source)` (`@graview/guest/host/views`) must both say nothing.
 2. Run it headless, with no network, as each seat, over a seed: `graview view check view.js --app <app> --manifest manifest.json --seed <seed.json> --seats` (`--roles <role>`, one; `--shared views/_shared.js`). It says what it drew, said as `graview describe` says a place, or why it will not do: `error` (what it threw), `nodes`, `flood`, `slow`, `act` (an act its manifest does not name), `manifest` or `source`. A view of one record runs over the first of its kind the seat sees, or `--record <id>`. It presses each control (`graview-view-forms`). In code, `runWorkerViewHeadless` and `runWorkerViewForEachSeat` from `@graview/guest/headless` do the same in an isolate you supply.
 3. Open the place as that member, as a page and on the Map. Is anything shown that they should not see? Does the region carry no `data-worker-view-failed`? `start` there means it never ran: the note under the plain face names what the page's Content-Security-Policy lacks (`examples/host.md`).
 4. Toggle to dark: does it restyle?
@@ -10371,7 +10371,7 @@ The keyboard shows the host's ring, in the app's accent. Restyle it with `--grav
 
 #### Then find out whether it worked
 
-1. `graview check` the app the view names, and `checkManifest(manifest, store)` from `@graview/guest/host/views`: both must say nothing.
+1. `graview check` the app the view names, and `checkManifest(manifest, store)` from `@graview/guest/host/manifest`: both must say nothing.
 2. `graview view check view.js --app <app> --manifest manifest.json --seed <seed.json> --roles <role> --audit` holds what it drew to the keyboard and screen-reader rules, as the host draws it: a `<div>` heard only by `graview.on("click")`, a control or link with no name, a toggle with no state, a button inside a card that opens, an `<img>` with no alt, an SVG with a role and no name, a scrolling box the keyboard cannot reach. Each comes with its WCAG criterion and a one-line fix, and the check fails on what the view must fix. Contrast and the ring need a browser: add `--browser` (the project's Playwright and its Chromium) to measure them.
 3. Open the place at a desk and Tab through the view: every link and button is reached, with a ring you can see in both schemes, and Tab leaves the view at its end. Enter on a card opens it; Space on a toggle turns it.
 4. Turn on a screen reader (VoiceOver: Command-F5) and walk the view: each control says what it is, its name and its state.
@@ -10415,7 +10415,7 @@ The page scrolls everywhere else, so a person on a phone is never caught in the 
 
 #### Then find out whether it worked
 
-1. `graview check` the app the view names, and `checkManifest(manifest, store)` from `@graview/guest/host/views`: it must say nothing.
+1. `graview check` the app the view names, and `checkManifest(manifest, store)` from `@graview/guest/host/manifest`: it must say nothing.
 2. `graview view check view.js --app <app> --manifest manifest.json --seed <seed.json> --roles <role>`: it says what the view drew, that it listens for a gesture its manifest does not ask for (the page would scroll under it), or that its manifest asks and it listens for none.
 3. Open the place at a desk: wheel over the drawing and see it zoom at the pointer; drag and see it pan; wheel beside it and see the page scroll. Pinch on a trackpad, in Safari as well as Chromium.
 4. On a phone, 390 pixels wide with touch: drag the drawing with one finger and pinch with two; then drag beside it and see the page scroll. Tap a record after a drag and see it open only when you did not drag.
@@ -10461,7 +10461,7 @@ A view runs in a worker the page starts from a `blob:` address. A page with a Co
 
 #### Then find out whether it worked
 
-1. `graview check` the app, and `checkManifest(manifest, store)` and `checkViewSource(source)` from `@graview/guest/host/views` for each view: all must say nothing.
+1. `graview check` the app, and `checkManifest(manifest, store)` (`@graview/guest/host/manifest`) and `checkViewSource(source)` (`@graview/guest/host/views`) for each view: all must say nothing.
 2. `graview view check view.js --app <app> --manifest manifest.json --seed <seed.json> --seats`, handed the origins your definition opens, says what each view drew and what it would be refused.
 3. Open the host's real page, with its real policy, as a member: each view's region carries no `data-worker-view-failed`. `start` there means it never ran; read the note for what the policy lacks.
 4. Open a place whose view is fetched when drawn, and see the code asked for only then (the network panel).
@@ -10510,7 +10510,7 @@ A part (a `<div data-part>`; `{ as: "li" }` for another element) that throws, or
 
 #### Then find out whether it worked
 
-1. `graview check` the app, and `checkManifest(manifest, store)` from `@graview/guest/host/views`: both must say nothing.
+1. `graview check` the app, and `checkManifest(manifest, store)` from `@graview/guest/host/manifest`: both must say nothing.
 2. Run it over a full graph, not the seed: `graview view check view.js --app <app> --manifest manifest.json --seed <full.json> --seats`. It says what it drew, or why it will not do: `error`, `nodes`, `flood`, `slow`, `manifest` or `source`.
 3. Run it again on an empty app: a view that throws on nothing to draw is the commonest failure.
 4. Open the place on a phone, and with the CPU slowed (Chromium's performance panel, 4x): does it draw, and does the region carry no `data-worker-view-failed`? `slow` there is the same view on a desk's budget.
@@ -12493,7 +12493,7 @@ Source: https://graview.dev/docs/site.html
 
 # This site is a Graview app
 
-graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 683 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
+graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 684 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
 
 ## The site, running
 
@@ -12509,7 +12509,7 @@ This is that declaration, compiled in your browser by the same compiler `graview
 | --- | --- | --- |
 | `page` | An address graview.dev serves: a web page, the Markdown twin beside it, or a file for crawlers and models. | 77 |
 | `package` | An npm package Graview ships, read off its package.json, its README.md and its barrel. | 16 |
-| `entry` | One subpath a package exports, as a product imports it. | 160 |
+| `entry` | One subpath a package exports, as a product imports it. | 161 |
 | `skill` | An authoring skill an assistant reads before it changes a Graview app, read off its SKILL.md. | 34 |
 | `check` | A thing graview check can say, read out of the checker's source. | 179 |
 | `command` | A graview subcommand, read off the help the CLI prints. | 16 |

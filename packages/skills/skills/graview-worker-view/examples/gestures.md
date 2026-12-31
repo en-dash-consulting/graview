@@ -56,7 +56,7 @@ was not the end of a drag opens it. It opens with its manifest.
 ## Then find out whether it worked
 
 1. `graview check` the app the view names, and `checkManifest(manifest,
-   store)` from `@graview/guest/host/views`: it must say nothing.
+   store)` from `@graview/guest/host/manifest`: it must say nothing.
 2. `graview view check view.js --app <app> --manifest manifest.json --seed
    <seed.json> --roles <role>`: it says what the view drew, that it
    listens for a gesture its manifest does not ask for (the page would

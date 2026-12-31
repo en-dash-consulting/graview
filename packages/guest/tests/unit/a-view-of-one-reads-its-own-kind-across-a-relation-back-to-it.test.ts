@@ -2,7 +2,7 @@ import { createSchema, defineNode, Store, z, type AnySchema, type Principal } fr
 import { describe, expect, it } from "vitest";
 import { runWorkerViewHeadless } from "../../src/headless/index.js";
 import { nodeIsolate } from "../../src/headless/node.js";
-import { edgesReadWithoutTheirKinds, edgesReadWithoutTheirKindsSaid, ownKindRelations, workerViewProps, type WorkerViewManifest } from "../../src/host/views.js";
+import { edgesReadWithoutTheirKinds, edgesReadWithoutTheirKindsSaid, ownKindRelations, workerViewProps, type WorkerViewManifest } from "../../src/host/manifest-checks.js";
 
 /**
  * A VIEW OF ONE READS ITS OWN KIND ACROSS A RELATION BACK TO IT (Roadmap

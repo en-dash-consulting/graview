@@ -25,7 +25,7 @@ export type { KitLinks, KitRefusal, KitRefusalReason, KitRenderer, KitRendererOp
 export type { GuestKitElement, Kit, KitComponent, KitEvent, KitProperty, KitPropertyType, KitTone } from "../kit.js";
 export { guestView, registerFrameView } from "./react.js";
 export type { FrameViewDefinition, GuestViewOptions } from "./react.js";
-/* A frame view's manifest: judged by `checkFrameView` on `@graview/guest/host/views`. */
+/* A frame view's manifest: judged by `checkFrameView` on `@graview/guest/host/manifest`. */
 export type { FrameViewManifest } from "./manifest.js";
 /*
  * A worker view as a place (FR-91–FR-96) — registering one, and judging

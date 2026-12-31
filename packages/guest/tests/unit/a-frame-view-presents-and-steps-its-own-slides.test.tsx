@@ -11,7 +11,9 @@ import { lin, offersApp, offersSeed } from "../../../../scripts/fixtures/offers-
 import { connectGuest, type Guest } from "../../src/guest.js";
 import { mountGuestView, type GuestFrame } from "../../src/host/frame.js";
 import { registerFrameView } from "../../src/host/index.js";
-import { checkFrameView, type FrameViewManifest } from "../../src/host/views.js";
+import { checkFrameView, type FrameViewManifest } from "../../src/host/manifest-checks.js";
+// The deck a frame view opens in is fetched from `views.js` (react.tsx's deckChunk): loaded here up front, so the first draw waits on no cold module graph.
+import "../../src/host/views.js";
 import { GUEST_PROTOCOL, type HostHello } from "../../src/protocol.js";
 import { bethan, showroom } from "./showroom.js";
 
