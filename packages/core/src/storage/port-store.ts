@@ -46,6 +46,7 @@ import { historyResetOf, type HistoryReset } from "./history-kept.js";
 import { passedStoreOptions, refusedStoreOption, talkedApp, type PortStoreOptionsPassed } from "./port-store-options.js";
 import { relationWithin, uniqueKeyOf, type UniqueAsk } from "../unique.js";
 import { compareKeys, decodeKey, decodeNumber, encodeKey, prefixRange, stringPrefixRange, type Bytes, type Key, type KeyPart, type KeyRange } from "./key.js";
+import { historyKnownWhole, historyWholeAfter } from "./history-kept.js";
 import { json, namedBatchKey, WORDS_KEY, boundBeforeKey, decodeRecord, decodeTotals, writerBefore, writerNow, totalsIn, hexOf, MODULES_KEY, SHAPE_KEY, EVERY_SEAT, EVERY_UNKEPT, formatWrites, goneKey, idShaped, lastGoneKey, type LastGone, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming } from "./kept.js";
 import { isUnset } from "../graph/primitives.js";
 import { indexedFields, indexedPart, leadingTest, onlyWhere, scopedField, scopedOf } from "./field-index.js";
@@ -586,6 +587,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   /** @internal What the windows open on this store are told of each commit's keys: set once a host opens them (`portWindows`). */
   committedKeys?: (keys: readonly Key[]) => void;
   /** @internal */ kept: number;
+  /** The head this store's own last commit left with the moments whole up to it: the next group it writes need not read so. */
+  private historyWhole: number | undefined;
   /** @internal */ readonly budget: number;
   private readonly most: number;
   private readonly mostInAGroup: number;
@@ -2212,6 +2215,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
 
   /** Lets an undo this group writes find the op it takes back in the log from the undo horizon, read only when one asks. */
   /** @internal */ targetsFor(pending: Pending, head: number): void {
+    // The moments are whole at the head this store's own last commit left, without reading so (`historyKnownWhole`).
+    if (this.historyWhole === head) historyKnownWhole(pending, head);
     let byId: Map<string, Operation> | undefined;
     findTargetsIn(pending, (id) => (byId ??= new Map(this.undoHistory(head).ops.map((op) => [op.id, op]))).get(id));
   }
@@ -2469,6 +2474,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   }
 
   /** @internal */ afterCommit(pending: Pending): void {
+    const whole = historyWholeAfter(pending);
+    this.historyWhole = whole !== undefined && whole === this.kept ? whole : undefined;
     const reset = historyResetOf(pending);
     if (reset) this.historyReset(reset);
     const keys = pending.keys();

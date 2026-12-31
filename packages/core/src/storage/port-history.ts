@@ -2,7 +2,7 @@ import "../field-sight.js";
 import { fieldsKept, partialKinds } from "../field-sight.js";
 import { CREATED_BY, TOUCHED_FIELDS, UPDATED_BY } from "../graph/touched.js";
 import type { Timeline } from "../ops/served.js";
-import { COPY_EVERY, HISTORY_AT, HISTORY_FROM, type KeptCopy, type KeptMoment } from "./history-kept.js";
+import { COPY_EVERY, historyWholeAt, type KeptCopy, type KeptMoment } from "./history-kept.js";
 import { redact, type PresentNow, type SeatLens } from "../ops/withheld.js";
 import { visitorsApart } from "../visitors-apart.js";
 import { seatsKept } from "../binding-served.js";
@@ -326,10 +326,9 @@ export class PortHistory<S extends AnySchema = AnySchema> {
 
   /** The first seq from which the port keeps every moment of the log (`layout.H`): the head, where it keeps none yet. */
   momentsFrom(): number {
-    const [kept, at] = this.store.port.get([HISTORY_FROM, HISTORY_AT]);
     // Whole only up to the head: where a change was written without them, none may be judged on them until the next change begins them again.
     const head = this.store.head;
-    return kept === undefined || at === undefined || decodeNumber(at) !== head ? head : decodeNumber(kept);
+    return historyWholeAt((keys) => this.store.port.get(keys), head) ?? head;
   }
 
   /** The ops the host's archive answers from `from` to `to`, behind the horizon: each in its place, or the page is refused. */

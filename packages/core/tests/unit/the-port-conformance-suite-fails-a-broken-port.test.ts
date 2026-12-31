@@ -49,18 +49,21 @@ function brokenPort(wrong: "keeps insertion order" | "applies a batch write by w
 
 const brokenClaims = (port: () => StoragePort) => checkStoragePort(port).broken.map(({ claim }) => claim);
 
-describe("the port's conformance suite", () => {
+// Each case runs every claim over a port, as a host would: a minute each, since a loaded runner took past five seconds.
+describe("the port's conformance suite", { timeout: 60_000 }, () => {
   it("passes the memory port whole", () => {
     expect(checkStoragePort(() => memoryPort())).toEqual({ held: PORT_CLAIMS.map(({ claim }) => claim), broken: [] });
   });
 
-  it("fails a port that keeps keys in the order they were put, on the order claims only", () => {
+  it("fails a port that keeps keys in the order they were put, on the order claims and on building the fingerprint's order again", () => {
     expect(brokenClaims(() => brokenPort("keeps insertion order"))).toEqual([
       "a scan answers keys in byte order, shorter first, whatever order they were put in",
       "a reverse scan answers the same range, descending",
       "a range delete removes every key in [from, to) and nothing outside it, and an empty range deletes nothing",
       "ten thousand keys put in one batch scan back in order, and in pages that join up exactly",
       "every byte from 0x00 to 0xFF round-trips in a key, keys that differ only in length are distinct, and core's tuples decode as written",
+      // Building the fingerprint's order again reads the records a page at a time in key order.
+      "a port 0.4.15 wrote pages each seat's history and takes the fingerprint as before, and after a change a build that keeps no history wrote, the history begins again with the next change and the fingerprint's order is rebuilt first",
     ]);
   });
 
@@ -75,6 +78,9 @@ describe("the port's conformance suite", () => {
       "core over the port pages a seat's history at any depth, back from the head and forward from the first change, as the store in memory serves the seat its log, reading a page of the first changes in fewer rows than the changes between it and the head",
       "core over the port pages the history of a seat that came by the app's link as the store in memory serves that seat its log",
       "a trim takes the history's moments with the log, keeping nothing of the changes behind the horizon, and the history in front of it is paged as the store in memory serves the seat its log",
+      "a change through the port writes no marker row for its history, and a store opened afresh pages each seat's history and takes the fingerprint as the store that wrote it does",
+      "right after a trim and after the change that follows it, the port's history begins where it began, each seat's history is paged as the store in memory serves it, and the fingerprint is taken without rebuilding anything",
+      "a port 0.4.15 wrote pages each seat's history and takes the fingerprint as before, and after a change a build that keeps no history wrote, the history begins again with the next change and the fingerprint's order is rebuilt first",
       "core over the port takes the app's fingerprint in steps of any size as core's snapshotHash of the same graph, and another once a record differs",
     ]);
   });
