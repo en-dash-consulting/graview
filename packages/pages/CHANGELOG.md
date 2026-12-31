@@ -1,5 +1,34 @@
 # @graview/pages
 
+## 0.4.17
+
+### Patch Changes
+
+- 35c56d2: A public page with no menu carries the host's "Report this app" link. A host puts "Report this app" in the one menu, but a site's visitor is drawn no bar and a static page has no menu at all, so a public page had nowhere to say it. A host now hands one link, `reportLink: { label, href(path) }`, with its own address for the page a reader is on. `PagesApp` (and an embed's mount) draws it small at the foot of a site's visitor's page, as a plain link the keyboard reaches; `renderPlace` and `renderSite` on `@graview/pages/static` draw it at the foot of a page a reader who is no member reads (nobody signed in, a shared seat, a visitor), and a design's own `document` is handed it as `reportLink` to put where it likes. A member is drawn none, and a host that hands none draws nothing.
+  
+  Compatibility: new optional `PageContext.reportLink`, `FrameOptions.reportLink` (on `EmbedOptions` and `PagesEmbedOptions`) and `RenderPlaceOptions.reportLink` (which `RenderSiteOptions` takes too), the type `ReportLink` from `@graview/pages` and `@graview/pages/static`, and `StaticDocument.reportLink`. A host that sets none sees no change.
+- 75a628b: The pages skills, the pages README and a new project's AGENTS.md say that Nearby draws lines only from parts marked with their record. A custom home page showed no lines at Nearby until each part was marked, and the rule was written only in the view-links skill, where somebody building a page does not look. graview-pages (in a new `examples/nearby-lines.md`), graview-pages-design, graview-port-app, `@graview/pages`'s README and the AGENTS.md `graview create` writes now say it: a page of your own marks a part with `data-graview-record`, as the built-in pages do, or `data-record`, or links it to the record's page; a worker or frame view marks `data-record`, which its host reports; and a card that opens on a click handler alone draws no line.
+  
+  Compatibility: unchanged for every host. The AGENTS.md that `graview create` writes gains a section, "A page of your own"; a project already made keeps its own.
+- 34f5cfc: What only a server serves a seat through loads where it serves: how a seat served the app as it is now (a person on the app's link, the seat signed-out visitors share, a seat a host says `seesPast: false` of) is served, and how a log that keeps a record as Busy is served, moved from `@graview/core` into a new side-effect entry, `@graview/core/serving`. Every page that draws what its host served it (the hosted page, the embed, a visitor's form) loads about 14 KB less up front.
+  
+  Compatibility: new entry `@graview/core/serving`, and new on `@graview/core`, `ServingPartNotLoaded`. `@graview/ship` (`openStore`, the store handler, the live protocol, so `@graview/ship/runtime` too), every store `@graview/core/storage` opens, `@graview/hub/runtime`, `@graview/pages/found`, `@graview/pages/static`, `@graview/pages/device` and `graview view check` load it. A host that opens its own `Store` and serves seats from it adds one line where the store is opened, `import "@graview/core/serving";`, and so does a page that holds its whole store and seats such a seat in it. Without it, such a store refuses to serve those seats, and any seat but the owner and the host once its log keeps a record as Busy: it throws `ServingPartNotLoaded` rather than serve them otherwise. A store `openRemote` made serves what its host served it, with or without it.
+- Updated dependencies [c365bbb]
+- Updated dependencies [46af222]
+- Updated dependencies [24af959]
+- Updated dependencies [8e2cd71]
+- Updated dependencies [9d04c61]
+- Updated dependencies [24af959]
+- Updated dependencies [3b2c051]
+- Updated dependencies [3c890d2]
+- Updated dependencies [75a628b]
+- Updated dependencies [34f5cfc]
+  - @graview/core@0.4.17
+  - @graview/primitives@0.4.17
+  - @graview/layout@0.4.17
+  - @graview/react@0.4.17
+  - @graview/tools@0.4.17
+
 ## 0.4.16
 
 ### Patch Changes

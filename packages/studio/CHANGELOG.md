@@ -1,5 +1,31 @@
 # @graview/studio
 
+## 0.4.17
+
+### Patch Changes
+
+- 491bfb6: The studio judges a change with the fonts and views its host serves. A brand naming a face the host serves itself, such as one Graview Cloud lists, compiled when the host said so but was refused as `brand-font` in the studio, which compiled every change without being told; the web builder then refused a change a chat took. `createStudio(app, { fonts, views })` now tells every edit and compile that studio makes of a document, in `check`, `would`, `apply` and `document` alike, what `compileDocument(…, { fonts, views })` and `editDocument(…, { fonts, views })` are told. Unsaid, a face off the list is refused as before. The studio opened from the app's own menu (`StudioPlace`) is handed neither yet.
+  
+  Compatibility: new optional `StudioOptions.fonts` and `StudioOptions.views`; `documentAfter`'s options take `fonts` and `views` beside `by`. A host that sets neither sees no change.
+- Updated dependencies [c365bbb]
+- Updated dependencies [46af222]
+- Updated dependencies [24af959]
+- Updated dependencies [8e2cd71]
+- Updated dependencies [35c56d2]
+- Updated dependencies [9d04c61]
+- Updated dependencies [24af959]
+- Updated dependencies [3b2c051]
+- Updated dependencies [3c890d2]
+- Updated dependencies [75a628b]
+- Updated dependencies [34f5cfc]
+  - @graview/core@0.4.17
+  - @graview/ship@0.4.17
+  - @graview/primitives@0.4.17
+  - @graview/pages@0.4.17
+  - @graview/layout@0.4.17
+  - @graview/react@0.4.17
+  - @graview/tools@0.4.17
+
 ## 0.4.16
 
 ### Patch Changes

@@ -6,7 +6,7 @@
 - Start a product: `npm create graview@latest my-app` (Node 22.22 or later; Node 24 from March 2027)
 - License: Elastic License 2.0 — source-available, free to build with and to ship products on
 - Source: https://github.com/en-dash-consulting/graview
-- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.4.16)
+- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.4.17)
 - Hosted: Graview Cloud, https://graview.cloud (private alpha, invite-only)
 
 ## Questions, answered plainly
@@ -1145,6 +1145,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.4.17`](https://graview.dev/docs/releases.html#v0-4-17)
 - [`0.4.16`](https://graview.dev/docs/releases.html#v0-4-16)
 - [`0.4.15`](https://graview.dev/docs/releases.html#v0-4-15)
 - [`0.4.14`](https://graview.dev/docs/releases.html#v0-4-14)
@@ -1297,9 +1298,27 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.4.17
+
+Published January 1, 2027 · the current version
+
+What only a server needs leaves the pages, so every page loads about 14 KB less, and a storage port writes less, loads only the parts its apps declare and can build its history back after a rollback.
+
+- **Every page loads about 14 KB less.** What a server serves a seat through moved to a side-effect entry of its own, `@graview/core/serving`, which `@graview/ship`, the hub, static pages and a view's headless check load for you. A host that opens its own store adds one import, and without it such a store refuses to serve rather than serve otherwise.
+- **A storage port does less.** A small change writes two fewer rows of history, and a host loads only the parts its apps declare: lists in their declared arrangement (`arrangedLists`) and values unique within a sight or a relation (`uniqueWithin`).
+- **A port's history can be built back.** After an older Graview began a port's history again, `stepHistoryRebuild` builds it back in steps from the log, as far as the log reaches. A migration that begins a port's history afresh now tells the host, as a change does.
+- **Hosts get a few small hooks.** An embed's mount takes the site it serves, a public page with no menu carries the host's "Report this app" link, a job can say a short name on the bar or stay off it, and the studio judges a change with the host's own fonts and views.
+- A frame in Nearby's side panel holds still once it fits, never told half a window as the panel comes to rest.
+- The pages skills say Nearby draws lines only from parts marked with their record, and the n8n node's help opens Graview Cloud's own page.
+- Security and reliability fixes. Take this version promptly.
+
+**Before you upgrade:** Breaks, for a host that opens its own `Store` rather than through `@graview/ship`: add `import "@graview/core/serving";` where the store is opened, or it throws `ServingPartNotLoaded` when asked to serve a seat that is served the app only as it is now, or a log holding records kept as Busy; a page `openRemote` made needs nothing. Breaks, for a host of the storage port whose apps declare a list arrangement or a `unique` field held `within` a sight or a relation: open with `openPortStore({ port, app, parts: [arrangedLists, uniqueWithin] })`, from `@graview/core/storage/arranged` and `@graview/core/storage/unique-within`; without them those acts are refused with `PortPartNotLoaded`. Changed on the port: `PortStore.namedBatch(name, seat)` takes the seat that asks, and a gesture given a batch lands in the batch its result's ops carry (`NamedBatch.batch`), undone by that batch; a gesture named before this version and sent again after it is made again, and a page open across this version may read a list again once. A port 0.4.15 or 0.4.16 wrote opens and reads as before; going back to one of them after this version wrote begins the port's history again at its next change (0.4.16 says so through `onHistoryReset`), and `stepHistoryRebuild` builds it back. Additive: `@graview/core/serving` and `ServingPartNotLoaded`; `stepHistoryRebuild`, `HistoryRebuildStep`, `HistoryGap` and `HistoryGapReason` on `@graview/core/storage/rebuild`; `PortStoreOptions.parts`, `PortPartNotLoaded`, `PortPart`, `ArrangedListsPart` and `UniqueWithinPart` on `@graview/core/storage`; `PortMigrationHooks.onHistoryReset`; `JobDeclaration.bar`, `JOB_BAR_MOST` on `@graview/core/jobs`, the finding code `job-bar`, and `edit-job` takes `bar` (a document that says `purpose.jobs[].bar` is refused by an older Graview); `FrameOptions.site`, which leaves a site's visitors' face without the embed's theme sheet unless it says `theme: true`; `PageContext.reportLink`, `FrameOptions.reportLink`, `RenderPlaceOptions.reportLink`, `StaticDocument.reportLink` and the type `ReportLink`; `StudioOptions.fonts` and `.views`, and `documentAfter` takes them; `StoreOptions.authorsApartKey`, which `openStore` sets; `SEAT_HEADERS.past` and `SEAT_HEADERS.forPast`; `busyServedTo` on `@graview/core/seat`; `Epoch.keptBusy` and `SeatLens.busy`. The AGENTS.md `graview create` writes gains "A page of your own". Some of what an app serves changes; details follow in the release notes.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.4.17) · [The full changelog for 0.4.17](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0417)
+
 ## 0.4.16
 
-Published December 31, 2026 · the current version
+Published December 31, 2026
 
 Security and reliability fixes across what a seat is served, workflows, suggestions and the Google Calendar sync; a server judges a view's manifest from an entry of its own.
 
@@ -12561,7 +12580,7 @@ Source: https://graview.dev/docs/site.html
 
 # This site is a Graview app
 
-graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 688 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
+graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 689 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
 
 ## The site, running
 
@@ -12586,7 +12605,7 @@ This is that declaration, compiled in your browser by the same compiler `graview
 | `chapter` | A step of the garden, grown: a declaration that passes its own check, opened in a browser on every push. | 16 |
 | `example` | An example app in the repository, described by its own package.json. | 5 |
 | `question` | A question the front page answers plainly, read off its FAQ. | 8 |
-| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 157 |
+| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 158 |
 | `scaffold` | What graview create writes, read from the generator itself. | 1 |
 | `starter` | A starter the CLI carries by name for graview create --template, and the add-ons graview add-on takes into a project made from it, read from packages/core/starters/. | 2 |
 

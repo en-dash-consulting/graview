@@ -1,5 +1,38 @@
 # @graview/embed
 
+## 0.4.17
+
+### Patch Changes
+
+- 0d285e6: An embed's mount takes the site its host serves. `PagesApp` read `pages.site` from the declaration unless handed one, but `mount` took no `site`, so a host that serves no site for an app, such as a private or held app or one whose site was turned off after it was declared, could not say so, and its visitors were drawn the design alone. `mount({ site })`, on `@graview/embed` and `@graview/embed/pages` alike, is handed to the routed face: `false` draws the app's own face, and a declaration stands for the app's own. The embed also drew the theme's stylesheet over a visitor's design whatever the site said; a seat `siteFaceFor(…).themed` is false for, a site's visitor unless the site says `theme: true`, is now drawn none on the routed face; the scene, the picture and the rest keep it. The graview-embed skill says when to hand `site: false`.
+  
+  Compatibility: new optional `FrameOptions.site` (`SiteDeclaration | false`), on `EmbedOptions` and `PagesEmbedOptions`. A mount of an app that declares a site now draws its visitors' routed face no theme stylesheet of the embed's, as `siteFaceFor(…).themed` says; a host that wants it says `site: { …, theme: true }`. A mount of an app with no site draws as before.
+- 35c56d2: A public page with no menu carries the host's "Report this app" link. A host puts "Report this app" in the one menu, but a site's visitor is drawn no bar and a static page has no menu at all, so a public page had nowhere to say it. A host now hands one link, `reportLink: { label, href(path) }`, with its own address for the page a reader is on. `PagesApp` (and an embed's mount) draws it small at the foot of a site's visitor's page, as a plain link the keyboard reaches; `renderPlace` and `renderSite` on `@graview/pages/static` draw it at the foot of a page a reader who is no member reads (nobody signed in, a shared seat, a visitor), and a design's own `document` is handed it as `reportLink` to put where it likes. A member is drawn none, and a host that hands none draws nothing.
+  
+  Compatibility: new optional `PageContext.reportLink`, `FrameOptions.reportLink` (on `EmbedOptions` and `PagesEmbedOptions`) and `RenderPlaceOptions.reportLink` (which `RenderSiteOptions` takes too), the type `ReportLink` from `@graview/pages` and `@graview/pages/static`, and `StaticDocument.reportLink`. A host that sets none sees no change.
+- Updated dependencies [ef7fbf5]
+- Updated dependencies [c365bbb]
+- Updated dependencies [46af222]
+- Updated dependencies [24af959]
+- Updated dependencies [8e2cd71]
+- Updated dependencies [35c56d2]
+- Updated dependencies [9d04c61]
+- Updated dependencies [73f781a]
+- Updated dependencies [24af959]
+- Updated dependencies [3b2c051]
+- Updated dependencies [3c890d2]
+- Updated dependencies [75a628b]
+- Updated dependencies [491bfb6]
+- Updated dependencies [34f5cfc]
+  - @graview/guest@0.4.17
+  - @graview/core@0.4.17
+  - @graview/primitives@0.4.17
+  - @graview/pages@0.4.17
+  - @graview/studio@0.4.17
+  - @graview/layout@0.4.17
+  - @graview/react@0.4.17
+  - @graview/tools@0.4.17
+
 ## 0.4.16
 
 ### Patch Changes

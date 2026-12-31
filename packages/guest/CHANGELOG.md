@@ -1,5 +1,31 @@
 # @graview/guest
 
+## 0.4.17
+
+### Patch Changes
+
+- ef7fbf5: A frame in Nearby's side panel is no longer told half a window as the panel comes to rest. The page takes no pointer while it moves, so what is drawn at the top of the frame left the frame out, and the city fixed beneath the panel was read as held over its top: a frame that sizes itself to the window it is told of dropped to half the panel for a moment and grew back, and on a slow machine was still short when a person looked. While the page takes no pointer, it takes it for the moment what stays put over the frame is looked for, and is put back as it stood.
+  
+  Compatibility: nothing changes for a host.
+- 73f781a: A worker view checked headless (`@graview/guest/headless`) loads what a server serves a seat through itself, so a check that seats a visitor or every role of an app runs without its host importing `@graview/core/serving` first.
+  
+  Compatibility: nothing changes for a host that loads `@graview/ship`; one that runs `@graview/guest/headless` alone no longer needs its own import of `@graview/core/serving`.
+- 34f5cfc: What only a server serves a seat through loads where it serves: how a seat served the app as it is now (a person on the app's link, the seat signed-out visitors share, a seat a host says `seesPast: false` of) is served, and how a log that keeps a record as Busy is served, moved from `@graview/core` into a new side-effect entry, `@graview/core/serving`. Every page that draws what its host served it (the hosted page, the embed, a visitor's form) loads about 14 KB less up front.
+  
+  Compatibility: new entry `@graview/core/serving`, and new on `@graview/core`, `ServingPartNotLoaded`. `@graview/ship` (`openStore`, the store handler, the live protocol, so `@graview/ship/runtime` too), every store `@graview/core/storage` opens, `@graview/hub/runtime`, `@graview/pages/found`, `@graview/pages/static`, `@graview/pages/device` and `graview view check` load it. A host that opens its own `Store` and serves seats from it adds one line where the store is opened, `import "@graview/core/serving";`, and so does a page that holds its whole store and seats such a seat in it. Without it, such a store refuses to serve those seats, and any seat but the owner and the host once its log keeps a record as Busy: it throws `ServingPartNotLoaded` rather than serve them otherwise. A store `openRemote` made serves what its host served it, with or without it.
+- Updated dependencies [c365bbb]
+- Updated dependencies [46af222]
+- Updated dependencies [24af959]
+- Updated dependencies [8e2cd71]
+- Updated dependencies [9d04c61]
+- Updated dependencies [24af959]
+- Updated dependencies [3b2c051]
+- Updated dependencies [3c890d2]
+- Updated dependencies [75a628b]
+- Updated dependencies [34f5cfc]
+  - @graview/core@0.4.17
+  - @graview/react@0.4.17
+
 ## 0.4.16
 
 ### Patch Changes

@@ -1,5 +1,25 @@
 # @graview/skills
 
+## 0.4.17
+
+### Patch Changes
+
+- 46af222: A job says a short name on the bar, or stays off it. While an app's home is its own, each job's question stands on the bar as a place, and three long questions made the bar long and wordy, so an app took its jobs away though the home and the design check read them. A job's `bar` is now the short name the bar says in place of its question (`bar: "Easy carols"`, 1 to 40 characters), or `false` to keep the job off the bar, where it takes no place on the row either; its page at `/~jobs/<name>` still asks the question, and the home, the seat and the checks read the job as before. The `edit-job` edit sets it, `false` keeps it off, and `null` gives the bar the question again. `graview check` says `job-bar` of a `defineApp` job whose bar is neither, and a document's shape refuses one. An app that sets neither looks as it did. A device's strip of jobs still says each question.
+  
+  Compatibility: new optional `JobDeclaration.bar` (`string | false`), and `JOB_BAR_MOST` on `@graview/core/jobs`; `OfferedJob` carries `bar` where the job says one; new finding code `job-bar`; `edit-job` takes `bar`. The document format gains `purpose.jobs[].bar`, so a document that says it is refused by a Graview older than this one.
+- 0d285e6: An embed's mount takes the site its host serves. `PagesApp` read `pages.site` from the declaration unless handed one, but `mount` took no `site`, so a host that serves no site for an app, such as a private or held app or one whose site was turned off after it was declared, could not say so, and its visitors were drawn the design alone. `mount({ site })`, on `@graview/embed` and `@graview/embed/pages` alike, is handed to the routed face: `false` draws the app's own face, and a declaration stands for the app's own. The embed also drew the theme's stylesheet over a visitor's design whatever the site said; a seat `siteFaceFor(…).themed` is false for, a site's visitor unless the site says `theme: true`, is now drawn none on the routed face; the scene, the picture and the rest keep it. The graview-embed skill says when to hand `site: false`.
+  
+  Compatibility: new optional `FrameOptions.site` (`SiteDeclaration | false`), on `EmbedOptions` and `PagesEmbedOptions`. A mount of an app that declares a site now draws its visitors' routed face no theme stylesheet of the embed's, as `siteFaceFor(…).themed` says; a host that wants it says `site: { …, theme: true }`. A mount of an app with no site draws as before.
+- 35c56d2: A public page with no menu carries the host's "Report this app" link. A host puts "Report this app" in the one menu, but a site's visitor is drawn no bar and a static page has no menu at all, so a public page had nowhere to say it. A host now hands one link, `reportLink: { label, href(path) }`, with its own address for the page a reader is on. `PagesApp` (and an embed's mount) draws it small at the foot of a site's visitor's page, as a plain link the keyboard reaches; `renderPlace` and `renderSite` on `@graview/pages/static` draw it at the foot of a page a reader who is no member reads (nobody signed in, a shared seat, a visitor), and a design's own `document` is handed it as `reportLink` to put where it likes. A member is drawn none, and a host that hands none draws nothing.
+  
+  Compatibility: new optional `PageContext.reportLink`, `FrameOptions.reportLink` (on `EmbedOptions` and `PagesEmbedOptions`) and `RenderPlaceOptions.reportLink` (which `RenderSiteOptions` takes too), the type `ReportLink` from `@graview/pages` and `@graview/pages/static`, and `StaticDocument.reportLink`. A host that sets none sees no change.
+- 3b2c051: Security and reliability fixes.
+  
+  Compatibility: new optional `StoreOptions.authorsApartKey`, which `openStore` sets from the app's own secret; new `SEAT_HEADERS.past` and `SEAT_HEADERS.forPast` (`@graview/ship`), which `seatHeaders` writes and `seatFromHeaders` reads. Some of what an app serves changes; details follow in the release notes.
+- 75a628b: The pages skills, the pages README and a new project's AGENTS.md say that Nearby draws lines only from parts marked with their record. A custom home page showed no lines at Nearby until each part was marked, and the rule was written only in the view-links skill, where somebody building a page does not look. graview-pages (in a new `examples/nearby-lines.md`), graview-pages-design, graview-port-app, `@graview/pages`'s README and the AGENTS.md `graview create` writes now say it: a page of your own marks a part with `data-graview-record`, as the built-in pages do, or `data-record`, or links it to the record's page; a worker or frame view marks `data-record`, which its host reports; and a card that opens on a click handler alone draws no line.
+  
+  Compatibility: unchanged for every host. The AGENTS.md that `graview create` writes gains a section, "A page of your own"; a project already made keeps its own.
+
 ## 0.4.16
 
 ## 0.4.15
