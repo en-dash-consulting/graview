@@ -91,6 +91,8 @@ export async function asksSuite({ repoRoot, build, browser, claim, report, HOST,
 import { mount } from "@graview/embed";
 import { mount as mountForm } from "@graview/embed/form";
 import { Store } from "@graview/core";
+// The page holds its whole store and seats somebody passing by in it: what only a server serves a seat through loads here.
+import "@graview/core/serving";
 import { registerFrameView } from "@graview/guest/host";
 import { registerWorkerView } from "@graview/guest/host/views";
 import { remoteForms } from "@graview/ship/browser";

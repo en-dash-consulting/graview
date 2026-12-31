@@ -1,3 +1,4 @@
+import "@graview/core/serving";
 import { describe, expect, it } from "vitest";
 import { checkFrameAsks } from "../../src/headless/frame-asks.js";
 import { asksIn } from "../../src/headless/asks-in-page.js";

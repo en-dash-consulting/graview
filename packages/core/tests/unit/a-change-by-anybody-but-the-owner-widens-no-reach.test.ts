@@ -1,3 +1,4 @@
+import "@graview/core/serving";
 import { describe, expect, it } from "vitest";
 import { editDocument, changeBeyondItsMaker, changeSetBy, isOwnersChange } from "../../src/document/index.js";
 import { composeAppChange } from "../../src/compose.js";

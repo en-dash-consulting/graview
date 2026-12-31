@@ -1,3 +1,5 @@
+// What only a server serves a seat through (`@graview/core/serving`): every store this opens or serves can serve every seat.
+import "@graview/core/serving";
 import "@graview/core/field-sight";
 import { chainOf, FRAMEWORK_VERSION, humanizeField, isBounded, isFrameworkKind, seatsOf, isRoomAct, linkedRelations, roomsOfSchema, roomsOpenToPrincipal, seesByRole, sightReaches, Store, withTalk, type AnySchema, type GraviewApp, type Principal, type TalkSwitch, NO_SEAT } from "@graview/core";
 import { searchableFields } from "@graview/core/search";

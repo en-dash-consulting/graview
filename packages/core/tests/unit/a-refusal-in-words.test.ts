@@ -1,3 +1,4 @@
+import "@graview/core/serving";
 import { describe, expect, it } from "vitest";
 import { bindSchema, createSchema, defineNode, nodeRef, permits, Store, z } from "../../src/index.js";
 

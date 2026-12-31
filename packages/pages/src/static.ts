@@ -24,6 +24,8 @@
  * on the hosted page imports it, so its weight is nobody's but the caller's.
  */
 // A reader of an app that publishes is printed the last publish (Roadmap f-publishing-lifecycle).
+// What only a server serves a seat through (`@graview/core/serving`): every store this opens or serves can serve every seat.
+import "@graview/core/serving";
 import "@graview/core/publishing";
 import {
   fileSrc,

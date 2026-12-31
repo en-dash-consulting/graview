@@ -1,5 +1,6 @@
 import { authoredBySeat, busyExempt, everBound, hidesFrom, readingOf, seatLens, seenBy } from "../seen.js";
-import { busyMarksOf, takesBackBusy } from "../ops/kept-busy.js";
+import { holdsBusy } from "../ops/busy-held.js";
+import { servingFor } from "../serving-part.js";
 import { servesPast } from "../seat-past.js";
 import { applyHoldingMomentsFromBefore } from "../graph/hold-from-before.js";
 import { edgeId, type GraphEdge } from "../graph/types.js";
@@ -30,10 +31,13 @@ const BUSY_HELD = "Cannot undo this — it would bring back what a connection ha
 
 /** Whether taking these ops back, or the ones in its way, would bring back what is kept as Busy, for a seat but the owner's and the host's (`takesBackBusy`). */
 function busyHeld(store: object, check: UndoCheck, principal: Principal): boolean {
-  if (busyExempt(principal)) return false;
-  const marks = busyMarksOf(store as never);
+  if (busyExempt(principal) || !holdsBusy(store as never)) return false;
+  // Through `@graview/core/serving`: a store that holds only what its host served leaves it to its host, which judges the undo.
+  const part = servingFor(store);
+  if (!part) return false;
+  const marks = part.busyMarksOf(store);
   if (marks.size === 0) return false;
-  return takesBackBusy([...check.ops, ...(check.ok ? [] : check.blockedBy.map((block) => block.op))], marks);
+  return part.takesBackBusy([...check.ops, ...(check.ok ? [] : check.blockedBy.map((block) => block.op))], marks);
 }
 
 /** The refusal `busyHeld` says: one that names nothing, the fixed sentence where the undo could run, else the later change in its way. */

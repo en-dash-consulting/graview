@@ -1,3 +1,4 @@
+import "@graview/core/serving";
 import { createSchema, defineNode, nodeRef, Store, z, type AnySchema, type Policy, type Principal } from "@graview/core";
 import { describe, expect, it } from "vitest";
 import { createGuestHost } from "../../src/host/frame.js";

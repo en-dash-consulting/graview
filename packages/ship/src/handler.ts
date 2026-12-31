@@ -1,4 +1,6 @@
 // A store served takes typing together whichever entry served it — `graview serve` and `graview preview` reach it through the CLI, not the main entry (Roadmap f-collab-text).
+// What only a server serves a seat through (`@graview/core/serving`): every store this opens or serves can serve every seat.
+import "@graview/core/serving";
 import "@graview/core/typing";
 import {
   AUTHOR_KINDS,

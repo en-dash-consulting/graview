@@ -1,3 +1,4 @@
+import "@graview/core/serving";
 import { describe, expect, it } from "vitest";
 import type { Principal } from "@graview/core";
 import type { WorkerViewManifest } from "../../src/host/manifest.js";

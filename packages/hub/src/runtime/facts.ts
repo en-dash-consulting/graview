@@ -1,3 +1,5 @@
+// What only a server serves a seat through (`@graview/core/serving`): every store this opens or serves can serve every seat.
+import "@graview/core/serving";
 import "@graview/core/field-sight";
 import { COUNT_BUDGET, labelOf, readSeen, type AnySchema, type Principal, type Store } from "@graview/core";
 import { fold } from "@graview/core/search";

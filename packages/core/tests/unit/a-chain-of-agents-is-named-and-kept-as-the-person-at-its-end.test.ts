@@ -1,3 +1,4 @@
+import "@graview/core/serving";
 import { describe, expect, it } from "vitest";
 import { bindPerson, hostSeat } from "../../src/binding.js";
 import { BIND_PERSON, bindSchema, createSchema, defineNode, Store, z, type AnySchema, type Policy, type Principal } from "../../src/index.js";

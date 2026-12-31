@@ -4,6 +4,7 @@ import { applySplice } from "../text/splice.js";
 import type { Epoch } from "./log.js";
 import type { Operation } from "./types.js";
 import { WITHHELD_AUTHOR, WITHHELD_INTENT } from "./withheld.js";
+import { busyReadOf, keepsBusy, LENT, type BusyMark, type BusyMarks } from "./busy-held.js";
 
 /**
  * A RECORD KEPT AS BUSY, SERVED AS IT READ ONCE KEPT SO (`Operation.keptBusy`).
@@ -23,26 +24,10 @@ import { WITHHELD_AUTHOR, WITHHELD_INTENT } from "./withheld.js";
  * says is not read.
  */
 
-/** What a store keeps of one record kept as Busy: what of it is kept so, through which op, and what it read once kept so. */
-export interface BusyMark {
-  readonly id: string;
-  readonly fields: readonly string[];
-  readonly edges?: readonly string[];
-  /** The seq of the last op that kept it so: everything up to and through it is served as it read after it. */
-  readonly through: number;
-  /** Each field kept as Busy as it read after `through`; a field not here was not set. */
-  readonly values: Readonly<Record<string, unknown>>;
-  /** The record's links kept as Busy, as it held them after `through` (`edgeId`). */
-  readonly links?: readonly string[];
-}
-
-/** Every record kept as Busy, by id. */
-export type BusyMarks = ReadonlyMap<string, BusyMark>;
+export type { BusyMark, BusyMarks } from "./busy-held.js";
+export { keepsBusy, lendBusyMarks } from "./busy-held.js";
 
 const NONE: BusyMarks = new Map();
-
-/** Whether an op keeps a record as Busy: said, and by the host's own system (never by one served withheld). */
-export const keepsBusy = (op: Pick<Operation, "keptBusy" | "author">): boolean => op.keptBusy !== undefined && op.author?.kind === "system" && op.author.id !== WITHHELD_AUTHOR.id;
 
 /**
  * WHAT ONE OP KEEPS AS BUSY: the record it says, and each field it writes
@@ -86,14 +71,13 @@ interface LogLike {
   all(): readonly Operation[];
   epochs(): readonly Epoch[];
 }
-const READ = new WeakMap<object, { readonly length: number; readonly last: Operation | undefined; readonly first: Operation | undefined; readonly epochs: number; readonly marks: BusyMarks }>();
+const READ = new WeakMap<object, { readonly length: number; readonly last: Operation | undefined; readonly first: Operation | undefined; readonly epochs: number; readonly lastEpoch: Epoch | undefined; readonly marks: BusyMarks }>();
 
 /** Every record a log keeps as Busy (`BusyMark`): read again only when an op that keeps one, or an epoch, comes. The same map while nothing new is kept. */
 export function busyMarksIn(log: LogLike): BusyMarks {
-  const ops = log.all();
-  const epochs = log.epochs();
+  const { ops, epochs } = busyReadOf(log);
   const held = READ.get(log);
-  if (held && held.first === ops[0] && held.epochs === epochs.length) {
+  if (held && held.first === ops[0] && held.epochs === epochs.length && held.lastEpoch === epochs.at(-1)) {
     if (held.length === ops.length && held.last === ops.at(-1)) return held.marks;
     if (held.length < ops.length && ops[held.length - 1] === held.last && !ops.slice(held.length).some(keepsBusy)) {
       READ.set(log, { ...held, length: ops.length, last: ops.at(-1) });
@@ -101,7 +85,7 @@ export function busyMarksIn(log: LogLike): BusyMarks {
     }
   }
   const marks = read(ops, epochs);
-  READ.set(log, { length: ops.length, last: ops.at(-1), first: ops[0], epochs: epochs.length, marks });
+  READ.set(log, { length: ops.length, last: ops.at(-1), first: ops[0], epochs: epochs.length, lastEpoch: epochs.at(-1), marks });
   return marks;
 }
 
@@ -186,19 +170,13 @@ function read(ops: readonly Operation[], epochs: readonly Epoch[]): BusyMarks {
   return out;
 }
 
-/** Marks a store is told of beyond its own log: a moment of the app, or an epoch read alone, knows the marks the whole store holds. */
-const LENT = new WeakMap<object, BusyMarks>();
-
-/** Lends a store made of part of another (a moment of it, an epoch alone) the marks of the whole. */
-export function lendBusyMarks(store: object, marks: BusyMarks): void {
-  if (marks.size > 0) LENT.set(store, marks);
-}
-
 /** Every record a store keeps as Busy: its log's, and any it was lent (`lendBusyMarks`). */
 export function busyMarksOf(store: { readonly log: LogLike }): BusyMarks {
   const own = busyMarksIn(store.log);
-  const lent = LENT.get(store);
-  if (!lent) return own;
+  const given = LENT.get(store);
+  if (!given) return own;
+  // Lent where the marks could not be read then: read from the store they are of.
+  const lent = given instanceof Map ? (given as BusyMarks) : busyMarksOf((given as { readonly from: { readonly log: LogLike } }).from);
   if (own.size === 0) return lent;
   const key = MERGED.get(lent);
   if (key?.own === own) return key.marks;
