@@ -85,6 +85,7 @@ const REACHES: { readonly [K in Passed]-?: { readonly given: NonNullable<StoreOp
   appTimeZone: { given: "Asia/Tokyo", on: (store) => store.appTimeZone },
   publishing: { given: { mode: "on-publish", working: ["member", "keeper"] }, on: (store) => store.publishing },
   tidying: { given: { autoAcceptAt: 3 }, on: (store) => store.tidying },
+  workflows: { given: { keep: { title: "Keep the list", when: [], steps: [] } }, on: (store) => store.workflows },
   votes: { given: { advisory: "visitors" }, on: (store) => store.votes },
   modules: { given: modules, on: (store) => store.declaredModules },
   enabledModules: { given: ["people"], on: (store) => store.startingModules },

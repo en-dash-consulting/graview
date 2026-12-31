@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { createSchema, defineMutation, defineNode, nodeRef, Store, z, type AnySchema, type Author, type Operation, type Policy, type Principal } from "../../src/index.js";
 import { SIGN_IN_TO_VOTE } from "../../src/mutations/vote-suggestion.js";
+import type { AppWorkflows } from "../../src/workflows.js";
 import { limitsUsage, type AppLimitsTier } from "../../src/limits.js";
-import { acceptSuggestion, declineSuggestion, propose, stopSuggesting, suggest, suggestions, voteSuggestion, withdrawSuggestion } from "../../src/tidying.js";
+import { acceptSuggestion, declineSuggestion, NOT_MADE_BY_VOTES, propose, stopSuggesting, suggest, suggestions, voteSuggestion, withdrawSuggestion } from "../../src/tidying.js";
 import { decodeKey, type Key } from "../../src/storage/key.js";
 import { layout } from "../../src/storage/layouts.js";
 import { memoryPort } from "../../src/storage/memory.js";
@@ -159,7 +160,7 @@ interface Both {
   answer(memory: () => { readonly ops: readonly Operation[] }, port: () => PortActResult): { readonly memory: unknown; readonly port: unknown };
 }
 
-function both(options: { readonly autoAcceptAt?: number; readonly advisory?: boolean; readonly undoHorizon?: { readonly keepOps: number; readonly keepDays: number }; readonly actBytes?: number; readonly limits?: AppLimitsTier } = {}): Both {
+function both(options: { readonly workflows?: AppWorkflows; readonly autoAcceptAt?: number; readonly advisory?: boolean; readonly undoHorizon?: { readonly keepOps: number; readonly keepDays: number }; readonly actBytes?: number; readonly limits?: AppLimitsTier } = {}): Both {
   const counters = () => {
     const at = { n: 0, batches: 0 };
     return { at, ids: () => `op${++at.n}`, batchIds: (kind: "batch" | "undo") => `${kind}:${++at.batches}` };
@@ -171,6 +172,7 @@ function both(options: { readonly autoAcceptAt?: number; readonly advisory?: boo
     ...(options.autoAcceptAt !== undefined ? { tidying: { autoAcceptAt: options.autoAcceptAt } } : {}),
     ...(options.advisory ? { votes: { advisory: "visitors" as const } } : {}),
     ...(options.limits ? { limits: options.limits } : {}),
+    ...(options.workflows ? { workflows: options.workflows } : {}),
   };
   const memory = new Store<AnySchema>({ schema, mutations: mutations as never, policy, ...shared, ids: mine.ids, batchIds: mine.batchIds });
   const counted = logScans(memoryPort());
@@ -384,6 +386,20 @@ describe("a vote through the port", () => {
     const third = vote(stores, stores.link.id, "for", ned);
     expect(third.port).toEqual(third.memory);
     expect(third.port).toHaveProperty("refused");
+  });
+
+  it("declines one at the votes the app says where whoever suggested it may not make it now, as the memory store does", () => {
+    // A workflow that runs as a role whoever set it does not hold.
+    const stores = planted({ autoAcceptAt: 2, workflows: { keep: { title: "Keep the notes", steps: [], runsAs: "helper", setBy: { id: "user:mo", name: "Mo", roles: ["member"] } } as never } });
+    const seat = { kind: "agent", id: "workflow:keep", name: "Keep the notes", roles: ["helper"], automated: true } as Author;
+    const op = suggest(stores.memory, [{ name: "note-event", args: { id: stores.gala, note: "Quill prints the menus" } }], { author: seat, lineage: { basis: "They worked together last spring", confidence: 0.6 } })!;
+    stores.hand([op]);
+    vote(stores, op.id, "for", ria);
+    const second = vote(stores, op.id, "for", rob);
+    expect(second.port).toEqual(second.memory);
+    expect(ops(second).at(-1)).toMatchObject({ undoes: op.id, intent: NOT_MADE_BY_VOTES, primitives: [] });
+    expect((stores.memory.graph.getNode(stores.gala) as Record<string, unknown>)["note"]).toBeUndefined();
+    expect(suggestions(stores.memory).map((one) => one.id)).not.toContain(op.id);
   });
 
   it("keeps a visitor's vote apart where the host keeps such votes, and refuses it in the same words where it does not", () => {

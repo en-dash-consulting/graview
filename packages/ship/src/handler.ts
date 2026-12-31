@@ -38,6 +38,7 @@ import {
 } from "@graview/core";
 import { bindKindHost, HOST_REREAD_MS, type HostBinding, type KindHost } from "@graview/core/host";
 import { judgeWithLines } from "@graview/core/lines";
+import { declaredWorkflows } from "@graview/core/workflows";
 import type { AppLimitsTier } from "@graview/core/limits";
 import { holdTypingRuns, matchSubscriptions, mentionSubscriptions } from "@graview/core/subscriptions";
 import { memoryFriction, type FrictionStore } from "@graview/core/friction";
@@ -750,7 +751,7 @@ export async function createStoreHandler<S extends AnySchema>(options: StoreHand
     };
   }
   const scope = options.scope ?? options.app.name;
-  const opening = (app: GraviewApp<AnySchema>) =>
+  const opening = (app: GraviewApp<AnySchema>, workflows = declaredWorkflows(app)) =>
     openStore({
       app,
       adapter: options.adapter,
@@ -758,7 +759,8 @@ export async function createStoreHandler<S extends AnySchema>(options: StoreHand
       ...(options.seed ? { seed: options.seed } : {}),
       ...(options.enabledModules ? { enabledModules: options.enabledModules } : {}),
       // What the handler's store lands itself is in a batch no client could have named first.
-      storeOptions: { batchIds: serverBatchIds(), ...(options.votes ? { votes: options.votes } : {}), ...(options.chat === false ? { chat: false } : {}), ...(options.talk ? { talk: options.talk } : {}), ...(options.mayAttach ? { mayAttach: options.mayAttach } : {}), ...(options.refusesLinkTo ? { refusesLinkTo: options.refusesLinkTo } : {}) },
+      // The app's workflows as declared, so a change one suggested that votes make is judged against who set it.
+      storeOptions: { batchIds: serverBatchIds(), ...(workflows ? { workflows } : {}), ...(options.votes ? { votes: options.votes } : {}), ...(options.chat === false ? { chat: false } : {}), ...(options.talk ? { talk: options.talk } : {}), ...(options.mayAttach ? { mayAttach: options.mayAttach } : {}), ...(options.refusesLinkTo ? { refusesLinkTo: options.refusesLinkTo } : {}) },
     });
   let opened = (await opening(options.app)) as OpenedStore<AnySchema>;
   // The declaration the open store is on: what it is opened on again when a new one will not open.
