@@ -103,7 +103,7 @@ describe("a served store's declared connections", () => {
     await running.stop();
 
     const kept = JSON.parse(readFileSync(stateFile, "utf8")) as { connections: Record<string, { cursor?: string; links: Record<string, unknown> }> };
-    expect(kept.connections["team"]!.cursor).toBe("1");
+    expect(kept.connections["team"]!.cursor).toBe("v2b:1");
     expect(Object.keys(kept.connections["team"]!.links)).toHaveLength(1);
 
     // A restart over the same data: the kept links mean the meeting is not made a second time, nor sent back.

@@ -485,7 +485,7 @@ describe("the Google Calendar transport", () => {
     const remote = googleCalendar({ calendarId: "me@example.com", token: () => "t", fetch });
     const { changes, cursor } = await remote.pull();
 
-    expect(cursor).toBe("tok-2");
+    expect(cursor).toBe("v2b:tok-2");
     expect(changes[0]).toEqual({
       resource: "events",
       id: "evt-1",
@@ -541,8 +541,8 @@ describe("the Google Calendar transport", () => {
       };
     };
     const remote = googleCalendar({ calendarId: "c", token: () => "t", fetch: fetcher });
-    const { cursor } = await remote.pull("stale");
-    expect(cursor).toBe("fresh");
+    const { cursor } = await remote.pull("v2b:stale");
+    expect(cursor).toBe("v2b:fresh");
     expect(calls).toBe(2);
   });
 
