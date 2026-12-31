@@ -912,10 +912,10 @@ export function useFrame<S extends AnySchema>(props: FrameOptions<S>) {
   const scheme: Scheme = askedScheme === "auto" ? (told ?? followed) : askedScheme;
   /*
    * Every face's sheet; the scene face draws the scene's own rules beside it (`sceneCss`, FR-104), and the one face's city with it (`sceneRules`).
-   * None for a seat a site's face is not themed for (Graview HQ feature:f-embed-mount-takes-site): the design's own stylesheet is the visitor's.
+   * `themed` says whether the routed face's seat is drawn it (Graview HQ feature:f-embed-mount-takes-site): a site's visitor is not, the design's own stylesheet being theirs; every other face draws it whatever the seat.
    */
   const themed = siteFaceFor(props.site === false ? undefined : app.pages, props.principal, props.site === false ? undefined : props.site).themed;
-  const css = useMemo(() => (themed ? themeBaseCss(scheme, brand, { scope: `.${scope}` }) : ""), [themed, scheme, brand, scope]);
+  const css = useMemo(() => themeBaseCss(scheme, brand, { scope: `.${scope}` }), [scheme, brand, scope]);
 
   // The page's icon, only when the host said its page is the app's (FR-124).
   useFavicon(props.favicon ? assetSrc(props.assetsAt, faviconHref(brand)) : undefined);
@@ -983,7 +983,7 @@ export function useFrame<S extends AnySchema>(props: FrameOptions<S>) {
   }, [label]);
 
   const measured = screen ? `${asked}`.replace(/([\d.]+)[sdl]?vh\b/g, (_, units: string) => `${(+units * screen) / 100}px`) : asked;
-  return { rootRef, scope, css, scheme, store, presence, brand, auto: height === "auto", height: measured };
+  return { rootRef, scope, css, themed, scheme, store, presence, brand, auto: height === "auto", height: measured };
 }
 
 /**

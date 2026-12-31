@@ -86,6 +86,18 @@ describe("a static page", () => {
     expect(html).not.toContain("data-graview-report");
   });
 
+  it("draws it for a person on a shared link who is no member, and not for a member of an app with no site", () => {
+    const onTheLink: Principal = { kind: "human", id: "passerby", roles: [], shared: true } as Principal;
+    expect(linkIn(page(onTheLink))).not.toBeNull();
+    expect(linkIn(page(owner, plain))).toBeNull();
+  });
+
+  it("says the host's words and address escaped", () => {
+    const html = renderPlace(fresh(), plain as never, "/", { reportLink: { label: `Report <b>"this"</b> & 'that'`, href: () => `https://host.example/r?a="1"&b=<x>` } }).html;
+    expect(html).toContain(`<a href="https://host.example/r?a=&quot;1&quot;&amp;b=&lt;x&gt;">Report &lt;b&gt;&quot;this&quot;&lt;/b&gt; &amp; &#39;that&#39;</a>`);
+    expect(html).not.toContain("<b>");
+  });
+
   it("is handed to a design's own document, to put where it likes", () => {
     let foot: string | undefined;
     renderPlace(fresh(), plain as never, "/", { reportLink, design: { document: (doc) => ((foot = doc.reportLink), "<!doctype html>") } });

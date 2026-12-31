@@ -97,6 +97,23 @@ describe.each(["embed", "pages"] as const)("a %s mount of an app whose pages dec
   });
 });
 
+describe("an embed mount of an app whose pages declare a site, on another face", () => {
+  it("keeps the theme stylesheet for a visitor on the scene, which no design draws", async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    let handle: EmbedHandle | undefined;
+    await act(async () => {
+      handle = mount(host, { app: declaredSite, seed, fonts: false, studio: false, face: "scene", sceneUnderPages: false, principal: visitor } as unknown as EmbedOptions);
+    });
+    opened.push(async () => {
+      await act(async () => handle!.unmount());
+      host.remove();
+    });
+    await settled(() => expect(host.querySelector("[data-graview-embed]")?.getAttribute("data-graview-embed")).toBe("scene"));
+    expect(themed(host)).toBe(true);
+  });
+});
+
 describe.each(["embed", "pages"] as const)("a %s mount handed a site the declaration does not say", (how) => {
   it("draws a visitor the design alone, and the theme stylesheet where the site asks for it", async () => {
     const bare = await open(how, { principal: visitor, site: {} });
