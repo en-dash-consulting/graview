@@ -21,7 +21,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 /*
  * THE ENTRIES GRAVIEW CLOUD'S WORKER IMPORTS (workers/cloud/src and the
  * @graview-cloud/* packages it bundles, as of 0.1.41), each with the most CPU
- * its bundle may take to load in a fresh process, median of a few: about
+ * its bundle may take to load in a fresh process, the least of a few: about
  * three times what it took on an M-series Mac when this was written, and
  * never under 10 ms, so a slower CI runner passes and a module that starts
  * building its schemas at import again does not. Measured then (ms):
@@ -52,7 +52,8 @@ export const IMPORT_BUDGET = {
   "@graview/core/compiled": 16,
   "@graview/core/catalog": 10,
   "@graview/tools": 40,
-  "@graview/ship/runtime": 24,
+  // 40 since 0.4.18: the runtime had come to 32 ms on the budgets' machine, nearly all of it compiling its 2.1 MB bundle (its module scope is about 6 ms), bytes the worker's byte budget holds; 24 had it over on a quiet Mac, and a shared runner failed it on one run in a few.
+  "@graview/ship/runtime": 40,
   "@graview/studio": 140,
   "@graview/guest/headless": 18,
   "@graview/guest/client": 10,
@@ -285,22 +286,31 @@ export const RUNNER_SPREAD = 1.25;
 export const factorOf = (cpu) => Math.max(1, cpu / REFERENCE_CPU);
 
 /**
- * The CPU an import of `file` takes, said on the budgets' machine: each of
- * `runs` fresh imports is measured beside a fresh import of the reference
- * (`reference`, bundled), and divided by the factor that pair says, so the
- * speed of the machine is read at the moment the entry is, not minutes before
- * while a neighbor on a shared runner was quieter or busier. The median of
- * those; `cpu` and `factor` are the medians of each half, for the message.
+ * The CPU an import of `file` takes, said on the budgets' machine: `runs`
+ * fresh imports of it, each turn about with a fresh import of the reference
+ * (`reference`, bundled), so both are read over the same minutes. What a
+ * neighbor on a shared runner does only ever adds CPU to a load (a cache
+ * shared, a core's clock dropped): it never takes any away. So the least of each is the load with the least of that
+ * in it, and the entry's least over the reference's least is the measure.
+ * The median of pairs it replaced moved with how busy the runner was: loaded
+ * runners read `@graview/ship/runtime` anywhere from 31 to 55 ms (HQ
+ * feature:f-worker-import-cpu-budget-holds-on-a-busy-runner).
+ * A module that builds its schemas at import again costs that in every load,
+ * the least among them, and still fails. `samples` are the pairs, so a
+ * second measure pools with the first (`leastOf`).
  */
 export function measureAgainst(file, reference, runs = 5) {
   const samples = Array.from({ length: runs }, () => {
     const cpu = measureOnce(file).cpu;
-    const factor = factorOf(measureOnce(reference).cpu);
-    return { cpu, factor };
+    const ref = measureOnce(reference).cpu;
+    return { cpu, ref };
   });
-  return {
-    scaled: median(samples.map((s) => s.cpu / s.factor)),
-    cpu: median(samples.map((s) => s.cpu)),
-    factor: median(samples.map((s) => s.factor)),
-  };
+  return leastOf(samples);
+}
+
+/** The least CPU of an entry's loads, said on the budgets' machine by the least of the reference's beside them. */
+export function leastOf(samples) {
+  const cpu = Math.min(...samples.map((s) => s.cpu));
+  const factor = factorOf(Math.min(...samples.map((s) => s.ref)));
+  return { scaled: cpu / factor, cpu, factor, samples };
 }

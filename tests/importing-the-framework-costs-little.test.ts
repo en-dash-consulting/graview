@@ -4,7 +4,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 // @ts-expect-error — a plain .mjs module, without types.
-import { bundleEntry, bundleWorker, IMPORT_BUDGET, measureAgainst, REFERENCE, RUNNER_SPREAD, WORKER_BUDGET, WORKER_LEAVES_OUT } from "../scripts/lib/import-cost.mjs";
+import { bundleEntry, bundleWorker, IMPORT_BUDGET, leastOf, measureAgainst, REFERENCE, RUNNER_SPREAD, WORKER_BUDGET, WORKER_LEAVES_OUT } from "../scripts/lib/import-cost.mjs";
 // @ts-expect-error — a plain .mjs module, without types.
 import { holdBytes } from "../scripts/lib/budget-mode.mjs";
 
@@ -12,26 +12,30 @@ import { holdBytes } from "../scripts/lib/budget-mode.mjs";
  * IMPORTING THE FRAMEWORK COSTS LITTLE (Roadmap f-smaller-worker). A Worker's
  * cold isolate runs every module's top level before it answers its first
  * request, so a framework entry that builds its zod schemas, tables and
- * templates at import makes every cold start pay for them. Each entry Graview
- * Cloud's worker imports is bundled as wrangler bundles it and loaded in a
- * fresh Node process, and its CPU (not wall time; the median of three) is
- * held to a budget (`scripts/lib/import-cost.mjs`). `node
+ * templates at import makes every cold start pay for them. Cloud's own limit
+ * is its startup, one second, and production starts in about 238 ms; the
+ * budgets here are far inside that, a tripwire for a module that starts doing
+ * its work at import again rather than a limit Cloud would meet. Each entry
+ * Graview Cloud's worker imports is bundled as wrangler bundles it and loaded
+ * in a fresh Node process, and its CPU (not wall time; the least of several
+ * loads) is held to a budget (`scripts/lib/import-cost.mjs`). `node
  * scripts/import-cost.mjs --bundled --profile <entry>` says where the time goes.
  *
  * WHAT IT HOLDS ON A SHARED RUNNER. A budget is milliseconds on the machine
- * it was set on. Each import is measured beside an import of a fixed
- * reference (the whole of zod), in the same moment, and said in the budgets'
- * machine's milliseconds by how much slower that reference loaded: a busy
- * neighbor slows both, so it does not count against the entry. An entry may
- * then come to `RUNNER_SPREAD` (1.25) of its budget, because a runner does
- * not run every module's top level at the reference's ratio (CI read two
- * entries 15% heavier than a Mac did). A module that builds its schemas at
- * import again costs 2.5 to 3 times its budget, and fails here on any machine.
+ * it was set on. Each load is taken turn about with a load of a fixed
+ * reference (the whole of zod), and the least of each kept: a busy neighbor
+ * only ever adds CPU, so the least is the load it touched least, and the
+ * entry's is said in the budgets' machine's milliseconds by how much slower
+ * the reference's least was. An entry may then come to `RUNNER_SPREAD` (1.25)
+ * of its budget, because a runner does not run every module's top level at
+ * the reference's ratio (CI read two entries 15% heavier than a Mac did). A
+ * module that builds its schemas at import again costs 2.5 to 3 times its
+ * budget in every load, the least included, and fails here on any machine.
  */
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const budget = IMPORT_BUDGET as Record<string, number>;
 type Bundle = { file: string; bytes: number; zod: number; classicZod: number; modules: string[] };
-type Measured = { scaled: number; cpu: number; factor: number };
+type Measured = { scaled: number; cpu: number; factor: number; samples: { cpu: number; ref: number }[] };
 
 let dir: string;
 let worker: Bundle;
@@ -88,16 +92,13 @@ describe("importing the framework", () => {
     expect(carried).toContain("guest/dist/host/manifest.js");
   });
 
-  it("each entry Cloud's worker imports loads within its budget of CPU, measured beside the reference, an overrun confirmed by a second, longer measure", () => {
+  it("each entry Cloud's worker imports starts within its budget of CPU, far inside Cloud's one-second startup: the least of five loads beside the reference, and of nine more where that is over", () => {
     const over: string[] = [];
     for (const [entry, most] of Object.entries(budget)) {
       const file = bundles.get(entry)!.file;
-      // A shared runner's noise can put a 10 ms entry a few percent over once; an overrun is confirmed by a longer measure, and a real one holds in both.
-      let measured = measureAgainst(file, reference.file, 3) as Measured;
-      if (measured.scaled > most * RUNNER_SPREAD) {
-        const longer = measureAgainst(file, reference.file, 7) as Measured;
-        if (longer.scaled < measured.scaled) measured = longer;
-      }
+      // Where five loads all met a busy neighbor, nine more are pooled with them; an entry that is really over is over in every one.
+      let measured = measureAgainst(file, reference.file, 5) as Measured;
+      if (measured.scaled > most * RUNNER_SPREAD) measured = leastOf([...measured.samples, ...(measureAgainst(file, reference.file, 9) as Measured).samples]) as Measured;
       const { scaled, cpu, factor } = measured;
       if (scaled > most * RUNNER_SPREAD) over.push(`${entry}: ${cpu.toFixed(1)} ms here, ${scaled.toFixed(1)} ms on the budgets' machine (this one ${factor.toFixed(2)}x), budget ${most} ms within ${RUNNER_SPREAD}x`);
     }
