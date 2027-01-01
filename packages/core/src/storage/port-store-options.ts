@@ -52,6 +52,7 @@ export const STORE_OPTION_ROUTES = {
   seatNow: "passed",
   votes: "passed",
   authorsApartKey: "passed",
+  knownSeats: "passed",
   modules: "passed",
   enabledModules: "passed",
   chat: "passed",

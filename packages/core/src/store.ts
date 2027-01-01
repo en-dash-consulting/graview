@@ -228,6 +228,14 @@ export interface StoreOptions<S extends AnySchema> {
    */
   readonly authorsApartKey?: string;
   /**
+   * THE SEATS THE HOST KNOWS ARE ITS MEMBERS, as `seatOf` answers them:
+   * each is said apart where a text quotes it to a seat kept apart from the
+   * others, as a seat the log names is, before it has made any change this
+   * store holds. Read as the store opens. Unsaid, the store knows a seat by
+   * its changes, its checkpoints and the records bound to it.
+   */
+  readonly knownSeats?: readonly string[];
+  /**
    * The app's declared modules, and which are on for THIS installation.
    *
    * `enabledModules` absent means everything — a store that never heard of
@@ -684,6 +692,8 @@ export class Store<S extends AnySchema> {
   readonly workflows: AppWorkflows | undefined;
   /** Who a seat is now, in the host (`StoreOptions.seatNow`). */
   readonly seatNow: ((seat: Principal) => Principal | undefined) | undefined;
+  /** @internal The seats the host said are its members (`StoreOptions.knownSeats`). */
+  readonly knownSeats: readonly string[] | undefined;
   /** What the host says of votes from a shared or signed-out seat (`StoreOptions.votes`). */
   readonly votes: VotesOptions | undefined;
   /**
@@ -826,6 +836,7 @@ export class Store<S extends AnySchema> {
     this.tidying = options.tidying;
     this.workflows = options.workflows;
     this.seatNow = options.seatNow;
+    this.knownSeats = options.knownSeats;
     this.votes = options.votes;
     if (options.authorsApartKey !== undefined) keepAuthorsApartKey(this, options.authorsApartKey);
     this.by = options.principal ?? UNSEATED;

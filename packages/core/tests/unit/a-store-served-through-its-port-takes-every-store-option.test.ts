@@ -92,6 +92,7 @@ const REACHES: { readonly [K in Passed]-?: { readonly given: NonNullable<StoreOp
   seatNow: { given: seatNow, on: (store) => store.seatNow },
   votes: { given: { advisory: "visitors" }, on: (store) => store.votes },
   authorsApartKey: { given: "host-key", on: (store) => keptAuthorsApartKey(store), is: sha256Hex("graview:someone\u0000host-key") },
+  knownSeats: { given: ["user:acct_known1"], on: (store) => store.knownSeats },
   modules: { given: modules, on: (store) => store.declaredModules },
   enabledModules: { given: ["people"], on: (store) => store.startingModules },
   chat: { given: false, on: (store) => store.chat },
