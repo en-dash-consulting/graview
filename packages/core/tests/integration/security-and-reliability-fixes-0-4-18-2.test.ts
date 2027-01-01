@@ -179,4 +179,35 @@ describe("security and reliability fixes", () => {
     const folded = new Store<AnySchema>({ schema: made.schema, mutations: made.mutations ?? [], log: logSeenBy(store, member) as Operation[] });
     expect(strip(folded.graph.snapshot())).toBe(strip(store.seenBy(member).graph.snapshot()));
   });
+  it("serves a seat from whom records are kept the same log when a change keeps a record so after it was served", () => {
+    const made = app({
+      format: "graview-document",
+      formatVersion: 2,
+      name: "Meetings",
+      roles: ["owner", "member"],
+      kinds: { meeting: { fields: { name: { type: "string", required: true }, where: { type: "string" }, notes: { type: "text" } } }, memo: { fields: { name: { type: "string", required: true } } } },
+      acts: { "add-meeting": { creates: "meeting" }, "add-memo": { creates: "memo" } },
+      policy: { grants: [{ roles: ["owner"], mutations: "*" }], sees: [{ roles: ["owner"], kinds: ["meeting", "memo"] }, { roles: ["member"], kinds: ["meeting"] }] },
+    });
+    const keep = (log: readonly Operation[], seqs: Record<number, string[]>) => log.map((op) => (seqs[op.seq] ? { ...op, keptBusy: { id: "meeting:one", fields: seqs[op.seq]! } } : op)) as Operation[];
+    const store = new Store<AnySchema>({ schema: made.schema, mutations: made.mutations ?? [], policy: made.policy! });
+    store.apply({ name: "add-meeting", args: { id: "meeting:one", name: "Dentist", where: "Clinic", notes: "Bring the referral" } }, { author: owner });
+    store.apply({ name: "add-memo", args: { id: "memo:one", name: "Hidden" } }, { author: owner });
+    const served = new Store<AnySchema>({ schema: made.schema, mutations: made.mutations ?? [], policy: made.policy!, log: store.log.all() as Operation[] });
+    expect(carries(logSeenBy(served, member)).length).toBeGreaterThan(0);
+    const grow = (primitives: unknown, fields?: string[]) => {
+      const at = store.log.length;
+      store.applyPrimitives(primitives as never, { author: system } as never);
+      for (const op of keep(store.log.all().slice(at), fields ? Object.fromEntries(store.log.all().slice(at).map((one) => [one.seq, fields])) : {})) (served.log as unknown as { append(op: Operation): void }).append(op);
+    };
+    grow([{ op: "patch-node", id: "meeting:one", before: { name: "Dentist" }, after: { name: "Busy" } }], ["name"]);
+    const fresh = () => logSeenBy(new Store<AnySchema>({ schema: made.schema, mutations: made.mutations ?? [], policy: made.policy!, log: served.log.all() as Operation[] }), member);
+    expect(JSON.stringify(logSeenBy(served, member))).toBe(JSON.stringify(fresh()));
+    grow([{ op: "patch-node", id: "memo:one", before: { name: "Hidden" }, after: { name: "Still hidden" } }]);
+    expect(JSON.stringify(logSeenBy(served, member))).toBe(JSON.stringify(fresh()));
+    grow([{ op: "patch-node", id: "meeting:one", before: { where: "Clinic", notes: "Bring the referral" }, after: { where: UNSET, notes: UNSET } }], ["where", "notes"]);
+    expect(JSON.stringify(logSeenBy(served, member))).toBe(JSON.stringify(fresh()));
+    expect(carries(logSeenBy(served, member))).toEqual([]);
+    expect(JSON.stringify(logSeenBy(served, member))).not.toContain("Hidden");
+  });
 });

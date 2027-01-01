@@ -633,8 +633,10 @@ interface ServedLog {
   /** The ops served, grown in place as the log grows: never handed to a reader, which is handed a copy (`logSeenBy`). */
   readonly ops: Operation[];
   readonly judgments: Judgments;
-  /** What was kept as Busy when it was served (`busyFor`): something new kept so serves it again whole. */
+  /** What was kept as Busy when it was served (`busyFor`): something new kept so serves `sighted` again, and judges nothing again. */
   readonly busy: BusyMarks | undefined;
+  /** Where something is kept as Busy, the ops as the seat's sight alone serves them, grown in place as `ops` is; where nothing is, `ops` are those. */
+  readonly sighted?: Operation[];
 }
 
 const SERVED_LOGS = new WeakMap<object, Map<string, ServedLog>>();
@@ -712,9 +714,18 @@ function servedLog(store: Judged, principal: Principal): readonly Operation[] {
   const { pinWith } = lensFor(store, principal);
   let unnamed = UNNAMED.get(store.log);
   if (!unnamed) UNNAMED.set(store.log, (unnamed = new Set()));
-  const grown = held !== undefined && held.busy === busy && held.horizon === horizon && held.off === off && held.clock === clock && held.length <= length && (held.length === horizon || all[held.length - 1 - horizon] === held.last);
+  const grown = held !== undefined && held.horizon === horizon && held.off === off && held.clock === clock && held.length <= length && (held.length === horizon || all[held.length - 1 - horizon] === held.last);
+  // The ops as sight alone serves them, and what is kept as Busy served over them (`busyOps`): a mark new since serves only that again.
+  const busied = (sighted: Operation[]): Operation[] => (busy ? [...servingPart().busyOps(sighted, busy)] : sighted);
   if (held && grown) {
-    if (held.length === length) return visitorsApart(principal, presentServed(store, principal, held.ops));
+    const sighted = held.busy ? held.sighted! : held.ops;
+    if (held.length === length) {
+      if (held.busy === busy) return visitorsApart(principal, presentServed(store, principal, held.ops));
+      const ops = busied(sighted);
+      const { sighted: _was, ...rest } = held;
+      keepSeat(seats, key, { ...rest, ops, busy, ...(busy ? { sighted } : {}) });
+      return visitorsApart(principal, presentServed(store, principal, ops));
+    }
     const added = all.slice(held.length - horizon);
     // Judged afresh, to compare with what serving the old ops read.
     const now = pinWith(fresh());
@@ -762,15 +773,23 @@ function servedLog(store: Judged, principal: Principal): readonly Operation[] {
     if (still) {
       // What the old ops read stands: the new ones are judged over it, and what they read is kept with it.
       // Grown in place, so what reads it after (`visitorsApart`, `namedAuthors`) reads only what is new.
-      const ops = held.ops;
-      for (const op of redactSighted(added, pinWith(held.judgments))) ops.push(op);
-      keepSeat(seats, key, { horizon, off, clock, length, last: all.at(-1), ops, judgments: held.judgments, busy });
+      const more = redactSighted(added, pinWith(held.judgments), { busy: false });
+      let ops = held.ops;
+      if (held.busy === busy) {
+        if (busy) for (const op of more) sighted.push(op);
+        for (const op of busied(more)) ops.push(op);
+      } else {
+        for (const op of more) sighted.push(op);
+        ops = busied(sighted);
+      }
+      keepSeat(seats, key, { horizon, off, clock, length, last: all.at(-1), ops, judgments: held.judgments, busy, ...(busy ? { sighted } : {}) });
       return visitorsApart(principal, presentServed(store, principal, ops));
     }
   }
   const judgments: Judgments = { ...fresh(), unnamed };
-  const ops = redactSighted(all, pinWith(judgments));
-  keepSeat(seats, key, { horizon, off, clock, length, last: all.at(-1), ops, judgments, busy });
+  const sighted = redactSighted(all, pinWith(judgments), { busy: false });
+  const ops = busied(sighted);
+  keepSeat(seats, key, { horizon, off, clock, length, last: all.at(-1), ops, judgments, busy, ...(busy ? { sighted } : {}) });
   return visitorsApart(principal, presentServed(store, principal, ops));
 }
 
