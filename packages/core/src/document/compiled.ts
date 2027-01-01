@@ -511,7 +511,7 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
       const values: Record<string, unknown> = {};
       const clock = clockOf(held);
       for (const [field, value] of plan.set) {
-        if ("value" in value) values[field] = value.value;
+        if ("value" in value) values[field] = value.value ?? undefined;
         else {
           try {
             const worked = evaluateExpr(value.expr, { graph, subject: source, kinds: shapes, bindings: { to: derived }, today: clock.day, ...(clock.now ? { now: clock.now } : {}), ...saying });

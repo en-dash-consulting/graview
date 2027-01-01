@@ -5,7 +5,7 @@ import { splicedRecord } from "../graph/primitives.js";
 import { PermissionDeniedError } from "../permissions/types.js";
 import type { AppendOp, ApplyOptions, PlannedChange, Store } from "../store.js";
 import type { KeptBusy } from "../ops/types.js";
-import { followersOfFields, keptWhole } from "./busy-followers.js";
+import { followersOfFields, keptSaid, keptWhole } from "./busy-followers.js";
 import { labelOf, nounOf, pluralOf } from "../schema/define-node.js";
 import { passSaid, recordSaid, refusedSaid } from "./guest-words.js";
 import type { AnySchema, NodeOfSchema } from "../schema/schema.js";
@@ -1776,12 +1776,13 @@ export class SyncEngine<S extends AnySchema> {
     if (this.keptWholeOnce) return;
     const store = this.options.store;
     try {
+      let said: ReturnType<typeof keptSaid> | undefined;
       for (const [localId, link] of Object.entries(this.state.links)) {
         if (!link.busy) continue;
         const node = store.graph.getNode(localId) as Record<string, unknown> | undefined;
         const mapping = node ? this.mappingFor(node["kind"] as string) : undefined;
         const kept = mapping ? this.keptBusyOf(localId, mapping) : undefined;
-        if (!kept || keptWhole(store.log, kept)) continue;
+        if (!kept || keptWhole((said ??= keptSaid(store.log)), kept)) continue;
         store.applyPrimitives([], { author: systemAuthor(this.options.mapping.system), intent: `${this.options.mapping.system}: kept as Busy`, keptBusy: kept });
       }
       this.keptWholeOnce = true;

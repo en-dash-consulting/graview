@@ -124,12 +124,11 @@ export function followersOfFields(schema: AnySchema, graph: GraphReader, log: Lo
 }
 
 /**
- * WHETHER A LOG ALREADY KEEPS ALL OF THIS AS BUSY: the record's fields and
- * links, and each follower's fields, said by a change that kept it so or
- * carried by a checkpoint. A log written before a change said what follows
- * does not, until it is kept so again.
+ * WHAT A LOG ALREADY KEEPS AS BUSY, by record: the fields and links (`\u0000<edge>`) said
+ * by a change that kept a record so or carried by a checkpoint, and each
+ * follower's fields. Read once, for every record asked of (`keptWhole`).
  */
-export function keptWhole(log: LogLike, kept: KeptBusy): boolean {
+export function keptSaid(log: LogLike): ReadonlyMap<string, ReadonlySet<string>> {
   const said = new Map<string, Set<string>>();
   const note = (id: string, names: readonly string[]): void => {
     let one = said.get(id);
@@ -144,6 +143,11 @@ export function keptWhole(log: LogLike, kept: KeptBusy): boolean {
     note(one.id, [...(one.fields ?? []), ...(one.edges ?? []).map((edge) => `\u0000${edge}`)]);
     for (const follower of one.followers ?? []) note(follower.id, follower.fields);
   }
+  return said;
+}
+
+/** Whether what a log keeps (`keptSaid`) is all of this: a log written before a change said what follows is not, until it is kept so again. */
+export function keptWhole(said: ReadonlyMap<string, ReadonlySet<string>>, kept: KeptBusy): boolean {
   const has = (id: string, names: readonly string[]): boolean => names.every((name) => said.get(id)?.has(name));
   return has(kept.id, [...(kept.fields ?? []), ...(kept.edges ?? []).map((edge) => `\u0000${edge}`)]) && (kept.followers ?? []).every((follower) => has(follower.id, follower.fields));
 }

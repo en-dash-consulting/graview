@@ -122,6 +122,14 @@ function servedClean(made: GraviewApp<AnySchema>, store: Store<AnySchema>, ids: 
   expect(carries(historyPage(port, member, { limit: 1000 }).ops)).toEqual([]);
 }
 
+/** A log as a version before wrote it: its changes keeping a record as Busy say nothing of what follows it, nor write anything there. */
+const olderLog = (store: Store<AnySchema>): Operation[] =>
+  store.log.all().map((op) => {
+    if (!op.keptBusy) return op;
+    const { followers: _followers, ...kept } = op.keptBusy;
+    return { ...op, keptBusy: kept, primitives: op.primitives.filter((primitive) => !(primitive.op === "patch-node" && primitive.id !== kept.id)) };
+  }) as Operation[];
+
 describe("security and reliability fixes", () => {
   it("serves none of the old details of a record that followed the one kept and no longer does", async () => {
     const { made, store, remote, linked, one, act } = await started();
@@ -191,8 +199,8 @@ describe("security and reliability fixes", () => {
     remote.change(one.id, { visibility: "private" });
     await linked.engine.run();
     linked.unguard?.();
-    // The log as a version that did not say what follows wrote it.
-    const older = store.log.all().map((op) => (op.keptBusy?.followers ? { ...op, keptBusy: (({ followers: _followers, ...rest }) => rest)(op.keptBusy) } : op)) as Operation[];
+    // The log as a version that did not say what follows, nor clear there what it could not work out, wrote it.
+    const older = olderLog(store);
     const opened = new Store<AnySchema>({ schema: made.schema, mutations: made.mutations ?? [], log: older });
     expect(carries(logSeenBy(opened, member)).length).toBeGreaterThan(0);
     const again = connection({ name: "team", declaration: made.connections!["team"]!, app: made, store: opened, calendarId: "team@example.com", token: () => "t", fetch: remote.fetch, state: linked.engine.snapshot });
@@ -200,6 +208,11 @@ describe("security and reliability fixes", () => {
     // What follows is said whole, what no longer works out among it.
     expect(opened.log.all().filter((op) => op.keptBusy).at(-1)!.keptBusy!.followers?.find((follower) => follower.id === "prep:1")?.fields).toEqual(expect.arrayContaining(["notes", "brief"]));
     servedClean(made, opened, ["prep:1"]);
+    // Served withheld, and saying nothing of what it keeps, to a seat it is kept from.
+    const rekept = opened.log.all().filter((op) => op.keptBusy).at(-1)!;
+    const served = logSeenBy(opened, member).find((op) => op.id === rekept.id)!;
+    expect(served.withheld).toBe(true);
+    expect(served.keptBusy).toBeUndefined();
     const length = opened.log.length;
     await again.engine.run();
     again.unguard?.();
@@ -216,7 +229,7 @@ describe("security and reliability fixes", () => {
     remote.change(one.id, { visibility: "private" });
     await linked.engine.run();
     linked.unguard?.();
-    const older = store.log.all().map((op) => (op.keptBusy?.followers ? { ...op, keptBusy: (({ followers: _followers, ...rest }) => rest)(op.keptBusy) } : op)) as Operation[];
+    const older = olderLog(store);
     const opened = new Store<AnySchema>({ schema: made.schema, mutations: made.mutations ?? [], log: older });
     expect(carries(logSeenBy(opened, member)).length).toBeGreaterThan(0);
     const release = busyGuard({ name: "team", declaration: made.connections!["team"]!, app: made, store: opened, state: linked.engine.snapshot });

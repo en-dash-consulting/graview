@@ -403,7 +403,9 @@ export const WRITES_METHODS = {
     let recorded = handed;
     try {
       this.graph.applyPrimitives(handed);
-      if (keepsLinked(this.schema)) recorded = [...handed, ...keepLinked(this.schema, this.graph, handed, { mayWriteBack: this.writesBack(author as Principal), heldDay: this.heldRulesDay }).map(normalize)];
+      // A change that keeps a record as Busy brings what follows it into step with it, and clears there what cannot be worked out.
+      const touching: Primitive[] = keeping ? [...handed, { op: "patch-node", id: keeping.id, before: {}, after: {} }] : handed;
+      if (keepsLinked(this.schema)) recorded = [...handed, ...keepLinked(this.schema, this.graph, touching, { mayWriteBack: this.writesBack(author as Principal), heldDay: this.heldRulesDay, clearUnworked: keeping !== undefined }).map(normalize)];
     } catch (error) {
       this.putBack(trial, this.log.length);
       throw error;
@@ -418,7 +420,8 @@ export const WRITES_METHODS = {
         intent,
         mutation: null,
         primitives: recorded,
-        reads: [],
+        // A change that keeps a record as Busy reads it: served withheld to a seat it is kept from.
+        reads: keeping ? [keeping.id] : [],
         writes: [...new Set(recorded.flatMap(writesOf))],
         at: this.now(),
         ...given("via", options.via),

@@ -2,6 +2,7 @@ import { argumentWords, lowerFirst } from "@graview/core/words";
 import { type AnySchema, type Author, type Primitive, type FieldConflict, type FieldRevision, FieldRevisions, InvalidArguments, type MutationCall, type Operation, type Presence, type Principal, type SeatLens, type Store, TYPE_TEXT, UnknownMutationError, type WireRefusal, applySplice, isSharedSeat, visitorAskerOf, hidesFrom, isUnset, namedAuthors, namesUnseen, redact, refusalOf, seatLens, seenBy, seesId, sha256Hex, toldTouches, visitorsApart } from "@graview/core";
 import { type ServedHeld, busyServedTo, heldServedTo, servesPast } from "@graview/core/seat";
 import { ownServedTo } from "@graview/core/field-sight";
+import { pastOf } from "@graview/core/past";
 import { type ServedStops, servedStops } from "@graview/core/tidying";
 import { type Cursor, cursorAt } from "../cursor.js";
 import { type BatchClaim, authoredBy, isClientBatch, mintTag } from "./batches.js";
@@ -276,11 +277,13 @@ export function wireOf<S extends AnySchema>(store: Store<S>, withheldKey?: strin
     const served = servedTo(principal);
     const keeping = ops.filter((op) => op.keptBusy !== undefined && op.seq < served && links(op).length > 0);
     if (keeping.length === 0) return false;
-    // Only a link the seat was ever sent: one with an end it may not see never was (FR-55).
-    const sees = sighted(principal) ? seesId(store, principal) : () => true;
     return busyServedTo(store, principal, keeping).some((op, at) => {
       const still = new Set(links(op));
-      return keeping[at]!.primitives.some((primitive) => primitive.op === "remove-edge" && !still.has(`${primitive.edge.kind} ${primitive.edge.from} ${primitive.edge.to}`) && sees(primitive.edge.from) && sees(primitive.edge.to));
+      const dropped = keeping[at]!.primitives.filter((primitive) => primitive.op === "remove-edge" && !still.has(`${primitive.edge.kind} ${primitive.edge.from} ${primitive.edge.to}`));
+      if (dropped.length === 0) return false;
+      // Only a link the seat was sent: one with an end it did not see as the change was made never was (FR-55).
+      const sees = sighted(principal) ? seesId(pastOf(store, keeping[at]!.seq), principal) : () => true;
+      return dropped.some((primitive) => primitive.op === "remove-edge" && sees(primitive.edge.from) && sees(primitive.edge.to));
     });
   };
   return {
