@@ -60,12 +60,10 @@ describe("security and reliability fixes", () => {
         // The same name each time it is served.
         expect(node(store, seat, "task:call")!["label"]).toBe(`Call ${said}`);
         const view = store.seenBy(seat);
-        // Who made each change is told a seat served the past as a member is told it: what each change wrote is read here.
-        const changes = (ops: readonly { readonly primitives: unknown; readonly inverse?: unknown }[]) => (seat.seesPast ? ops.map((op) => [op.primitives, op.inverse]) : ops);
         const doors: Record<string, unknown> = {
           snapshot: view.snapshot(),
-          log: changes(view.log.all()),
-          served: changes(logSeenBy(store, seat)),
+          log: view.log.all(),
+          served: logSeenBy(store, seat),
           words: seat.seesPast ? [] : historyInWords(view, { me: seat }),
           search: search(store, "Call", { principal: seat }).hits,
         };
@@ -112,8 +110,7 @@ describe("security and reliability fixes", () => {
           const through = port.shownTo(seat, id) as unknown as Record<string, unknown> | undefined;
           expect(through, `${name}: ${id}`).toEqual(inMemory);
         }
-        // Who made each change is told a seat served the past as a member is told it: what each change wrote is read here.
-        const page = JSON.stringify(historyPage(port, seat, { limit: 100 }).ops.map((op) => (seat.seesPast ? [op.primitives, op.inverse] : op)));
+        const page = JSON.stringify(historyPage(port, seat, { limit: 100 }).ops);
         expect(page, name).not.toContain("acct_olive9");
         expect(find(port, seat, "Call").hits.map((hit) => (hit as { id?: string }).id), name).toEqual(search(store, "Call", { principal: seat }).hits.flatMap((hit) => ((hit as { about?: string }).about === "node" ? [(hit as { id?: string }).id] : [])));
       }
