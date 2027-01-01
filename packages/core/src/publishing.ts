@@ -190,6 +190,9 @@ const PUBLISHED_READS = new Set<PropertyKey>(["graph", "log", "snapshot", "batch
 /** What a reader asks of an act, and does, judged over what was published (`judging`): the head's acts and policy, never its records. */
 const JUDGED = new Set<PropertyKey>(["apply", "applyAll", "previewAll", "preview", "undo", "redo", "wouldChange", "wouldDo", "wouldApply", "missingFor", "permits", "mayPropose", "mayUndo", "personOf", "judgedAs", "permittedMutations", "kindsKeptFrom", "mayAdminister"]);
 
+/** Each reader's view, and a rehearsal of what it judges a call on (`PUBLISHING.rehearsalOf`). */
+const REHEARSED = new WeakMap<object, () => object | undefined>();
+
 /** A change's answer: its ops, its batch and what it minted. */
 type Done = { readonly ops: readonly Operation[]; readonly batch: string; readonly minted?: readonly unknown[] } & Record<string, unknown>;
 /** A store as a reader's call is judged and done on it. */
@@ -558,11 +561,17 @@ function servedBehind<T extends Viewed>(store: T, principal: Principal): T {
   });
   keepSeat(views, key, view);
   (PUBLISHING.sighted ??= new WeakSet()).add(view);
+  // What its suggestion is judged and told on: a rehearsal of what its calls are judged on, over what was published.
+  REHEARSED.set(view, () => {
+    const on = judged();
+    return on === store ? undefined : (on as Judging).rehearsal();
+  });
   markSeat(view, store, principal);
   return view as T;
 }
 
 PUBLISHING.served = servedBehind as never;
+PUBLISHING.rehearsalOf = (view) => REHEARSED.get(view)?.();
 // The view a reader's call on the store is answered by: its own, where what it is served is behind the head (`Store.judgedBehind`).
 PUBLISHING.judging = (store, principal) => {
   const view = (store as unknown as { seenBy(principal: Principal): { readonly servedSeq: number } }).seenBy(principal);
