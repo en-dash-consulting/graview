@@ -1137,10 +1137,15 @@ async function opening<S extends AnySchema>(
         headers,
         body: JSON.stringify({ presence: mine, seq: cursorAt(seen) }),
       });
-      const answer = (await response.json()) as { who: Presence[]; ops?: Operation[]; participant?: string; version?: number; build?: string };
+      const answer = (await response.json()) as { who: Presence[]; ops?: Operation[]; participant?: string; version?: number; build?: string; reset?: boolean };
       if (moved(answer)) return [];
       if (typeof answer.participant === "string") self = answer.participant;
       heard(answer.who ?? []);
+      // The ops cannot catch this client up: it takes the state, as `/graview/since` says.
+      if (answer.reset === true) {
+        resync();
+        return [];
+      }
       return land(answer.ops ?? []);
     }
     return land(await since(seen));

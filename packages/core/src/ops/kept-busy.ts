@@ -30,15 +30,19 @@ export { keepsBusy, lendBusyMarks } from "./busy-held.js";
 const NONE: BusyMarks = new Map();
 
 /**
- * WHAT ONE OP KEEPS AS BUSY: the record it says, and each field it writes
- * of another record — one that follows it (`derives`) and takes its values
- * — as of the same change. Nothing for an op that keeps nothing.
+ * WHAT ONE OP KEEPS AS BUSY: the record it says, each record it says
+ * follows it (`KeptBusy.followers`) with the fields it names of each, and
+ * each field it writes of another record — one that follows it (`derives`)
+ * and takes its values — as of the same change. Nothing for an op that
+ * keeps nothing.
  */
 export function keptBy(op: Operation): { readonly id: string; readonly fields: readonly string[]; readonly edges: readonly string[] }[] {
   if (!keepsBusy(op)) return [];
   const kept = op.keptBusy!;
   const out = [{ id: kept.id, fields: [...(kept.fields ?? [])], edges: [...(kept.edges ?? [])] }];
   const others = new Map<string, Set<string>>();
+  // And each record the change said follows it, with the fields it keeps of each, though the change write none of them.
+  for (const follower of kept.followers ?? []) if (follower.id !== kept.id) others.set(follower.id, new Set([...(others.get(follower.id) ?? []), ...follower.fields]));
   for (const primitive of op.primitives) {
     const id = primitive.op === "patch-node" || primitive.op === "splice-text" ? primitive.id : undefined;
     if (id === undefined || id === kept.id) continue;
@@ -51,8 +55,14 @@ export function keptBy(op: Operation): { readonly id: string; readonly fields: r
   return out;
 }
 
-/** The later of two marks of one record, with what either keeps; the later one's reading, else the earlier's. */
-function mergedMark(was: BusyMark | undefined, next: BusyMark): BusyMark {
+/**
+ * The later of two marks of one record, with what either keeps; the later
+ * one's reading, else the earlier's. Read right only where the later mark
+ * was read over the earlier (`read`'s seeds, a checkpoint's marks), so it
+ * keeps all the earlier keeps as of its own change. The port's marks are
+ * merged by it too (`keepBusyMark`).
+ */
+export function mergedMark(was: BusyMark | undefined, next: BusyMark): BusyMark {
   if (!was) return next;
   const [early, late] = was.through > next.through ? [next, was] : [was, next];
   const fields = [...new Set([...early.fields, ...late.fields])];
@@ -89,8 +99,9 @@ export function busyMarksIn(log: LogLike): BusyMarks {
   return marks;
 }
 
-function read(ops: readonly Operation[], epochs: readonly Epoch[]): BusyMarks {
-  const out = new Map<string, BusyMark>();
+/** What `ops` and `epochs` keep as Busy, over what was kept before them (`seeds`): a record kept again reads what either kept as of the later change. */
+function read(ops: readonly Operation[], epochs: readonly Epoch[], seeds?: BusyMarks): BusyMarks {
+  const out = new Map<string, BusyMark>(seeds);
   for (const epoch of epochs) for (const mark of epoch.keptBusy ?? []) out.set(mark.id, mergedMark(out.get(mark.id), mark));
   const said = new Map<string, { fields: Set<string>; edges: Set<string>; through: number }>();
   for (const op of ops)
@@ -178,14 +189,15 @@ export function busyMarksOf(store: { readonly log: LogLike }): BusyMarks {
   // Lent where the marks could not be read then: read from the store they are of.
   const lent = given instanceof Map ? (given as BusyMarks) : busyMarksOf((given as { readonly from: { readonly log: LogLike } }).from);
   if (own.size === 0) return lent;
-  const key = MERGED.get(lent);
-  if (key?.own === own) return key.marks;
-  const out = new Map(lent);
-  for (const [id, mark] of own) out.set(id, mergedMark(out.get(id), mark));
-  MERGED.set(lent, { own, marks: out });
+  const key = MERGED.get(store);
+  if (key?.own === own && key.lent === lent) return key.marks;
+  // Read over what was lent, so a record kept again by its own log reads all either keeps as of its own change: never a field at the lent reading past it.
+  const { ops, epochs } = busyReadOf(store.log);
+  const out = read(ops, epochs, lent);
+  MERGED.set(store, { lent, own, marks: out });
   return out;
 }
-const MERGED = new WeakMap<BusyMarks, { readonly own: BusyMarks; readonly marks: BusyMarks }>();
+const MERGED = new WeakMap<object, { readonly lent: BusyMarks; readonly own: BusyMarks; readonly marks: BusyMarks }>();
 
 /** A record's fields as a mark serves them: each kept field the value it read, or off where it was not set. The same record where nothing changes. */
 function asMarked<N extends object>(node: N, mark: BusyMark): N {

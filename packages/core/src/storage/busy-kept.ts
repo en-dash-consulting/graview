@@ -1,6 +1,6 @@
 import { isUnset } from "../graph/primitives.js";
 import { edgeId } from "../graph/types.js";
-import { keptBy, type BusyMark, type BusyMarks } from "../ops/kept-busy.js";
+import { keptBy, mergedMark, type BusyMark, type BusyMarks } from "../ops/kept-busy.js";
 import type { Operation } from "../ops/types.js";
 import { decodeKey, encodeKey, prefixRange, type Key, type KeyRange } from "./key.js";
 import { linksOf, type Pending } from "./kept.js";
@@ -21,22 +21,11 @@ const dec = new TextDecoder();
 export const busyKey = (id: string): Key => encodeKey(["meta", "busy", id]);
 export const EVERY_BUSY: KeyRange = prefixRange(["meta", "busy"]);
 
-/** The later of a record's marks, with what either keeps, as `busyMarksIn` merges them. */
-function merged(was: BusyMark | undefined, next: BusyMark): BusyMark {
-  if (!was || was.through <= next.through) {
-    if (!was) return next;
-    const fields = [...new Set([...was.fields, ...next.fields])];
-    const edges = [...new Set([...(was.edges ?? []), ...(next.edges ?? [])])];
-    return { ...next, fields, ...(edges.length > 0 ? { edges } : {}) };
-  }
-  return was;
-}
-
 /** A mark kept, as written. */
 export function keepBusyMark(pending: Pending, mark: BusyMark): void {
   const value = pending.get(busyKey(mark.id));
   const was = value === undefined ? undefined : (JSON.parse(dec.decode(value)) as BusyMark);
-  pending.put(busyKey(mark.id), enc.encode(JSON.stringify(merged(was, mark))));
+  pending.put(busyKey(mark.id), enc.encode(JSON.stringify(mergedMark(was, mark))));
 }
 
 /** An op written that keeps a record as Busy (`keptBy`): each record it keeps so as it reads now that the op is written, over whatever it kept before. Nothing for any other op. */

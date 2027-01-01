@@ -257,12 +257,12 @@ export function redact(ops: readonly Operation[], seeing: SeatLens | ((id: strin
   return presentOnly(redactSighted(ops, lens), lens);
 }
 
-/** `redact` but for what a seat served only the present is kept from (`presentOnly`): as its sight alone serves the ops. */
-export function redactSighted(ops: readonly Operation[], seeing: SeatLens | ((id: string) => boolean)): Operation[] {
+/** `redact` but for what a seat served only the present is kept from (`presentOnly`): as its sight alone serves the ops. `busy: false` leaves what is kept as Busy to the caller, which serves it over these (`busyOps`). */
+export function redactSighted(ops: readonly Operation[], seeing: SeatLens | ((id: string) => boolean), options?: { readonly busy: false }): Operation[] {
   // One reading of the store, whatever its length: every id and record judged once in it.
   const given = lensOf(seeing);
   // What is kept as Busy is served as it read once kept so, whatever else is kept from the seat (`busyOp`).
-  const busy = given.busy?.();
+  const busy = options?.busy === false ? undefined : given.busy?.();
   // A seat from whom nothing is kept is served the log as it is (FR-67).
   if (given.hides?.() === false) return busy ? [...busyPiece().busyOps(ops, busy)] : [...ops];
   const lens = given.pin?.() ?? given;

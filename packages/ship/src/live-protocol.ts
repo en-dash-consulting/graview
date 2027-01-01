@@ -178,6 +178,8 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
     if (peer.cursor === undefined) return;
     // A seat served the present alone is told of no link taken away (`presentOnly`): a page that held it is sent the state again.
     if (!servesPast(seat) && ops.some((op) => op.primitives.some((primitive) => primitive.op === "remove-edge"))) return reset(peer, seat);
+    // A link taken away with a record kept as Busy, served without it: the page that held it takes the state.
+    if (wire.keptLinkDropped(seat, ops)) return reset(peer, seat);
     const weighing = weighingOf(seat, ops, sight ? seatKeyOf(peer) : undefined, sight);
     if (!weighing.sighted) return;
     // Not caught up to the head (an op still being flushed): what it holds is weighed again from the app as it stood, once it is.

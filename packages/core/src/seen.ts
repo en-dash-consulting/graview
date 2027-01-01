@@ -633,11 +633,10 @@ interface ServedLog {
   /** The ops served, grown in place as the log grows: never handed to a reader, which is handed a copy (`logSeenBy`). */
   readonly ops: Operation[];
   readonly judgments: Judgments;
-  /** What was kept as Busy when it was served (`busyFor`): something new kept so serves it again whole. */
-  readonly busy: BusyMarks | undefined;
 }
 
 const SERVED_LOGS = new WeakMap<object, Map<string, ServedLog>>();
+const NOT_BUSY = { busy: false } as const;
 
 /**
  * EVERY STRING A SERVED LOG'S READING ASKED ABOUT THAT NAMED NO RECORD THEN,
@@ -698,6 +697,8 @@ function servedLog(store: Judged, principal: Principal): readonly Operation[] {
   // What is kept as Busy as it read once kept so, to every seat but the owner and the host (`busyOp`), whatever else is kept from it.
   const busy = busyFor(store, principal);
   if (!hidesFrom(store, principal)) return visitorsApart(principal, busy ? busyPiece().busyAll(store.log, busy, all) : all);
+  // The seat's sight judged alone, and what is kept as Busy served over it (`busyAll`): a mark new since judges nothing again.
+  const busied = (ops: readonly Operation[]): readonly Operation[] => (busy ? busyPiece().busyAll(ops, busy, ops) : ops);
   const length = (store.log as { readonly length?: number }).length ?? all.length;
   const horizon = length - all.length;
   const off = [...turnedOff(store, principal)].sort().join("\u0000");
@@ -712,9 +713,9 @@ function servedLog(store: Judged, principal: Principal): readonly Operation[] {
   const { pinWith } = lensFor(store, principal);
   let unnamed = UNNAMED.get(store.log);
   if (!unnamed) UNNAMED.set(store.log, (unnamed = new Set()));
-  const grown = held !== undefined && held.busy === busy && held.horizon === horizon && held.off === off && held.clock === clock && held.length <= length && (held.length === horizon || all[held.length - 1 - horizon] === held.last);
+  const grown = held !== undefined && held.horizon === horizon && held.off === off && held.clock === clock && held.length <= length && (held.length === horizon || all[held.length - 1 - horizon] === held.last);
   if (held && grown) {
-    if (held.length === length) return visitorsApart(principal, presentServed(store, principal, held.ops));
+    if (held.length === length) return visitorsApart(principal, presentServed(store, principal, busied(held.ops)));
     const added = all.slice(held.length - horizon);
     // Judged afresh, to compare with what serving the old ops read.
     const now = pinWith(fresh());
@@ -763,15 +764,15 @@ function servedLog(store: Judged, principal: Principal): readonly Operation[] {
       // What the old ops read stands: the new ones are judged over it, and what they read is kept with it.
       // Grown in place, so what reads it after (`visitorsApart`, `namedAuthors`) reads only what is new.
       const ops = held.ops;
-      for (const op of redactSighted(added, pinWith(held.judgments))) ops.push(op);
-      keepSeat(seats, key, { horizon, off, clock, length, last: all.at(-1), ops, judgments: held.judgments, busy });
-      return visitorsApart(principal, presentServed(store, principal, ops));
+      for (const op of redactSighted(added, pinWith(held.judgments), NOT_BUSY)) ops.push(op);
+      keepSeat(seats, key, { horizon, off, clock, length, last: all.at(-1), ops, judgments: held.judgments });
+      return visitorsApart(principal, presentServed(store, principal, busied(ops)));
     }
   }
   const judgments: Judgments = { ...fresh(), unnamed };
-  const ops = redactSighted(all, pinWith(judgments));
-  keepSeat(seats, key, { horizon, off, clock, length, last: all.at(-1), ops, judgments, busy });
-  return visitorsApart(principal, presentServed(store, principal, ops));
+  const ops = redactSighted(all, pinWith(judgments), NOT_BUSY);
+  keepSeat(seats, key, { horizon, off, clock, length, last: all.at(-1), ops, judgments });
+  return visitorsApart(principal, presentServed(store, principal, busied(ops)));
 }
 
 /** A seat's served log as one served the app as it is now is served it (`servesPast`), through `@graview/core/serving/present`; the same list for any other seat, and for a store that holds only what its host served. */
