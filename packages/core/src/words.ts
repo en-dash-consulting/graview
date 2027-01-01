@@ -50,3 +50,7 @@ export { keptInStepWith } from "./document/kept-in-step-with.js";
 export { CHANGED, changedOnce, changedWords } from "./changed-once.js";
 export type { ChangedOptions } from "./changed-once.js";
 export type { KeptInStepWith } from "./document/kept-in-step-with.js";
+// A change in one line as a page's list first draws it: its own sentence where that fits, else counted by kind (`@graview/core/history` has the fuller words).
+export { changeInOneLine } from "./ops/one-line.js";
+// A coverage with nothing to cross, said once for the lens and describePlace.
+export { coverageUnlinkedWords } from "./coverage-words.js";

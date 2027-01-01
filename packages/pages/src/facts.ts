@@ -1,16 +1,5 @@
-import {
-  countSeen,
-  defOf,
-  pluralLabel,
-  labelOf,
-  violationsTouching,
-  type AnySchema,
-  type Principal,
-  type ReadableField,
-  type Repair,
-  type Store,
-  type Violation,
-} from "@graview/core";
+import { defOf, pluralLabel, labelOf, violationsTouching, type AnySchema, type Principal, type ReadableField, type Repair, type Store, type Violation } from "@graview/core";
+import { countSeen } from "@graview/core/count";
 import { arrivingWords, readableFields, tellApart, whoIn } from "@graview/core/words";
 import type { AffordanceSet } from "@graview/tools";
 import { deriveAffordances } from "@graview/tools/derive";

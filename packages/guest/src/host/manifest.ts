@@ -1,6 +1,7 @@
-import { TOUCHED_FIELDS, declaredRolesOf, hostWindowStateOf, madeByFor, touchesSaid, valuesSaid, farKindsRefused, isAnyRecordRelation, isHostRelation, isLinkedTarget, isRoomAct, linkedRelations, linkedTargetOf, rolesListFindings, isoToday, localeFor, roomsOpenToPrincipal, timeZoneFor, unhandedEdgeProblems, unhandedEdges, type AnySchema, type FileKind, type LinkedReader, type Principal, type Store } from "@graview/core";
+import { TOUCHED_FIELDS, hostWindowStateOf, touchesSaid, valuesSaid, isAnyRecordRelation, isHostRelation, isLinkedTarget, isRoomAct, linkedRelations, linkedTargetOf, isoToday, localeFor, roomsOpenToPrincipal, timeZoneFor, type AnySchema, type FileKind, type LinkedReader, type Principal, type Store } from "@graview/core";
+import { declaredRolesOf, farKindsRefused, madeByFor, rolesListFindings, unhandedEdgeProblems, unhandedEdges } from "@graview/core/view-host";
 // What names one standing fault of a view, core's, which a template's views are judged by too.
-export { farKindKey } from "@graview/core";
+export { farKindKey } from "@graview/core/view-host";
 import { fileFieldKind } from "./marks.js";
 import type { GuestAct, GuestEdge, GuestNode, GuestPlace, GuestProps, GuestTheme } from "../protocol.js";
 import type { GuestPictures } from "./pictures.js";

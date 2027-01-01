@@ -1,4 +1,5 @@
-import { countedSeen, countSeen, readSeen, seenCountSaid, type AnySchema, type Principal, type Store } from "@graview/core";
+import { type AnySchema, type Principal, type Store } from "@graview/core";
+import { countedSeen, countSeen, readSeen, seenCountSaid } from "@graview/core/count";
 import { answerInApp } from "@graview/hub/runtime/in-app";
 import { describe, expect, it } from "vitest";
 import { largeApp, seats, storesAt } from "./large-apps/oracle.js";

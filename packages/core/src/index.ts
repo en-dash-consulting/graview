@@ -198,8 +198,6 @@ export {
   subjectKindsOf,
   unwrittenFields,
 } from "./mutations/derive-edits.js";
-// What a seat is not asked for an act, because its sight keeps the field it writes: what the actions strip offers by, on every page.
-export { keptArguments } from "./mutations/kept-arguments.js";
 export { nodeRef, nodeRefArgs, nodeRefKinds } from "./mutations/node-ref.js";
 export type { NodeRefArg } from "./mutations/node-ref.js";
 // What an argument asks for (`argShape`, `describeArg`) is `@graview/core/words`', fetched with what asks (FR-179).
@@ -347,9 +345,8 @@ export {
 } from "./temporal/effectivity.js";
 export type { Checkpoint, Effectivity } from "./temporal/effectivity.js";
 export { excerpt } from "./excerpt.js";
-// A grid lens's order and a coverage with nothing to cross, said once for the lens and describePlace (2026-10-15).
-export { gridSortOf, gridSortProblem, sortForGrid, type GridSort } from "./grid-sort.js";
-export { coverageUnlinkedWords } from "./coverage-words.js";
+// A grid lens's order, judged as a page's places read it (2026-10-15); its items put in that order are `@graview/core/arrange`'s.
+export { gridSortOf, gridSortProblem, type GridSort } from "./grid-sort.js";
 export { nameInPassing } from "./capital.js";
 export { actTitle, allLabel, article, counted, pluralLabel, pluralOf, fieldInPassing, fieldWords, humanizeField, humanizeValue, nounOf, summarize, withArticle } from "./schema/define-node.js";
 // What each option of a kind's choices is called, for a view handed records as they are kept (Roadmap f-option-labels).
@@ -395,18 +392,16 @@ export type { Layer } from "./theme/layers.js";
 export type { Brand, BrandLogo, BrandViewFont, BrandViews, FaviconSpec, Scheme, TextPair, ThemeTokens } from "./theme/types.js";
 export type { Grant, HeldIn, Membership, Policy, Principal, Refusal, Sight, SightFollows, SightReachedFrom, SightTest, SightWhileCredential } from "./permissions/types.js";
 export { FIELD_SIGHT, movedElsewhere, ownerBoundKinds, readsSightClock, recordsOf, sees, sightedKinds, sightReaches } from "./permissions/sight.js";
-export { actsFromCode } from "./permissions/acts-from-code.js";
-export { everyKindSeenWhole } from "./permissions/total-sight.js";
 export { writersOf, type Writers } from "./ops/writers.js";
 export type { FieldsKept, RecordedLog, Records, SeesOptions, SightClock } from "./permissions/sight.js";
-// Which records the viewer made, and who made each where the seat may be told (HQ feature:f-views-know-who-made-a-record).
-export { madeByFor, type MadeBy, type MadeByStore } from "./made-by.js";
+// Which records the viewer made, and who made each where the seat may be told (HQ feature:f-views-know-who-made-a-record): `madeByFor` is `@graview/core/view-host`'s.
+export type { MadeBy, MadeByStore } from "./made-by.js";
 export { boundPeopleFor, hidesFrom, seatKeyOf, toldTouches, logSeenBy, namedAuthors, readsAsTheStore, seatLens, seenBy, seesId, servesReaders, type SeenOptions } from "./seen.js";
 export { holdsVisitorKeys, keepsVisitorMakers, voterApart, visitorsApart, visitorsApartKeyOf, type VisitorKeyLog } from "./visitors-apart.js";
 // How a host keys a seat's answer apart as `visitorsApart` serves it: the visitor (`visitorAskerOf`) and the advisory voter (HQ feature:f-core-exports-visitor-key-helpers).
 export { advisoryVoterOf } from "./mutations/vote-suggestion.js";
-// How many records of a kind a seat sees, whether exactly, and as of which seq, led by its sight (HQ feature:f-sighted-count).
-export { COUNT_BUDGET, countedSeen, countSeen, readSeen, seenCountSaid, type CountAsk, type CountOptions, type ReadOptions, type SeenCount, type SeenRead } from "./count-seen.js";
+// How many records of a kind a seat sees, whether exactly, and as of which seq, led by its sight (HQ feature:f-sighted-count): counted on `@graview/core/count`.
+export type { CountAsk, CountOptions, ReadOptions, SeenCount, SeenRead } from "./count-seen.js";
 export { touchesSaid, valuesSaid } from "./touches-said.js";
 // Asked by a page and a guest without the seat's judging (`served-touches.ts`).
 export { markServed, offersTouches, servedLeftOut } from "./served-touches.js";
@@ -474,13 +469,12 @@ export type { Tick } from "./clock.js";
 // The views a person tidies from the place menu (Roadmap f-place-menu-views): the host's seam and a memory keeper; the registry as it leaves it is `useTidiedViews` on `@graview/react`.
 export { memoryViews, withMemoryRevisions, NO_KEPT_VIEWS, placeTidying, REMOVED_VIEW_DAYS, removedLensName } from "./views/kept.js";
 export type { ForkedPage, KeptViews, KeptViewsMay, KeptViewsState, DeclaredViewEdit, MemoryViewsOptions, RemovedView, ViewForkKept, ViewReviseAnswer, ViewRevisionKept } from "./views/kept.js";
-// A worker view's relations it reads and is never handed (HQ f-view-problem-key-follow-ups): one check, for a view proposed and a template's views alike.
-export { farKindKey, farKindsRefused, unhandedEdgeProblems, unhandedEdges } from "./views/far-kinds.js";
+// A worker view's relations it reads and is never handed (HQ f-view-problem-key-follow-ups): one check, for a view proposed and a template's views alike, on `@graview/core/view-host`.
 export type { EdgesOf, ViewReads } from "./views/far-kinds.js";
 export type { DisplayChoice, DisplayChoiceHeard, DisplayOptionOffer, DisplayOptionsAsked, DisplayOptionsHost } from "./views/display-options.js";
 // A place or a view said by role (Graview HQ feature:f-places-and-views-by-role): who is drawn it, and the registry as one seat is drawn it.
-export { declaredRolesOf, listRolesOf, listSeenBy, roleSeatKey, rolesListFindings, seesByRole, viewsSeenBy, VISITOR_SEAT } from "./views/seen-by-role.js";
-export type { PlaceRolesFinding } from "./views/seen-by-role.js";
+export { listRolesOf, listSeenBy, roleSeatKey, seesByRole, viewsSeenBy, VISITOR_SEAT } from "./views/seen-by-role.js";
+export type { PlaceRolesFinding } from "./views/roles-list.js";
 export { createViewRegistry, FIDELITIES, kindPath, offeredPlaces, onePerPicture, placeLabel, placePath, placeSlug, recordPath, samePicture, sharesItsName } from "./views/types.js";
 // Declared lenses that draw (FR-79), the arrangement (FR-80) and every place an app has.
 export {
@@ -636,5 +630,3 @@ export { suggestionsMayWait } from "./suggestions-may-wait.js";
 // The host's records a page was served, held beside its graph (Graview HQ feature:f-host-backed-kinds): what a page folds the wire's `{ t: "host" }` into.
 export { heldHostRecords, holdHostRecords, hostLinkedRecords, hostNodeOf, hostWindowStateOf, HOST_WINDOW_MOST, type HostLinkedRecords, type HostRecordsHeld, type HostWindowPart, type HostWindowState } from "./host/held.js";
 export type { HostHeld } from "./graph/host-held.js";
-// A change in one line as a page's list first draws it: its own sentence where that fits, else counted by kind (`@graview/core/history` has the fuller words).
-export { changeInOneLine } from "./ops/one-line.js";

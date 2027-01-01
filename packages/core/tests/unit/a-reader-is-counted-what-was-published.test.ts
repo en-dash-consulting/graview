@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { bindSchema, countSeen, createSchema, defineNode, PUBLISH, readSeen, Store, type Principal, type Publishing } from "../../src/index.js";
+import { bindSchema, createSchema, defineNode, PUBLISH, Store, type Principal, type Publishing } from "../../src/index.js";
+import { countSeen, readSeen } from "../../src/count.js";
 import "../../src/publishing.js";
 
 /*

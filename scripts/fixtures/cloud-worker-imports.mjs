@@ -21,6 +21,10 @@
 // `FRAME_VIEW_OPTIONS`, `placeProblems` or `unreadEdgesSentence`, which Cloud
 // then imports from the new entry: the line below moves there with it, and
 // until it does the bundle fails to build, rather than measuring the wrong thing.
+// From 0.4.19, `keptBy` is imported from `@graview/studio/kept`, which reaches
+// none of the studio's interface: from `@graview/studio` the worker parsed the
+// studio's faces, and every part they fetch with `import()` wrapped what it
+// reaches in a lazy initializer, whose bytes a Worker carries all the same.
 // What only a server serves a seat through: the one import a worker that opens its own `Store` adds.
 import "@graview/core/serving";
 export { accentProblem, actingAs, advisoryVoterOf, ANY_RECORD_TARGET, argumentMeaning, assetSrc, bareOp, BIND_OWN_RECORD, BIND_PERSON, capabilities, checkBrandContrast, DARK, darkGroundFor, dayOf, deckOf, deriveMutations, DOCUMENT_FONTS, documentSchemes, edgeId, emojiOf, emojiProblem, emojiSvg, epochForExport, excerpt, fieldsWritten, fieldWords, fileKindOf, filesOf, formatStamp, FRAMEWORK_VERSION, Graph, GraphError, GRAVIEW_FACE, graviewSymbol, groundReads, groundSchemes, hidesFrom, hueFor, inverseOf, invert, isAiRoomAct, isAnyRecordRelation, isArchived, isBindingAct, isCurrent, isFilePreview, isFileValue, isFrameworkKind, isLensItem, isLinkedTarget, isoShade, isoToday, isRoomAct, isSharedSeat, isSystem, isSystemFamily, isUnset, isWithheld, keptSubscription, kindPath, labelOf, lensViewsOfDocument, LIGHT, linkedRefsOf, linkedRelations, listItemOf, logoScheme, mayLeadDeck, memorySubscriptions, MissingRecordError, MOST_WALKED, nameOfAuthor, nextExpiry, nodeRefArgs, normalize, nounOf, ofKinds, onPublish, OVERVIEW_SLUG, parseLinkedKey, parseLinkedTarget, PermissionDeniedError, PERSON_SEAT, personIndicator, placeSlug, pluralOf, PRESENCE_TTL_MS, PREVIEW_BATCH, previewOf, PROPOSE_CHANGES, PUBLISH, readLinkedThrough, readsSightClock, recordPath, redact, repairPlan, roomsOfSchema, roomsOpenToPrincipal, safeFileHref, SCHEMES, seatKeyOf, seatLens, seatMark, seenBy, seesByRole, seesId, sha256Hex, shapeOf, sightReaches, siteFaceFor, snapshotHash, spellingOf, Store, subjectKindsOf, subscriberOf, svgProblem, talkOfSchema, touchedBy, touchedOf, toucherOf, typographyOf, UnknownMutationError, unseated, unseatedOp, unseatedSnapshot, UNSET, untilTheDayTurns, untouched, viewsOfDocument, visitorAskerOf, visitorsApart, VOTE_SUGGESTION } from "@graview/core";
@@ -73,7 +77,7 @@ export { AI_CRAWLERS, answerFound, foundHead } from "@graview/pages/found";
 export { SPLASH_SETTLED, SPLASH_SHADERS, SPLASH_STYLES, splashHtml, splashPage, splashScheme } from "@graview/pages/splash";
 export { renderPlace } from "@graview/pages/static";
 export { FIELDS_PATH, FRICTION_PATH, GOOGLE_TOKEN_URL, LIVE_SUBPROTOCOL, SUBSCRIPTIONS_PATH, TOLD_PATH as TOLD_PATH$ship_runtime, actsFor, answerSubscriptions, answerViews, eventsOf, findRecords, frictionDoor, idsOf, keptOf, liveProtocol, liveSubprotocol, opFormatOf, opsFor, payloadOf, profilePeopleRenames, renameProfilePeople, runConnections, seatOfTab, seqAt, serverBatchIds, toldDoor, visitorKeyOf, whoFor } from "@graview/ship/runtime";
-export { keptBy } from "@graview/studio";
+export { keptBy } from "@graview/studio/kept";
 export { JEV_INPUT_USD_PER_MILLION, JEV_MODEL, JevError, createToolRuntime, deriveAffordances, jevDecide } from "@graview/tools";
 export { askKinda, askStarter, partsOf, stillUnmet } from "@graview/tools/starter";
 export { JUDGES, dream, whileAway } from "@graview/tools/tidy";

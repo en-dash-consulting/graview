@@ -1,5 +1,6 @@
 import { RelationMark } from "@graview/primitives/pages";
-import { humanizeField, labelOf, seenCountSaid, type AnySchema, type Store } from "@graview/core";
+import { humanizeField, labelOf, type AnySchema, type Store } from "@graview/core";
+import { seenCountSaid } from "@graview/core/count";
 import { Link } from "react-router";
 import { kindMap, type KindRelation } from "./facts.js";
 import { useGraviewIfAny } from "@graview/react/provider";

@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { compileDocument } from "../../src/check.js";
 import { describePlace } from "../../src/describe.js";
-import { coverageUnlinkedWords, Store, type AnySchema, type GraviewApp, type Principal } from "../../src/index.js";
+import { Store, type AnySchema, type GraviewApp, type Principal } from "../../src/index.js";
+import { coverageUnlinkedWords } from "../../src/words.js";
 
 /**
  * A COVERAGE WITH NOTHING TO CROSS SAYS SO (2026-10-15, The Beatles).

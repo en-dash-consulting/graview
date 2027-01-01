@@ -1,4 +1,5 @@
-import { changeInOneLine, counted as countOf, isCurrent, isWithheld, numberAsRead, pluralOf as pluralOfKind, type AnySchema, type Operation, type Violation } from "@graview/core";
+import { counted as countOf, isCurrent, isWithheld, numberAsRead, pluralOf as pluralOfKind, type AnySchema, type Operation, type Violation } from "@graview/core";
+import { changeInOneLine } from "@graview/core/words";
 import { PageOfItsOwn, bleeds, bleedsFull, HomeFallsBack, HomeWaits, type ViewProps } from "@graview/react/provider";
 import { useCallback, useState, type ComponentType } from "react";
 import { Link, useSearchParams } from "react-router";

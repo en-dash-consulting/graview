@@ -4,7 +4,7 @@ import { counted, isCurrent, labelOf } from "../schema/define-node.js";
 import { readableFields, whoIn } from "../schema/reading.js";
 import { walkKinds } from "../schema/path.js";
 import { coverageUnlinkedWords } from "../coverage-words.js";
-import { sortForGrid } from "../grid-sort.js";
+import { sortForGrid } from "../grid-sort-order.js";
 import type { DescribedItem, DescribedPart } from "./described.js";
 
 /*

@@ -1,4 +1,5 @@
-import { countSeen, isFrameworkKind, labelOf, seenCountSaid, servedAsker, ONE_FACE_LAYERS, roomsOfSchema, talkOn, type AnySchema, type Principal, type Store } from "@graview/core";
+import { isFrameworkKind, labelOf, servedAsker, ONE_FACE_LAYERS, roomsOfSchema, talkOn, type AnySchema, type Principal, type Store } from "@graview/core";
+import { countSeen, seenCountSaid } from "@graview/core/count";
 import { askerOfReader, readsSharedTalk, talkSeenOf } from "./asker-of-reader.js";
 import { RECORD_BOXES_ATTRIBUTE, RECORD_BOXES_MOVED, recordBoxesOf } from "@graview/core/record-boxes";
 import { EMPTY_VIEW, toUrl, withOverview, type ViewState } from "@graview/layout/view";

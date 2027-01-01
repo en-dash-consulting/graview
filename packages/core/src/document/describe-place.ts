@@ -17,7 +17,7 @@ import { isoToday } from "../days.js";
 import { columnMoves, columnOf, statusColumns } from "../columns.js";
 import { coverageParts } from "./describe-coverage.js";
 import type { DescribedFact, DescribedHostView, DescribedItem, DescribedMasthead, DescribedPart, DescribedProblem, DescribePlaceResult, PlaceDescription } from "./described.js";
-import { sortForGrid } from "../grid-sort.js";
+import { sortForGrid } from "../grid-sort-order.js";
 import type { ResolvedBlock } from "./blocks.js";
 import { resolveFor, type ResolveForOptions } from "./resolve-for.js";
 import { homeSaysTheLine } from "./says-the-line.js";
