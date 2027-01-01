@@ -225,7 +225,8 @@ export function seesId(store: Judged, asked: Principal): (id: string) => boolean
   const judged = (id: string): boolean => {
     const off = turnedOff(store, asked);
     const removedKept = keepsRemoved(asked);
-    if (!store.policy?.sees?.length && off.size === 0 && !removedKept && !keptApart(asked)) return true;
+    // Nothing kept from the seat but, where it is kept apart, the words of the others (`quotesSeen`).
+    if (!store.policy?.sees?.length && off.size === 0 && !removedKept) return !keptApart(asked) || quotesSeen(store, recordsOf(store.log), id, undefined, asked);
     // The seat as it is bound now, read as each id is asked: a view held across a binding, or its undo, judges as the seat is (`seatedIn`).
     const principal = seatedIn(store.graph, asked);
     const records = recordsOf(store.log);
@@ -241,7 +242,7 @@ export function seesId(store: Judged, asked: Principal): (id: string) => boolean
 }
 
 /** Whether a seat sees every record a text names as words of it, where the store serves seats (the present piece's `named`). */
-const quotesSeen = (store: Judged, records: Records, text: string, sees: (id: string) => boolean, seat: Principal): boolean => SERVING.present?.quotes(store, records, text, sees, seat) ?? true;
+const quotesSeen = (store: Judged, records: Records, text: string, sees: ((id: string) => boolean) | undefined, seat: Principal): boolean => SERVING.present?.quotes(store, records, text, sees, seat) ?? true;
 
 /** Whether a seat is kept apart from the others' accounts (`cameByLink`): judged, though nothing of the app is kept from it. */
 const keptApart = (seat: Principal): boolean => seatsOf(seat).some(cameByLink);
@@ -288,7 +289,11 @@ function pinnedSight(store: Judged, asked: Principal, judged: Map<string, boolea
   // The seat as it is bound now, taken once with the rest: a served log kept across a binding is kept under the seat it was judged as (`logSeenBy`).
   const principal = seatedIn(store.graph, asked);
   const off = turnedOff(store, principal);
-  if (!store.policy?.sees?.length && off.size === 0 && !keepsRemoved(principal) && !keptApart(principal)) return () => true;
+  if (!store.policy?.sees?.length && off.size === 0 && !keepsRemoved(principal)) {
+    const records = recordsOf(store.log);
+    // A string that names no record is one a seat the log names later may be quoted in: a caller that keeps a reading is told it was asked.
+    return keptApart(principal) ? (id) => ((store.graph.getNode(id) ?? records.kindOf(id)) === undefined && unnamed?.add(id), quotesSeen(store, records, id, undefined, principal)) : () => true;
+  }
   const records = recordsOf(store.log);
   const linksJudged = linksJudgedEach(store, principal);
   // The sight clock as it stands now, taken once with the rest: a pinned reading is of one moment.

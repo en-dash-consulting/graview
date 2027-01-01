@@ -184,6 +184,13 @@ export function talkApart(principal: Principal, someone: (author: Author) => Aut
     }
     return someone({ kind: field === "author" && kind === "agent" ? "agent" : "human", id: value } as Author).id;
   };
+  /** A value of a record of any other kind as the seat is served it: each seat the log names in it, however deep, said apart; the same value where nothing moves. */
+  const seatsIn = (value: unknown): unknown => {
+    if (value === null || typeof value !== "object") return seat?.(value) ? seatSaid("", value, undefined) : value;
+    const entries = Object.entries(value);
+    const said = entries.map(([, one]) => seatsIn(one));
+    return said.every((one, at) => one === entries[at]![1]) ? value : Array.isArray(value) ? said : Object.fromEntries(entries.map(([key], at) => [key, said[at]]));
+  };
   /** A message's fields, or what a change wrote of them, as served; the same object where nothing moves. A persona's (`personaOf`), its holder's seat alone. */
   const fieldsApart = <F extends Readonly<Record<string, unknown>>>(fields: F, kind: unknown, asker: unknown, personaOf = false): F => {
     let out: Record<string, unknown> | undefined;
@@ -197,8 +204,8 @@ export function talkApart(principal: Principal, someone: (author: Author) => Aut
         (out ??= { ...fields })[field] = said;
         // A holder that gave no name was named by its seat: said as an agent.
         if (fields[PERSONA_HOLDER_NAME] === fields[field]) out[PERSONA_HOLDER_NAME] = AN_AGENT;
-      } else if (TALK_SEATS.has(field) || (kind === SEAT_HELD && seat?.(fields[field]))) {
-        const said = seatSaid(field, fields[field], kind);
+      } else if (TALK_SEATS.has(field) || kind === SEAT_HELD) {
+        const said = kind === SEAT_HELD ? seatsIn(fields[field]) : seatSaid(field, fields[field], kind);
         if (said !== fields[field]) (out ??= { ...fields })[field] = said;
       } else if (ASKERS_OWN.has(field) && !(typeof asker === "string" && own.has(asker))) delete (out ??= { ...fields })[field];
     }

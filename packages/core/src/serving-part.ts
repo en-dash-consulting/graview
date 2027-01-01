@@ -43,7 +43,7 @@ export interface PresentPiece {
   /** A room's messages as the seat is served them in this store, and who acts as a persona: nobody's account but its own. */
   talkApart(store: object, principal: Principal, person: (id: string) => boolean): TalkApart;
   /** Whether a seat may be told a string that is no record's id (`quotesSeen`). */
-  quotes(store: Pick<Judged, "graph" | "log" | "schema">, records: Records, text: string, sees: (id: string) => boolean, seat: Principal): boolean;
+  quotes(store: Pick<Judged, "graph" | "log" | "schema">, records: Records, text: string, sees: ((id: string) => boolean) | undefined, seat: Principal): boolean;
   /** Whether new ops make a record hidden from the seat that a text already served quotes (`quotedIn`). */
   quoted(texts: ReadonlySet<string>, ops: readonly Operation[], judged: ReadonlyMap<string, boolean>, sees: (id: string) => boolean, store: Pick<Judged, "graph" | "log" | "schema">, records: Records): boolean;
   /** What is kept as Busy (`busied`, as the busy piece serves it), under no batch but the seat's own. */

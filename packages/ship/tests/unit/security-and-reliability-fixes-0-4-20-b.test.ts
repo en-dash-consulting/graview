@@ -16,7 +16,7 @@ const MARK = /acct_|person:(pat|olive)|Nightly keeper/;
 
 const person = defineNode("person", { people: true, fields: z.object({ label: z.string() }), plural: "People" } as never);
 const task = defineNode("task", {
-  fields: z.object({ label: z.string(), note: z.string().optional(), summary: z.string().optional(), made: z.string().optional() }),
+  fields: z.object({ label: z.string(), note: z.string().optional(), summary: z.string().optional(), made: z.string().optional(), makers: z.array(z.string()).optional(), by: z.object({ who: z.string() }).optional() }),
   edges: { assignee: { to: ["person"], cardinality: "one" } },
   plural: "Tasks",
 } as never);
@@ -27,7 +27,7 @@ const makeTask = defineMutation("make-task", {
   creates: ["task"],
   input: z.object({ label: z.string() }),
   apply(ctx: any, args: any) {
-    ctx.addNode({ id: ctx.freshId(args.label, "task"), kind: "task", label: args.label, made: ctx.by?.id, summary: `Made by ${ctx.by?.id}.` });
+    ctx.addNode({ id: ctx.freshId(args.label, "task"), kind: "task", label: args.label, made: ctx.by?.id, makers: [ctx.by?.id], by: { who: ctx.by?.id }, summary: `Made by ${ctx.by?.id}.` });
   },
 } as never);
 const noteTask = defineMutation("note-task", {
@@ -116,13 +116,13 @@ async function hosted(world: World) {
   await act("olive", [{ name: "edit-task", args: { id: taskId, label: "Water the plants today" } }]);
   await act("pat", [{ name: "post-message", args: { room: "household", body: "I asked acct_olive9, and user:acct_olive9 said yes" } }]);
   // Where a member and an agent stand, in words that quote a seat or a person's record.
+  const stands = [
+    { stop: `/tasks?for=acct_olive9`, over: `ask acct_olive9`, robot: { at: `${recordOf(world, OLIVE)} desk`, mode: "walk" }, deck: { view: "talk", slide: 0, build: 0, key: `for ${recordOf(world, OLIVE)}` } },
+    { stop: `/people/${OLIVE}`, over: OLIVE, robot: { at: "acct_olive9", mode: "walk" }, deck: { view: "talk", slide: 0, build: 0, key: OLIVE } },
+  ];
   for (const who of ["pat", "helper"])
-    await handler.handle(
-      at("/graview/here?seq=-1", who, {
-        method: "POST",
-        body: JSON.stringify({ presence: { participant: "x:x:p1", stop: `/tasks?for=acct_olive9`, over: `ask acct_olive9`, robot: { at: `${recordOf(world, OLIVE)} desk`, mode: "walk" }, deck: { view: "talk", slide: 0, build: 0, key: `for ${recordOf(world, OLIVE)}` }, hue: 1, at: new Date().toISOString() }, seq: -1 }),
-      }),
-    );
+    for (const [session, stand] of stands.entries())
+      await handler.handle(at("/graview/here?seq=-1", who, { method: "POST", body: JSON.stringify({ presence: { participant: `x:x:p${session}`, ...stand, hue: 1, at: new Date().toISOString() }, seq: -1 }) }));
   // A figure the host puts on the map.
   handler.announce(visitorPresence({ kind: "system", id: "nightly", name: "Nightly keeper" } as never, { stop: "/" }));
   await settle();
@@ -198,22 +198,34 @@ describe("security and reliability fixes", () => {
     for (const [name, seat] of Object.entries(VISITORS)) expect(ownName(JSON.stringify([store.seenBy(seat).snapshot(), store.seenBy(seat).log.all().map((op) => op.primitives)]), seat), name).not.toMatch(/acct_/);
   });
 
+  it("judges a text again once the seat it names first makes a record", () => {
+    const store = new Store<AnySchema>({ schema, mutations: [makeTask, noteTask, editTask] as never, policy } as never);
+    store.applyPrimitives([{ op: "add-node", node: { id: "task:sweep", kind: "task", label: "Sweep", note: "Ask acct_newbie5 first" } }] as never, { author: olive } as never);
+    for (const seat of Object.values(VISITORS)) (store.seenBy(seat).snapshot(), store.seenBy(seat).log.all());
+    store.applyPrimitives([{ op: "add-node", node: { id: "task:mop", kind: "task", label: "Mop" } }] as never, { author: { kind: "human", id: "user:acct_newbie5" } } as never);
+    for (const [name, seat] of Object.entries(VISITORS)) expect(ownName(JSON.stringify([store.seenBy(seat).snapshot(), store.seenBy(seat).log.all().map((op) => op.primitives)]), seat), name).not.toMatch(/acct_/);
+  });
+
   it("still serves a visitor the task and where somebody stands", () => {
     const state = JSON.parse(served.get(`records bound to the account\u0000link\u0000/graview/state`)!) as { snapshot: { nodes: { kind: string; label: string }[] } };
     expect(state.snapshot.nodes.filter((node) => node.kind === "task").map((one) => one.label)).toEqual(["Water the plants today"]);
     const who = JSON.parse(served.get(`records bound to the account\u0000link\u0000/graview/who`)!) as { who: { participant: string; kind: string; stop: string; over?: string | null }[] };
     // The agent and the host's figure, said apart, and the visitor itself.
-    expect(who.who.map((one) => one.kind).sort()).toEqual(["agent", "human", "system"]);
-    expect(who.who.find((one) => one.kind === "agent")).toMatchObject({ stop: "", over: null });
+    expect(who.who.map((one) => one.kind).sort()).toEqual(["agent", "agent", "human", "system"]);
+    expect(who.who.filter((one) => one.kind === "agent").map(({ stop, over }) => ({ stop, over }))).toEqual([
+      { stop: "", over: null },
+      { stop: "", over: null },
+    ]);
     expect(who.who.find((one) => one.kind === "system")?.participant).toMatch(/^system:someone~/);
   });
 
   it("still serves a member the text as written", async () => {
     const { store, read } = members!;
-    const mine = store.seenBy(pat).graph.nodesOfKind("task" as never) as unknown as { note?: string; made?: string; summary?: string }[];
+    const mine = store.seenBy(pat).graph.nodesOfKind("task" as never) as unknown as { note?: string; made?: string; summary?: string; makers?: string[] }[];
     expect(mine[0]!.note).toBe("Ask acct_olive9 first");
     expect(mine[0]!.made).toBe(PAT);
     expect(mine[0]!.summary).toBe(`Made by ${PAT}.`);
+    expect(mine[0]).toMatchObject({ makers: [PAT], by: { who: PAT } });
     const who = JSON.parse(await read("/graview/who", "olive")) as { who: { over?: string; stop: string; name?: string }[] };
     expect(who.who.map((one) => one.over)).toContain("ask acct_olive9");
     expect(who.who.map((one) => one.name)).toContain("Nightly keeper");

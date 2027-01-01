@@ -350,7 +350,9 @@ export function seenPresence<S extends AnySchema>(store: Store<S>, principal: Pr
   const records = recordsOf(store.log);
   // A figure is kept from the seat by its record alone: one whose id is no record is shown as they are, said apart where the seat is kept apart.
   const figure = (id: string) => (store.graph.getNode(id) === undefined && records.kindOf(id) === undefined && !store.schema.tryDefinition(id.split(":")[0]!)) || seen(id);
-  if (!behind) return presenceSeenBy(standing, seen, (node, field) => !kept(node, field), hiddenNamesFor(store, seen, standing), figure);
+  // What they said of where they stand, as a text that quotes it: a seat's whole id too, to a seat kept apart (`seesId`).
+  const said = (id: string) => seen(id) && seen(` ${id}`);
+  if (!behind) return presenceSeenBy(standing, said, (node, field) => !kept(node, field), hiddenNamesFor(store, said, standing), figure);
   /*
    * WHERE SOMEBODY STANDS, AS A READER IS SERVED THE APP (FR-211): a
    * record not yet published is one the reader may not be told of — an
@@ -359,7 +361,7 @@ export function seenPresence<S extends AnySchema>(store: Store<S>, principal: Pr
    * somebody types in words not yet published says what they are.
    */
   const served = seenBy(store, principal).graph;
-  const sees = (id: string) => seen(id) && (served.getNode(id) !== undefined || (store.graph.getNode(id) === undefined && records.kindOf(id) === undefined));
+  const sees = (id: string) => said(id) && (served.getNode(id) !== undefined || (store.graph.getNode(id) === undefined && records.kindOf(id) === undefined));
   const read = (node: string, field: string) => (served.getNode(node) as Record<string, unknown> | undefined)?.[field] === (store.graph.getNode(node) as Record<string, unknown> | undefined)?.[field];
   return presenceSeenBy(standing, sees, (node, field) => !kept(node, field) && read(node, field), hiddenNamesFor(store, sees, standing), (id) => figure(id) && (served.getNode(id) !== undefined || (store.graph.getNode(id) === undefined && records.kindOf(id) === undefined)));
 }
