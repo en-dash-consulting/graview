@@ -167,7 +167,7 @@ const ASKERS_OWN: ReadonlySet<string> = new Set(["batches", "entry"]);
  * message are served it the same way, in what they wrote and what was there
  * before.
  */
-export function talkApart(principal: Principal, someone: (author: Author) => Author, person: (id: string) => boolean, schema?: { tryDefinition(kind: string): unknown }, seat: (value: string) => boolean = () => false): TalkApart {
+export function talkApart(principal: Principal, someone: (author: Author) => Author, person: (id: string) => boolean, schema?: { tryDefinition(kind: string): unknown }, seat?: (value: unknown) => boolean): TalkApart {
   // A kind declared a persona (`personaKind`): who holds it is a seat.
   const persona = (kind: string): boolean => (schema?.tryDefinition(kind) as { readonly persona?: boolean } | undefined)?.persona === true;
   const own = new Set<string>();
@@ -197,7 +197,7 @@ export function talkApart(principal: Principal, someone: (author: Author) => Aut
         (out ??= { ...fields })[field] = said;
         // A holder that gave no name was named by its seat: said as an agent.
         if (fields[PERSONA_HOLDER_NAME] === fields[field]) out[PERSONA_HOLDER_NAME] = AN_AGENT;
-      } else if (TALK_SEATS.has(field) || (kind === SEAT_HELD && typeof fields[field] === "string" && seat(fields[field] as string))) {
+      } else if (TALK_SEATS.has(field) || (kind === SEAT_HELD && seat?.(fields[field]))) {
         const said = seatSaid(field, fields[field], kind);
         if (said !== fields[field]) (out ??= { ...fields })[field] = said;
       } else if (ASKERS_OWN.has(field) && !(typeof asker === "string" && own.has(asker))) delete (out ??= { ...fields })[field];

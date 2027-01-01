@@ -212,8 +212,7 @@ export function whoFor<S extends AnySchema>(store: Store<S>, principal: Principa
 const TOLD_AS = Symbol("told as");
 function presentPresence<S extends AnySchema>(store: Store<S>, principal: Principal, standing: readonly Presence[], behind: boolean): Presence[] {
   const tagged = standing.map((presence) => ({ ...presence, [TOLD_AS]: presence }));
-  // Judged though nothing of the app is kept from the seat: what they said of where they stand may quote somebody (`seesId`).
-  const told = seenPresence(store, principal, boundPresence(store, principal, tagged), behind) as (Presence & { [TOLD_AS]?: Presence })[];
+  const told = (hidesFrom(store, principal) || behind ? seenPresence(store, principal, boundPresence(store, principal, tagged), behind) : tagged) as (Presence & { [TOLD_AS]?: Presence })[];
   const someone = (seatLens(store, principal).present ?? seatLens(store, { ...principal, seesPast: false }).present)?.someone;
   return told.flatMap(({ [TOLD_AS]: was, ...seen }) => {
     if (!was) return [];
