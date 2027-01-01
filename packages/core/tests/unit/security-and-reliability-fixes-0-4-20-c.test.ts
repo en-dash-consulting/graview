@@ -83,6 +83,8 @@ function opened(policy: Policy) {
   store.apply({ name: "graview:act-as", args: { id: "persona:helper", minutes: 30 } } as never, { author: patsAgent });
   store.apply({ name: "edit-task", args: { id, label: "Water them, please" } } as never, { author: zed });
   store.apply({ name: "make-task", args: { label: "Sweep" } } as never, { author: mia });
+  // An agent whose id reads as one said apart, acting for a member.
+  store.applyPrimitives([{ op: "patch-node", id, before: {}, after: { label: "Water them soon" } }] as never, { author: { kind: "agent", id: "someone~deadbeef", name: AGENT_NAME, onBehalfOf: mia } } as never);
   // An agent acting for another signed-out visitor.
   store.applyPrimitives([{ op: "patch-node", id, before: {}, after: { label: "Water them now" } }] as never, { author: { kind: "agent", id: "agent:pats-visiting-bot", name: AGENT_NAME, onBehalfOf: { kind: "human", id: "anonymous", roles: [], shared: true, visitorKey: "visitor-two" } } } as never);
   return { store, id };

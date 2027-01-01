@@ -130,8 +130,9 @@ function waitingIn(reading: object): ReadonlySet<string> {
 /** An author as a seat told no account is told it: its kind, and a name of its own in this store that no other store shares; the app's own actors, and the seat signed-out visitors share, as they are. */
 function someoneFor(store: object, author: Author, held?: object): Author {
   // The seat every signed-out visitor shares is no account: which visitor it was is kept apart as it is served (`visitorsApart`); an agent acting for it is.
-  // And a name already said apart is said once.
-  if (author.kind === "system" || (isSharedSeat(author) && !author.onBehalfOf) || author.id?.startsWith("someone~")) return author;
+  if (author.kind === "system" || (isSharedSeat(author) && !author.onBehalfOf)) return author;
+  // A name already said apart is said once, and nothing else with it.
+  if (author.id?.startsWith("someone~")) return { kind: author.kind, id: author.id, name: SOMEONE.name };
   const key = authorsApartKey(store, held);
   const seat = `${author.kind}\u0000${actingAs(author as Principal).id ?? ""}\u0000${visitorAskerOf(author as Principal) ?? ""}`;
   return { kind: author.kind, id: `someone~${sha256Hex(`${key}\u0000${seat}`).slice(0, 24)}`, name: SOMEONE.name };
