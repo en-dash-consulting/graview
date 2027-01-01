@@ -168,7 +168,7 @@ const ASKERS_OWN: ReadonlySet<string> = new Set(["batches", "entry"]);
  * message are served it the same way, in what they wrote and what was there
  * before.
  */
-export function talkApart(principal: Principal, someone: (author: Author) => Author, person: (id: string) => boolean, schema?: { tryDefinition(kind: string): unknown }, seat?: (value: unknown) => boolean): TalkApart {
+export function talkApart(principal: Principal, someone: (author: Author) => Author, person: (id: string) => boolean, schema?: { tryDefinition(kind: string): unknown }, seat?: (value: unknown) => boolean, quoted?: (text: string, said: (account: string) => string) => string): TalkApart {
   // A kind declared a persona (`personaKind`): who holds it is a seat.
   const persona = (kind: string): boolean => (schema?.tryDefinition(kind) as { readonly persona?: boolean } | undefined)?.persona === true;
   const linked = cameByLink(principal);
@@ -186,9 +186,11 @@ export function talkApart(principal: Principal, someone: (author: Author) => Aut
     }
     return someone({ kind: field === "author" && kind === "agent" ? "agent" : "human", id: value } as Author).id;
   };
+  /** A text as the seat is served it: each seat it quotes said as the seat is where it is a whole value (`seatsApartIn`). */
+  const textApart = (value: unknown): unknown => (quoted && typeof value === "string" ? quoted(value, (account) => seatSaid("", account, undefined) as string) : value);
   /** A value of a record of any other kind as the seat is served it: each seat the log names in it, however deep, said apart; the same value where nothing moves. */
   const seatsIn = (value: unknown): unknown => {
-    if (value === null || typeof value !== "object") return seat?.(value) ? seatSaid("", value, undefined) : value;
+    if (value === null || typeof value !== "object") return seat?.(value) ? seatSaid("", value, undefined) : textApart(value);
     const entries = Object.entries(value);
     const said = entries.map(([, one]) => seatsIn(one));
     return said.every((one, at) => one === entries[at]![1]) ? value : Array.isArray(value) ? said : Object.fromEntries(entries.map(([key], at) => [key, said[at]]));
@@ -202,7 +204,7 @@ export function talkApart(principal: Principal, someone: (author: Author) => Aut
         // Who acts as it is a seat: an agent's, said as the changes' authors are; its name, which the persona shows, stays.
         // But to a seat that came by the app's link, its name and whom it acts for are said as every other's: somebody (`someone`).
         const value = fields[field];
-        const said =
+        const kept =
           field === PERSONA_HOLDER
             ? seatSaid("author", value, "agent")
             : linked && typeof value === "string" && !isUnset(value) && !value.startsWith("someone~") && !own.has(fields[PERSONA_HOLDER] as string)
@@ -212,6 +214,7 @@ export function talkApart(principal: Principal, someone: (author: Author) => Aut
                   ? SOMEONE.name
                   : value
               : value;
+        const said = kept === value ? textApart(value) : kept;
         if (said === value) continue;
         (out ??= { ...fields })[field] = said;
         // A holder that gave no name was named by its seat: said as an agent.
@@ -220,6 +223,10 @@ export function talkApart(principal: Principal, someone: (author: Author) => Aut
         const said = kind === SEAT_HELD ? seatsIn(fields[field]) : seatSaid(field, fields[field], kind);
         if (said !== fields[field]) (out ??= { ...fields })[field] = said;
       } else if (ASKERS_OWN.has(field) && !(typeof asker === "string" && own.has(asker))) delete (out ??= { ...fields })[field];
+      else {
+        const said = seatsIn(fields[field]);
+        if (said !== fields[field]) (out ??= { ...fields })[field] = said;
+      }
     }
     return (out ?? fields) as F;
   };

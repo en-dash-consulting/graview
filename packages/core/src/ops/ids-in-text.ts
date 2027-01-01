@@ -91,31 +91,60 @@ function heldOf(store: Store, records: Records): Held {
   return held;
 }
 
-/** A seat the log names that is no record's id: said apart to a seat kept apart (`talkApart`). */
-export const seatNamed = (store: Store, records: Records, value: unknown): boolean => heldOf(store, records).seats.get(value)?.[0] === value && !store.graph.getNode(value as string) && records.kindOf(value as string) === undefined;
+/** Whether a record of the log or the graph holds an id. */
+const recordIn = (store: Store, records: Records) => (id: string): boolean => !!store.graph.getNode(id) || records.kindOf(id) !== undefined;
 
+/** A seat the log names that is no record's id: said apart to a seat kept apart (`talkApart`). */
+export const seatNamed = (store: Store, records: Records, value: unknown): boolean => namedSeat(heldOf(store, records), recordIn(store, records), value);
+const namedSeat = (held: Held, record: (id: string) => boolean, value: unknown): boolean => held.seats.get(value)?.[0] === value && !record(value as string);
+
+/** Whether a seat is the one reading, or the one it acts for. */
+const ownSeat = (seat: Principal, account: string): boolean => seatsOf(seat).some((one) => one.id === account || one.onBehalfOf?.id === account);
+
+/** Each seat the log names that a text quotes as words of it, to a seat kept apart from the others: where, as what, and whose. */
+function* seatsQuoted(held: Held, text: string, seat: Principal): Generator<readonly [number, string, string]> {
+  if (held.seats.size === 0 || held.seats.get(text)?.[0] === text || !seatsOf(seat).some(cameByLink)) return;
+  // The seats as words of the text, as `wordy` reads a word, in one pass.
+  // A seat's id holds what follows its kind as words of it: looked for alone, where the seat has one.
+  held.words ??= new RegExp([...held.seats].flatMap(([said, [id]]) => (said !== id || bare(id) === undefined ? [(said as string).replace(/\W/g, "\\$&")] : [])).join("|"), "g");
+  for (const { 0: said, index: at } of text.matchAll(held.words)) if (!wordy(text, at! - 1) && !wordy(text, at! + said.length)) yield [at!, said, held.seats.get(said)![0]];
+}
 
 /**
  * WHETHER A SEAT MAY BE TOLD A STRING THAT IS NO RECORD'S ID: as the
  * records it quotes (`namedIn`), where `sees` is given (none, where the
  * seat sees every record). A seat kept apart from the others (`cameByLink`)
- * is told no text that quotes another seat the log names; where a seat's id
- * is the whole value, it is said apart where it is said (`visitorsApart`,
- * `talkApart`).
+ * is told no text that quotes another seat the log names as it is written:
+ * it is told the text with that seat said apart (`seatsApartIn`), and where
+ * a seat's id is the whole value, it is said apart where it is said
+ * (`visitorsApart`, `talkApart`).
  */
-export function quotesSeen(store: Store, records: Records, text: string, sees: ((id: string) => boolean) | undefined, seat: Principal): boolean {
-  const held = heldOf(store, records);
+export const quotesSeen = (store: Store, records: Records, text: string, sees: ((id: string) => boolean) | undefined, seat: Principal): boolean => quotesIn(heldOf(store, records), recordIn(store, records), text, sees, seat);
+
+/** `quotesSeen` over the ids held and a way to tell a record (a store's own, or a port's). */
+export function quotesIn(held: Held, record: (id: string) => boolean, text: string, sees: ((id: string) => boolean) | undefined, seat: Principal): boolean {
   if (sees && !scan(held, text).every(sees)) return false;
-  if (held.seats.size === 0 || held.seats.get(text)?.[0] === text || !seatsOf(seat).some(cameByLink)) return true;
-  // The seats as words of the text, as `wordy` reads a word, in one pass.
-  // A seat's id holds what follows its kind as words of it: looked for alone, where the seat has one.
-  held.words ??= new RegExp([...held.seats].flatMap(([said, [id]]) => (said !== id || bare(id) === undefined ? [(said as string).replace(/\W/g, "\\$&")] : [])).join("|"), "g");
-  for (const { 0: said, index: at } of text.matchAll(held.words)) {
-    const account = held.seats.get(said)![0];
-    if (!wordy(text, at! - 1) && !wordy(text, at! + said.length) && (seatNamed(store, records, account) ? !seatsOf(seat).some((one) => one.id === account || one.onBehalfOf?.id === account) : sees && !sees(account))) return false;
-  }
+  for (const [, , account] of seatsQuoted(held, text, seat)) if (namedSeat(held, record, account) ? !ownSeat(seat, account) : sees && !sees(account)) return false;
   return true;
 }
+
+/** A text as a seat kept apart is told it: each seat it quotes that is no record's and not the reader's own said as `said` says it, its kind with it; the same string where none is. */
+export function seatsApartIn(held: Held, record: (id: string) => boolean, text: string, seat: Principal, said: (account: string) => string): string {
+  let out: string | undefined;
+  let from = 0;
+  for (const [at, word, account] of seatsQuoted(held, text, seat)) {
+    if (!namedSeat(held, record, account) || ownSeat(seat, account)) continue;
+    const kind = account.length - word.length;
+    const start = kind > 0 && at >= kind && text.startsWith(account.slice(0, kind), at - kind) && !wordy(text, at - kind - 1) ? at - kind : at;
+    if (start < from) continue;
+    out = (out ?? "") + text.slice(from, start) + said(account);
+    from = at + word.length;
+  }
+  return out === undefined ? text : out + text.slice(from);
+}
+
+/** `seatsApartIn` over a store's log. */
+export const seatsApart = (store: Store, records: Records, text: string, seat: Principal, said: (account: string) => string): string => seatsApartIn(heldOf(store, records), recordIn(store, records), text, seat, said);
 
 /** The records a text names as words of it: any the graph holds, and any the log ever held, removed since or not (`Records.ids`). */
 export const namedIn = (store: Store, records: Records, text: string): string[] => scan(heldOf(store, records), text);
