@@ -32,7 +32,8 @@ import type { AnyMutationDefinition, MutationCall } from "./mutations/types.js";
 import { ASKS_ROOM, DESIGN_ROOM, KEEP_AI_TURN, MESSAGE_KIND, SETTLE_AI_TURN } from "./rooms/shape.js";
 import { authorKindOf, type Author, type AuthorKind, type Batch } from "./ops/types.js";
 import { isWithheld } from "./ops/withheld.js";
-import { accountAsker, actingAs, chainOf, isSharedSeat, personOf, isSystem, profileOf, seatPersonOf, servedAsker, visitorAskerOf } from "./permissions/policy.js";
+import { accountAsker, actingAs, chainOf, isSharedSeat, isVisitorSeat, personOf, isSystem, profileOf, sameVisitor, seatPersonOf, servedAsker, visitorAskerOf } from "./permissions/policy.js";
+import { holdsVisitorKey, withoutVisitorKey } from "./visitors-apart.js";
 import { editorRolesOf } from "./rooms/kind.js";
 import { mayReadAiTurn, mayReadShared } from "./rooms/read.js";
 import { everBound, namedAuthors, seatLens, touchesSaid } from "./seen.js";
@@ -950,8 +951,41 @@ export function interactionTouches(interaction: AiInteraction, record: string, w
   );
 }
 
-/** Whether a person asked it: their id, or for an agent, whom it acted for. */
-export const interactionBy = (interaction: AiInteraction, person: string): boolean => interaction.by.id === person || interaction.by.onBehalfOf?.id === person;
+/**
+ * WHETHER A SEAT ASKED IT: on the seat every signed-out visitor shares,
+ * only the same visitor its host names on both (`sameVisitor`), so a seat
+ * naming no visitor asked nothing; anybody else by their account, or for
+ * an agent whom it acts for, and never an entry a visitor asked.
+ */
+export function interactionBy(interaction: AiInteraction, seat: Principal): boolean {
+  const same = sameVisitor(interaction.by, seat);
+  if (same !== undefined) return same;
+  if (isVisitorSeat(interaction.by as Principal) !== isVisitorSeat(seat)) return false;
+  const person = seat.onBehalfOf ? personOf(seat)?.id : seat.id;
+  return person !== undefined && (interaction.by.id === person || interaction.by.onBehalfOf?.id === person);
+}
+
+/**
+ * AN ENTRY AS ONE SEAT IS SERVED IT: whoever asked it as kept, to the
+ * host's own seat and the same visitor; to anybody else, without the key
+ * the host names a signed-out visitor by (`withoutVisitorKey`).
+ */
+export function interactionServed(interaction: AiInteraction, seat: Principal): AiInteraction {
+  if (isSystem(seat) || !holdsVisitorKey(interaction.by) || sameVisitor(interaction.by, seat) === true) return interaction;
+  return { ...interaction, by: withoutVisitorKey(interaction.by) };
+}
+
+/**
+ * THE ENTRIES A HOST KEEPS, AS ONE SEAT IS SERVED THEM: all of them to the
+ * host's own seat; to a visitor only those it asked (`interactionBy`), so
+ * a seat naming no visitor is served none; to anybody else every entry,
+ * each as `interactionServed` says.
+ */
+export function interactionsServed(interactions: readonly AiInteraction[], seat: Principal): readonly AiInteraction[] {
+  if (isSystem(seat)) return interactions;
+  const visitor = isVisitorSeat(seat);
+  return interactions.filter((one) => !visitor || interactionBy(one, seat)).map((one) => interactionServed(one, seat));
+}
 
 /** Two lists of entries as one, newest first: a stored entry and this page's copy of it are one entry, the later-changed one kept. */
 export function mergeInteractions(...lists: readonly (readonly AiInteraction[])[]): readonly AiInteraction[] {
@@ -1012,11 +1046,32 @@ export function answerWords(entry: AiInteraction): string {
   return "Nothing to offer here.";
 }
 
+/** Who asked, as a kept entry says it: the kind, the id and the name, and whether it is the seat every signed-out visitor shares. */
+const keptBy = (by: Author): Author => ({ kind: by.kind, ...(by.id !== undefined ? { id: by.id } : {}), ...(by.name !== undefined ? { name: by.name } : {}), ...((by as Principal).shared === true ? { shared: true } : {}) }) as Author;
+
+/**
+ * WHO ASKED AN ENTRY READ BACK, AS ITS READER IS SERVED IT: as it was kept
+ * (`keptBy`), the seat every signed-out visitor shares where its message
+ * is a visitor's, and — to that same visitor alone, whose key is what the
+ * message's `asker` was worked out from — with the reader's key, so the
+ * entry is theirs by `sameVisitor` and nobody else's.
+ */
+function readBy(by: Author | undefined, asker: string | undefined, reader: Principal | undefined): Author {
+  const kept = keptBy(by && typeof by === "object" && typeof by.kind === "string" ? by : ({ kind: "human" } as Author));
+  if (asker?.startsWith("visitor~") !== true || kept.kind !== "human") return kept;
+  const key = reader && !isSystem(reader) && visitorAskerOf(reader) === servedAsker(asker) ? visitorKeyOfSeat(reader) : undefined;
+  return { ...kept, shared: true, ...(key !== undefined ? { visitorKey: key } : {}) } as Author;
+}
+
+/** The key the host names the visitor behind a seat by: its own, or the first down the chain it acts for that has one. */
+const visitorKeyOfSeat = (seat: Principal): string | undefined => (chainOf(seat) ?? [seat]).find((one) => one.visitorKey !== undefined)?.visitorKey;
+
 /** The interaction as its message keeps it: plain JSON, its context dropped first if it would be long. */
 function entryJson(entry: AiInteraction): string {
   // Who asked, by id and name only, and not the records a model was told of: a conversation may be shared.
+  // Never the key a host names a visitor by: which visitor it is, is its message's `asker` (`visitorAskerOf`).
   const { thread: _thread, context: _context, by, ...rest } = entry;
-  const kept = { ...rest, by: { kind: by.kind, ...(by.id !== undefined ? { id: by.id } : {}), ...(by.name !== undefined ? { name: by.name } : {}) } };
+  const kept = { ...rest, by: keptBy(by) };
   const whole = JSON.stringify(kept);
   return whole.length <= 20_000 ? whole : JSON.stringify({ ...kept, offered: kept.offered.slice(0, 40) });
 }
@@ -1087,7 +1142,7 @@ export function interactionsOf(graph: { nodesOfKind(kind: string): readonly unkn
       // An entry is its asker's: one that names somebody else is not read back as theirs.
       // A visitor's entry names the seat the host served them as; what it is kept under is the visitor (`visitorAskerOf`), and the graph handed is theirs.
       if (said.asker !== undefined && !said.asker.startsWith("visitor~") && kept.by?.id !== undefined && kept.by.id !== said.asker) continue;
-      out.push({ ...kept, outcome: (said.outcome as AiInteraction["outcome"] | undefined) ?? kept.outcome, ...(said.batches ? { batches: said.batches } : {}), ...(said.replyTo ? { thread: said.replyTo } : {}) });
+      out.push({ ...kept, by: readBy(kept.by, said.asker, reader?.principal), outcome: (said.outcome as AiInteraction["outcome"] | undefined) ?? kept.outcome, ...(said.batches ? { batches: said.batches } : {}), ...(said.replyTo ? { thread: said.replyTo } : {}) });
     } catch {
       // A message whose interaction cannot be read is still a message; it is just no entry.
     }

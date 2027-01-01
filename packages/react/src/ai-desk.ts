@@ -1,4 +1,4 @@
-import { accountAsker, visitorAskerOf, type AnySchema, type Principal, type Store } from "@graview/core";
+import { accountAsker, isSharedSeat, sameVisitor, visitorAskerOf, type AnySchema, type Principal, type Store } from "@graview/core";
 import type { AiInteraction } from "@graview/core/catalog";
 import type { AiInteractionHost } from "@graview/tools/frame";
 import type { Ghost } from "@graview/tools/inline-ai";
@@ -93,6 +93,7 @@ export interface AiKeeper {
   interactionsOf(graph: never, reader?: { readonly principal: Principal; readonly policy?: never }): readonly AiInteraction[];
   seatTurnCall(graph: never, turn: SeatTurnKept, options?: { readonly agent?: string | undefined; readonly asker?: string | undefined }): { readonly name: string; readonly args: Record<string, unknown> };
   seatTurnsOf(graph: never, asker?: string): readonly { readonly role: "person" | "seat"; readonly text: string }[];
+  interactionsServed(interactions: readonly AiInteraction[], seat: Principal): readonly AiInteraction[];
 }
 
 const EMPTY: AiDeskState = { entries: [], ghost: null, loaded: false };
@@ -106,6 +107,15 @@ function merged(entries: readonly AiInteraction[], more: readonly AiInteraction[
 
 /** The AI acting for the person at the keyboard: what writes a conversation, so it is never theirs to take back. */
 const aiFor = (principal: Principal | undefined, name: string | undefined): Principal => ({ kind: "agent", id: "ai", name: name ?? "AI", onBehalfOf: principal ?? { kind: "human" }, ...(principal?.session ? { session: principal.session } : {}) });
+
+/** Whom the person's own conversations with the seat are kept under: the one visitor its host names, else their account; nobody for a seat every signed-out visitor shares that names none. */
+const askerFor = (principal: Principal | undefined): string | undefined => (principal ? (visitorAskerOf(principal) ?? (isSharedSeat(principal) ? undefined : accountAsker(principal.id))) : undefined);
+
+/** Whether the person at the keyboard asked an entry this page holds: the same visitor on the seat every signed-out visitor shares, else the same account. */
+const askedBy = (entry: AiInteraction, principal: Principal | undefined): boolean => {
+  const seat = principal ?? { kind: "human" };
+  return sameVisitor(entry.by, seat) ?? (seat.id !== undefined && (entry.by.id === seat.id || entry.by.onBehalfOf?.id === seat.id));
+};
 
 /** The graph as the person sees it. */
 const seenGraph = (held: AiDeskGraph) => held.store.seenBy(held.principal ?? { kind: "human" }).graph;
@@ -128,8 +138,10 @@ export function createAiDesk(host: () => AiInteractionHost | undefined, graph: (
   let local: readonly AiInteraction[] = [];
   /** What the graph keeps, as the person sees it. */
   let kept: readonly AiInteraction[] = [];
-  /** The host's own, from before the graph kept them. */
+  /** The host's own, from before the graph kept them, as it handed them. */
   let hosted: readonly AiInteraction[] = [];
+  /** How they are served to the person at the keyboard (`interactionsServed`), once the keeper is here: none are drawn before. */
+  let servedOf: AiKeeper["interactionsServed"] | undefined;
   let queue: Promise<void> = Promise.resolve();
   let watching: (() => void) | null = null;
   let loader: (() => Promise<AiKeeper>) | null = null;
@@ -140,7 +152,7 @@ export function createAiDesk(host: () => AiInteractionHost | undefined, graph: (
     state = next;
     for (const listener of [...listeners]) listener();
   };
-  const draw = () => set({ ...state, entries: merged(merged(hosted, kept), local) });
+  const draw = () => set({ ...state, entries: merged(merged(servedOf ? servedOf(hosted, graph()?.principal ?? { kind: "human" }) : [], kept), local) });
   const catalog = (): Promise<AiKeeper> => (loader ? loader() : Promise.reject(new Error("No keeper was handed to the AI desk.")));
   /** Runs now where a keeper was handed, else once one is. */
   const once = (run: () => void) => {
@@ -220,7 +232,16 @@ export function createAiDesk(host: () => AiInteractionHost | undefined, graph: (
       void Promise.resolve(loading())
         .then((entries) => {
           hosted = entries;
-          draw();
+          // Served as the person at the keyboard may be: a visitor only what they asked, and nobody another visitor's key.
+          once(() =>
+            void catalog().then(
+              (module) => {
+                servedOf = module.interactionsServed;
+                draw();
+              },
+              () => undefined,
+            ),
+          );
         })
         .catch((error: unknown) => {
           // The host's entries could not be had: this page's are still drawn.
@@ -233,7 +254,9 @@ export function createAiDesk(host: () => AiInteractionHost | undefined, graph: (
       once(() => then(async () => {
         const { seatTurnCall } = await catalog();
         const now = graph() ?? held;
-        const call = seatTurnCall(seenGraph(now) as never, turn, { agent: now.agent, asker: now.principal && visitorAskerOf(now.principal) !== undefined ? visitorAskerOf(now.principal) : accountAsker(now.principal?.id) });
+        const asker = askerFor(now.principal);
+        // A seat every signed-out visitor shares, naming none, goes on from nobody's conversation.
+        const call = seatTurnCall(seenGraph(now) as never, asker === undefined ? { ...turn, fresh: true } : turn, { agent: now.agent, asker });
         now.store.apply(call, { author: aiFor(now.principal, now.agent), intent: "Kept a conversation with the AI" });
       }));
     },
@@ -241,13 +264,14 @@ export function createAiDesk(host: () => AiInteractionHost | undefined, graph: (
       const held = graph();
       if (!keepsFor(held) || !loader) return [];
       const { seatTurnsOf } = await catalog();
-      return seatTurnsOf(seenGraph(held) as never, held.principal?.id);
+      const asker = askerFor(held.principal);
+      return asker === undefined ? [] : seatTurnsOf(seenGraph(held) as never, asker);
     },
     settled: () => queue,
     reseat: () => {
       // Another person at the keyboard: only their own of what this page was handed, and the graph as they see it.
-      const who = graph()?.principal?.id;
-      local = local.filter((one) => one.by.id === who || one.by.onBehalfOf?.id === who);
+      const who = graph()?.principal;
+      local = local.filter((one) => askedBy(one, who));
       kept = [];
       draw();
       if (watching) read();
