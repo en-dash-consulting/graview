@@ -9,8 +9,9 @@ import { ownTold, toldFor, type Telling } from "../../src/told.js";
 /*
  * WHAT EACH SEAT READS OF THE AI'S ENTRIES: the seat every signed-out
  * visitor shares reads only what the same visitor asked, a seat naming no
- * visitor reads none, and everybody but the host's own seat and that
- * visitor is served them without the host's key for the visitor.
+ * visitor reads none, a member and the owner read only what they asked,
+ * and everybody but the host's own seat and that visitor is served them
+ * without the host's key for the visitor.
  */
 
 const installation = declareInstallation({ roles: ["owner", "editor"], admin: "owner" });
@@ -163,14 +164,17 @@ describe("the AI's entries a host keeps", () => {
     expect(interactionsServed(hosted, nobody)).toEqual([]);
   });
 
-  it("are served to a member and the owner whole, without any visitor's key", () => {
+  it("are served to a member and the owner only as they asked them, without any visitor's key", () => {
+    const withNora = [...hosted, entry("h-nora", nora, "nora"), entry("h-nora-ai", aiFor(nora), "nora's AI")];
+    expect(interactionsServed(withNora, sam).map((one) => one.id)).toEqual(["h-sam"]);
+    expect(interactionsServed(withNora, aiFor(sam)).map((one) => one.id)).toEqual(["h-sam"]);
+    expect(interactionsServed(withNora, nora).map((one) => one.id)).toEqual(["h-nora", "h-nora-ai"]);
     for (const who of [sam, nora]) {
-      const served = interactionsServed(hosted, who);
-      expect(served.map((one) => one.id)).toEqual(["h-first", "h-second", "h-sam", "h-earlier"]);
+      const served = interactionsServed(withNora, who);
       expect(JSON.stringify(served)).not.toContain(ONE);
       expect(JSON.stringify(served)).not.toContain(TWO);
-      expect(served.find((one) => one.id === "h-sam")).toBe(hosted[2]);
     }
+    expect(interactionsServed(withNora, sam)[0]).toBe(hosted[2]);
     expect(interactionServed(hosted[0]!, second).by).not.toHaveProperty("visitorKey");
   });
 

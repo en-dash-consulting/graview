@@ -68,7 +68,7 @@ describe("the AI desk", () => {
     expect((await drawn(second)).map((one) => one.id)).toEqual(["of-second"]);
     expect(await drawn(seat)).toEqual([]);
     const member = await drawn({ kind: "human", id: "u-1", roles: [] });
-    expect(member.map((one) => one.id)).toEqual(["of-member", "of-second", "of-first"]);
+    expect(member.map((one) => one.id)).toEqual(["of-member"]);
     expect(JSON.stringify(member)).not.toContain("k-first");
   });
 

@@ -170,7 +170,7 @@ describe("security and reliability fixes", () => {
           const view = store.seenBy(seat);
           const held = view.graph.getNode("persona:helper") as unknown as Record<string, unknown>;
           expect(held["heldBy"]).toMatch(/^someone~/);
-          expect(held["heldByName"]).toBe("Helper");
+          expect(held["heldByName"]).toBe(seat === noPast ? "Helper" : "Someone");
           expect(JSON.stringify({ snapshot: view.snapshot(), log: view.log.all() })).not.toContain(AGENT);
         });
       }
