@@ -1,5 +1,5 @@
 import * as z from "../schema/zod.js";
-import { conditionProblems } from "../job-findings.js";
+import { conditionProblems, quotedList as quoted, whereFix } from "../job-findings.js";
 import type { ClassifyFloorRule, ClassifyStep } from "../workflow-shape.js";
 import type { KindNoun, StepCheck, StepKind, StepShapes, WorkflowFinding } from "./steps.js";
 import type { WorkflowWorld } from "./world.js";
@@ -25,8 +25,6 @@ import type { WorkflowWorld } from "./world.js";
  * never labeled again unless the step says `relabel`. Running it is
  * `@graview/tools/workflows`' (`runClassifyStep`).
  */
-
-const quoted = (names: Iterable<string>): string => [...names].map((name) => `"${name}"`).join(", ") || "none";
 
 /** Whether a step's changes wait for a person: always, unless the step says its own `approve` — and an option in `confirm` always. */
 export const classifyAsks = (step: ClassifyStep, option: string): boolean => step.approve === undefined || step.approve === "ask" || (step.confirm ?? []).includes(option);
@@ -114,7 +112,7 @@ export const classifyStep: StepKind<ClassifyStep> = {
     }
     if (step.where !== undefined) {
       for (const problem of conditionProblems(step.where, step.classify, kind, world)) {
-        out.push({ code: "workflow-where-invalid", severity: "error", path: `${at}.where`, message: `${said} cannot pick its records: ${problem}.`, fix: `Write it in the rule language over the fields of "${step.classify}" (${quoted(Object.keys(kind.fields))}) and its relations.` });
+        out.push({ code: "workflow-where-invalid", severity: "error", path: `${at}.where`, message: `${said} cannot pick its records: ${problem}.`, fix: whereFix(step.classify, Object.keys(kind.fields)) });
       }
     }
     const field = kind.fields[step.field];

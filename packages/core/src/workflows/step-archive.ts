@@ -1,5 +1,5 @@
 import * as z from "../schema/zod.js";
-import { conditionProblems } from "../job-findings.js";
+import { conditionProblems, quotedList as quoted, whereFix } from "../job-findings.js";
 import type { ArchiveStep } from "../workflow-shape.js";
 import type { KindNoun, StepCheck, StepKind, StepShapes, WorkflowFinding } from "./steps.js";
 import type { WorkflowWorld } from "./world.js";
@@ -15,8 +15,6 @@ import type { WorkflowWorld } from "./world.js";
  * brought back from one of this workflow's archives
  * (`@graview/tools/workflows`).
  */
-
-const quoted = (names: Iterable<string>): string => [...names].map((name) => `"${name}"`).join(", ") || "none";
 
 /** How long, in words: "3 days", "1 day", "2 weeks", "12 hours". */
 const AFTER = /^\s*(\d{1,4})\s*(hour|hours|day|days|week|weeks)\s*$/i;
@@ -60,7 +58,7 @@ export const archiveStep: StepKind<ArchiveStep> = {
     }
     if (step.where !== undefined) {
       for (const problem of conditionProblems(step.where, step.archive, kind, world)) {
-        out.push({ code: "workflow-where-invalid", severity: "error", path: `${at}.where`, message: `${said} cannot pick its records: ${problem}.`, fix: `Write it in the rule language over the fields of "${step.archive}" (${quoted(Object.keys(kind.fields))}) and its relations.` });
+        out.push({ code: "workflow-where-invalid", severity: "error", path: `${at}.where`, message: `${said} cannot pick its records: ${problem}.`, fix: whereFix(step.archive, Object.keys(kind.fields)) });
       }
     }
     if (typeof step.after === "string" && afterMs(step.after) === undefined) {

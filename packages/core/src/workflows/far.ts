@@ -1,4 +1,5 @@
 import { parseLinkedTarget } from "../schema/linked.js";
+import { quotedList as quoted } from "../job-findings.js";
 import type { WorkflowStep } from "../workflow-shape.js";
 import type { WorkflowFinding } from "./steps.js";
 
@@ -102,8 +103,6 @@ export const farWords = (value: string): string => {
   const ref = farReferenceOf(value);
   return ref ? `“${ref.name}” in ${ref.address}` : `“${value}”`;
 };
-
-const quoted = (names: Iterable<string>): string => [...names].map((name) => `"${name}"`).join(", ") || "none";
 
 /** What the checker is told of the other apps, beside the declaration. */
 export interface FarCheck {

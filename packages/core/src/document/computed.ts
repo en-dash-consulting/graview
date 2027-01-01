@@ -4,6 +4,7 @@ import { analyzeExpr, costDegree } from "./expr/analyze.js";
 import { hostedKindsOf, linkedEdges } from "../schema/linked.js";
 import { ExprSyntaxError, parseExpr, type Expr } from "./expr/parse.js";
 import { error, warning, type Finding } from "./findings.js";
+import { undeclaredRelation } from "./undeclared.js";
 
 /*
  * COMPUTED FIELDS (FR-83): a value a kind works out rather than stores.
@@ -103,7 +104,7 @@ export function validateComputed(kinds: ReadonlyMap<string, ComputedKind>, at: (
         if (kind !== WHOLE_GRAPH && (n === "id" || isTouchedField(n) || spec.fields.has(n) || spec.edges.has(n) || spec.computed.has(n))) continue;
         findings.push(error("computed-name", path, `${kind} has no field, relation or computed field called "${n}"`, kind === WHOLE_GRAPH ? "read records with all('<kind>'), and a fact with fact('<name>')" : undefined));
       }
-      for (const e of shape.edges) if (!edges.has(e)) findings.push(error("computed-edge", path, `"${e}" is not a relation any kind declares`));
+      for (const e of shape.edges) if (!edges.has(e)) findings.push(error("computed-edge", path, undeclaredRelation(e)));
       for (const k of shape.sweeps) if (!kinds.has(k)) findings.push(error("computed-kind", path, `"${k}" is not a kind this declaration has`));
     }
   }

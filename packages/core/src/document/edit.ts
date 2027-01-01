@@ -631,6 +631,8 @@ const NONE: Kinds = new Set<string>();
 
 const clone = <T>(v: T): T => structuredClone(v);
 const asArray = (v: unknown): string[] => [v ?? []].flat() as string[];
+/** What an edit that names no kind of the app is told, with the kinds it has. */
+const notAKind = (kind: string, kinds: readonly string[]): string => `"${kind}" is not a kind this app has; it has ${kinds.join(", ")}`;
 
 /** The first of a choice's default that is none of its options — a list of them where the choice takes several (FR-233) — or undefined when every one is. */
 function defaultOutsideOptions(f: { readonly options?: readonly string[]; readonly multiple?: boolean }, given: unknown): unknown {
@@ -1122,7 +1124,7 @@ class Editor {
     merge("shape", (part, value) => (part === "radius" ? (value === null ? "Corners go back to Graview's own." : `Corners are now ${value}px.`) : value === null ? "Spacing goes back to Graview's own." : `Spacing is now ${value} times Graview's own.`), "Corners and spacing go back to Graview's own.");
     if (isObject(e.accents)) {
       const unknown = Object.keys(e.accents).find((kind) => !this.doc.kinds[kind]);
-      if (unknown) return this.fail(i, "accents", `"${unknown}" is not a kind this app has; it has ${Object.keys(this.doc.kinds).join(", ")}`);
+      if (unknown) return this.fail(i, "accents", notAKind(unknown, Object.keys(this.doc.kinds)));
     }
     merge("accents", (kind, hue) => (hue === null ? `${capitalize(kind)} goes back to its own hue.` : `${capitalize(kind)} is drawn at hue ${hue}°.`), "Every kind goes back to its own hue.");
     if (e.scheme !== undefined) {
@@ -1175,7 +1177,7 @@ class Editor {
 
   private kind(i: number, kind: string): Doc | undefined {
     const spec = this.doc.kinds[kind];
-    if (!spec) this.fail(i, "kind", `"${kind}" is not a kind this app has; it has ${Object.keys(this.doc.kinds).join(", ")}`);
+    if (!spec) this.fail(i, "kind", notAKind(kind, Object.keys(this.doc.kinds)));
     return spec;
   }
 
@@ -2225,7 +2227,7 @@ class Editor {
     const example = '"bindings": {"<kind>": {"column": "<a choice field, like status>"}}';
     if (!isObject(bindings) || Object.keys(bindings).length === 0) return (this.fail(i, "bindings", "a board binds a kind's choice field to its columns", example), false);
     for (const [kind, roles] of Object.entries(bindings)) {
-      if (!isObject(this.doc.kinds[kind])) return (this.fail(i, `bindings.${kind}`, `"${kind}" is not a kind this app has; it has ${Object.keys(this.doc.kinds).join(", ")}`), false);
+      if (!isObject(this.doc.kinds[kind])) return (this.fail(i, `bindings.${kind}`, notAKind(kind, Object.keys(this.doc.kinds))), false);
       const field = isObject(roles) ? roles["column"] : undefined;
       const fields = this.doc.kinds[kind].fields as Record<string, Doc>;
       if (typeof field !== "string") return (this.fail(i, `bindings.${kind}.column`, `the board does not say which field of ${kind} its columns are`, example), false);
@@ -2255,7 +2257,7 @@ class Editor {
     if (!isObject(bindings) || Object.keys(bindings).length === 0) return refuse("bindings", "it binds no kind", "<kind>");
     let columns = Array.isArray(options?.["columns"]) && options["columns"].length > 0;
     for (const [kind, roles] of Object.entries(bindings)) {
-      if (!isObject(this.doc.kinds[kind])) return (this.fail(i, `bindings.${kind}`, `"${kind}" is not a kind this app has; it has ${Object.keys(this.doc.kinds).join(", ")}`), false);
+      if (!isObject(this.doc.kinds[kind])) return (this.fail(i, `bindings.${kind}`, notAKind(kind, Object.keys(this.doc.kinds))), false);
       if (!isObject(roles)) return refuse(`bindings.${kind}`, `it does not say which fields of ${kind} it lays out`, kind);
       const fields = this.doc.kinds[kind].fields as Record<string, Doc>;
       for (const role of TIMELINE_AXIS_ROLES) {
@@ -2283,7 +2285,7 @@ class Editor {
   private mapHolds(i: number, bindings: unknown): boolean {
     if (!isObject(bindings) || Object.keys(bindings).length === 0) return (this.failAs("lens-cannot-draw", i, "bindings", "a map here would not draw: it binds no kind", mapBindingsWords("<kind>")), false);
     for (const [kind, roles] of Object.entries(bindings)) {
-      if (!isObject(this.doc.kinds[kind])) return (this.fail(i, `bindings.${kind}`, `"${kind}" is not a kind this app has; it has ${Object.keys(this.doc.kinds).join(", ")}`), false);
+      if (!isObject(this.doc.kinds[kind])) return (this.fail(i, `bindings.${kind}`, notAKind(kind, Object.keys(this.doc.kinds))), false);
       const fields = this.doc.kinds[kind].fields as Record<string, Doc>;
       if (!isObject(roles)) return (this.failAs("lens-cannot-draw", i, `bindings.${kind}`, `a map here would not draw: it does not say what of ${kind} it pins by`, mapBindingsWords(kind)), false);
       const said = roles;
@@ -2507,14 +2509,14 @@ class Editor {
     // A list's order and grouping are judged as the checker judges them, each refusal its sentence.
     for (const part of ["sort", "group"] as const) {
       for (const [kind, spec] of Object.entries((e[part] ?? {}) as Record<string, unknown>)) {
-        if (!this.doc.kinds[kind]) return this.fail(i, `${part}.${kind}`, `"${kind}" is not a kind this app has; it has ${Object.keys(this.doc.kinds).join(", ")}`);
+        if (!this.doc.kinds[kind]) return this.fail(i, `${part}.${kind}`, notAKind(kind, Object.keys(this.doc.kinds)));
         if (spec === null) continue;
         const [finding] = kindListFindings(kind, { [part]: spec } as KindList, documentListFields(this.doc.kinds[kind]), `${part}.${kind}`);
         if (finding) return this.fail(i, finding.path.replace(new RegExp(`^${part}\\.${kind}\\.${part}`), `${part}.${kind}`), finding.message.replace(/\.$/, ""), finding.fix.replace(/\.$/, ""));
       }
     }
     for (const [kind, keys] of Object.entries((e.filters ?? {}) as Record<string, readonly string[] | null>)) {
-      if (!this.doc.kinds[kind]) return this.fail(i, `filters.${kind}`, `"${kind}" is not a kind this app has; it has ${Object.keys(this.doc.kinds).join(", ")}`);
+      if (!this.doc.kinds[kind]) return this.fail(i, `filters.${kind}`, notAKind(kind, Object.keys(this.doc.kinds)));
       for (const [n, key] of (keys ?? []).entries()) {
         const offered = this.filterKeys(kind);
         if (!offered.includes(key)) return this.fail(i, `filters.${kind}.${n}`, `${kind} cannot be filtered by "${key}"`, `name one of ${offered.join(", ")}`);
@@ -2528,7 +2530,7 @@ class Editor {
     };
     const opensAs = new Map<string, string | null>();
     for (const [kind, title] of Object.entries((e.opens ?? {}) as Record<string, string | null>)) {
-      if (!this.doc.kinds[kind]) return this.fail(i, `opens.${kind}`, `"${kind}" is not a kind this app has; it has ${Object.keys(this.doc.kinds).join(", ")}`);
+      if (!this.doc.kinds[kind]) return this.fail(i, `opens.${kind}`, notAKind(kind, Object.keys(this.doc.kinds)));
       if (title === null) {
         opensAs.set(kind, null);
         continue;
@@ -2560,7 +2562,7 @@ class Editor {
       order.push(view);
     }
     for (const [n, kind] of (e.hide ?? []).entries()) {
-      if (!kinds.includes(kind)) return this.fail(i, `hide.${n}`, `"${kind}" is not a kind this app has; it has ${kinds.join(", ")}`);
+      if (!kinds.includes(kind)) return this.fail(i, `hide.${n}`, notAKind(kind, kinds));
       if (e.hide.indexOf(kind) !== n) return this.fail(i, `hide.${n}`, `"${kind}" is named twice`);
     }
     let first: string | null | undefined = typeof e.first === "string" ? (viewId(e.first) ?? e.first) : e.first;
@@ -3197,7 +3199,7 @@ class Editor {
     // What it names is the app's: its kinds, and a grant's acts (a kind's derived edit and remove among them).
     if (!sight && Array.isArray(part.kinds) && part.kinds.length === 0) return this.fail(i, "kinds", "a grant on no kind gives nothing", "leave kinds out for every kind, or name the kinds it is on");
     for (const [n, kind] of (Array.isArray(part.kinds) ? part.kinds : []).entries()) {
-      if (!this.doc.kinds[kind]) return this.failAs(sight ? "sight-kind" : "edit", i, `kinds.${n}`, `"${kind}" is not a kind this app has; it has ${Object.keys(this.doc.kinds).join(", ")}`);
+      if (!this.doc.kinds[kind]) return this.failAs(sight ? "sight-kind" : "edit", i, `kinds.${n}`, notAKind(kind, Object.keys(this.doc.kinds)));
     }
     // A field a sight shows or hides is one of the kinds it shows (Roadmap f-field-sight).
     for (const key of sight ? (["fields", "hide"] as const) : []) {

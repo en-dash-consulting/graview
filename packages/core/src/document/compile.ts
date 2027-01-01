@@ -10,6 +10,7 @@ import { analyzeExpr } from "./expr/analyze.js";
 import { GRAPH_FACTS, type KindShape } from "./expr/evaluate.js";
 import { ExprSyntaxError, parseExpr, type Expr } from "./expr/parse.js";
 import { error, hasErrors, type Finding } from "./findings.js";
+import { undeclaredKind, undeclaredRelation } from "./undeclared.js";
 import { namedByName } from "./named.js";
 import { own } from "../own.js";
 import {
@@ -369,7 +370,7 @@ function validate(document: GraviewDocument): Finding[] {
     const at = `kinds.${kind}`;
     for (const [name, edge] of Object.entries(spec.edges ?? {})) {
       // One that reaches another app is judged with the checker (`linked-findings.ts`).
-      if (!reachesAnotherApp(edge) && edge.to !== "*") for (const target of edge.to) if (!kinds.has(target)) findings.push(error("edge-target", `${at}.edges.${name}.to`, `"${target}" is not a kind this document declares`));
+      if (!reachesAnotherApp(edge) && edge.to !== "*") for (const target of edge.to) if (!kinds.has(target)) findings.push(error("edge-target", `${at}.edges.${name}.to`, undeclaredKind(target)));
       if (spec.fields[name]) findings.push(error("edge-field-clash", `${at}.edges.${name}`, `"${name}" is both a field and a relation of ${kind}`, "rename one of them"));
     }
     // When a record was made and last touched, and by whom, is every record's own (`touched.ts`): no kind declares a second thing under one of those names.
@@ -398,7 +399,7 @@ function validate(document: GraviewDocument): Finding[] {
 
   for (const [name, act] of Object.entries(acts)) {
     const at = `acts.${name}`;
-    for (const kind of asArray(act.on)) if (!kinds.has(kind)) findings.push(error("act-kind", `${at}.on`, `"${kind}" is not a kind this document declares`));
+    for (const kind of asArray(act.on)) if (!kinds.has(kind)) findings.push(error("act-kind", `${at}.on`, undeclaredKind(kind)));
     const subjectKinds = asArray(act.on);
     const effects = effectsOf(act, document);
     if (act.creates && act.on === undefined && act.writes && kinds.has(act.creates)) {
@@ -419,7 +420,7 @@ function validate(document: GraviewDocument): Finding[] {
       for (const field of marked) findings.push(error("act-field", `${where}.set.${field}`, `"${field}" is the framework's own mark, not a field: no act can set it`));
       if (marked.length > 0) return;
       if ("create" in effect) {
-        if (!kinds.has(effect.create)) findings.push(error("act-kind", `${where}.create`, `"${effect.create}" is not a kind this document declares`));
+        if (!kinds.has(effect.create)) findings.push(error("act-kind", `${where}.create`, undeclaredKind(effect.create)));
         else {
           for (const field of Object.keys(effect.set ?? {})) {
             if (document.kinds[effect.create]!.fields[field]) continue;
@@ -431,7 +432,7 @@ function validate(document: GraviewDocument): Finding[] {
       } else if ("connect" in effect || "sever" in effect) {
         const edgeName = "connect" in effect ? effect.connect : effect.sever;
         // A relation to another app is said by the checker: `act-linked`.
-        if (!edges.has(edgeName) && !linkedAnywhere(edgeName)) findings.push(error("act-edge", `${where}.${"connect" in effect ? "connect" : "sever"}`, `"${edgeName}" is not a relation any kind declares`));
+        if (!edges.has(edgeName) && !linkedAnywhere(edgeName)) findings.push(error("act-edge", `${where}.${"connect" in effect ? "connect" : "sever"}`, undeclaredRelation(edgeName)));
         if (refName(effect.from) === "subject" && subjectKinds.length === 0) findings.push(error("act-subject", `${at}.on`, `"${name}" acts on "$subject" but does not say which kinds it is "on"`));
       } else if ("through" in effect) {
         // The relation and the far kind's fields are judged with the checker (`act-findings.ts`); its values are read standing on the subject.
@@ -462,7 +463,7 @@ function validate(document: GraviewDocument): Finding[] {
 
   for (const [name, rule] of Object.entries(document.rules ?? {})) {
     const at = `rules.${name}`;
-    if (rule.over !== "graph" && !kinds.has(rule.over)) findings.push(error("rule-kind", `${at}.over`, `"${rule.over}" is not a kind this document declares`));
+    if (rule.over !== "graph" && !kinds.has(rule.over)) findings.push(error("rule-kind", `${at}.over`, undeclaredKind(rule.over)));
     const spec = rule.over === "graph" ? undefined : document.kinds[rule.over];
     /*
      * A COVERAGE RULE names its walk rather than an expression (Roadmap
