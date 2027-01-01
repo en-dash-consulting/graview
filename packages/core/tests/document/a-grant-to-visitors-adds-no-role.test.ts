@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { diffDocuments, editDocument, readDocument, upgradeDocument, type GraviewDocument } from "../../src/document/index.js";
 import { VISITOR_UNDECLARED } from "../../src/document/policy-words.js";
 import { checkApp, compileDocument } from "../../src/check.js";
-import { declaredRolesOf } from "../../src/views/seen-by-role.js";
+import { declaredRolesOf } from "../../src/views/roles-list.js";
 import { rolesOf } from "../../src/permissions/policy.js";
 import { documentRoomFindings } from "../../src/rooms/findings.js";
 

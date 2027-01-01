@@ -2,7 +2,8 @@ import "@graview/core/serving";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { compileDocument } from "../../src/check.js";
-import { bindSchema, createSchema, defineNode, madeByFor, makerIdOf, nodeRef, recordsOf, Store, visitorMeOf, z, type AnySchema, type Operation, type Principal } from "../../src/index.js";
+import { bindSchema, createSchema, defineNode, makerIdOf, nodeRef, recordsOf, Store, visitorMeOf, z, type AnySchema, type Operation, type Principal } from "../../src/index.js";
+import { madeByFor } from "../../src/view-host.js";
 import { memoryPort } from "../../src/storage/memory.js";
 import { openPortStore } from "../../src/storage/port-store.js";
 

@@ -46,11 +46,12 @@ import type { Expr } from "./expr/parse.js";
 import { error, type Finding } from "./findings.js";
 import type { EffectSpec, FieldSpec, GraviewDocument, KindSpec, SightSpec, ValueSpec } from "./schema.js";
 import { formatValue, renderTemplate, type Money, type TemplatePart } from "./template.js";
-import { uncovered, type CoverPlan } from "./covers.js";
+import type { CoverPlan } from "./covers.js";
+import { uncovered } from "./uncovered.js";
 import { rememberDocument } from "./remembered.js";
 import { isRecord, respellDocument } from "./respell.js";
 import { asFormat2 } from "./upgrade-to-2.js";
-import { moneyOf } from "./brand.js";
+import { moneyOf } from "./money-of.js";
 import { WORDS_SAID } from "../words-said.js";
 import { markAmount } from "../schema/amount-mark.js";
 import { DATE_VALUE, ISO_DAY, isMoment, isoToday, TIME_OF_DAY } from "../days.js";
@@ -506,16 +507,18 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
     via: plan.via,
     sourceEnd: plan.sourceEnd,
     back: plan.back,
+    fields: plan.set.map(([field]) => field),
     values(graph, source, derived, held) {
       const values: Record<string, unknown> = {};
       const clock = clockOf(held);
       for (const [field, value] of plan.set) {
-        if ("value" in value) values[field] = value.value;
+        if ("value" in value) values[field] = value.value ?? undefined;
         else {
           try {
             const worked = evaluateExpr(value.expr, { graph, subject: source, kinds: shapes, bindings: { to: derived }, today: clock.day, ...(clock.now ? { now: clock.now } : {}), ...saying });
-            // A value a field holds: a record or a set of them is not one.
-            if (worked === null || typeof worked !== "object" || Array.isArray(worked)) values[field] = worked;
+            // A value a field holds: a record or a set of them is not one; nothing clears it, as no field holds null.
+            if (worked === null) values[field] = undefined;
+            else if (typeof worked !== "object" || Array.isArray(worked)) values[field] = worked;
           } catch (e) {
             if (!(e instanceof ExprEvalError)) throw e;
           }

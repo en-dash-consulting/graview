@@ -1,4 +1,5 @@
-import { changeInOneLine, isArchived, isLeftAlone, isWithheld, labelOf, nounOf, type AnySchema, type Place, type Principal, type Violation } from "@graview/core";
+import { isArchived, isLeftAlone, isWithheld, labelOf, nounOf, type AnySchema, type Place, type Principal, type Violation } from "@graview/core";
+import { changeInOneLine } from "@graview/core/words";
 import { describeNode, keptInStepWith } from "@graview/core/words";
 import { lineageWords } from "@graview/core/provenance";
 import { DefaultViewElsewhere, RecordInteractionsDoor, EditableValue, Files, NotifyButton, pageSays, ROVING_ITEM, useLined, useRoving } from "@graview/primitives/pages";

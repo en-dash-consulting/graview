@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { changeInOneLine, createSchema, defineNode, Store, z, type Operation } from "../../src/index.js";
+import { createSchema, defineNode, Store, z, type Operation } from "../../src/index.js";
+import { changeInOneLine } from "../../src/words.js";
 
 /**
  * A LIST OF CHANGES SAYS EACH IN ONE LINE (a home's Recently, a record's

@@ -8,7 +8,7 @@ import { visitorsApart } from "../visitors-apart.js";
 import { seatsKept } from "../binding-served.js";
 import { edgeId, type AnyGraphNode, type GraphEdge } from "../graph/types.js";
 import type { Operation } from "../ops/types.js";
-import { actingAs, isBounded, isSharedSeat, isSystem, seatedIn, seatsOf } from "../permissions/policy.js";
+import { actingAs, cameByLink, isBounded, isSharedSeat, isSystem, seatedIn, seatsOf } from "../permissions/policy.js";
 import { FIELD_SIGHT, keptOnEveryRecord } from "../permissions/sight.js";
 import { type Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
@@ -638,7 +638,7 @@ export class PortHistory<S extends AnySchema = AnySchema> {
     };
     const lens: SeatLens = { ...base, pin: () => lens };
     // A seat served the app as it is now is served the log by what is there now (`presentOnly`), as the memory store serves it.
-    const present = (one: SeatLens): SeatLens => (servesPast(seated) ? one : { ...one, present: this.presentHere(seated, one), talk: this.store.talkApartFor(seated) });
+    const present = (one: SeatLens): SeatLens => (servesPast(seated) ? (cameByLink(seated) ? { ...one, talk: this.store.talkApartFor(seated) } : one) : { ...one, present: this.presentHere(seated, one), talk: this.store.talkApartFor(seated) });
     if (isSystem(seated) || partialKinds(this.store.policy).size === 0) return present(lens);
     // What a sight keeps of each record's fields, as `served` reads it; bounded by another seat's sight, what either keeps.
     const maker = { creatorOf: (id: string) => this.store.makerOf(id) };
