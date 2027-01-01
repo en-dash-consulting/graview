@@ -37,7 +37,7 @@ import { markSeat } from "./seat-of.js";
 import { own } from "./own.js";
 import { anyBound, everBound, SOMEONE, touchesRebound, touchesSaid } from "./touches-said.js";
 import { holdsVisitorKeys, keepsAskersOtherwise, keepsVisitorMakers, visitorsApart } from "./visitors-apart.js";
-import { keepsRemoved, lastStateOf, removalsHeld, servesPast } from "./seat-past.js";
+import { keepsRemoved, lastStateOf, servesPast } from "./seat-past.js";
 
 export { everBound, touchesRebound, touchesSaid };
 
@@ -99,8 +99,8 @@ export function hidesFrom(store: Judged, principal: Principal): boolean {
   // A seat bounded by another's sight is always judged: what it is served is what both see, and never its own words (Graview HQ feature:f-seat-bounded-by-another-seat).
   if (isBounded(principal)) return true;
   if (isSystem(principal)) return false;
-  // A seat served the app as it is now, or kept from what was removed, is always judged (`servesPast`, `keepsRemoved`).
-  if (!servesPast(principal) || (keepsRemoved(principal) && removalsHeld(store.log))) return true;
+  // A seat served the app as it is now, or kept from what was removed and from the others' accounts, is always judged (`servesPast`, `keepsRemoved`).
+  if (!servesPast(principal) || keepsRemoved(principal)) return true;
   return sightsKeep(store) || turnedOff(store, principal).size > 0 || anyBound(store) || keepsKindsInTheHost(store);
 }
 
@@ -225,7 +225,7 @@ export function seesId(store: Judged, asked: Principal): (id: string) => boolean
   const judged = (id: string): boolean => {
     const off = turnedOff(store, asked);
     const removedKept = keepsRemoved(asked);
-    if (!store.policy?.sees?.length && off.size === 0 && !removedKept) return true;
+    if (!store.policy?.sees?.length && off.size === 0 && !removedKept && !keptApart(asked)) return true;
     // The seat as it is bound now, read as each id is asked: a view held across a binding, or its undo, judges as the seat is (`seatedIn`).
     const principal = seatedIn(store.graph, asked);
     const records = recordsOf(store.log);
@@ -234,14 +234,17 @@ export function seesId(store: Judged, asked: Principal): (id: string) => boolean
     if (node) return !off.has(node.kind) && sees(store.policy, principal, node, store.graph, { records, judged: fieldsJudged(store), linksJudged: linksJudgedEach(store, principal), ...clock });
     const kind = records.kindOf(id) ?? unplaced(store, records, id);
     // A string that names no record is nothing to keep, unless it quotes one (`quotesSeen`).
-    if (kind === undefined) return quotesSeen(store, records, id, judged);
+    if (kind === undefined) return quotesSeen(store, records, id, judged, principal);
     return removedSeen(store, principal, records, id, kind, off, clock);
   };
   return judged;
 }
 
 /** Whether a seat sees every record a text names as words of it, where the store serves seats (the present piece's `named`). */
-const quotesSeen = (store: Judged, records: Records, text: string, sees: (id: string) => boolean): boolean => SERVING.present?.named(store.graph, records, text).every(sees) ?? true;
+const quotesSeen = (store: Judged, records: Records, text: string, sees: (id: string) => boolean, seat: Principal): boolean => SERVING.present?.quotes(store, records, text, sees, seat) ?? true;
+
+/** Whether a seat is kept apart from the others' accounts (`cameByLink`): judged, though nothing of the app is kept from it. */
+const keptApart = (seat: Principal): boolean => seatsOf(seat).some(cameByLink);
 
 /** The kinds each required field of a kind that names a record may name: what a record of it cannot be served without. */
 function requiredRefs(schema: { readonly tryDefinition?: (kind: string) => unknown } | undefined, kind: string): (readonly string[])[] {
@@ -285,7 +288,7 @@ function pinnedSight(store: Judged, asked: Principal, judged: Map<string, boolea
   // The seat as it is bound now, taken once with the rest: a served log kept across a binding is kept under the seat it was judged as (`logSeenBy`).
   const principal = seatedIn(store.graph, asked);
   const off = turnedOff(store, principal);
-  if (!store.policy?.sees?.length && off.size === 0 && !keepsRemoved(principal)) return () => true;
+  if (!store.policy?.sees?.length && off.size === 0 && !keepsRemoved(principal) && !keptApart(principal)) return () => true;
   const records = recordsOf(store.log);
   const linksJudged = linksJudgedEach(store, principal);
   // The sight clock as it stands now, taken once with the rest: a pinned reading is of one moment.
@@ -301,7 +304,7 @@ function pinnedSight(store: Judged, asked: Principal, judged: Map<string, boolea
       // A string that names no record is nothing to keep, unless it quotes one (`quotesSeen`). A caller that keeps a reading is told it was asked.
       if (kind === undefined) {
         unnamed?.add(id);
-        seen = quotesSeen(store, records, id, sight);
+        seen = quotesSeen(store, records, id, sight, principal);
       } else seen = removedSeen(store, principal, records, id, kind, off, clock);
     }
     judged.set(id, seen);
@@ -769,7 +772,7 @@ function servedLogOf(store: Judged, principal: Principal, busy: BusyMarks | unde
     }
     if (still) {
       // A record new to the log that an op already served named, when it named nothing, or quoted in a text (`quotesSeen`): that name may be one to keep now.
-      if (SERVING.present?.quoted(unnamed, added, held.judgments.judged, now.sees)) still = false;
+      if (SERVING.present?.quoted(unnamed, added, held.judgments.judged, now.sees, store, recordsOf(store.log))) still = false;
       for (const id of touched) {
         if (unnamed.has(id)) {
           still = false;

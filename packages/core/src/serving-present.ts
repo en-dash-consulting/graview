@@ -9,7 +9,8 @@
  */
 import { SERVING } from "./serving-part.js";
 import { presentOnly } from "./ops/present-only.js";
-import { namedIn, quotedIn } from "./ops/ids-in-text.js";
+import { quotedIn, quotesSeen, seatNamed } from "./ops/ids-in-text.js";
+import { recordsOf, type Judged } from "./permissions/sight.js";
 import { busyApart, presentBase, presentNow, presentServed, someoneIn, talkApart } from "./seat-present.js";
 
 SERVING.present = {
@@ -18,9 +19,9 @@ SERVING.present = {
   presentBase,
   // A room's messages written by a change as the seat is served them, before it is served the present (`talkApart`).
   presentOnly: (ops, lens, latest, given) => presentOnly(lens.talk ? lens.talk.ops(ops, lens) : ops, lens, latest, given),
-  talkApart: (store, principal, person) => talkApart(principal, (author) => someoneIn(store, author), person, (store as { readonly schema?: { tryDefinition(kind: string): unknown } }).schema),
+  talkApart: (store, principal, person) => talkApart(principal, (author) => someoneIn(store, author), person, (store as { readonly schema?: { tryDefinition(kind: string): unknown } }).schema, (value) => seatNamed(store as Judged, recordsOf((store as Judged).log), value)),
   busyApart,
-  named: namedIn,
+  quotes: quotesSeen,
   quoted: quotedIn,
 };
 

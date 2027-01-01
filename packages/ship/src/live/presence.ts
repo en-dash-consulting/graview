@@ -153,20 +153,22 @@ export const mintSession = (): string => globalThis.crypto.randomUUID().slice(0,
  * may not see. A participant whose id is no record is shown as they are.
  * `namesHidden` says whether a slide's name names a record the seat may
  * not see however it is written; unsaid, only a name that is exactly such
- * a record's id is said by no name. `whoFor` says it from the store.
+ * a record's id is said by no name. `figure` says whose figure is shown,
+ * where that is not `sees`. `whoFor` says it from the store.
  */
 export function presenceSeenBy(
   who: readonly Presence[],
   sees: (id: string) => boolean,
   seesField?: (node: string, field: string) => boolean,
   namesHidden?: (key: string) => boolean,
+  figure: (id: string) => boolean = sees,
 ): Presence[] {
   const names = (value: string): boolean => value.split(/[/?#=&,;]/).every((part) => part === "" || sees(decodeURIComponent(part)));
   return who
     .filter((presence) => {
       // `kind:id:session`, and an id may hold a colon of its own: every reading of it must be one the seat sees.
       const parts = presence.participant.split(":");
-      return parts.slice(2).every((_, at) => sees(parts.slice(1, at + 2).join(":")));
+      return parts.slice(2).every((_, at) => figure(parts.slice(1, at + 2).join(":")));
     })
     .map((presence) => {
       // An agent is shown; for whom it acts is not, to a seat that may not see that person (FR-47).
@@ -210,17 +212,15 @@ export function whoFor<S extends AnySchema>(store: Store<S>, principal: Principa
 const TOLD_AS = Symbol("told as");
 function presentPresence<S extends AnySchema>(store: Store<S>, principal: Principal, standing: readonly Presence[], behind: boolean): Presence[] {
   const tagged = standing.map((presence) => ({ ...presence, [TOLD_AS]: presence }));
-  const told = (hidesFrom(store, principal) || behind ? seenPresence(store, principal, boundPresence(store, principal, tagged), behind) : tagged) as (Presence & { [TOLD_AS]?: Presence })[];
+  // Judged though nothing of the app is kept from the seat: what they said of where they stand may quote somebody (`seesId`).
+  const told = seenPresence(store, principal, boundPresence(store, principal, tagged), behind) as (Presence & { [TOLD_AS]?: Presence })[];
   const someone = (seatLens(store, principal).present ?? seatLens(store, { ...principal, seesPast: false }).present)?.someone;
   return told.flatMap(({ [TOLD_AS]: was, ...seen }) => {
     if (!was) return [];
     if (seatsOwnPresence(principal, was)) return [seen];
+    // A host's own figure too: no presence says it is anybody's to be told.
     const key = parseParticipant(was.participant);
-    if (key?.kind === "system" && (was.kind ?? "system") === "system") {
-      const { onBehalfOf: _for, onBehalfOfName: _forName, ...system } = seen;
-      return [system];
-    }
-    if (!someone || !key || key.kind === "system") return [];
+    if (!someone || !key) return [];
     return [someoneHere(seen, key, someone)];
   });
 }
@@ -236,7 +236,8 @@ function seatsOwnPresence(principal: Principal, presence: Presence): boolean {
 /** One presence as `PresentNow.someone` says its author. */
 function someoneHere(seen: Presence, key: NonNullable<ReturnType<typeof parseParticipant>>, someone: (author: Author) => Author): Presence {
   const kind = key.kind;
-  const figure = someone({ kind, ...(key.id !== undefined ? { id: key.id } : {}) } as Author);
+  // A host's own figure is said apart too: `someone` says the app's own actors in the log as they are.
+  const figure = someone({ kind: kind === "system" ? "presence" : kind, ...(key.id !== undefined ? { id: key.id } : {}) } as Author);
   const session = someone({ kind: "presence" as Author["kind"], id: participantKey(key) } as Author).id?.replace(/^someone~/, "").slice(0, 16) ?? "s";
   const id = key.id !== undefined ? figure.id : undefined;
   return {
@@ -347,7 +348,10 @@ export function seenPresence<S extends AnySchema>(store: Store<S>, principal: Pr
   const lens = seatLens(store, principal);
   const seen = seesId(store, principal);
   const kept = (node: string, field: string) => keptField(lens, node, field);
-  if (!behind) return presenceSeenBy(standing, seen, (node, field) => !kept(node, field), hiddenNamesFor(store, seen, standing));
+  const records = recordsOf(store.log);
+  // A figure is kept from the seat by its record alone: one whose id is no record is shown as they are, said apart where the seat is kept apart.
+  const figure = (id: string) => (store.graph.getNode(id) === undefined && records.kindOf(id) === undefined && !store.schema.tryDefinition(id.split(":")[0]!)) || seen(id);
+  if (!behind) return presenceSeenBy(standing, seen, (node, field) => !kept(node, field), hiddenNamesFor(store, seen, standing), figure);
   /*
    * WHERE SOMEBODY STANDS, AS A READER IS SERVED THE APP (FR-211): a
    * record not yet published is one the reader may not be told of — an
@@ -356,8 +360,7 @@ export function seenPresence<S extends AnySchema>(store: Store<S>, principal: Pr
    * somebody types in words not yet published says what they are.
    */
   const served = seenBy(store, principal).graph;
-  const records = recordsOf(store.log);
   const sees = (id: string) => seen(id) && (served.getNode(id) !== undefined || (store.graph.getNode(id) === undefined && records.kindOf(id) === undefined));
   const read = (node: string, field: string) => (served.getNode(node) as Record<string, unknown> | undefined)?.[field] === (store.graph.getNode(node) as Record<string, unknown> | undefined)?.[field];
-  return presenceSeenBy(standing, sees, (node, field) => !kept(node, field) && read(node, field), hiddenNamesFor(store, sees, standing));
+  return presenceSeenBy(standing, sees, (node, field) => !kept(node, field) && read(node, field), hiddenNamesFor(store, sees, standing), (id) => figure(id) && (served.getNode(id) !== undefined || (store.graph.getNode(id) === undefined && records.kindOf(id) === undefined)));
 }
