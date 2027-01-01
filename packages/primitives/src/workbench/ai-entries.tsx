@@ -1,5 +1,5 @@
 import { aiChunk } from "../ai-chunks.js";
-import { nameOfAuthor, type AnySchema } from "@graview/core";
+import { nameOfAuthor, sameVisitor, type AnySchema } from "@graview/core";
 import type { AiInteraction } from "@graview/core/catalog";
 import { useGraview } from "@graview/react/provider";
 import { inlineAiOn } from "@graview/tools/frame";
@@ -102,7 +102,8 @@ export function InteractionRow({ entry, undo }: { readonly entry: AiInteraction;
   const { store, principal, seats, people, ai } = useGraview<AnySchema>();
   const env = useInlineEnv();
   const [busy, setBusy] = useState(false);
-  const mine = entry.by.kind === "human" && entry.by.onBehalfOf === undefined && (entry.by.id === undefined || principal.id === undefined || entry.by.id === principal.id);
+  // On the seat every signed-out visitor shares, only the same visitor's is "you": its id is every visitor's.
+  const mine = entry.by.kind === "human" && entry.by.onBehalfOf === undefined && (sameVisitor(entry.by, principal) ?? (entry.by.id === undefined || principal.id === undefined || entry.by.id === principal.id));
   const who = mine ? "you" : nameOfAuthor(entry.by, { graph: store.graph as never, schema: store.schema, seats, people });
   const models = modelWords(entry);
   const context = contextWords(entry);

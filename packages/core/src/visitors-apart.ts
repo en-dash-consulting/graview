@@ -76,15 +76,16 @@ const keyedVoter = (op: Operation): string | undefined => {
   return voter === undefined || NAMED.test(voter) ? undefined : voter;
 };
 
-/** Whether an op's author, or whom it acts for, carries the key its host names a visitor by. */
-const keyed = (author: Author): boolean => anyInChain(author as Principal, (one) => one.visitorKey !== undefined);
+/** Whether an author, or whom it acts for, carries the key its host names a visitor by. */
+export const holdsVisitorKey = (author: Author): boolean => anyInChain(author as Principal, (one) => one.visitorKey !== undefined);
+const keyed = holdsVisitorKey;
 
 /** Who an author is, without the key its host names a signed-out visitor by. */
-function keyless(author: Author): Author {
+export function withoutVisitorKey<A extends Author>(author: A): A {
   return chainMade(author, (one, person) => {
     const { visitorKey: _key, ...rest } = one as Author & { readonly visitorKey?: string };
-    return (person === rest.onBehalfOf ? rest : { ...rest, onBehalfOf: person }) as Author;
-  });
+    return (person === rest.onBehalfOf ? rest : { ...rest, onBehalfOf: person }) as A;
+  }) as A;
 }
 
 /** A record a primitive adds or takes away, as it is served: a message's asker as `servedAsker` says. */
@@ -182,7 +183,7 @@ function apartFor(op: Operation, me: string | undefined, mine: string | undefine
   let served = askersServedIn(op);
   if (keyed(op.author)) {
     const visitor = visitorAskerOf(op.author as Principal);
-    if (visitor === undefined || visitor !== me) served = { ...served, author: keyless(op.author) };
+    if (visitor === undefined || visitor !== me) served = { ...served, author: withoutVisitorKey(op.author) };
   }
   const voter = keyedVoter(op);
   if (voter !== undefined && voter !== mine) served = { ...served, vote: { ...op.vote!, voter: voterApart(voter) } };

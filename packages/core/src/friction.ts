@@ -215,9 +215,9 @@ const foldWords = (words: string): string =>
     .replace(/\s+/g, " ")
     .replace(/^[\s\p{P}]+|[\s\p{P}]+$/gu, "");
 
-/** A person's own events — and an agent's acting for them. A seat with no id has none. */
+/** A person's own events — and an agent's acting for them. A seat with no id has none, nor does a visitor, whose seat's id is every visitor's. */
 export function ownFriction(events: readonly FrictionEvent[], principal: Principal): readonly FrictionEvent[] {
-  if (personAtEnd(principal)?.id === undefined) return [];
+  if (personAtEnd(principal)?.id === undefined || isSignedOutAuthor(principal)) return [];
   const me = personOf(principal);
   if (me === undefined) return [];
   return events.filter((event) => personOf(event.by) === me);

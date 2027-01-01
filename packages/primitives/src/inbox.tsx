@@ -1,5 +1,6 @@
 import {
   brokenWords,
+  sameVisitor,
   suggestionsMayWait,
   type AnySchema,
   type Principal,
@@ -166,10 +167,12 @@ export function Inbox({
         ? []
         : interactions.filter(
             (entry) =>
-              entry.by.id === principal.id ||
-              entry.by.onBehalfOf?.id === principal.id,
+              // On the seat every signed-out visitor shares, only the same visitor's: its id is every visitor's.
+              sameVisitor(entry.by, principal) ??
+              (entry.by.id === principal.id ||
+                entry.by.onBehalfOf?.id === principal.id),
           ),
-    [interactions, principal.id],
+    [interactions, principal],
   );
   // The tray is fetched once the log holds a suggestion or a stop, a checkpoint or the host keeps a stop, or the host said what was done while the reader was away.
   const suggests = useMemo(

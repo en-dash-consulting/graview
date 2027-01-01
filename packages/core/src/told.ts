@@ -424,9 +424,9 @@ export function toldSeenBy(tellings: readonly Telling[], sees: (id: string) => b
   return tellings.filter((telling) => recordsOfTelling(telling).every(sees));
 }
 
-/** A person's own tellings, and an agent's acting for them. A seat with no id has none. */
+/** A person's own tellings, and an agent's acting for them. A seat with no id has none, nor does a visitor, whose seat's id may be every visitor's. */
 export function ownTold(tellings: readonly Telling[], principal: Principal): readonly Telling[] {
-  if (personAtEnd(principal)?.id === undefined) return [];
+  if (personAtEnd(principal)?.id === undefined || isVisitor(principal)) return [];
   const me = personOf(principal);
   if (me === undefined) return [];
   return tellings.filter((telling) => personOf(telling.by) === me);
@@ -469,7 +469,7 @@ export function toldFor(tellings: readonly Telling[], reader: Principal, options
   if (options.curator) return tellings;
   const me = personOf(reader);
   const agreed = agreedLessons(tellings, { reader, ...(options.minPeople !== undefined ? { minPeople: options.minPeople } : {}) });
-  return tellings.filter((telling) => (personAtEnd(reader)?.id !== undefined && me !== undefined && personOf(telling.by) === me) || (tellingWorked(telling) && agreed.has(lessonOf(telling) ?? "")));
+  return tellings.filter((telling) => (personAtEnd(reader)?.id !== undefined && !isVisitor(reader) && me !== undefined && personOf(telling.by) === me) || (tellingWorked(telling) && agreed.has(lessonOf(telling) ?? "")));
 }
 
 /** What the Studio filters by: a rating (or none), an outcome, a kind. */
