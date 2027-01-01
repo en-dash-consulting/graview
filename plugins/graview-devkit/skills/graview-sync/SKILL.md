@@ -56,7 +56,7 @@ a sentence, where that system owns it. Storing and serving the app is
    it off. A host calls `runConnections({ app, store, state, token,
    onReport })`: each pass's reports, whole; `firstPass`. `stop()` keeps
    what was kept as Busy held; `dispose()` lets go, once the store closes or
-   a new `runConnections` over it has started. Each system has its
+   after `stop()` a new `runConnections` over it has started. Each system has its
    own page: a Google calendar is `examples/google-calendar.md`, a Notion
    database `examples/notion.md`, a Todoist project the `graview-todoist` skill.
 

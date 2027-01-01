@@ -540,19 +540,49 @@ describe("runConnections lets go of what it put on the store", () => {
     again.store.apply({ name: "edit-meeting", args: { id, name: "Dentist" } }, as);
   });
 
-  it("leaves no moment a Busy record can be changed or undone when new connections take over and the old are disposed", async () => {
+  it("leaves no moment a Busy record can be changed or undone when the old connections stop, new ones take over, and the old are disposed", async () => {
     const { remote, opened, state, running, id, clearing } = await keptBusy();
+    // A pass in flight as the host replaces them: stopping waits for it, and its state is written before the new one reads it.
+    const inFlight = running.runNow();
+    await running.stop();
+    await inFlight;
+    held(opened.store, id, clearing);
     const next = runConnections({ ...opened, env, state, fetch: remote.fetch, token: () => "t" });
     held(opened.store, id, clearing);
     const letting = running.dispose();
     held(opened.store, id, clearing);
     await letting;
     held(opened.store, id, clearing);
+    // Disposed, the old runs no pass.
+    expect(await running.runNow()).toEqual({});
     await next.firstPass;
     held(opened.store, id, clearing);
     await next.stop();
     held(opened.store, id, clearing);
     await next.dispose();
+    opened.store.apply({ name: "edit-meeting", args: { id, name: "Dentist" } }, as);
+  });
+
+  it("puts every method of the store back when several connections' holds are let go of, and lets go even when its last pass failed", async () => {
+    const { states, running, id, snapshot, remote } = await keptBusy();
+    await running.dispose();
+    const two = document();
+    const both = { ...two, connections: { ...two.connections, later: { ...two.connections.team, calendar: { env: "LATER_CALENDAR" } } } };
+    const store = open(both, snapshot);
+    const saved = { read: () => ({ team: states["team"], later: states["team"] }) as never, write: () => undefined };
+    const paused = runConnections({ ...store, env, paused: true, state: saved });
+    held(store.store, id);
+    await paused.dispose();
+    for (const method of ["applyAll", "undo", "permits", "permittedMutations"]) expect(Object.prototype.hasOwnProperty.call(store.store, method), method).toBe(false);
+
+    // A pass whose state cannot be written fails; disposing lets go all the same, and says the failure.
+    const failing = open(document(), snapshot);
+    const unwritable = { read: () => ({ ...states }) as never, write: () => { throw new Error("the disk is full"); } };
+    const stuck = runConnections({ ...failing, env, state: unwritable, fetch: remote.fetch, token: () => "t" });
+    held(failing.store, id);
+    await expect(stuck.dispose()).rejects.toThrow(/disk is full/);
+    failing.store.apply({ name: "edit-meeting", args: { id, name: "Dentist" } }, as);
+    expect(Object.prototype.hasOwnProperty.call(failing.store, "applyAll")).toBe(false);
   });
 
   it("lets go of what it put on the store when a declaration throws partway, and leaves a hold from before the call standing", async () => {

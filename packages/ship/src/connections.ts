@@ -101,10 +101,13 @@ export interface RunningConnections {
    * STOPS, AND LETS GO OF EVERY HOLD THESE CONNECTIONS PUT ON THE STORE:
    * what a connection kept as Busy, and a kind it only reads. Call it only
    * when the store is closing, or once a new `runConnections` over the same
-   * store has taken over (start the new one first: holds stack, and each
-   * lets go of its own alone, so nothing is unheld in between). Called on a
-   * store that stays open with nothing taking over, what was kept as Busy
-   * could be changed and undone again.
+   * store has taken over. To replace them: `await old.stop()` (its pass
+   * ends, its state is written, every hold stays), then the new
+   * `runConnections`, then `await old.dispose()`. Holds stack and each lets
+   * go of its own alone, so nothing is unheld in between, and the new one
+   * reads the state the old one's last pass left. Called on a store that
+   * stays open with nothing taking over, what was kept as Busy could be
+   * changed and undone again. Once disposed, `runNow` runs nothing.
    */
   dispose(): Promise<void>;
 }
@@ -187,7 +190,7 @@ export function holdKeptBusy<S extends AnySchema>(options: { readonly app: Gravi
     return release ? [release] : [];
   });
   return () => {
-    for (const release of holds.splice(0)) release();
+    for (const release of holds.splice(0).reverse()) release();
   };
 }
 
@@ -200,8 +203,9 @@ export function runConnections<S extends AnySchema>(options: RunConnectionsOptio
   const links = sharedLinks();
   /* Every hold put on the store here — a running engine's guard, a connection not running's Busy hold — let go of together. */
   const holds: (() => void)[] = [];
+  // The last put on first let go of: a guard puts the store's methods back only while it is the one on top.
   const letGo = () => {
-    for (const release of holds.splice(0)) release();
+    for (const release of holds.splice(0).reverse()) release();
   };
 
   /*
@@ -360,6 +364,7 @@ export function runConnections<S extends AnySchema>(options: RunConnectionsOptio
   let going: Promise<Readonly<Record<string, SyncReport>>> | undefined;
   let queued: Promise<Readonly<Record<string, SyncReport>>> | undefined;
   let stopped = false;
+  let disposed = false;
   const timers: ReturnType<typeof setInterval>[] = [];
   let settling: ReturnType<typeof setTimeout> | undefined;
   let unsubscribe: (() => void) | undefined;
@@ -399,6 +404,8 @@ export function runConnections<S extends AnySchema>(options: RunConnectionsOptio
     return reports;
   };
   const runNow = (): Promise<Readonly<Record<string, SyncReport>>> => {
+    // Disposed, nothing is held here any more: a pass would land changes unguarded and write over the state of whatever took over.
+    if (disposed) return Promise.resolve({});
     if (!going) {
       going = pass().finally(() => {
         going = undefined;
@@ -440,9 +447,14 @@ export function runConnections<S extends AnySchema>(options: RunConnectionsOptio
       await going;
     },
     async dispose() {
+      disposed = true;
       quiet();
-      await going;
-      letGo();
+      // A pass that fails (its state could not be written) still lets go; its failure is the caller's to hear.
+      try {
+        await going;
+      } finally {
+        letGo();
+      }
     },
   };
 }

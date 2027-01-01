@@ -30,7 +30,10 @@ import { holdBytes } from "../scripts/lib/budget-mode.mjs";
  * of its budget, because a runner does not run every module's top level at
  * the reference's ratio (CI read two entries 15% heavier than a Mac did). A
  * module that builds its schemas at import again costs 2.5 to 3 times its
- * budget in every load, the least included, and fails here on any machine.
+ * budget in every load, the least included, and fails here on any machine —
+ * but for `@graview/ship/runtime`, whose budget sits at 1.25 of its cost and
+ * catches growth of about 18 ms or more (its bytes are held by the byte
+ * budget; `import-cost.mjs` says why).
  */
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const budget = IMPORT_BUDGET as Record<string, number>;

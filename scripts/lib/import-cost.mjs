@@ -52,7 +52,15 @@ export const IMPORT_BUDGET = {
   "@graview/core/compiled": 16,
   "@graview/core/catalog": 10,
   "@graview/tools": 40,
-  // 40 since 0.4.18: the runtime had come to 32 ms on the budgets' machine, nearly all of it compiling its 2.1 MB bundle (its module scope is about 6 ms), bytes the worker's byte budget holds; 24 had it over on a quiet Mac, and a shared runner failed it on one run in a few.
+  /*
+   * 40 since 0.4.18: the runtime had come to 32 ms on the budgets' machine,
+   * nearly all of it compiling its 2.1 MB bundle (its module scope is about
+   * 6 ms), bytes the worker's byte budget holds; 24 had it over on a quiet
+   * Mac, and a shared runner failed it on one run in a few. So this entry is
+   * not at three times its cost, as the others are: at 1.25 of its cost, its
+   * CPU check fails growth of about 18 ms or more (module scope tripled
+   * would be about 44 ms and pass), and its bytes are the byte budget's.
+   */
   "@graview/ship/runtime": 40,
   "@graview/studio": 140,
   "@graview/guest/headless": 18,
@@ -288,16 +296,22 @@ export const factorOf = (cpu) => Math.max(1, cpu / REFERENCE_CPU);
 /**
  * The CPU an import of `file` takes, said on the budgets' machine: `runs`
  * fresh imports of it, each turn about with a fresh import of the reference
- * (`reference`, bundled), so both are read over the same minutes. What a
- * neighbor on a shared runner does only ever adds CPU to a load (a cache
- * shared, a core's clock dropped): it never takes any away. So the least of each is the load with the least of that
- * in it, and the entry's least over the reference's least is the measure.
- * The median of pairs it replaced moved with how busy the runner was: loaded
- * runners read `@graview/ship/runtime` anywhere from 31 to 55 ms (HQ
- * feature:f-worker-import-cpu-budget-holds-on-a-busy-runner).
- * A module that builds its schemas at import again costs that in every load,
- * the least among them, and still fails. `samples` are the pairs, so a
- * second measure pools with the first (`leastOf`).
+ * (`reference`, bundled), so both are sampled over the same stretch of time.
+ * What a neighbor on a shared runner does only ever adds CPU to a load (a
+ * cache shared, a core's clock dropped): it never takes any away. So the
+ * least of each is the load with the least of that in it, and the entry's
+ * least over the reference's least is the measure; the two leasts may come
+ * from different turns. The median of pairs it replaced moved with how busy
+ * the runner was: loaded runners read `@graview/ship/runtime` anywhere from
+ * 31 to 55 ms (HQ feature:f-worker-import-cpu-budget-holds-on-a-busy-runner).
+ * Work a module does at import is in every load, the least among them, so
+ * it still counts whole. `REFERENCE_CPU` is a median, so a least of the
+ * reference reads a slower machine a few percent less slow than it is (10.5
+ * against 10.9 ms on one Mac): the scaled figure comes out that much high,
+ * inside `RUNNER_SPREAD`. On the budgets' machine the factor is 1 either way,
+ * and a least sits a little under the median the budgets were set from.
+ * `samples` are the pairs, so a second measure pools with the first
+ * (`leastOf`).
  */
 export function measureAgainst(file, reference, runs = 5) {
   const samples = Array.from({ length: runs }, () => {
