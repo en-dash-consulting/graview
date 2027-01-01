@@ -315,4 +315,6 @@ export interface KeptBusy {
   readonly id: string;
   readonly fields: readonly string[];
   readonly edges?: readonly string[];
+  /** The records that follow it (`derives`) as the change is made, and the fields of each it keeps as Busy with it, whether or not the change writes them. */
+  readonly followers?: readonly { readonly id: string; readonly fields: readonly string[] }[];
 }

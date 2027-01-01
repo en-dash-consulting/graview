@@ -5,6 +5,7 @@ import { splicedRecord } from "../graph/primitives.js";
 import { PermissionDeniedError } from "../permissions/types.js";
 import type { AppendOp, ApplyOptions, PlannedChange, Store } from "../store.js";
 import type { KeptBusy } from "../ops/types.js";
+import { followersOfFields } from "../keep-linked.js";
 import { labelOf, nounOf, pluralOf } from "../schema/define-node.js";
 import { passSaid, recordSaid, refusedSaid } from "./guest-words.js";
 import type { AnySchema, NodeOfSchema } from "../schema/schema.js";
@@ -1759,7 +1760,9 @@ export class SyncEngine<S extends AnySchema> {
     if (!busy) return undefined;
     const edges = Object.entries(mapping.edges ?? {}).filter(([, theirs]) => !busy.sends(theirs)).map(([ours]) => ours);
     const fields = Object.entries(mapping.fields).filter(([ours, theirs]) => !busy.sends(theirs) && !edges.includes(ours)).map(([ours]) => ours);
-    return { id: localId, fields, ...(edges.length > 0 ? { edges } : {}) };
+    // And what of each record that follows it takes from what is kept: kept so too, whatever this change writes of it.
+    const followers = followersOfFields(this.options.store.schema as AnySchema, this.options.store.graph as unknown as GraphReader, localId, fields);
+    return { id: localId, fields, ...(edges.length > 0 ? { edges } : {}), ...(followers.length > 0 ? { followers } : {}) };
   }
 
   /** Whether the asker is the remote's own system: the author every inbound change is applied as. */
