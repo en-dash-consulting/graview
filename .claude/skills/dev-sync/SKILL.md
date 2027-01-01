@@ -301,7 +301,10 @@ When the open PRs are green and reviewed, or something urgent stands:
   run moves on), as soon as the run waits at the gate, after a `find`
   shows the desk hasn't filed one already. Save the
   state in the job-run
-  (`outcome: held`, "awaiting npm approval, run <url>"), **release
+  (`outcome: held`, "awaiting npm approval, run <url>"), file the
+  approval as a waiting feature (`add-feature`, `file-under`,
+  `wait-on-human` naming the run's URL) so it is on his waiting list and
+  closed once the publish moves on, **release
   `phase:release` and every feature lease**, and end the pass. The next
   pass re-takes `phase:release` and picks up here; a hold must never lapse
   while a person is away.
