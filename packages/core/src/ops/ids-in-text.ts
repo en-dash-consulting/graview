@@ -6,7 +6,15 @@
  * held there that ends where a word ends. Only an id that says its kind
  * (`kind:…`, as every minted id and every account does) is looked for: any
  * other is judged as a whole value only, or the app's prose could name it.
+ * Each seat the log names is held apart from the records, by its id and by
+ * what follows its kind where that reads as no word of prose (`bare`), and
+ * looked for only for a seat kept apart from the others (`quotesSeen`).
  */
+import { cameByLink, seatsOf } from "../permissions/policy.js";
+import type { Principal } from "../permissions/types.js";
+import { PERSON_SEAT } from "../graph/archived.js";
+import type { Judged } from "../permissions/sight.js";
+import type { Author } from "./types.js";
 
 /** Whether the character at a place is a letter or a digit: an id met beside one is part of another word. */
 const wordy = (text: string, at: number): boolean => {
@@ -17,27 +25,103 @@ const wordy = (text: string, at: number): boolean => {
 /** Whether an id is one looked for in texts: one that says its kind. */
 const kindSaid = (id: string): boolean => id.indexOf(":") > 0 && id.length > 3;
 
-/** The ids to find in texts, kept with a log's records: each read once, as the records read it, and the graph's own once. */
-const HELD = new WeakMap<object, { read: number; longest: number; readonly ids: Set<string>; readonly firsts: Set<string> }>();
+type Records = { ids(): readonly string[]; kindOf(id: string): string | undefined; creatorOf?(id: string): string | undefined };
+type Store = Pick<Judged, "graph" | "log" | "schema">;
+interface Held {
+  read: number;
+  ops: number;
+  longest: number;
+  readonly ids: Set<string>;
+  readonly firsts: Set<string>;
+  /** Each seat the log names, by its id and by what follows its kind (`bare`): its id, and the seq of the change it was first met in (-1 before the log was read). */
+  readonly seats: Map<unknown, readonly [string, number]>;
+  /** Each of them as words of a text, made again once another is met. */
+  words?: RegExp | undefined;
+}
 
-/** The records a text names as words of it: any the graph holds, and any the log ever held, removed since or not (`Records.ids`). */
-export function namedIn(graph: object, records: { ids(): readonly string[] }, text: string): string[] {
+/** The ids to find in texts, kept with a log's records: each read once, as the records read it, and the graph's own once. */
+const HELD = new WeakMap<object, Held>();
+
+/** What follows an id's kind, where it reads as no word of prose: long, with a digit or `_` in it. */
+const bare = (id: string): string | undefined => {
+  const rest = id.slice(id.indexOf(":") + 1);
+  return rest.length > 5 && /[\d_]/.test(rest) ? rest : undefined;
+};
+
+/** Whether a kind holds the app's people: a record of it may be keyed by its account, and is looked for by what follows its kind too. */
+const people = (store: Store, kind: unknown): boolean => (store.schema?.tryDefinition(kind as string) as { people?: unknown } | undefined)?.people === true;
+
+/** The ids to find in texts, read up to now: the records, and the seats who made each change, for whom, and whom a binding bound (`PERSON_SEAT`). */
+function heldOf(store: Store, records: Records): Held {
   const order = records.ids();
   let held = HELD.get(records);
-  const add = (id: string) => {
-    if (!kindSaid(id)) return;
+  const log = store.log as { readonly length?: number; opsFrom?(seq: number): readonly { readonly seq: number; readonly author: Author; readonly primitives: readonly { readonly node?: Record<string, unknown>; readonly after?: Record<string, unknown> }[] }[] };
+  // Asked of every string a seat is served: read again only once the log grew.
+  const grown = log.opsFrom !== undefined && log.length !== held?.ops;
+  if (held && held.read === order.length && !grown) return held;
+  const record = (id: unknown, seat?: boolean) => {
+    if (typeof id !== "string" || !kindSaid(id)) return;
     held!.ids.add(id);
     held!.firsts.add(id[0]!);
     held!.longest = Math.max(held!.longest, id.length);
+    if (seat) add(bare(id), -1, id);
   };
+  const add = (id: unknown, seq: number, as = id) => void (typeof id === "string" && typeof as === "string" && kindSaid(as) && !held!.seats.has(id) && (held!.seats.set(id, [as, seq]), (held!.words = undefined), as === id && add(bare(id), seq, id)));
   if (!held) {
-    HELD.set(records, (held = { read: 0, longest: 0, ids: new Set(), firsts: new Set() }));
+    HELD.set(records, (held = { read: 0, ops: 0, longest: 0, ids: new Set(), firsts: new Set(), seats: new Map() }));
     // The graph's own records, read as they are held (`Graph.nodes`), once: any it takes later comes by the log. Asked for as a judgment would say it read the whole graph (`readsOf`).
     // Only a graph that holds its records in a map (`Graph`); any other reader's records come by the log.
-    const nodes = (graph as { readonly nodes?: unknown }).nodes;
-    if (nodes instanceof Map) for (const id of nodes.keys()) add(id as string);
+    const nodes = (store.graph as { readonly nodes?: unknown }).nodes;
+    if (nodes instanceof Map) for (const [id, node] of nodes) record(id, people(store, node.kind)), add(node.author, -1), add(node[PERSON_SEAT], -1);
   }
-  while (held.read < order.length) add(order[held.read++]!);
+  if (grown) {
+    // A log cut back from its end is read again from its horizon.
+    for (const op of log.opsFrom!(log.length! < held.ops ? 0 : held.ops)) {
+      add(op.author.id, op.seq);
+      add(op.author.onBehalfOf?.id, op.seq);
+      for (const { node, after } of op.primitives) add(node?.["author"], op.seq), add((node ?? after)?.[PERSON_SEAT], op.seq);
+    }
+    held.ops = log.length!;
+  }
+  while (held.read < order.length) {
+    const id = order[held.read++]!;
+    record(id, people(store, records.kindOf(id)));
+    add(records.creatorOf?.(id), -1);
+  }
+  return held;
+}
+
+/** A seat the log names that is no record's id: said apart to a seat kept apart (`talkApart`). */
+export const seatNamed = (store: Store, records: Records, value: unknown): boolean => heldOf(store, records).seats.get(value)?.[0] === value && !store.graph.getNode(value as string) && records.kindOf(value as string) === undefined;
+
+
+/**
+ * WHETHER A SEAT MAY BE TOLD A STRING THAT IS NO RECORD'S ID: as the
+ * records it quotes (`namedIn`), where `sees` is given (none, where the
+ * seat sees every record). A seat kept apart from the others (`cameByLink`)
+ * is told no text that quotes another seat the log names; where a seat's id
+ * is the whole value, it is said apart where it is said (`visitorsApart`,
+ * `talkApart`).
+ */
+export function quotesSeen(store: Store, records: Records, text: string, sees: ((id: string) => boolean) | undefined, seat: Principal): boolean {
+  const held = heldOf(store, records);
+  if (sees && !scan(held, text).every(sees)) return false;
+  if (held.seats.size === 0 || held.seats.get(text)?.[0] === text || !seatsOf(seat).some(cameByLink)) return true;
+  // The seats as words of the text, as `wordy` reads a word, in one pass.
+  // A seat's id holds what follows its kind as words of it: looked for alone, where the seat has one.
+  held.words ??= new RegExp([...held.seats].flatMap(([said, [id]]) => (said !== id || bare(id) === undefined ? [(said as string).replace(/\W/g, "\\$&")] : [])).join("|"), "g");
+  for (const { 0: said, index: at } of text.matchAll(held.words)) {
+    const account = held.seats.get(said)![0];
+    if (!wordy(text, at! - 1) && !wordy(text, at! + said.length) && (seatNamed(store, records, account) ? !seatsOf(seat).some((one) => one.id === account || one.onBehalfOf?.id === account) : sees && !sees(account))) return false;
+  }
+  return true;
+}
+
+/** The records a text names as words of it: any the graph holds, and any the log ever held, removed since or not (`Records.ids`). */
+export const namedIn = (store: Store, records: Records, text: string): string[] => scan(heldOf(store, records), text);
+
+/** The ids held that a text names as words of it. */
+function scan(held: Held, text: string): string[] {
   const found: string[] = [];
   for (let from = 0; from < text.length; from++)
     if (held.firsts.has(text[from]!) && !wordy(text, from - 1))
@@ -51,10 +135,16 @@ export function namedIn(graph: object, records: { ids(): readonly string[] }, te
   return found;
 }
 
-/** Whether new ops make a record, not judged before and hidden from the seat, that a text already served quotes: then what was served is judged again. */
-export function quotedIn(texts: ReadonlySet<string>, ops: readonly { readonly primitives: readonly { readonly op: string; readonly node?: { readonly id: string } }[] }[], judged: ReadonlyMap<string, boolean>, sees: (id: string) => boolean): boolean {
-  for (const op of ops)
-    for (const { op: kind, node } of op.primitives)
-      if (kind === "add-node" && kindSaid(node!.id) && !judged.has(node!.id) && !sees(node!.id)) for (const text of texts) if (text !== node!.id && text.includes(node!.id)) return true;
+/** Whether new ops make a record, or name a seat first, not judged before and hidden from the seat, that a text already served quotes: then what was served is judged again. */
+export function quotedIn(texts: ReadonlySet<string>, ops: readonly { readonly seq: number; readonly primitives: readonly { readonly op: string; readonly node?: { readonly id: string; readonly kind: string } }[] }[], judged: ReadonlyMap<string, boolean>, sees: (id: string) => boolean, store: Store, records: Records): boolean {
+  // A seat's id is judged as a text that quotes it is (`quotesSeen`), and a record of the app's people by what follows its kind too.
+  const quoted = (id: string, rest?: string | false, seat?: boolean): boolean => {
+    if (!kindSaid(id) || judged.has(id) || sees(seat ? ` ${id}` : id)) return false;
+    for (const text of texts) if (text !== id && (text.includes(id) || (rest && text.includes(rest)))) return true;
+    return false;
+  };
+  for (const op of ops) for (const { op: kind, node } of op.primitives) if (kind === "add-node" && quoted(node!.id, people(store, node!.kind) && bare(node!.id))) return true;
+  // A seat met first in these changes: the texts served before quoted nobody the log then named.
+  for (const [said, [id, seq]] of heldOf(store, records).seats) if (said === id && seq >= (ops[0]?.seq ?? Infinity) && quoted(id, bare(id), true)) return true;
   return false;
 }
