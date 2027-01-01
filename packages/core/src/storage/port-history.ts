@@ -251,7 +251,7 @@ export class PortHistory<S extends AnySchema = AnySchema> {
     const done = (ops: readonly Operation[]): PortHistoryPage => ({ ops, asOf: head, horizon, reached: floor, ...(from > floor ? { earlier: from } : {}), ...(to < head ? { later: to } : {}) });
     // What is kept as Busy, under no session's batch but the seat's own, as the memory store serves it (`busyBatchesApart`).
     const marks = this.busyFor(seat);
-    const apart = (given: readonly Operation[], served: readonly Operation[]): readonly Operation[] => (marks ? busyBatchesApart(this.store.apart, seat, given, served, busyOps(given, marks)) : served);
+    const apart = (given: readonly Operation[], served: readonly Operation[]): readonly Operation[] => (marks && !servesPast(seat) ? busyBatchesApart(this.store.apart, seat, given, served, busyOps(given, marks)) : served);
     if (from >= to) return done([]);
     const opsOf = (start: number, end: number): Operation[] => (start >= horizon ? this.opsBetween(start, end) : [...this.archivedBetween(archive!, start, Math.min(end, horizon)), ...this.opsBetween(horizon, end)]);
     const seated = seatedIn(this.store.judging as never, seat);

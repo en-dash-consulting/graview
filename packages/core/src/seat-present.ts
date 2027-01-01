@@ -35,12 +35,22 @@ export function presentNow(store: Pick<Judged, "graph" | "log"> & { readonly sch
     own: (op) => authoredBySeat(op.author, principal),
     someone: (author) => someoneFor(store.schema ?? store, author, store),
     batchApart: (batch) => batchApartIn(store, batch),
+    ownsBatch: (batch) => (store.log as { opsInBatch?(batch: string): readonly Operation[] } | undefined)?.opsInBatch?.(batch).some((op) => authoredBySeat(op.author, principal)) ?? false,
     waiting: (suggestion) => waitingIn(store.log).has(suggestion),
   };
 }
 
 /** A batch as a seat told no session but its own is told it (`PresentNow.batchApart`): the same name for one batch within this store, and none it may tie to a session. */
-export const batchApartIn = (store: object, batch: string): string => `withheld:${sha256Hex(`${authorsApartKey((store as { readonly schema?: object }).schema ?? store, store)}\u0000batch\u0000${batch}`).slice(0, 16)}`;
+export function batchApartIn(store: object, batch: string): string {
+  const key = authorsApartKey((store as { readonly schema?: object }).schema ?? store, store);
+  let said = BATCHES_APART.get(store);
+  if (!said || said.key !== key) BATCHES_APART.set(store, (said = { key, names: new Map() }));
+  let name = said.names.get(batch);
+  if (name === undefined) said.names.set(batch, (name = `withheld:${sha256Hex(`${key}\u0000batch\u0000${batch}`).slice(0, 16)}`));
+  return name;
+}
+/** Each batch said apart once a store and key (`batchApartIn`). */
+const BATCHES_APART = new WeakMap<object, { readonly key: string; readonly names: Map<string, string> }>();
 
 /**
  * WHAT IS KEPT AS BUSY, SERVED UNDER NO SESSION'S BATCH (`busyOp`): each op
@@ -53,9 +63,11 @@ export const batchApartIn = (store: object, batch: string): string => `withheld:
  */
 export function busyBatchesApart(key: object, principal: Principal, given: readonly Operation[], served: readonly Operation[], busy: readonly Operation[]): readonly Operation[] {
   let out: Operation[] | undefined;
+  // A batch any op of which the seat made is its own, whoever else wrote in it.
+  const own = new Set(given.flatMap((op) => (authoredBySeat(op.author, principal) ? [op.batch] : [])));
   served.forEach((op, at) => {
     const was = given[at];
-    if (!op.withheld || was === undefined || was.withheld || !busy[at]?.withheld || op.batch !== was.batch || authoredBySeat(was.author, principal)) return;
+    if (!op.withheld || was === undefined || was.withheld || !busy[at]?.withheld || op.batch !== was.batch || own.has(was.batch)) return;
     (out ??= [...served])[at] = { ...op, batch: batchApartIn(key, op.batch) };
   });
   return out ?? served;
@@ -134,6 +146,9 @@ const TALK_SEATS: ReadonlySet<string> = new Set(["author", "resolvedBy", "archiv
 const NO_ACCOUNT: ReadonlySet<string> = new Set(["someone", "ai", "human", "agent", "system"]);
 /** The field a persona keeps who acts as it in: a seat (`PERSONA_HELD_FIELDS`). */
 const PERSONA_HOLDER = "heldBy";
+const PERSONA_HOLDER_NAME = "heldByName";
+/** Who acts as a persona, where it gave no name. */
+const AN_AGENT = "An agent";
 /** What a message carries of the asker's own changes: the batches the AI made for them, and the entry that says who they were. */
 const ASKERS_OWN: ReadonlySet<string> = new Set(["batches", "entry"]);
 
@@ -171,7 +186,10 @@ export function talkApart(principal: Principal, someone: (author: Author) => Aut
         // Who acts as it is a seat: an agent's, said as the changes' authors are; its name, which the persona shows, stays.
         if (field !== PERSONA_HOLDER) continue;
         const said = seatSaid("author", fields[field], "agent");
-        if (said !== fields[field]) (out ??= { ...fields })[field] = said;
+        if (said === fields[field]) continue;
+        (out ??= { ...fields })[field] = said;
+        // A holder that gave no name was named by its seat: said as an agent.
+        if (fields[PERSONA_HOLDER_NAME] === fields[field]) out[PERSONA_HOLDER_NAME] = AN_AGENT;
       } else if (TALK_SEATS.has(field)) {
         const said = seatSaid(field, fields[field], kind);
         if (said !== fields[field]) (out ??= { ...fields })[field] = said;

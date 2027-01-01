@@ -3,7 +3,7 @@ import { bindSchema, createSchema, defineApp, defineNode, nodeRef, personaKind, 
 import "../../src/serving.js";
 import "../../src/rooms.js";
 import { bindPerson, hostSeat } from "../../src/binding.js";
-import { declineSuggestion, propose, suggestions } from "../../src/tidying.js";
+import { declineSuggestion, propose, suggestions, voteSuggestion } from "../../src/tidying.js";
 import { historyInWords, ticksOf } from "../../src/history.js";
 import { logSeenBy } from "../../src/seen.js";
 import { memoryPort } from "../../src/storage/memory.js";
@@ -59,7 +59,7 @@ const grants = [
   { roles: "*" as const, visitors: true, mutations: ["post-message"] },
 ];
 
-function opened(policy: Policy) {
+function opened(policy: Policy, options: object = {}) {
   const app = defineApp({ name: "sweep", schema, mutations: [edit, archive] as never, policy, version: 1, rooms: { household: { title: "Household" } } } as never);
   const store = new Store<AnySchema>({
     schema: app.schema,
@@ -75,6 +75,7 @@ function opened(policy: Policy) {
       edges: [{ id: "own-helper", kind: "owner", from: "persona:helper", to: "person:pat" }],
     } as never,
     authorsApartKey: "sweep-secret",
+    ...options,
   } as never);
   bindPerson(store, pat, "person:pat", { author: hostSeat() });
   return store;
@@ -122,6 +123,16 @@ describe("security and reliability fixes", () => {
       });
     }
 
+    it("keeps a vote's batch the seat's own, with what the app did on it", () => {
+      const store = opened(seenPolicy, { tidying: { autoAcceptAt: 1 } });
+      const op = propose(store, pat, [{ name: "archive-task", args: { id: "t1" } }])!;
+      voteSuggestion(store, op.id, "for", { author: noPast, batch: "batch:votetag:1" });
+      const kept = store.log.opsInBatch("batch:votetag:1");
+      expect(kept.length).toBeGreaterThan(1);
+      const served = store.seenBy(noPast).log.all().filter((one) => kept.some((was) => was.id === one.id));
+      expect(served.map((one) => one.batch)).toEqual(kept.map(() => "batch:votetag:1"));
+    });
+
     it("serves a member who is served the past its log as before", () => {
       const store = opened(hiddenPolicy);
       store.apply({ name: "edit", args: { id: "t1", label: "One, by Pat" } }, { author: pat, batch: `batch:${TAG}:5` });
@@ -134,10 +145,16 @@ describe("security and reliability fixes", () => {
       store.apply({ name: "edit", args: { id: "t1", label: "One, by Pat" } }, { author: pat, batch: `batch:${TAG}:5` });
       store.apply({ name: "edit", args: { id: "t1", label: "Busy" } }, { author: { kind: "system", id: "calendar" } as Principal, keptBusy: { id: "t1", fields: ["label"] } } as never);
       const pats = store.log.all().find((op) => op.batch === `batch:${TAG}:5`)!;
+      for (const seat of [link, shared, noPast]) {
+        const served = store.seenBy(seat).log.all().find((op) => op.seq === pats.seq)!;
+        expect(served.withheld).toBe(true);
+        expect(served.batch).toMatch(/^withheld:/);
+        expect(JSON.stringify(store.seenBy(seat).log.all())).not.toContain(TAG);
+      }
+      // A member served the past is served it as before: withheld, under the batch it was made in.
       const toMia = store.seenBy(mia).log.all().find((op) => op.seq === pats.seq)!;
       expect(toMia.withheld).toBe(true);
-      expect(toMia.batch).toMatch(/^withheld:/);
-      expect(JSON.stringify(store.seenBy(mia).log.all())).not.toContain(TAG);
+      expect(toMia.batch).toBe(`batch:${TAG}:5`);
       expect(store.seenBy(pat).log.all().find((op) => op.seq === pats.seq)!.batch).toBe(`batch:${TAG}:5`);
       expect(store.seenBy(olive).log.all().find((op) => op.seq === pats.seq)!.batch).toBe(`batch:${TAG}:5`);
     });
@@ -158,6 +175,12 @@ describe("security and reliability fixes", () => {
         });
       }
     }
+
+    it("is said by no seat's id where the seat that acts as it gave no name", () => {
+      const store = opened(hiddenPolicy);
+      store.apply({ name: "graview:act-as", args: { id: "persona:helper", minutes: 30 } } as never, { author: { kind: "agent", id: AGENT, roles: ["member"], onBehalfOf: pat } });
+      for (const [, seat] of SEATS) expect(JSON.stringify({ snapshot: store.seenBy(seat).snapshot(), log: store.seenBy(seat).log.all() })).not.toContain(AGENT);
+    });
 
     it("is said as it is to a member served the past, and to the seat that acts as it", () => {
       const store = opened(seenPolicy);
@@ -230,6 +253,14 @@ describe("security and reliability fixes", () => {
       declineSuggestion(store, op.id, { author: olive, intent: "Declined Someone's proposal: archive-task" });
       expect(saidOf(store, olive)).toContain("Declined Patricia's proposal: archive-task");
       expect(saidOf(store, { ...olive, seesPast: false })).toContain("Declined a proposal: archive-task");
+    });
+
+    it("reads a decline kept with a name as each reader is told the proposer", () => {
+      const { store, op } = proposed(ownersPolicy);
+      declineSuggestion(store, op.id, { author: olive, intent: "Declined Pat Member's proposal: archive-task" });
+      expect(saidOf(store, olive)).toContain("Declined Patricia's proposal: archive-task");
+      expect(saidOf(store, mia)).toContain("Declined a proposal: archive-task");
+      expect(saidOf(store, mia)).not.toContain("Pat Member");
     });
 
     it("says who proposed it in what the decline took back only as the reader may be told them", () => {

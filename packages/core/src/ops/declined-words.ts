@@ -6,14 +6,15 @@ import type { Batch, Operation } from "./types.js";
  * The decline keeps words that name nobody, "Declined a proposal: …": who
  * proposed it is each reader's to be told as their sight allows, read off
  * the proposal as that reader is served it (`declinedSaid`). A decline
- * kept with a name before ("Declined Someone's proposal: …") reads the same.
+ * kept with a name before ("Declined Ada's proposal: …") reads the same: as
+ * its reader is told the proposer, never the name its keeper was told.
  */
 
 /** How a decline of a person's proposal is kept. */
 export const DECLINED_A_PROPOSAL = "Declined a proposal: ";
 
-/** The words a decline was kept with before, by nobody in particular. */
-const DECLINED_SOMEONES = `Declined ${SOMEONE.name}'s proposal: `;
+/** The words a decline was kept with before, naming its proposer: "Declined Ada's proposal: …", "Declined Jess' proposal: …". */
+const DECLINED_NAMED = /^Declined .+?'s? proposal: ([\s\S]*)$/;
 
 /** "Ada's", "Jess'". */
 export const possessive = (name: string): string => (/s$/i.test(name) ? `${name}'` : `${name}'s`);
@@ -25,7 +26,8 @@ export const possessive = (name: string): string => (/s$/i.test(name) ? `${name}
  * words as they are.
  */
 export function declinedSaid(said: string, proposal: Pick<Operation, "author" | "withheld"> | undefined): string {
-  const rest = said.startsWith(DECLINED_A_PROPOSAL) ? said.slice(DECLINED_A_PROPOSAL.length) : said.startsWith(DECLINED_SOMEONES) ? said.slice(DECLINED_SOMEONES.length) : undefined;
+  // Kept with nobody's name, or, before, with whichever name its keeper was told: each reader is told its own.
+  const rest = said.startsWith(DECLINED_A_PROPOSAL) ? said.slice(DECLINED_A_PROPOSAL.length) : DECLINED_NAMED.exec(said)?.[1];
   if (rest === undefined) return said;
   const name = proposal && proposal.withheld !== true ? proposal.author.name : undefined;
   const named = name !== undefined && name !== "" && name !== SOMEONE.name && !proposal!.author.id?.startsWith("someone~");

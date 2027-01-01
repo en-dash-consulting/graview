@@ -114,6 +114,8 @@ export interface PresentNow {
   readonly someone: (author: Author) => Author;
   /** A batch as such a seat is told it of a change it did not make: the same for one batch within this app, and no session it may tie to anybody. */
   readonly batchApart: (batch: string) => string;
+  /** Whether the seat made any change of a batch, whoever else wrote in it: absent, judged by the changes served with it. */
+  readonly ownsBatch?: (batch: string) => boolean;
   /** Whether a suggestion, by its op's id, still waits for an answer. */
   readonly waiting: (suggestion: string) => boolean;
 }

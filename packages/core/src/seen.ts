@@ -699,8 +699,8 @@ function servedLog(store: Judged, principal: Principal): readonly Operation[] {
   // Which visitor did what is the host's and that visitor's (`visitorsApart`), whatever else is kept from the seat.
   const all = store.log.all();
   const served = servedLogOf(store, principal, busy, all);
-  // What is kept as Busy, under no session's batch but the seat's own (`busyApart`).
-  return busy ? servingPart().busyApart(store, principal, all, served, busy) : served;
+  // What is kept as Busy, to a seat served the app as it is now, under no session's batch but its own (`busyApart`).
+  return busy && !servesPast(principal) ? servingPart().busyApart(store, principal, all, served, busy) : served;
 }
 
 function servedLogOf(store: Judged, principal: Principal, busy: BusyMarks | undefined, all: readonly Operation[]): readonly Operation[] {
