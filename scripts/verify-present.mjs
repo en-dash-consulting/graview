@@ -796,6 +796,7 @@ try {
   reach("aChangeAskedInADeckStandsOverItUntilItIsAnswered");
   const everyEngine = {};
   const pressedAgain = {};
+  const givenBack = {};
   for (const engine of EVERY) {
     await browser.close();
     browser = await launchEngine(engine, { headless: !process.argv.includes("--headed") });
@@ -870,6 +871,9 @@ try {
     /* Long enough for it to have asked again, with the page left alone. */
     await page.waitForTimeout(14_000);
     const quiet = await page.evaluate(() => window.__asked);
+    /* Told no at Escape on Cancel, the keyboard is back on the view that asked, not on the page's body (Graview HQ feature:f-place-lens-cancel-keeps-keyboard). */
+    const onTheView = await page.evaluate(() => ({ on: document.activeElement?.tagName.toLowerCase() ?? null, view: document.activeElement?.getAttribute("data-guest-view") ?? null }));
+    givenBack[engine] = { ...onTheView, ok: onTheView.on === "iframe" && onTheView.view === "frame-sheet" };
     await sheet.click("a");
     const again = await page.waitForSelector(`${DIALOG}[open]`, { timeout: 10_000 }).then(() => true, () => false);
     pressedAgain[engine] = { quiet, again, ok: quiet === 3 && again };
@@ -877,6 +881,7 @@ try {
   }
   report.checks.aChangeAskedInADeckStandsOverItUntilItIsAnswered = { ...everyEngine, ok: Object.values(everyEngine).every((one) => one.ok) };
   report.checks.aViewToldNoThreeTimesAsksAgainOnceItIsPressed = { ...pressedAgain, ok: Object.values(pressedAgain).every((one) => one.ok) };
+  report.checks.escapeOnCancelGivesTheKeyboardBackToTheViewThatAsked = { ...givenBack, ok: Object.values(givenBack).every((one) => one.ok) };
 
   reach.done();
   report.pageErrors = errors;

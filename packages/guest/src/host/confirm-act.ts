@@ -178,6 +178,31 @@ function isPressed(dialog: HTMLDialogElement, confirm: HTMLElement, event: Mouse
   return dialog.contains(event.detail === 0 ? root.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2) : root.elementFromPoint(event.clientX, event.clientY));
 }
 
+/** What holds the keyboard on the page, into any shadow root a host mounts the app in. */
+function focusedIn(document: Document): Element | null {
+  let at = document.activeElement;
+  while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
+  return at;
+}
+
+/*
+ * ANSWERED, THE KEYBOARD GOES BACK TO WHAT ASKED (Graview HQ
+ * feature:f-place-lens-cancel-keeps-keyboard). The dialog goes with the
+ * button that held the keyboard, and Escape on Cancel left it on the page's
+ * body. Where nothing else took it, it goes back to what held it when the
+ * dialog opened (the view's frame, as a press in it left it), else to the
+ * view's frame, else to the nearest box around the view that takes it.
+ */
+function giveTheKeyboardBack(document: Document, opener: Element | null, holder: HTMLElement): void {
+  const nowhere = (one: Element | null) => one === null || one === document.body || one === document.documentElement;
+  if (!nowhere(document.activeElement)) return;
+  for (const one of [opener, holder.querySelector("iframe"), holder.closest("[tabindex]")]) {
+    if (!(one instanceof HTMLElement) || !one.isConnected || nowhere(one)) continue;
+    one.focus({ preventScroll: true });
+    if (!nowhere(document.activeElement)) return;
+  }
+}
+
 /**
  * ASK THE PERSON: true once they confirm, false where they cancel, press
  * Escape, or what asked has gone. `holder` is the element the view is drawn
@@ -241,6 +266,8 @@ export function confirmActs<S extends AnySchema>(holder: HTMLElement, options: C
     acts,
     answers,
   );
+  /* What held the keyboard as the person was asked: it has it back once they answer. */
+  const opener = focusedIn(document);
   return new Promise((resolve) => {
     let answered = false;
     const answer = (yes: boolean) => {
@@ -253,6 +280,7 @@ export function confirmActs<S extends AnySchema>(holder: HTMLElement, options: C
       document.removeEventListener("fullscreenchange", stand);
       if (dialog.open) dialog.close();
       dialog.remove();
+      giveTheKeyboardBack(document, opener, holder);
       resolve(yes);
     };
     const gone = () => answer(false);

@@ -1235,6 +1235,56 @@ try {
     };
   }
 
+  /*
+   * A KEYBOARD PUT AWAY AFTER A SEND STAYS AWAY (Graview HQ
+   * feature:f-composer-keeper-ends-on-put-away). On a phone, with its
+   * keyboard up, a comment is sent by Enter, and a moment later the field
+   * is let go with no press, as Done or a swipe down lets it go. The
+   * composer, keeping the keyboard for the seconds after a send, put it
+   * back and the keyboard rose again. Every frame for 1.2 seconds after,
+   * the keyboard is on no field and the stand-in keyboard stays down.
+   */
+  reach("aKeyboardPutAwayAfterASendStaysAway");
+  {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.addInitScript(PHONE_KEYBOARD);
+    page.on("pageerror", (error) => errors.push(`keyboard put away: ${error.message}`));
+    await page.goto(talkAt("/tasks/t-keys"), { waitUntil: "load", timeout: 90_000 });
+    await ready(page);
+    const THREAD = '[data-testid="record-thread"][data-about="t-keys"]';
+    await page.waitForSelector(`${THREAD} [data-testid="composer-field"]`, { timeout: 30_000 });
+    await page.evaluate(() => window.addEventListener("keydown", (event) => event.key === "Enter" && (window.__enterAt = performance.now()), { capture: true, once: true }));
+    await write(page, THREAD, "Keys are on the hook.");
+    // A moment after, well inside the seconds the composer keeps the keyboard.
+    await page.waitForTimeout(300);
+    const upAtSend = await page.evaluate(() => window.__keyboard?.up === true);
+    // The harness puts the keyboard away itself: the watch is told, so Enter is judged by what Enter did.
+    await page.evaluate(() => window.__graviewWatch?.leave?.());
+    const { sinceEnter, frames } = await page.evaluate(() => new Promise((done) => {
+      const sinceEnter = Math.round(performance.now() - window.__enterAt);
+      document.activeElement?.blur();
+      const seen = [];
+      const start = performance.now();
+      const step = () => {
+        seen.push({ field: document.activeElement?.getAttribute("data-testid") === "composer-field", up: window.__keyboard?.up === true });
+        if (performance.now() - start < 1200) requestAnimationFrame(step);
+        else done({ sinceEnter, frames: seen });
+      };
+      requestAnimationFrame(step);
+    }));
+    const sent = await said(page, "Keys are on the hook.", THREAD);
+    report.checks.aKeyboardPutAwayAfterASendStaysAway = {
+      sent,
+      upAtSend,
+      sinceEnter,
+      count: frames.length,
+      backInTheField: frames.filter((one) => one.field).length,
+      rose: frames.filter((one) => one.up).length,
+      ok: sent && upAtSend && sinceEnter < 1500 && frames.length >= 10 && frames.every((one) => !one.field && !one.up),
+    };
+    await page.close();
+  }
+
   reach("aThreadLightsWhatItTouchedOnTheMap");
   {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
