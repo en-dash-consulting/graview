@@ -47,7 +47,7 @@ function restored(bundle: AppBundle): Store<AnySchema> {
   return opened({ snapshot, log: bundle.log });
 }
 
-const explorers = (store: Store<AnySchema>) => store.graph.nodesOfKind("explorer" as never).map((node) => node.id);
+const explorers = (store: Store<AnySchema>) => (store.graph.nodesOfKind("explorer" as never) as readonly { readonly id: string }[]).map((node) => node.id);
 
 describe("security and reliability fixes", () => {
   for (const [name, seat] of [
@@ -73,6 +73,22 @@ describe("security and reliability fixes", () => {
       }
     });
   }
+
+  it("keep a visitor's key, and whom the owner's sight keeps, out of the owner's download", () => {
+    const store = found();
+    store.applyPrimitives([{ op: "patch-node", id: "rock:opal", before: { title: "Opal" }, after: { title: "Opal, found" } }] as never, { author: { kind: "visitor", id: "visitor-form-1", roles: ["form"], visitorKey: "cookie-secret-abc" } as Principal });
+    expect(JSON.stringify(store.log.all())).toContain("cookie-secret-abc");
+    expect(JSON.stringify(exportBundle(app, store.seenBy(olive)))).not.toContain("cookie-secret-abc");
+    const hidden = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations, policy: { ...app.policy, sees: [{ roles: ["owner", "family"], kinds: ["rock"] }, { roles: ["family"], kinds: ["explorer"] }] }, snapshot: store.snapshot(), log: store.log.all() } as never);
+    const text = JSON.stringify(exportBundle(app, hidden.seenBy(olive)));
+    expect(text).not.toContain(ACCOUNT);
+  });
+
+  it("keep a member's agent that says it is the owner to what the member is told", () => {
+    const store = found();
+    const agent: Principal = { kind: "agent", id: "agent:sams", roles: ["owner", "family"], onBehalfOf: sam };
+    expect(JSON.stringify(exportBundle(app, store.seenBy(agent)).log)).not.toContain(ACCOUNT);
+  });
 
   it("tell a member's download who did what as the people they are, and no account", () => {
     const store = found();
@@ -142,11 +158,18 @@ describe("security and reliability fixes, on the wire", () => {
       const state = await read("/graview/state", who);
       expect(personaOf(state)).toMatchObject({ name: "The Persona", heldByName: "Someone", heldFor: expect.stringMatching(/^someone~/) });
       // Who made each change is told a seat served the past as a member is told it: what the persona says is read here.
-      const changes = (text: string) => (who === "linkPast" ? JSON.stringify((JSON.parse(text) as { ops?: { primitives: unknown }[]; log?: { primitives: unknown }[] }).ops?.map((op) => op.primitives) ?? (JSON.parse(text) as { log: { primitives: unknown }[] }).log.map((op) => op.primitives)) : text);
+      const changes = (text: string) => {
+        if (who !== "linkPast") return text;
+        const { ops, log, ...rest } = JSON.parse(text) as { ops?: { primitives: unknown }[]; log?: { primitives: unknown }[] };
+        return JSON.stringify([rest, (ops ?? log ?? []).map((op) => op.primitives)]);
+      };
+      const here = await (await handler.handle(new Request("https://room.example/graview/here", { method: "POST", headers: { authorization: who, "content-type": "application/json" }, body: JSON.stringify({ seq: -1, presence: { participant: `p-${who}`, stop: "/" } }) }))).text();
+      expect(here).toContain("persona:helper");
       const doors: Record<string, string> = {
         "/graview/state": JSON.stringify(personaOf(state)),
         "/graview/since": changes(await read("/graview/since?seq=-1", who)),
         "/graview/export": changes(await read("/graview/export", who)),
+        "/graview/here": changes(here),
         ...(who === "linkPast" ? {} : { "the socket": JSON.stringify(heard[who]!.filter((one) => one.t !== "presence")) }),
       };
       for (const [door, text] of Object.entries(doors)) {

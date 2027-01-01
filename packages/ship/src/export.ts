@@ -1,4 +1,4 @@
-import { assertReadable, bareOp, CREATED_BY, formatStamp, isWithheld, isSharedSeat, keptAsWritten, UPDATED_BY, unseatedOp, unseatedSnapshot, type AnySchema, type Epoch, type FormatStamp, type GraviewApp, type LogArchive, type Operation, type Store } from "@graview/core";
+import { anyInChain, assertReadable, bareOp, CREATED_BY, formatStamp, isWithheld, keptAsWritten, UPDATED_BY, unseatedOp, unseatedSnapshot, type AnySchema, type Epoch, type FormatStamp, type GraviewApp, type LogArchive, type Operation, type Principal, type Store } from "@graview/core";
 import type { GraphSnapshot } from "./snapshot.js";
 
 /**
@@ -156,10 +156,12 @@ export function exportBundle<S extends AnySchema>(
 
 /** A record's makers as the store keeps them, where `kept` is the record as kept and says them. */
 const touchedAs = <N extends object>(node: N, kept: object | undefined): N => {
+  const given = node as Record<string, unknown>;
   let out: Record<string, unknown> | undefined;
   for (const field of [CREATED_BY, UPDATED_BY]) {
     const was = (kept as Record<string, unknown> | undefined)?.[field];
-    if (typeof was === "string" && typeof (node as Record<string, unknown>)[field] === "string" && was !== (node as Record<string, unknown>)[field]) (out ??= { ...node })[field] = was;
+    // Not where the seat is told somebody: its sight keeps who that is.
+    if (typeof was === "string" && typeof given[field] === "string" && given[field] !== "someone" && was !== given[field]) (out ??= { ...given })[field] = was;
   }
   return (out ?? node) as N;
 };
@@ -170,14 +172,17 @@ function touchedAsWritten<S extends AnySchema>(view: Store<S>, snapshot: GraphSn
   return whole ? { ...snapshot, nodes: snapshot.nodes.map((node) => touchedAs(node, whole.graph.getNode(node.id))) } : snapshot;
 }
 
-/** A log whose changes say who made them as the store keeps it, to a seat that downloads as written (`keptAsWritten`): a change kept from it, and a visitor's, as it was served. */
+/** Whether a seat in an author's chain is kept apart as served: somebody its sight keeps, or a visitor. */
+const keptApart = (author: Operation["author"]): boolean => anyInChain(author as Principal, (one) => one.id === "someone" || one.shared === true || one.visitorKey !== undefined || one.kind === "visitor");
+
+/** A log whose changes say who made them as the store keeps it, to a seat that downloads as written (`keptAsWritten`): a change kept from it, a visitor's, and one whose author its sight keeps, as it was served. */
 function asWritten<S extends AnySchema>(view: Store<S>, log: readonly Operation[]): readonly Operation[] {
   const whole = keptAsWritten(view);
   if (!whole) return log;
   const kept = new Map(whole.log.all().map((op) => [op.id, op]));
   return log.map((op) => {
     const was = kept.get(op.id);
-    if (!was || isWithheld(op) || isSharedSeat(was.author)) return op;
+    if (!was || isWithheld(op) || keptApart(op.author) || keptApart(was.author)) return op;
     const primitives = op.primitives.map((primitive, at) => {
       const then = was.primitives[at];
       return (primitive.op === "add-node" || primitive.op === "remove-node") && then?.op === primitive.op && then.node.id === primitive.node.id ? { ...primitive, node: touchedAs(primitive.node, then.node) } : primitive;

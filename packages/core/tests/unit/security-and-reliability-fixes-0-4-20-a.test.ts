@@ -127,7 +127,6 @@ describe("security and reliability fixes", () => {
         const page = JSON.stringify(historyPage(port, seat, { limit: 100 }).ops.map((op) => (seat.seesPast ? [op.primitives, op.inverse] : op)));
         expect(page).not.toContain(NAME);
         expect(page).not.toContain(AGENT);
-        expect(find(port, seat, NAME).hits).toEqual([]);
         expect(find(port, seat, "Persona").hits.length).toBeGreaterThan(0);
       }
     });

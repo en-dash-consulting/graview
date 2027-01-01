@@ -191,23 +191,22 @@ export function talkApart(principal: Principal, someone: (author: Author) => Aut
       if (!Object.hasOwn(fields, field)) continue;
       if (personaOf) {
         // Who acts as it is a seat: an agent's, said as the changes' authors are; its name, which the persona shows, stays.
-        // To a seat that came by the app's link, its name and whom it acts for are said as every other's: somebody (`someone`).
+        // But to a seat that came by the app's link, its name and whom it acts for are said as every other's: somebody (`someone`).
         const value = fields[field];
-        const said = isUnset(value)
-          ? value
-          : field === PERSONA_HOLDER
+        const said =
+          field === PERSONA_HOLDER
             ? seatSaid("author", value, "agent")
-            : linked && typeof value === "string" && !own.has(fields[PERSONA_HOLDER] as string) && !value.startsWith("someone~")
-              ? field === PERSONA_HOLDER_NAME
-                ? SOMEONE.name
-                : field === PERSONA_FOR
-                  ? someone({ kind: "human", id: value } as Author).id
+            : linked && typeof value === "string" && !isUnset(value) && !value.startsWith("someone~") && !own.has(fields[PERSONA_HOLDER] as string)
+              ? field === PERSONA_FOR
+                ? someone({ kind: "human", id: value } as Author).id
+                : field === PERSONA_HOLDER_NAME
+                  ? SOMEONE.name
                   : value
               : value;
         if (said === value) continue;
         (out ??= { ...fields })[field] = said;
         // A holder that gave no name was named by its seat: said as an agent.
-        if (field === PERSONA_HOLDER && !linked && fields[PERSONA_HOLDER_NAME] === value) out[PERSONA_HOLDER_NAME] = AN_AGENT;
+        if (!linked && fields[PERSONA_HOLDER_NAME] === value) out[PERSONA_HOLDER_NAME] = AN_AGENT;
       } else if (TALK_SEATS.has(field)) {
         const said = seatSaid(field, fields[field], kind);
         if (said !== fields[field]) (out ??= { ...fields })[field] = said;
