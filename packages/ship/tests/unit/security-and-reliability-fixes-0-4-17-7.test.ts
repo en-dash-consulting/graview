@@ -205,6 +205,6 @@ describe("security and reliability fixes, part two", () => {
     const told = whoFor(storeOf(), link, [of("human:acct-ann-7f3:t2", "Annabel Quist", { kind: "system" }), of("system:migration:visit", "Graview", { onBehalfOf: "acct-ann-7f3", onBehalfOfName: "Annabel Quist" })]);
     expect(told).toHaveLength(2);
     expect(tells(told)).toBe(false);
-    expect(told.find((one) => one.participant === "system:migration:visit")?.name).toBe("Graview");
+    expect(told.filter((one) => one.kind === "system").map((one) => [one.participant.startsWith("system:someone~"), one.name])).toEqual([[true, "Someone"]]);
   });
 });
