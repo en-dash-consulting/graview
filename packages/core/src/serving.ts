@@ -18,19 +18,20 @@
 import { SERVING } from "./serving-part.js";
 import { busyAt, busyBase, busyLinkShown, busyMarksBehind, busyMarksIn, busyMarksOf, busyNode, busyOps, takesBackBusy } from "./ops/kept-busy.js";
 import { presentOnly } from "./ops/present-only.js";
-import { busyAll, presentBase, presentNow, presentServed, someoneIn, talkApart } from "./seat-present.js";
+import { busyAll, busyApart, presentBase, presentNow, presentServed, someoneIn, talkApart } from "./seat-present.js";
 
 SERVING.part = {
   presentNow,
   presentServed,
   presentBase,
   // A room's messages written by a change as the seat is served them, before it is served the present (`talkApart`).
-  presentOnly: (ops, lens, latest) => presentOnly(lens.talk ? lens.talk.ops(ops, lens) : ops, lens, latest),
+  presentOnly: (ops, lens, latest, given) => presentOnly(lens.talk ? lens.talk.ops(ops, lens) : ops, lens, latest, given),
   talkApart,
   someoneIn,
   busyMarksOf: (store) => busyMarksOf(store as never),
   busyMarksIn,
   busyAll,
+  busyApart,
   busyOps,
   busyBase,
   busyNode,

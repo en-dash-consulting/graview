@@ -19,13 +19,28 @@ import { saysOnlyWhatItServes, withhold, type Latest, type PresentNow, type Seat
  * its call are the past too. A seat whose lens has no `present` is served
  * the ops as given.
  */
-export function presentOnly(ops: readonly Operation[], lens: SeatLens, latest?: Latest): Operation[] {
+export function presentOnly(ops: readonly Operation[], lens: SeatLens, latest?: Latest, given?: readonly Operation[]): Operation[] {
   const now = lens.present;
   if (!now) return [...ops];
   // A list that runs to the head says, of each field, link and record, which of its ops wrote it last.
   const last = latest ?? (reachesHead(ops, lens) ? latestIn(ops) : undefined);
-  return ops.map((op, at) => presentOp(op, now, lens, last ? { at, latest: last } : undefined));
+  return ops.map((op, at) => batchApart(presentOp(op, now, lens, last ? { at, latest: last } : undefined), given?.[at], now));
 }
+
+/**
+ * NOR WHICH SESSION MADE A CHANGE IT DID NOT MAKE: a withheld op is served
+ * under its batch said apart (`PresentNow.batchApart`) — the same for every
+ * op of one batch, and nothing the seat may tie to a session — judged by
+ * `kept`, the op as the store keeps it, whose author it is. The seat's own
+ * stand as they are, so it takes its own changes back by the batch it made.
+ */
+function batchApart(op: Operation, kept: Operation | undefined, now: PresentNow): Operation {
+  if (!op.withheld || kept === undefined || kept.withheld || op.batch.startsWith(APART) || now.own(kept)) return op;
+  return { ...op, batch: now.batchApart(op.batch) };
+}
+
+/** How a batch said apart begins. */
+const APART = "withheld:";
 
 /** The ops' latest writes, read from the start. */
 export function latestIn(ops: readonly Operation[]): Latest {

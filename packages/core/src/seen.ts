@@ -12,6 +12,7 @@ import { checkUndo, type UndoCheck, type UndoCheckOptions } from "./ops/undo.js"
 import { NO_LONGER } from "./store/undo-sentences.js";
 import type { Author, Batch, Operation } from "./ops/types.js";
 import type { FieldWriter, Timeline } from "./ops/served.js";
+import type { Lineage } from "./ops/lineage.js";
 import { writersOf, type Writers } from "./ops/writers.js";
 import { wouldRefuse } from "./graph/would-refuse.js";
 import type { Primitive } from "./graph/primitives.js";
@@ -372,7 +373,8 @@ function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens
   const optional = optionalIn(store.schema);
   const presentAlone = !servesPast(principal);
   // A message as a seat served the app as it is now is served it: nobody's account but its own (`talkApart`).
-  const apart = presentAlone ? servingFor(store)?.talkApart(principal, (author) => servingPart().someoneIn(store, author), (id) => peopleRecord(store, id)) : undefined;
+  // And who acts as a persona (`PERSONA_HELD_FIELDS`): a seat, said as the changes' authors are.
+  const apart = presentAlone ? servingFor(store)?.talkApart(principal, (author) => servingPart().someoneIn(store, author), (id) => peopleRecord(store, id), (kind) => (store.schema?.tryDefinition(kind) as { readonly persona?: boolean } | undefined)?.persona === true) : undefined;
   /*
    * A SEAT IS SERVED ITS OWN WORDS (FR-55). A field whose value this seat
    * wrote — or the person an agent acts for — is served as written, though
@@ -415,7 +417,7 @@ function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens
       if (!sees(given.id)) return undefined;
       // A message's asker as it is served and matched (`servedAsker`), whatever form it was kept in.
       const asked = given.kind === MESSAGE_KIND ? askersServed(given) : given;
-      const node = apart && asked.kind === MESSAGE_KIND ? apart.node(asked) : asked;
+      const node = apart ? apart.node(asked) : asked;
       let without: string[] | undefined;
       for (const field in node) {
         // The four are taken off below, whatever they name: never a reason to keep a record from the seat.
@@ -693,10 +695,16 @@ export function logSeenBy(store: Judged, principal: Principal): readonly Operati
 
 /** The log as one seat is served it, read only for what is new as it grows: a list this module keeps, and grows, so read here and never handed on as it is. */
 function servedLog(store: Judged, principal: Principal): readonly Operation[] {
+  const busy = busyFor(store, principal);
+  const served = servedLogOf(store, principal, busy);
+  // What is kept as Busy, under no session's batch but the seat's own (`busyApart`).
+  return busy ? servingPart().busyApart(store, principal, store.log.all(), served, busy) : served;
+}
+
+function servedLogOf(store: Judged, principal: Principal, busy: BusyMarks | undefined): readonly Operation[] {
   // Which visitor did what is the host's and that visitor's (`visitorsApart`), whatever else is kept from the seat.
   const all = store.log.all();
   // What is kept as Busy as it read once kept so, to every seat but the owner and the host (`busyOp`), whatever else is kept from it.
-  const busy = busyFor(store, principal);
   if (!hidesFrom(store, principal)) return visitorsApart(principal, busy ? servingPart().busyAll(store.log, busy, all) : all);
   const length = (store.log as { readonly length?: number }).length ?? all.length;
   const horizon = length - all.length;
@@ -1092,37 +1100,36 @@ export function namedAuthors(store: Judged, lens: Pick<SeatLens, "shows" | "serv
       const named = said === undefined ? person : profile ? (profile.name === said ? person : { ...person, profile: { ...person.profile!, name: said } }) : person.name === said ? person : { ...person, name: said };
       if (named !== person) out = { ...out, author: withPersonAtEnd(author, person, named) };
     }
-    // Who proposed it, and who voted for it: never an account this reader may not be told.
-    const lineage = op.lineage;
-    if (lineage && (lineage.proposedBy !== undefined || lineage.voters !== undefined)) {
+    // Who proposed it, and who voted for it: never an account this reader may not be told — in what it carries, and in what it took back (a decline's `undoneLineage`).
+    const lineageSaid = (lineage: Lineage | undefined, suggestion: string | undefined): Lineage | undefined => {
+      if (!lineage || (lineage.proposedBy === undefined && lineage.voters === undefined)) return lineage;
       /*
        * Who proposed it is a person by their account: read as that person is,
        * profile and all — this op's author when they proposed it, the
-       * proposal's author when this op accepted it.
+       * proposal's author when this op accepted or declined it.
        */
-      const proposal = lineage.suggestion === undefined ? undefined : (store.log as { get?(id: string): Operation | undefined }).get?.(lineage.suggestion);
+      const proposal = suggestion === undefined ? undefined : (store.log as { get?(id: string): Operation | undefined }).get?.(suggestion);
       const proposer = proposal && !isWithheld(proposal) ? ((personOf(proposal.author as Principal) ?? proposal.author) as typeof person) : person;
       const them = proposer === person ? { seat, account, bound } : seated(proposer);
       const by = lineage.proposedBy === undefined ? undefined : them.seat !== undefined && lineage.proposedBy === them.account ? them.bound : as(lineage.proposedBy);
       const voters = lineage.voters?.flatMap((voter) => seatSaid(voter) ?? []);
       const votersMoved = voters !== undefined && (voters.length !== lineage.voters!.length || voters.some((one, at) => one !== lineage.voters![at]));
-      if (by !== undefined || votersMoved) {
-        const { proposedBy, voters: _voters, ...rest } = lineage;
-        const name = by?.shown ? nameOf(by.id) : undefined;
-        // The default words name the proposer by their account's name: said again as the record — and, with the proposal behind a horizon, whatever name they gave.
-        const ownName = by !== undefined && rest.basis.startsWith("Proposed by ") && (proposal === undefined || [proposer.name, proposer.profile?.name, lineage.proposedBy].some((one) => one !== undefined && rest.basis === `Proposed by ${one}`));
-        out = {
-          ...out,
-          lineage: {
-            ...rest,
-            ...(ownName ? { basis: name !== undefined ? `Proposed by ${name}` : "Proposed" } : {}),
-            // Somebody, where the reader may not see them: still a proposal, by nobody it may be told of.
-            ...(proposedBy === undefined ? {} : by === undefined ? { proposedBy } : { proposedBy: by.shown ? by.id : SOMEONE.id }),
-            ...(voters !== undefined ? { voters } : {}),
-          },
-        };
-      }
-    }
+      if (!(by !== undefined || votersMoved)) return lineage;
+      const { proposedBy, voters: _voters, ...rest } = lineage;
+      const name = by?.shown ? nameOf(by.id) : undefined;
+      // The default words name the proposer by their account's name: said again as the record — and, with the proposal behind a horizon, whatever name they gave.
+      const ownName = by !== undefined && rest.basis.startsWith("Proposed by ") && (proposal === undefined || [proposer.name, proposer.profile?.name, lineage.proposedBy].some((one) => one !== undefined && rest.basis === `Proposed by ${one}`));
+      return {
+        ...rest,
+        ...(ownName ? { basis: name !== undefined ? `Proposed by ${name}` : "Proposed" } : {}),
+        // Somebody, where the reader may not see them: still a proposal, by nobody it may be told of.
+        ...(proposedBy === undefined ? {} : by === undefined ? { proposedBy } : { proposedBy: by.shown ? by.id : SOMEONE.id }),
+        ...(voters !== undefined ? { voters } : {}),
+      };
+    };
+    const lineage = lineageSaid(op.lineage, op.lineage?.suggestion);
+    const undone = lineageSaid(op.undoneLineage, op.undoes);
+    if (lineage !== op.lineage || undone !== op.undoneLineage) out = { ...out, ...(lineage ? { lineage } : {}), ...(undone ? { undoneLineage: undone } : {}) };
     if (out !== op) changed = true;
     return out;
   });

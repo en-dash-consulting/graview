@@ -26,10 +26,11 @@ export interface ServingPart {
   presentNow(store: Pick<Judged, "graph" | "log"> & { readonly schema?: unknown }, principal: Principal, lens: Pick<SeatLens, "served">): PresentNow;
   presentServed(store: Judged, principal: Principal, ops: readonly Operation[]): readonly Operation[];
   presentBase(base: GraphSnapshot, lens: SeatLens): GraphSnapshot;
-  presentOnly(ops: readonly Operation[], lens: SeatLens, latest?: Latest): Operation[];
+  presentOnly(ops: readonly Operation[], lens: SeatLens, latest?: Latest, given?: readonly Operation[]): Operation[];
   busyMarksOf(store: object): BusyMarks;
   busyMarksIn(log: { all(): readonly Operation[]; epochs(): readonly Epoch[] }): BusyMarks;
   busyAll(log: object, marks: BusyMarks, all: readonly Operation[]): readonly Operation[];
+  busyApart(store: Judged, principal: Principal, all: readonly Operation[], served: readonly Operation[], marks: BusyMarks): readonly Operation[];
   busyOps(ops: readonly Operation[], marks: BusyMarks | undefined): readonly Operation[];
   busyBase<G extends GraphSnapshot>(snapshot: G, seq: number, marks: BusyMarks | undefined): G;
   busyNode<N extends { readonly id: string }>(node: N, seq: number, marks: BusyMarks | undefined): N;
@@ -37,7 +38,7 @@ export interface ServingPart {
   busyAt(seq: number, marks: BusyMarks | undefined): boolean;
   busyMarksBehind(marks: BusyMarks, seq: number): BusyMark[];
   takesBackBusy(ops: readonly Operation[], marks: BusyMarks): boolean;
-  talkApart(principal: Principal, someone: (author: Author) => Author, person: (id: string) => boolean): TalkApart;
+  talkApart(principal: Principal, someone: (author: Author) => Author, person: (id: string) => boolean, persona?: (kind: string) => boolean): TalkApart;
   someoneIn(store: object, author: Author): Author;
 }
 

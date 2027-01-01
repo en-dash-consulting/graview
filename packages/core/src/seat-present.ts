@@ -34,9 +34,42 @@ export function presentNow(store: Pick<Judged, "graph" | "log"> & { readonly sch
     },
     own: (op) => authoredBySeat(op.author, principal),
     someone: (author) => someoneFor(store.schema ?? store, author, store),
-    batchApart: (batch) => `withheld:${sha256Hex(`${authorsApartKey(store.schema ?? store, store)}\u0000batch\u0000${batch}`).slice(0, 16)}`,
+    batchApart: (batch) => batchApartIn(store, batch),
     waiting: (suggestion) => waitingIn(store.log).has(suggestion),
   };
+}
+
+/** A batch as a seat told no session but its own is told it (`PresentNow.batchApart`): the same name for one batch within this store, and none it may tie to a session. */
+export const batchApartIn = (store: object, batch: string): string => `withheld:${sha256Hex(`${authorsApartKey((store as { readonly schema?: object }).schema ?? store, store)}\u0000batch\u0000${batch}`).slice(0, 16)}`;
+
+/**
+ * WHAT IS KEPT AS BUSY, SERVED UNDER NO SESSION'S BATCH (`busyOp`): each op
+ * a seat's served log holds withheld because it is kept so, said under its
+ * batch apart (`batchApartIn`) unless the change is the seat's own — as a
+ * withheld op is to a seat served the app as it is now. `given` is what the
+ * served ops stand in place of, one for one, and `busy` the same ops as what
+ * is kept as Busy serves them (`busyOps`); `key`, the store the batch is said
+ * apart in.
+ */
+export function busyBatchesApart(key: object, principal: Principal, given: readonly Operation[], served: readonly Operation[], busy: readonly Operation[]): readonly Operation[] {
+  let out: Operation[] | undefined;
+  served.forEach((op, at) => {
+    const was = given[at];
+    if (!op.withheld || was === undefined || was.withheld || !busy[at]?.withheld || op.batch !== was.batch || authoredBySeat(was.author, principal)) return;
+    (out ??= [...served])[at] = { ...op, batch: batchApartIn(key, op.batch) };
+  });
+  return out ?? served;
+}
+
+/** `busyBatchesApart` of a store's served log, kept while the list only grows. */
+const BUSY_APART = new WeakMap<readonly Operation[], { readonly key: string; readonly marks: BusyMarks; readonly length: number; readonly out: readonly Operation[] }>();
+export function busyApart(store: Judged, principal: Principal, all: readonly Operation[], served: readonly Operation[], marks: BusyMarks): readonly Operation[] {
+  const key = seatKeyOf(principal);
+  const held = BUSY_APART.get(served);
+  if (held && held.key === key && held.marks === marks && held.length === served.length) return held.out;
+  const out = busyBatchesApart(store, principal, all, served, busyAll(store.log, marks, all));
+  BUSY_APART.set(served, { key, marks, length: served.length, out });
+  return out;
 }
 
 /**
@@ -99,6 +132,8 @@ export const someoneIn = (store: object, author: Author): Author => someoneFor((
 const TALK_SEATS: ReadonlySet<string> = new Set(["author", "resolvedBy", "archivedBy", "asker", "onBehalfOf"]);
 /** What a message's seat fields hold that names no account: a seat said as its kind, nobody, or the app's AI. */
 const NO_ACCOUNT: ReadonlySet<string> = new Set(["someone", "ai", "human", "agent", "system"]);
+/** The field a persona keeps who acts as it in: a seat (`PERSONA_HELD_FIELDS`). */
+const PERSONA_HOLDER = "heldBy";
 /** What a message carries of the asker's own changes: the batches the AI made for them, and the entry that says who they were. */
 const ASKERS_OWN: ReadonlySet<string> = new Set(["batches", "entry"]);
 
@@ -116,7 +151,7 @@ const ASKERS_OWN: ReadonlySet<string> = new Set(["batches", "entry"]);
  * message are served it the same way, in what they wrote and what was there
  * before.
  */
-export function talkApart(principal: Principal, someone: (author: Author) => Author, person: (id: string) => boolean): TalkApart {
+export function talkApart(principal: Principal, someone: (author: Author) => Author, person: (id: string) => boolean, persona: (kind: string) => boolean = () => false): TalkApart {
   const own = new Set<string>();
   for (const id of [principal.id, actingAs(principal).id, visitorAskerOf(principal)]) if (typeof id === "string") own.add(id);
   /** A seat field's value as the seat is served it. */
@@ -125,12 +160,17 @@ export function talkApart(principal: Principal, someone: (author: Author) => Aut
     if (typeof value !== "string" || own.has(value) || NO_ACCOUNT.has(value) || value.startsWith("someone~") || visitorShaped(value) || person(value)) return value;
     return someone({ kind: field === "author" && kind === "agent" ? "agent" : "human", id: value } as Author).id;
   };
-  /** A message's fields, or what a change wrote of them, as served; the same object where nothing moves. */
-  const fieldsApart = <F extends Readonly<Record<string, unknown>>>(fields: F, kind: unknown, asker: unknown): F => {
+  /** A message's fields, or what a change wrote of them, as served; the same object where nothing moves. A persona's (`personaOf`), its holder's seat alone. */
+  const fieldsApart = <F extends Readonly<Record<string, unknown>>>(fields: F, kind: unknown, asker: unknown, personaOf = false): F => {
     let out: Record<string, unknown> | undefined;
     for (const field in fields) {
       if (!Object.hasOwn(fields, field)) continue;
-      if (TALK_SEATS.has(field)) {
+      if (personaOf) {
+        // Who acts as it is a seat: an agent's, said as the changes' authors are; its name, which the persona shows, stays.
+        if (field !== PERSONA_HOLDER) continue;
+        const said = seatSaid("author", fields[field], "agent");
+        if (said !== fields[field]) (out ??= { ...fields })[field] = said;
+      } else if (TALK_SEATS.has(field)) {
         const said = seatSaid(field, fields[field], kind);
         if (said !== fields[field]) (out ??= { ...fields })[field] = said;
       } else if (ASKERS_OWN.has(field) && !(typeof asker === "string" && own.has(asker))) delete (out ??= { ...fields })[field];
@@ -142,7 +182,7 @@ export function talkApart(principal: Principal, someone: (author: Author) => Aut
     const held = made.get(message);
     if (held) return held as N;
     const fields = message as unknown as Record<string, unknown>;
-    const served = fieldsApart(fields, fields["authorKind"], fields["asker"]) as unknown as N;
+    const served = (message.kind === MESSAGE_KIND ? fieldsApart(fields, fields["authorKind"], fields["asker"]) : persona(message.kind) ? fieldsApart(fields, undefined, undefined, true) : fields) as unknown as N;
     made.set(message, served);
     return served;
   };
@@ -150,18 +190,24 @@ export function talkApart(principal: Principal, someone: (author: Author) => Aut
     switch (primitive.op) {
       case "add-node":
       case "remove-node": {
-        if (primitive.node.kind !== MESSAGE_KIND) return primitive;
+        if (primitive.node.kind !== MESSAGE_KIND && !persona(primitive.node.kind)) return primitive;
         const served = node(primitive.node);
         return served === primitive.node ? primitive : { ...primitive, node: served };
       }
       case "patch-node": {
-        if (lens.kindOf(primitive.id) !== MESSAGE_KIND) return primitive;
+        const kind = lens.kindOf(primitive.id);
+        if (kind !== undefined && kind !== MESSAGE_KIND && persona(kind)) {
+          const before = fieldsApart(primitive.before, undefined, undefined, true);
+          const after = fieldsApart(primitive.after, undefined, undefined, true);
+          return before === primitive.before && after === primitive.after ? primitive : { ...primitive, before, after };
+        }
+        if (kind !== MESSAGE_KIND) return primitive;
         // Whose conversation it is, as the seat is served it now: its own asker is said as it is.
         const now = lens.present?.node(primitive.id);
         const asker = now?.["asker"];
-        const kind = now?.["authorKind"];
-        const before = fieldsApart(primitive.before, kind, asker);
-        const after = fieldsApart(primitive.after, kind, asker);
+        const authorKind = now?.["authorKind"];
+        const before = fieldsApart(primitive.before, authorKind, asker);
+        const after = fieldsApart(primitive.after, authorKind, asker);
         return before === primitive.before && after === primitive.after ? primitive : { ...primitive, before, after };
       }
       default:
@@ -284,7 +330,10 @@ export function presentServed(store: Judged, principal: Principal, ops: readonly
     }
   }
   // A room's messages written by it as the seat is served them, before it is served the present (`talkApart`).
-  const serve = (at: number): Operation => presentOnly(lens.talk ? lens.talk.ops([ops[at]!], lens) : [ops[at]!], lens, shifted(held!.latest, at))[0]!;
+  // Each withheld op judged by the op as the store keeps it, one for one with the served log (`batchApart`).
+  const kept = store.log.all();
+  const given = kept.length === ops.length ? kept : undefined;
+  const serve = (at: number): Operation => presentOnly(lens.talk ? lens.talk.ops([ops[at]!], lens) : [ops[at]!], lens, shifted(held!.latest, at), given ? [given[at]!] : undefined)[0]!;
   // Served anew where an op before moves, so what reads it after (`visitorsApart`, `copyOf`) reads it again.
   if (again.size > 0) {
     held.out = [...held.out];

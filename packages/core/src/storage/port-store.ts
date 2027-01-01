@@ -27,7 +27,7 @@ import { flipOf } from "../permissions/conditions/time.js";
 import { dayZoneOf } from "../store/day-zone.js";
 import { fieldOf, isTimeTest, testsOf, type Joined } from "../permissions/conditions/types.js";
 import type { AnySchema } from "../schema/schema.js";
-import { seesEveryRecord, toldTouches } from "../seen.js";
+import { keepAuthorsApartKey, seesEveryRecord, toldTouches } from "../seen.js";
 import { own } from "../own.js";
 import { MESSAGE_KIND } from "../rooms/shape.js";
 import { anyBound, everBound, SOMEONE } from "../touches-said.js";
@@ -687,7 +687,13 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     // The host's rooms folded in once, where it supplied talk: what the port reads, sights included, is the app every act runs on.
     this.options = { ...options, app: talkedApp(options.app, options.talk) };
     this.policy = this.options.app.policy as StoreOptions<S>["policy"];
+    // Who made a change, and which batch, said apart under the host's key, as the memory store says them (`StoreOptions.authorsApartKey`).
+    this.apart = { schema: this.options.app.schema as object };
+    if (options.authorsApartKey !== undefined) keepAuthorsApartKey(this.apart, options.authorsApartKey);
   }
+
+  /** @internal What this store names authors and batches apart by, for a seat told no account (`someoneIn`, `batchApartIn`): the app's schema, and the host's key where it handed one. */
+  readonly apart: { readonly schema: object };
 
   /** Refuses a seat served what was published (`StoreOptions.publishing`): the port keeps the head alone, and a reader is never served it. */
   /** @internal */ servable(seat: Principal): void {
@@ -1203,8 +1209,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const seesNamed = over ? over.seesId : (id: string) => this.seesId(seat, id);
     // A message's asker as it is served and matched (`servedAsker`), whatever form it was kept in, as the memory store's seat lens serves it.
     const asked = given.kind === MESSAGE_KIND ? askersServed(given) : given;
-    // And to a seat served the app as it is now, nobody's account but its own (`talkApart`).
-    const node = asked.kind === MESSAGE_KIND && !servesPast(seat) ? this.talkApartFor(seat).node(asked) : asked;
+    // And to a seat served the app as it is now, nobody's account but its own (`talkApart`): a message's, and who acts as a persona.
+    const node = !servesPast(seat) ? this.talkApartFor(seat).node(asked) : asked;
     const seated = seatedIn(judging as never, seat);
     const optional = this.optionalField;
     // Whose words are said back as written: never a seat bounded by another's sight, the seat every signed-out visitor shares, or the system (`seatLens`).
@@ -1241,12 +1247,12 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   talkApartFor(seat: Principal): TalkApart {
     let apart = this.talkApartOf.get(seat);
     if (!apart) {
-      const schema = this.options.app.schema as object;
       const person = (id: string): boolean => {
         const kind = this.recordOf(id)?.node.kind;
         return kind !== undefined && this.shape.people(kind);
       };
-      this.talkApartOf.set(seat, (apart = talkApart(seat, (author) => someoneIn({ schema }, author), person)));
+      const persona = (kind: string): boolean => (this.options.app.schema.tryDefinition(kind) as { readonly persona?: boolean } | undefined)?.persona === true;
+      this.talkApartOf.set(seat, (apart = talkApart(seat, (author) => someoneIn(this.apart, author), person, persona)));
     }
     return apart;
   }

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { acceptSuggestion, declineSuggestion, isProposal, mayDecide, propose, proposedMutations, suggestions, withdrawSuggestion } from "../../src/tidying.js";
 import { bindSchema, createSchema, defineNode, nodeRef, PROPOSE_CHANGES, Store, type AnySchema, type Policy, type Principal } from "../../src/index.js";
 import { lineageOf } from "../../src/ops/lineage.js";
+import { historyInWords } from "../../src/history.js";
 
 /**
  * A PERSON PROPOSES CHANGES AND A REVIEWER ACCEPTS THEM (Roadmap
@@ -122,11 +123,13 @@ describe("a proposal", () => {
     expect(suggestions(store)).toEqual([]);
   });
 
-  it("is declined in words, and the proposer may propose it again", () => {
+  it("is declined in words, the proposer named to whoever reads it, and may be proposed again", () => {
     const store = storeOf();
     const op = propose(store, ada, [quill])!;
     const answer = declineSuggestion(store, op.id, { author: kay });
-    expect(answer.ops[0]).toMatchObject({ author: kay, batchIntent: "Declined Ada's proposal: Link Quill Stationers to Spring gala" });
+    // Kept in words that name nobody; each reader is told who proposed it as their sight allows.
+    expect(answer.ops[0]).toMatchObject({ author: kay, batchIntent: "Declined a proposal: Link Quill Stationers to Spring gala" });
+    expect(historyInWords(store).map((one) => one.sentence)).toContain("Kay: Declined Ada's proposal: Link Quill Stationers to Spring gala");
     expect(suggestions(store)).toEqual([]);
     expect(store.graph.allEdges()).toEqual([]);
     expect(propose(store, ada, [quill])).toBeDefined();

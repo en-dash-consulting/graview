@@ -254,7 +254,7 @@ export function withhold(op: Operation, seeing: SeatLens | ((id: string) => bool
  */
 export function redact(ops: readonly Operation[], seeing: SeatLens | ((id: string) => boolean)): Operation[] {
   const lens = lensOf(seeing);
-  return presentOnly(redactSighted(ops, lens), lens);
+  return presentOnly(redactSighted(ops, lens), lens, undefined, ops);
 }
 
 /** `redact` but for what a seat served only the present is kept from (`presentOnly`): as its sight alone serves the ops. */
@@ -274,11 +274,13 @@ export function redactSighted(ops: readonly Operation[], seeing: SeatLens | ((id
 /**
  * A LOG AS A SEAT SERVED ONLY THE PRESENT RECEIVES IT (`servesPast`): what
  * `@graview/core/serving` serves it by (`ops/present-only.ts`). A seat whose
- * lens has no `present` is served the ops as given.
+ * lens has no `present` is served the ops as given. `given`, the ops as the
+ * store keeps them, one for one: each withheld op not the seat's own is
+ * served under its batch apart (`PresentNow.batchApart`).
  */
-export function presentOnly(ops: readonly Operation[], lens: SeatLens, latest?: Latest): Operation[] {
+export function presentOnly(ops: readonly Operation[], lens: SeatLens, latest?: Latest, given?: readonly Operation[]): Operation[] {
   if (!lens.present) return [...ops];
-  return servingPart().presentOnly(lens.talk ? lens.talk.ops(ops, lens) : ops, lens, latest);
+  return servingPart().presentOnly(lens.talk ? lens.talk.ops(ops, lens) : ops, lens, latest, given);
 }
 
 /** Where in a list of ops each field, record and link was last written: what a seat served only the present is served the value by. */

@@ -13,7 +13,7 @@ import { FIELD_SIGHT, keptOnEveryRecord } from "../permissions/sight.js";
 import { type Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
 import { busyExempt, hidesFrom, seesEveryRecord, toldTouches } from "../seen.js";
-import { presentNow } from "../seat-present.js";
+import { batchApartIn, busyBatchesApart, presentNow, someoneIn } from "../seat-present.js";
 import { busyOps, type BusyMarks } from "../ops/kept-busy.js";
 import { busyMarksKept } from "./busy-kept.js";
 import { servesPast } from "../seat-past.js";
@@ -249,6 +249,9 @@ export class PortHistory<S extends AnySchema = AnySchema> {
       from = Math.max(floor, to - most);
     }
     const done = (ops: readonly Operation[]): PortHistoryPage => ({ ops, asOf: head, horizon, reached: floor, ...(from > floor ? { earlier: from } : {}), ...(to < head ? { later: to } : {}) });
+    // What is kept as Busy, under no session's batch but the seat's own, as the memory store serves it (`busyBatchesApart`).
+    const marks = this.busyFor(seat);
+    const apart = (given: readonly Operation[], served: readonly Operation[]): readonly Operation[] => (marks ? busyBatchesApart(this.store.apart, seat, given, served, busyOps(given, marks)) : served);
     if (from >= to) return done([]);
     const opsOf = (start: number, end: number): Operation[] => (start >= horizon ? this.opsBetween(start, end) : [...this.archivedBetween(archive!, start, Math.min(end, horizon)), ...this.opsBetween(horizon, end)]);
     const seated = seatedIn(this.store.judging as never, seat);
@@ -259,7 +262,10 @@ export class PortHistory<S extends AnySchema = AnySchema> {
      * where the app has talk or people, each change is judged, as a seat from whom something may be kept.
      */
     // What is kept as Busy is served as it read once kept so, to every seat but the owner and the host (`busyOp`).
-    if (!hidesFrom(judged, seated) && !this.mayHaveKept()) return done(visitorsApart(seat, [...busyOps(opsOf(from, to), this.busyFor(seat))]));
+    if (!hidesFrom(judged, seated) && !this.mayHaveKept()) {
+      const given = opsOf(from, to);
+      return done(apart(given, visitorsApart(seat, [...busyOps(given, marks)])));
+    }
     const page = from >= deep ? opsOf(from, to) : [];
     // An undo on the page whose change the moments cannot place, from before they began, is judged along the log where the walk reaches it.
     const placed = from < deep || from < Math.max(horizon, head - HISTORY_REACH) || this.undoesPlaced(page, momentsFrom);
@@ -273,7 +279,7 @@ export class PortHistory<S extends AnySchema = AnySchema> {
       const reads = new HistoryReads(this.store.rows, page, sees);
       const timeline = this.momentsTimeline(to, page, reads, sees);
       const lens = this.lensAlong(seat, seated, timeline, head);
-      const served = visitorsApart(seat, redact(page, lens));
+      const served = apart(page, visitorsApart(seat, redact(page, lens)));
       reads.spend();
       return done(served);
     }
@@ -304,7 +310,8 @@ export class PortHistory<S extends AnySchema = AnySchema> {
     }
     const lens = this.historyLens(seat, seated, walked, head);
     // The page's changes judged, the walk read along the timeline behind them.
-    return done(visitorsApart(seat, redact(walked.slice(from - walkFrom, to - walkFrom), lens)));
+    const given = walked.slice(from - walkFrom, to - walkFrom);
+    return done(apart(given, visitorsApart(seat, redact(given, lens))));
   }
 
   /** Whether every change each undo on a page takes back, down its chain, is on the page or kept by its id from where the moments begin. */
@@ -647,7 +654,10 @@ export class PortHistory<S extends AnySchema = AnySchema> {
   private presentHere(seat: Principal, lens: SeatLens): PresentNow {
     const graph = { getNode: (id: string) => this.store.recordOf(id)?.node, outEdges: (id: string) => this.store.edges(id, "out") };
     // A page of the history cannot say which suggestions still wait: each is served withheld, as the past is.
-    return { ...presentNow({ graph, schema: this.store.options.app.schema } as never, seat, lens), waiting: () => false };
+    const apart = this.store.apart;
+    const now = presentNow({ graph, schema: apart.schema } as never, seat, lens);
+    // Named apart under the store's key, as the memory store names them (`PortStore.apart`).
+    return { ...now, someone: (author) => someoneIn(apart, author), batchApart: (batch) => batchApartIn(apart, batch), waiting: () => false };
   }
 
   /** What the log wrote lately, as `touchWeights` weighs the memory store's: its last ops, read once a head. */
