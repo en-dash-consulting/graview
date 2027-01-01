@@ -189,15 +189,17 @@ function focusedIn(document: Document): Element | null {
  * ANSWERED, THE KEYBOARD GOES BACK TO WHAT ASKED (Graview HQ
  * feature:f-place-lens-cancel-keeps-keyboard). The dialog goes with the
  * button that held the keyboard, and Escape on Cancel left it on the page's
- * body. Where nothing else took it, it goes back to what held it when the
- * dialog opened (the view's frame, as a press in it left it), else to the
- * view's frame, else to the nearest box around the view that takes it.
+ * body. Answered by the person, and where nothing else took it, it goes
+ * back to what held it when the dialog opened (the view's frame, as a
+ * press in it left it), else to the view's frame, else to the nearest box
+ * around the view that takes it, never into a dialog that has closed.
  */
 function giveTheKeyboardBack(document: Document, opener: Element | null, holder: HTMLElement): void {
   const nowhere = (one: Element | null) => one === null || one === document.body || one === document.documentElement;
   if (!nowhere(document.activeElement)) return;
   for (const one of [opener, holder.querySelector("iframe"), holder.closest("[tabindex]")]) {
-    if (!(one instanceof HTMLElement) || !one.isConnected || nowhere(one)) continue;
+    /* Not into a dialog that has closed (a deck put away): what closed it says where the keyboard goes. */
+    if (!(one instanceof HTMLElement) || !one.isConnected || nowhere(one) || one.closest("dialog:not([open])")) continue;
     one.focus({ preventScroll: true });
     if (!nowhere(document.activeElement)) return;
   }
@@ -270,7 +272,8 @@ export function confirmActs<S extends AnySchema>(holder: HTMLElement, options: C
   const opener = focusedIn(document);
   return new Promise((resolve) => {
     let answered = false;
-    const answer = (yes: boolean) => {
+    /* `told`: the person answered (Cancel, Escape, the act confirmed), so the keyboard goes back; gone any other way, what took the dialog away says where. */
+    const answer = (yes: boolean, told = false) => {
       if (answered) return;
       answered = true;
       clearTimeout(arming);
@@ -280,7 +283,7 @@ export function confirmActs<S extends AnySchema>(holder: HTMLElement, options: C
       document.removeEventListener("fullscreenchange", stand);
       if (dialog.open) dialog.close();
       dialog.remove();
-      giveTheKeyboardBack(document, opener, holder);
+      if (told) giveTheKeyboardBack(document, opener, holder);
       resolve(yes);
     };
     const gone = () => answer(false);
@@ -332,16 +335,16 @@ export function confirmActs<S extends AnySchema>(holder: HTMLElement, options: C
     dialog.addEventListener("cancel", (event) => {
       event.stopPropagation();
       event.preventDefault();
-      answer(false);
+      answer(false, true);
     });
     /* Closed and shown again at once, it is open by the time this is heard. */
     dialog.addEventListener("close", () => {
       if (!dialog.open) gone();
     });
-    cancel.addEventListener("click", gone);
+    cancel.addEventListener("click", () => answer(false, true));
     confirm.addEventListener("click", (event) => {
       if (isTopmost(dialog, confirm) === false || !isPressed(dialog, confirm, event)) return stand();
-      if (confirm.getAttribute("aria-disabled") !== "true") answer(true);
+      if (confirm.getAttribute("aria-disabled") !== "true") answer(true, true);
       else if (quiet) acts.scrollBy?.({ top: acts.clientHeight * 0.8 });
     });
     signal.addEventListener("abort", gone);

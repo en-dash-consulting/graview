@@ -47,7 +47,7 @@ function open() {
 const KEYBOARD = 313;
 let keyboardUp = 0;
 function lendAVisualViewport() {
-  Object.defineProperty(window, "visualViewport", { configurable: true, value: { get height() { return window.innerHeight - keyboardUp; }, scale: 1, addEventListener() {}, removeEventListener() {} } });
+  Object.defineProperty(window, "visualViewport", { configurable: true, value: { get height() { return (document.documentElement.clientHeight || window.innerHeight) - keyboardUp; }, scale: 1, addEventListener() {}, removeEventListener() {} } });
 }
 
 let root: Root | null = null;
@@ -83,12 +83,13 @@ async function sendByEnter(field: HTMLTextAreaElement, words: string) {
 
 describe("a keyboard put away after a send stays away", () => {
   it("reads a phone's keyboard as up where what is seen is shorter than the window by a keyboard, a zoom not counted", () => {
-    expect(aKeyboardIsUp({ innerHeight: 844, visualViewport: { height: 531, scale: 1 } })).toBe(true);
-    expect(aKeyboardIsUp({ innerHeight: 844, visualViewport: { height: 844, scale: 1 } })).toBe(false);
-    expect(aKeyboardIsUp({ innerHeight: 900, visualViewport: { height: 885, scale: 1 } })).toBe(false);
-    expect(aKeyboardIsUp({ innerHeight: 844, visualViewport: { height: 422, scale: 2 } })).toBe(false);
-    expect(aKeyboardIsUp({ innerHeight: 844, visualViewport: null, navigator: { virtualKeyboard: { boundingRect: { height: 280 } } } })).toBe(true);
-    expect(aKeyboardIsUp({ innerHeight: 844 })).toBe(false);
+    expect(aKeyboardIsUp({ tall: 844, visualViewport: { height: 531, scale: 1 } })).toBe(true);
+    expect(aKeyboardIsUp({ tall: 844, visualViewport: { height: 844, scale: 1 } })).toBe(false);
+    expect(aKeyboardIsUp({ tall: 900, visualViewport: { height: 885, scale: 1 } })).toBe(false);
+    expect(aKeyboardIsUp({ tall: 844, visualViewport: { height: 422, scale: 2 } })).toBe(false);
+    expect(aKeyboardIsUp({ tall: 844, visualViewport: { height: 265, scale: 2 } })).toBe(true);
+    expect(aKeyboardIsUp({ tall: 844, visualViewport: null, navigator: { virtualKeyboard: { boundingRect: { height: 280 } } } })).toBe(true);
+    expect(aKeyboardIsUp({ tall: 844 })).toBe(false);
   });
 
   it("leaves the field let go with a phone's keyboard up, as Done or a swipe down does", async () => {

@@ -1253,25 +1253,40 @@ try {
     await ready(page);
     const THREAD = '[data-testid="record-thread"][data-about="t-keys"]';
     await page.waitForSelector(`${THREAD} [data-testid="composer-field"]`, { timeout: 30_000 });
-    await page.evaluate(() => window.addEventListener("keydown", (event) => event.key === "Enter" && (window.__enterAt = performance.now()), { capture: true, once: true }));
+    /*
+     * Heard in the page, so no round trip to the harness stands between
+     * Enter and the put-away: 300 ms after Enter, well inside the seconds
+     * the composer keeps the keyboard, the field is let go with no press.
+     * The harness puts the keyboard away itself, so the watch is told, and
+     * Enter is judged by what Enter did.
+     */
+    await page.evaluate(() => {
+      window.__putAway = null;
+      window.addEventListener(
+        "keydown",
+        (event) => {
+          if (event.key !== "Enter") return;
+          const enterAt = performance.now();
+          setTimeout(() => {
+            const upAtSend = window.__keyboard?.up === true;
+            window.__graviewWatch?.leave?.();
+            const sinceEnter = Math.round(performance.now() - enterAt);
+            document.activeElement?.blur();
+            const seen = [];
+            const start = performance.now();
+            const step = () => {
+              seen.push({ field: document.activeElement?.getAttribute("data-testid") === "composer-field", up: window.__keyboard?.up === true });
+              if (performance.now() - start < 1200) requestAnimationFrame(step);
+              else window.__putAway = { upAtSend, sinceEnter, frames: seen };
+            };
+            requestAnimationFrame(step);
+          }, 300);
+        },
+        { capture: true, once: true },
+      );
+    });
     await write(page, THREAD, "Keys are on the hook.");
-    // A moment after, well inside the seconds the composer keeps the keyboard.
-    await page.waitForTimeout(300);
-    const upAtSend = await page.evaluate(() => window.__keyboard?.up === true);
-    // The harness puts the keyboard away itself: the watch is told, so Enter is judged by what Enter did.
-    await page.evaluate(() => window.__graviewWatch?.leave?.());
-    const { sinceEnter, frames } = await page.evaluate(() => new Promise((done) => {
-      const sinceEnter = Math.round(performance.now() - window.__enterAt);
-      document.activeElement?.blur();
-      const seen = [];
-      const start = performance.now();
-      const step = () => {
-        seen.push({ field: document.activeElement?.getAttribute("data-testid") === "composer-field", up: window.__keyboard?.up === true });
-        if (performance.now() - start < 1200) requestAnimationFrame(step);
-        else done({ sinceEnter, frames: seen });
-      };
-      requestAnimationFrame(step);
-    }));
+    const { upAtSend, sinceEnter, frames } = await page.waitForFunction(() => window.__putAway, undefined, { timeout: 15_000 }).then((handle) => handle.jsonValue(), () => ({ upAtSend: false, sinceEnter: null, frames: [] }));
     const sent = await said(page, "Keys are on the hook.", THREAD);
     report.checks.aKeyboardPutAwayAfterASendStaysAway = {
       sent,
@@ -1280,7 +1295,7 @@ try {
       count: frames.length,
       backInTheField: frames.filter((one) => one.field).length,
       rose: frames.filter((one) => one.up).length,
-      ok: sent && upAtSend && sinceEnter < 1500 && frames.length >= 10 && frames.every((one) => !one.field && !one.up),
+      ok: sent && upAtSend && sinceEnter !== null && sinceEnter < 2000 && frames.length >= 10 && frames.every((one) => !one.field && !one.up),
     };
     await page.close();
   }

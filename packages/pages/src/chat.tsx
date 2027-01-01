@@ -83,14 +83,17 @@ const KEYBOARD_UP_PX = 100;
 
 /**
  * Whether a phone's keyboard is up: the browser says where it stands
- * (`navigator.virtualKeyboard`, where it is lent), or what is seen is
- * shorter than the window by a keyboard's worth, a pinch's zoom not counted.
+ * (`navigator.virtualKeyboard`, where it is lent and laid over the page),
+ * or what is seen is shorter than the page's window (the layout viewport,
+ * which a pinch's zoom leaves as it is) by a keyboard's worth. That reads
+ * WebKit on an iPhone and Chrome on Android as they open; where the
+ * keyboard shrinks the window itself, or floats, it reads no keyboard.
  */
-export function aKeyboardIsUp(at: { readonly innerHeight: number; readonly visualViewport?: { readonly height: number; readonly scale: number } | null; readonly navigator?: object } = window): boolean {
+export function aKeyboardIsUp(at: { readonly tall: number; readonly visualViewport?: { readonly height: number; readonly scale: number } | null; readonly navigator?: object } = { tall: document.documentElement.clientHeight || window.innerHeight, visualViewport: window.visualViewport, navigator }): boolean {
   const board = (at.navigator as { readonly virtualKeyboard?: { readonly boundingRect?: { readonly height: number } } } | undefined)?.virtualKeyboard?.boundingRect;
   if (board && board.height > 0) return true;
   const seen = at.visualViewport;
-  return seen ? at.innerHeight - seen.height * seen.scale > KEYBOARD_UP_PX : false;
+  return seen ? at.tall - seen.height * seen.scale > KEYBOARD_UP_PX : false;
 }
 
 /** Whether the window is a phone's, as it changes. */
@@ -539,12 +542,13 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
    *
    * SO DOES THE KEYBOARD PUT AWAY (Graview HQ
    * feature:f-composer-keeper-ends-on-put-away). A phone's Done or a swipe
-   * down lets the field go with a keyboard up, where the fall the keeper
-   * mends happens with none (a desk, the harness's phone); put back, the
-   * keyboard rose again against the person's hand. So a field let go while
-   * a phone's keyboard stood on the frame before, a keyboard gone down while
-   * the field kept it, or Escape, ends the keeper, and the keyboard stays
-   * where the person put it.
+   * down lets the field go with a keyboard up; put back, the keyboard rose
+   * again against the person's hand. So a field let go while a phone's
+   * keyboard stood on the frame before, a keyboard gone down while the
+   * field kept it, or Escape, ends the keeper, and the keyboard stays where
+   * the person put it. The fall the keeper mends was only ever seen with no
+   * keyboard up (a desk, the harness's phone), and is still put back there;
+   * with a phone's keyboard up a fall cannot be told from Done, and is left.
    */
   const keepTheKeyboard = () => {
     keeping.current?.();
