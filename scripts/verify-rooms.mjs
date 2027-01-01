@@ -1235,6 +1235,71 @@ try {
     };
   }
 
+  /*
+   * A KEYBOARD PUT AWAY AFTER A SEND STAYS AWAY (Graview HQ
+   * feature:f-composer-keeper-ends-on-put-away). On a phone, with its
+   * keyboard up, a comment is sent by Enter, and a moment later the field
+   * is let go with no press, as Done or a swipe down lets it go. The
+   * composer, keeping the keyboard for the seconds after a send, put it
+   * back and the keyboard rose again. Every frame for 1.2 seconds after,
+   * the keyboard is on no field and the stand-in keyboard stays down.
+   */
+  reach("aKeyboardPutAwayAfterASendStaysAway");
+  {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.addInitScript(PHONE_KEYBOARD);
+    page.on("pageerror", (error) => errors.push(`keyboard put away: ${error.message}`));
+    await page.goto(talkAt("/tasks/t-keys"), { waitUntil: "load", timeout: 90_000 });
+    await ready(page);
+    const THREAD = '[data-testid="record-thread"][data-about="t-keys"]';
+    await page.waitForSelector(`${THREAD} [data-testid="composer-field"]`, { timeout: 30_000 });
+    /*
+     * Heard in the page, so no round trip to the harness stands between
+     * Enter and the put-away: 300 ms after Enter, well inside the seconds
+     * the composer keeps the keyboard, the field is let go with no press.
+     * The harness puts the keyboard away itself, so the watch is told, and
+     * Enter is judged by what Enter did.
+     */
+    await page.evaluate(() => {
+      window.__putAway = null;
+      window.addEventListener(
+        "keydown",
+        (event) => {
+          if (event.key !== "Enter") return;
+          const enterAt = performance.now();
+          setTimeout(() => {
+            const upAtSend = window.__keyboard?.up === true;
+            window.__graviewWatch?.leave?.();
+            const sinceEnter = Math.round(performance.now() - enterAt);
+            document.activeElement?.blur();
+            const seen = [];
+            const start = performance.now();
+            const step = () => {
+              seen.push({ field: document.activeElement?.getAttribute("data-testid") === "composer-field", up: window.__keyboard?.up === true });
+              if (performance.now() - start < 1200) requestAnimationFrame(step);
+              else window.__putAway = { upAtSend, sinceEnter, frames: seen };
+            };
+            requestAnimationFrame(step);
+          }, 300);
+        },
+        { capture: true, once: true },
+      );
+    });
+    await write(page, THREAD, "Keys are on the hook.");
+    const { upAtSend, sinceEnter, frames } = await page.waitForFunction(() => window.__putAway, undefined, { timeout: 15_000 }).then((handle) => handle.jsonValue(), () => ({ upAtSend: false, sinceEnter: null, frames: [] }));
+    const sent = await said(page, "Keys are on the hook.", THREAD);
+    report.checks.aKeyboardPutAwayAfterASendStaysAway = {
+      sent,
+      upAtSend,
+      sinceEnter,
+      count: frames.length,
+      backInTheField: frames.filter((one) => one.field).length,
+      rose: frames.filter((one) => one.up).length,
+      ok: sent && upAtSend && sinceEnter !== null && sinceEnter < 2000 && frames.length >= 10 && frames.every((one) => !one.field && !one.up),
+    };
+    await page.close();
+  }
+
   reach("aThreadLightsWhatItTouchedOnTheMap");
   {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
