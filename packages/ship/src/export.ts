@@ -1,4 +1,4 @@
-import { assertReadable, bareOp, CREATED_BY, formatStamp, UPDATED_BY, unseatedOp, unseatedSnapshot, type AnySchema, type Epoch, type FormatStamp, type GraviewApp, type LogArchive, type Operation, type Store } from "@graview/core";
+import { anyInChain, assertReadable, bareOp, CREATED_BY, formatStamp, isWithheld, keptAsWritten, UPDATED_BY, unseatedOp, unseatedSnapshot, type AnySchema, type Epoch, type FormatStamp, type GraviewApp, type LogArchive, type Operation, type Principal, type Store } from "@graview/core";
 import type { GraphSnapshot } from "./snapshot.js";
 
 /**
@@ -109,13 +109,13 @@ export function exportBundle<S extends AnySchema>(
 ): AppBundle | Promise<AppBundle> {
   // The persisted log when the caller has one (it holds migration runs and
   // prior sessions); the in-memory log otherwise.
-  const log = options.log ?? store.log.all();
+  const log = asWritten(store, options.log ?? store.log.all());
   const hostKinds = hostKindsOf(app);
   // Who made or touched each record as the store keeps it, the seat, as an op's author is kept; the checkpoint's own map of bindings (`Epoch.bound`) stays in the installation, and the person each such seat is, is said once, as `seatPeople`.
   const withoutBindings = ({ bound: _bound, ...epoch }: Epoch): Epoch => epoch;
   const bundle = (log: readonly Operation[], horizon: number, checkpoint?: Epoch): AppBundle => {
     // No record says whose a person is: the mark that binds one stays in the installation (Roadmap f-invite-binds-existing-person).
-    const snapshot = unseatedSnapshot(store.snapshot() as GraphSnapshot, { touched: "kept" });
+    const snapshot = unseatedSnapshot(touchedAsWritten(store, store.snapshot() as GraphSnapshot), { touched: "kept" });
     const begins = horizon > 0 && checkpoint?.seq === horizon ? checkpoint : undefined;
     const base = begins ? unseatedSnapshot(begins.base, { touched: "kept" }) : undefined;
     // Who made or changed each record, said once a seat as the person it is (`seatPeople`).
@@ -151,6 +151,43 @@ export function exportBundle<S extends AnySchema>(
   return archive().then((archived) => {
     const begins = beginningOf(archived, horizon);
     return begins.checkpoint ? bundle([...begins.ops, ...log], begins.checkpoint.seq, begins.checkpoint) : bundle([...begins.ops, ...log], 0);
+  });
+}
+
+/** A record's makers as the store keeps them, where `kept` is the record as kept and says them. */
+const touchedAs = <N extends object>(node: N, kept: object | undefined): N => {
+  const given = node as Record<string, unknown>;
+  let out: Record<string, unknown> | undefined;
+  for (const field of [CREATED_BY, UPDATED_BY]) {
+    const was = (kept as Record<string, unknown> | undefined)?.[field];
+    // Not where the seat is told somebody: its sight keeps who that is.
+    if (typeof was === "string" && typeof given[field] === "string" && given[field] !== "someone" && was !== given[field]) (out ??= { ...given })[field] = was;
+  }
+  return (out ?? node) as N;
+};
+
+/** A snapshot whose records say who made and changed them as the store keeps it, to a seat that downloads as written (`keptAsWritten`). */
+function touchedAsWritten<S extends AnySchema>(view: Store<S>, snapshot: GraphSnapshot): GraphSnapshot {
+  const whole = keptAsWritten(view);
+  return whole ? { ...snapshot, nodes: snapshot.nodes.map((node) => touchedAs(node, whole.graph.getNode(node.id))) } : snapshot;
+}
+
+/** Whether a seat in an author's chain is kept apart as served: somebody its sight keeps, or a visitor. */
+const keptApart = (author: Operation["author"]): boolean => anyInChain(author as Principal, (one) => one.id === "someone" || one.shared === true || one.visitorKey !== undefined || one.kind === "visitor");
+
+/** A log whose changes say who made them as the store keeps it, to a seat that downloads as written (`keptAsWritten`): a change kept from it, a visitor's, and one whose author its sight keeps, as it was served. */
+function asWritten<S extends AnySchema>(view: Store<S>, log: readonly Operation[]): readonly Operation[] {
+  const whole = keptAsWritten(view);
+  if (!whole) return log;
+  const kept = new Map(whole.log.all().map((op) => [op.id, op]));
+  return log.map((op) => {
+    const was = kept.get(op.id);
+    if (!was || isWithheld(op) || keptApart(op.author) || keptApart(was.author)) return op;
+    const primitives = op.primitives.map((primitive, at) => {
+      const then = was.primitives[at];
+      return (primitive.op === "add-node" || primitive.op === "remove-node") && then?.op === primitive.op && then.node.id === primitive.node.id ? { ...primitive, node: touchedAs(primitive.node, then.node) } : primitive;
+    });
+    return { ...op, author: was.author, primitives };
   });
 }
 

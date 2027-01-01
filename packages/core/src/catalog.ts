@@ -32,7 +32,7 @@ import type { AnyMutationDefinition, MutationCall } from "./mutations/types.js";
 import { ASKS_ROOM, DESIGN_ROOM, KEEP_AI_TURN, MESSAGE_KIND, SETTLE_AI_TURN } from "./rooms/shape.js";
 import { authorKindOf, type Author, type AuthorKind, type Batch } from "./ops/types.js";
 import { isWithheld } from "./ops/withheld.js";
-import { accountAsker, actingAs, chainOf, isBounded, isLinkVisitor, isSharedSeat, isVisitorSeat, personOf, isSystem, profileOf, sameVisitor, seatPersonOf, servedAsker, visitorAskerOf } from "./permissions/policy.js";
+import { accountAsker, actingAs, chainOf, isSharedSeat, isVisitorSeat, personOf, isSystem, profileOf, sameVisitor, seatPersonOf, servedAsker, visitorAskerOf } from "./permissions/policy.js";
 import { holdsVisitorKey, withoutVisitorKey } from "./visitors-apart.js";
 import { editorRolesOf } from "./rooms/kind.js";
 import { mayReadAiTurn, mayReadShared } from "./rooms/read.js";
@@ -977,16 +977,13 @@ export function interactionServed(interaction: AiInteraction, seat: Principal): 
 
 /**
  * THE ENTRIES A HOST KEEPS, AS ONE SEAT IS SERVED THEM: all of them to the
- * host's own seat; to a visitor, a person on a link who is not a member
- * and a bounded seat only those it asked (`interactionBy`), so a seat
- * naming no visitor is served none; to anybody else every entry,
- * each as `interactionServed` says.
+ * host's own seat; to every other seat, a member and the owner alike, only
+ * those it asked (`interactionBy`), so a seat naming no visitor is served
+ * none, each as `interactionServed` says.
  */
 export function interactionsServed(interactions: readonly AiInteraction[], seat: Principal): readonly AiInteraction[] {
   if (isSystem(seat)) return interactions;
-  // Only their own to a visitor, to a person on a link who is not a member, and to a seat bounded by another.
-  const own = isVisitorSeat(seat) || isLinkVisitor(seat) || isBounded(seat);
-  return interactions.filter((one) => !own || interactionBy(one, seat)).map((one) => interactionServed(one, seat));
+  return interactions.filter((one) => interactionBy(one, seat)).map((one) => interactionServed(one, seat));
 }
 
 /** Two lists of entries as one, newest first: a stored entry and this page's copy of it are one entry, the later-changed one kept. */

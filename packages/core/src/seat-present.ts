@@ -7,10 +7,10 @@ import { edgeId, type GraphEdge, type GraphSnapshot } from "./graph/types.js";
 import type { Author, Operation } from "./ops/types.js";
 import type { BusyMarks } from "./ops/busy-held.js";
 import type { PresentNow, SeatLens, Latest, TalkApart } from "./ops/withheld.js";
-import type { Primitive } from "./graph/primitives.js";
+import { isUnset, type Primitive } from "./graph/primitives.js";
 import { MESSAGE_KIND } from "./rooms/shape.js";
 import { noteLatest, presentOnly, sameValue as sameRecord } from "./ops/present-only.js";
-import { actingAs, isSharedSeat, visitorAskerOf, visitorShaped } from "./permissions/policy.js";
+import { actingAs, cameByLink, isSharedSeat, visitorAskerOf, visitorShaped } from "./permissions/policy.js";
 import type { Judged } from "./permissions/sight.js";
 import type { Principal } from "./permissions/types.js";
 import { suggestionsIn } from "./ops/suggestions.js";
@@ -146,6 +146,7 @@ const NO_ACCOUNT: ReadonlySet<string> = new Set(["someone", "ai", "human", "agen
 /** The field a persona keeps who acts as it in: a seat (`PERSONA_HELD_FIELDS`). */
 const PERSONA_HOLDER = "heldBy";
 const PERSONA_HOLDER_NAME = "heldByName";
+const PERSONA_FOR = "heldFor";
 /** Who acts as a persona, where it gave no name. */
 const AN_AGENT = "An agent";
 /** What a message carries of the asker's own changes: the batches the AI made for them, and the entry that says who they were. */
@@ -168,6 +169,7 @@ const ASKERS_OWN: ReadonlySet<string> = new Set(["batches", "entry"]);
 export function talkApart(principal: Principal, someone: (author: Author) => Author, person: (id: string) => boolean, schema?: { tryDefinition(kind: string): unknown }): TalkApart {
   // A kind declared a persona (`personaKind`): who holds it is a seat.
   const persona = (kind: string): boolean => (schema?.tryDefinition(kind) as { readonly persona?: boolean } | undefined)?.persona === true;
+  const linked = cameByLink(principal);
   const own = new Set<string>();
   for (const id of [principal.id, actingAs(principal).id, visitorAskerOf(principal)]) if (typeof id === "string") own.add(id);
   /** The records of the people a message was served naming as themselves: served again once one is gone. */
@@ -175,7 +177,7 @@ export function talkApart(principal: Principal, someone: (author: Author) => Aut
   /** A seat field's value as the seat is served it. */
   const seatSaid = (field: string, value: unknown, kind: unknown): unknown => {
     // A name already said apart is said once: what is served may be served again. A visitor's is no account, and kept apart as it is (`visitorAskerOf`).
-    if (typeof value !== "string" || own.has(value) || NO_ACCOUNT.has(value) || value.startsWith("someone~") || visitorShaped(value)) return value;
+    if (typeof value !== "string" || isUnset(value) || own.has(value) || NO_ACCOUNT.has(value) || value.startsWith("someone~") || visitorShaped(value)) return value;
     if (person(value)) {
       people?.push(value);
       return value;
@@ -189,12 +191,22 @@ export function talkApart(principal: Principal, someone: (author: Author) => Aut
       if (!Object.hasOwn(fields, field)) continue;
       if (personaOf) {
         // Who acts as it is a seat: an agent's, said as the changes' authors are; its name, which the persona shows, stays.
-        if (field !== PERSONA_HOLDER) continue;
-        const said = seatSaid("author", fields[field], "agent");
-        if (said === fields[field]) continue;
+        // But to a seat that came by the app's link, its name and whom it acts for are said as every other's: somebody (`someone`).
+        const value = fields[field];
+        const said =
+          field === PERSONA_HOLDER
+            ? seatSaid("author", value, "agent")
+            : linked && typeof value === "string" && !isUnset(value) && !value.startsWith("someone~") && !own.has(fields[PERSONA_HOLDER] as string)
+              ? field === PERSONA_FOR
+                ? someone({ kind: "human", id: value } as Author).id
+                : field === PERSONA_HOLDER_NAME
+                  ? SOMEONE.name
+                  : value
+              : value;
+        if (said === value) continue;
         (out ??= { ...fields })[field] = said;
         // A holder that gave no name was named by its seat: said as an agent.
-        if (fields[PERSONA_HOLDER_NAME] === fields[field]) out[PERSONA_HOLDER_NAME] = AN_AGENT;
+        if (!linked && fields[PERSONA_HOLDER_NAME] === value) out[PERSONA_HOLDER_NAME] = AN_AGENT;
       } else if (TALK_SEATS.has(field)) {
         const said = seatSaid(field, fields[field], kind);
         if (said !== fields[field]) (out ??= { ...fields })[field] = said;

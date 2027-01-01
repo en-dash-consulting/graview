@@ -356,7 +356,7 @@ export function wireOf<S extends AnySchema>(store: Store<S>, withheldKey?: strin
       if (owner && !authoredBy(owner, seat)) {
         return { refusal: { reason: "invalid", sentence: "That batch is under somebody else's tag: send the change under a batch this client minted." } };
       }
-      const ops = store.log.all().filter((op) => op.batch === batch);
+      const ops = store.log.opsInBatch(batch);
       if (ops.some((op) => !authoredBy(op.author, seat))) {
         return { refusal: { reason: "invalid", sentence: "That batch is somebody else's: send the change under a batch this client minted." } };
       }

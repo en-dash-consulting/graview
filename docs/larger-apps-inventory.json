@@ -5100,6 +5100,19 @@
       "status": "open"
     },
     {
+      "id": "census:packages/ship/src/export.ts#asWritten",
+      "file": "packages/ship/src/export.ts",
+      "function": "asWritten",
+      "package": "ship",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
       "id": "census:packages/ship/src/export.ts#bundle",
       "file": "packages/ship/src/export.ts",
       "function": "bundle",
@@ -5315,19 +5328,6 @@
       "package": "ship",
       "reads": {
         "allNodes(": 1
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
-      "id": "census:packages/ship/src/live/wire.ts#claim",
-      "file": "packages/ship/src/live/wire.ts",
-      "function": "claim",
-      "package": "ship",
-      "reads": {
-        "log.all()": 1
       },
       "design": null,
       "oracle": null,
