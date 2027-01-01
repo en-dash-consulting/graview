@@ -283,6 +283,8 @@ export interface Records {
   lastOf(id: string): ({ readonly id: string; readonly kind: string } & Record<string, unknown>) | undefined;
   /** Whether the log holds the removal of any record it has not put back. */
   removedAny(): boolean;
+  /** Every record the log ever held, by id, in the order it first read each. */
+  ids(): readonly string[];
 }
 
 /** A log as `recordsOf` reads it: its ops, and, for an `OperationLog`, the seq it has reached (FR-23). */
@@ -319,6 +321,8 @@ interface Index {
   readonly removed: Map<string, RemovedNode>;
   readonly entries: Entry[];
   readonly records: Records;
+  /** Each id as `kinds` first took it: kept through a cut, so a reader of it reads only what is new. */
+  readonly order: string[];
 }
 
 const INDEXES = new WeakMap<object, Index>();
@@ -336,7 +340,8 @@ function indexFrom(base: number, checkpoint: Epoch | undefined): Index {
   const counts = new Map<string, number>();
   for (const kind of kinds.values()) counts.set(kind, (counts.get(kind) ?? 0) + 1);
   const removed = new Map<string, RemovedNode>();
-  return { base, end: base, read: [], kinds, counts, creators, removed, entries: [], records: { kindOf: (id) => kinds.get(id), creatorOf: (id) => creators.get(id), knowsAll, held: (kind) => (counts.get(kind) ?? 0) > 0, lastOf: (id) => removed.get(id), removedAny: () => removed.size > 0 } };
+  const order = [...kinds.keys()];
+  return { base, end: base, read: [], kinds, counts, creators, removed, entries: [], order, records: { kindOf: (id) => kinds.get(id), creatorOf: (id) => creators.get(id), knowsAll, held: (kind) => (counts.get(kind) ?? 0) > 0, lastOf: (id) => removed.get(id), removedAny: () => removed.size > 0, ids: () => order } };
 }
 
 /** Reads one op into the index: the kind of each record it first adds or removes, and who first made one. */
@@ -353,6 +358,7 @@ function readInto(index: Index, op: Operation): void {
     }
     if (!index.kinds.has(id)) {
       index.kinds.set(id, kind);
+      index.order.push(id);
       index.counts.set(kind, (index.counts.get(kind) ?? 0) + 1);
       index.entries.push({ seq, id, creator: false });
     }

@@ -19,11 +19,11 @@ import type { Primitive } from "./graph/primitives.js";
 import { readsAs } from "./schema/linked.js";
 import { isWithheld, namesUnseen, redactSighted, type SeatLens } from "./ops/withheld.js";
 import { labelOf } from "./schema/define-node.js";
-import { actingAs, sameVisitor, askersServed, chainMade, chainOf, personOf, grantsTo, isBounded, isSharedSeat, MOST_BOUNDS, NO_SEAT, isLinkVisitor, isSystem, meOf, profileOf, seatedIn, seatPersonOf, seatsOf, visitorAskerOf, visitorMeOf } from "./permissions/policy.js";
+import { actingAs, sameVisitor, askersServed, chainMade, chainOf, personOf, grantsTo, isBounded, isSharedSeat, cameByLink, MOST_BOUNDS, NO_SEAT, isLinkVisitor, isSystem, meOf, profileOf, seatedIn, seatPersonOf, seatsOf, visitorAskerOf, visitorMeOf } from "./permissions/policy.js";
 import { PERSON_SEAT } from "./graph/archived.js";
 import { seatsKept, unseated } from "./binding-served.js";
 import { holdsBusy, type BusyMarks } from "./ops/busy-held.js";
-import { busyPiece, busyPieceFor, presentPiece, presentPieceFor } from "./serving-part.js";
+import { busyPiece, busyPieceFor, presentPiece, presentPieceFor, SERVING } from "./serving-part.js";
 import { FIELD_SIGHT, fieldsJudged, holdsOwner, linksJudgedEach, movedElsewhere, partialSight, readsSightClock, recordsOf, scopedSight, sees, sightOptions, sightReaches, type Judged, type Records } from "./permissions/sight.js";
 import type { Principal } from "./permissions/types.js";
 import { credentialIdOf } from "./permissions/conditions/credential.js";
@@ -222,7 +222,7 @@ export function toldTouches(store: Judged & { readonly schema: { readonly kinds:
  * made what is an index the log keeps as it goes (`recordsOf`).
  */
 export function seesId(store: Judged, asked: Principal): (id: string) => boolean {
-  return (id) => {
+  const judged = (id: string): boolean => {
     const off = turnedOff(store, asked);
     const removedKept = keepsRemoved(asked);
     if (!store.policy?.sees?.length && off.size === 0 && !removedKept) return true;
@@ -233,10 +233,15 @@ export function seesId(store: Judged, asked: Principal): (id: string) => boolean
     const node = store.graph.getNode(id);
     if (node) return !off.has(node.kind) && sees(store.policy, principal, node, store.graph, { records, judged: fieldsJudged(store), linksJudged: linksJudgedEach(store, principal), ...clock });
     const kind = records.kindOf(id) ?? unplaced(store, records, id);
-    if (kind === undefined) return true;
+    // A string that names no record is nothing to keep, unless it quotes one (`quotesSeen`).
+    if (kind === undefined) return quotesSeen(store, records, id, judged);
     return removedSeen(store, principal, records, id, kind, off, clock);
   };
+  return judged;
 }
+
+/** Whether a seat sees every record a text names as words of it, where the store serves seats (the present piece's `named`). */
+const quotesSeen = (store: Judged, records: Records, text: string, sees: (id: string) => boolean): boolean => SERVING.present?.named(store.graph, records, text).every(sees) ?? true;
 
 /** The kinds each required field of a kind that names a record may name: what a record of it cannot be served without. */
 function requiredRefs(schema: { readonly tryDefinition?: (kind: string) => unknown } | undefined, kind: string): (readonly string[])[] {
@@ -285,7 +290,7 @@ function pinnedSight(store: Judged, asked: Principal, judged: Map<string, boolea
   const linksJudged = linksJudgedEach(store, principal);
   // The sight clock as it stands now, taken once with the rest: a pinned reading is of one moment.
   const clock = sightOptions(store);
-  return (id) => {
+  const sight = (id: string): boolean => {
     const held = judged.get(id);
     if (held !== undefined) return held;
     let seen: boolean;
@@ -293,16 +298,16 @@ function pinnedSight(store: Judged, asked: Principal, judged: Map<string, boolea
     if (node) seen = !off.has(node.kind) && sees(store.policy, principal, node, store.graph, { records, judged: fieldsJudged(store), linksJudged, ...clock });
     else {
       const kind = records.kindOf(id) ?? unplaced(store, records, id);
-      // A string that names no record is nothing to keep, and not judged: most strings in a log are not ids. A caller that keeps a reading is told it was asked.
+      // A string that names no record is nothing to keep, unless it quotes one (`quotesSeen`). A caller that keeps a reading is told it was asked.
       if (kind === undefined) {
         unnamed?.add(id);
-        return true;
-      }
-      seen = removedSeen(store, principal, records, id, kind, off, clock);
+        seen = quotesSeen(store, records, id, sight);
+      } else seen = removedSeen(store, principal, records, id, kind, off, clock);
     }
     judged.set(id, seen);
     return seen;
   };
+  return sight;
 }
 
 /**
@@ -374,7 +379,8 @@ function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens
   const presentAlone = !servesPast(principal);
   // A message as a seat served the app as it is now is served it: nobody's account but its own (`talkApart`).
   // And who acts as a persona: a seat, said as the changes' authors are.
-  const apart = presentAlone ? presentPieceFor(store)?.talkApart(store, principal, (id) => peopleRecord(store, id)) : undefined;
+  // So is a seat that came by the app's link and is served the past, where the store serves seats.
+  const apart = (presentAlone ? presentPieceFor(store) : cameByLink(principal) ? SERVING.present : undefined)?.talkApart(store, principal, (id) => peopleRecord(store, id));
   /*
    * A SEAT IS SERVED ITS OWN WORDS (FR-55). A field whose value this seat
    * wrote — or the person an agent acts for — is served as written, though
@@ -530,7 +536,7 @@ function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens
     // And served the app as it is now alone, a seat that is served nothing of its past (`servesPast`).
     // Through `@graview/core/serving/present` (`presentPieceFor`): a store that holds only what its host served is served as it holds it.
     const part = presentAlone ? presentPieceFor(store) : undefined;
-    return part ? { ...kept, present: part.presentNow(store, principal, kept), ...(apart ? { talk: apart } : {}) } : kept;
+    return part ? { ...kept, present: part.presentNow(store, principal, kept), ...(apart ? { talk: apart } : {}) } : apart ? { ...kept, talk: apart } : kept;
   };
   function pinWith(memo: Judgments): SeatLens {
     // Who wrote what is read once a field holds a text or a value that may name a record, for a seat whose own words are said back.
@@ -567,9 +573,9 @@ function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens
   return { lens, pinWith };
 }
 
-/** Whether an id is a record of a kind that holds the app's people: a seat a message names as one is that record, judged by sight. */
+/** Whether an id is a record of a kind that holds the app's people, there now: a seat a message names as one is that record, judged by sight. One removed is a seat like any other. */
 function peopleRecord(store: Judged, id: string): boolean {
-  const kind = store.graph.getNode(id)?.kind ?? recordsOf(store.log).kindOf(id);
+  const kind = store.graph.getNode(id)?.kind;
   return kind !== undefined && (store.schema?.tryDefinition?.(kind) as { readonly people?: unknown } | undefined)?.people === true;
 }
 
@@ -762,7 +768,8 @@ function servedLogOf(store: Judged, principal: Principal, busy: BusyMarks | unde
       }
     }
     if (still) {
-      // A record new to the log that an op already served named, when it named nothing: that name may be one to keep now.
+      // A record new to the log that an op already served named, when it named nothing, or quoted in a text (`quotesSeen`): that name may be one to keep now.
+      if (SERVING.present?.quoted(unnamed, added, held.judgments.judged, now.sees)) still = false;
       for (const id of touched) {
         if (unnamed.has(id)) {
           still = false;
