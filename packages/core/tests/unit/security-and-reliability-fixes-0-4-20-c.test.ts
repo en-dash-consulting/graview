@@ -46,6 +46,8 @@ const VISITORS: readonly (readonly [string, Principal])[] = [
   ["a link visitor served the past", { kind: "human", id: "acct_yan55", name: "Yan", roles: [], linkVisitor: true, seesPast: true }],
   ["the shared signed-out seat served the past", { kind: "human", id: "anonymous", roles: [], shared: true, visitorKey: "visitor-one", seesPast: true }],
   ["a link visitor", { kind: "human", id: "acct_yan55", name: "Yan", roles: [], linkVisitor: true }],
+  ["a member judged as a link visitor served the past", { kind: "human", id: "acct_ola3", name: "Ola", roles: ["member"], boundBy: { kind: "human", id: "acct_yan55", roles: [], linkVisitor: true, seesPast: true } } as Principal],
+  ["a member judged as the shared signed-out seat served the past", { kind: "human", id: "acct_ola3", name: "Ola", roles: ["member"], boundBy: { kind: "human", id: "anonymous", roles: [], shared: true, seesPast: true } } as Principal],
 ];
 /** What no visitor seat is served: an account, an agent, or the agent's name. */
 const MARK = /acct_|agent:pats|Quillwright|Pat Member/;
@@ -81,6 +83,8 @@ function opened(policy: Policy) {
   store.apply({ name: "graview:act-as", args: { id: "persona:helper", minutes: 30 } } as never, { author: patsAgent });
   store.apply({ name: "edit-task", args: { id, label: "Water them, please" } } as never, { author: zed });
   store.apply({ name: "make-task", args: { label: "Sweep" } } as never, { author: mia });
+  // An agent acting for another signed-out visitor.
+  store.applyPrimitives([{ op: "patch-node", id, before: {}, after: { label: "Water them now" } }] as never, { author: { kind: "agent", id: "agent:pats-visiting-bot", name: AGENT_NAME, onBehalfOf: { kind: "human", id: "anonymous", roles: [], shared: true, visitorKey: "visitor-two" } } } as never);
   return { store, id };
 }
 
@@ -146,7 +150,7 @@ describe("security and reliability fixes", () => {
   it("serves the same author the same name apart in every change", () => {
     const { store } = opened(POLICIES[0]![1]);
     const [, seat] = VISITORS[0]!;
-    const ids = store.seenBy(seat).log.all().filter((op) => op.author.kind === "agent").map((op) => op.author.id);
+    const ids = store.seenBy(seat).log.all().filter((op) => op.author.kind === "agent" && op.mutation !== null).map((op) => op.author.id);
     expect(ids.length).toBeGreaterThan(1);
     expect(new Set(ids).size).toBe(1);
     expect(ids[0]).toMatch(/^someone~/);

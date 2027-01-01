@@ -406,8 +406,8 @@ function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens
   const presentAlone = !servesPast(principal);
   // A message as a seat served the app as it is now is served it: nobody's account but its own (`talkApart`).
   // And who acts as a persona: a seat, said as the changes' authors are.
-  // So is a seat that came by the app's link and is served the past, where the store serves seats.
-  const apart = (presentAlone ? presentPieceFor(store) : cameByLink(principal) ? SERVING.present : undefined)?.talkApart(store, principal, (id) => peopleRecord(store, id));
+  // So is a seat that came by the app's link and is served the past, or one judged as such a seat (`keepsRemoved`).
+  const apart = (presentAlone || keepsRemoved(principal) ? presentPieceFor(store) : undefined)?.talkApart(store, principal, (id) => peopleRecord(store, id));
   /*
    * A SEAT IS SERVED ITS OWN WORDS (FR-55). A field whose value this seat
    * wrote — or the person an agent acts for — is served as written, though

@@ -16,7 +16,7 @@ import type { Principal } from "./permissions/types.js";
 import { suggestionsIn } from "./ops/suggestions.js";
 import { sha256Hex } from "./sha256.js";
 import { SOMEONE } from "./touches-said.js";
-import { servesPast } from "./seat-past.js";
+import { keepsRemoved, servesPast } from "./seat-past.js";
 import { authoredBySeat, authorsApartKey, keepSeat, seatKeyOf, seatLens, touchedIds } from "./seen.js";
 
 /** The app as it is now, as a seat is served it through `lens`: what a seat served nothing of the past is served the log by (`presentOnly`). */
@@ -129,8 +129,9 @@ function waitingIn(reading: object): ReadonlySet<string> {
 
 /** An author as a seat told no account is told it: its kind, and a name of its own in this store that no other store shares; the app's own actors, and the seat signed-out visitors share, as they are. */
 function someoneFor(store: object, author: Author, held?: object): Author {
-  // The seat every signed-out visitor shares is no account: which visitor it was is kept apart as it is served (`visitorsApart`).
-  if (author.kind === "system" || isSharedSeat(author)) return author;
+  // The seat every signed-out visitor shares is no account: which visitor it was is kept apart as it is served (`visitorsApart`); an agent acting for it is.
+  // And a name already said apart is said once.
+  if (author.kind === "system" || (isSharedSeat(author) && !author.onBehalfOf) || author.id?.startsWith("someone~")) return author;
   const key = authorsApartKey(store, held);
   const seat = `${author.kind}\u0000${actingAs(author as Principal).id ?? ""}\u0000${visitorAskerOf(author as Principal) ?? ""}`;
   return { kind: author.kind, id: `someone~${sha256Hex(`${key}\u0000${seat}`).slice(0, 24)}`, name: SOMEONE.name };
@@ -171,7 +172,8 @@ const ASKERS_OWN: ReadonlySet<string> = new Set(["batches", "entry"]);
 export function talkApart(principal: Principal, someone: (author: Author) => Author, person: (id: string) => boolean, schema?: { tryDefinition(kind: string): unknown }, seat?: (value: unknown) => boolean): TalkApart {
   // A kind declared a persona (`personaKind`): who holds it is a seat.
   const persona = (kind: string): boolean => (schema?.tryDefinition(kind) as { readonly persona?: boolean } | undefined)?.persona === true;
-  const linked = cameByLink(principal);
+  // Came by the link, or judged as a seat that did (`keepsRemoved`).
+  const linked = cameByLink(principal) || keepsRemoved(principal);
   const own = new Set<string>();
   for (const id of [principal.id, actingAs(principal).id, visitorAskerOf(principal)]) if (typeof id === "string") own.add(id);
   /** The records of the people a message was served naming as themselves: served again once one is gone. */
@@ -275,7 +277,7 @@ export function talkApart(principal: Principal, someone: (author: Author) => Aut
     return out ?? list;
   };
   // Served the past, who made each change too, as the present says it (`presentOp`): its own as they are, anybody else's and whom they acted for said apart.
-  const past = linked && servesPast(principal);
+  const past = keepsRemoved(principal);
   const ops = (list: readonly Operation[], lens: SeatLens): readonly Operation[] => {
     let out: Operation[] | undefined;
     list.forEach((op, at) => {

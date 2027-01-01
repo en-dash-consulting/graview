@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import "../../src/serving.js";
 import { createSchema, defineNode, logSeenBy, Store, visitorsApart, voterApart, z, type AnySchema, type Operation, type Principal } from "../../src/index.js";
 import { largeLog, largeSchema } from "../support/large-log.js";
 

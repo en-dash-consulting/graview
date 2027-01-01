@@ -18,7 +18,7 @@ import { seatsKept, unseated } from "../binding-served.js";
 import { type AnyGraphNode, type GraphEdge, type GraphSnapshot } from "../graph/types.js";
 import type { Operation, Via } from "../ops/types.js";
 import type { MutationCall } from "../mutations/types.js";
-import { actingAs, askersServed, boundedRefusal, boundPersonOf, cameByLink, grantsTo, isBounded, isSharedSeat, isSystem, ownAccountOf, seatedIn, seatsOf, visitorAskerOf } from "../permissions/policy.js";
+import { actingAs, askersServed, boundedRefusal, boundPersonOf, grantsTo, isBounded, isSharedSeat, isSystem, ownAccountOf, seatedIn, seatsOf, visitorAskerOf } from "../permissions/policy.js";
 import { sha256Hex } from "../sha256.js";
 import { SIGHT_CONDITIONS } from "../permissions/conditions/index.js";
 import { admitsSeat, heldAsOwner, readsSightClock, sees, type SeesOptions } from "../permissions/sight.js";
@@ -1210,7 +1210,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     // A message's asker as it is served and matched (`servedAsker`), whatever form it was kept in, as the memory store's seat lens serves it.
     const asked = given.kind === MESSAGE_KIND ? askersServed(given) : given;
     // And to a seat served the app as it is now, nobody's account but its own (`talkApart`): a message's, and who acts as a persona.
-    const node = !servesPast(seat) || cameByLink(seat) ? this.talkApartFor(seat).node(asked) : asked;
+    const node = !servesPast(seat) || keepsRemoved(seat) ? this.talkApartFor(seat).node(asked) : asked;
     const seated = seatedIn(judging as never, seat);
     const optional = this.optionalField;
     // Whose words are said back as written: never a seat bounded by another's sight, the seat every signed-out visitor shares, or the system (`seatLens`).
