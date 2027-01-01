@@ -7,7 +7,7 @@ import { holdToLimits, LimitError, limitsHeldBy } from "@graview/core/limits";
 // What a host binding reads and acts through comes with the binding (`HostBinding.door`): a server handed none carries none of it.
 import { HostBusy, HostUnreached, isHostAct, type HostBinding } from "@graview/core/host";
 // Whether a seat bounded by another's sight was served less than the seat alone (Graview HQ feature:f-seat-bounded-by-another-seat), said beside what it is served.
-import { busyServedTo, servesPast, sightKeyOf } from "@graview/core/seat";
+import { servesPast, sightKeyOf } from "@graview/core/seat";
 import { historyFullFor } from "./history-full.js";
 // What a seat is served keeps the fields its sight keeps (Roadmap f-field-sight): the protocol judges them.
 import "@graview/core/publishing";
@@ -168,14 +168,6 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
     if (text.length > 0) sayText(peer, text);
   };
   const { holds, holding, same, folded, weighingOf, movesUntouched } = pagesHeldOf({ store, wire });
-  /** Whether a change these ops make takes away a link a page may hold, where the seat is served it without (`busyServedTo`): that page is sent the state again. */
-  const dropsKeptLink = (seat: Principal, ops: readonly Operation[]): boolean => {
-    const links = (op: Operation): number => op.primitives.filter((primitive) => primitive.op === "remove-edge").length;
-    const keeping = ops.filter((op) => op.keptBusy !== undefined && links(op) > 0);
-    if (keeping.length === 0) return false;
-    const served = busyServedTo(store, seat, keeping);
-    return served.some((op, at) => links(op) < links(keeping[at]!));
-  };
   /**
    * AFTER A PUSH: whether this socket's page still holds what its seat is
    * served, and if not, the whole state sent (`reset`). Only for a seat
@@ -186,7 +178,8 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
     if (peer.cursor === undefined) return;
     // A seat served the present alone is told of no link taken away (`presentOnly`): a page that held it is sent the state again.
     if (!servesPast(seat) && ops.some((op) => op.primitives.some((primitive) => primitive.op === "remove-edge"))) return reset(peer, seat);
-    if (dropsKeptLink(seat, ops)) return reset(peer, seat);
+    // A link taken away with a record kept as Busy, served without it: the page that held it takes the state.
+    if (wire.keptLinkDropped(seat, ops)) return reset(peer, seat);
     const weighing = weighingOf(seat, ops, sight ? seatKeyOf(peer) : undefined, sight);
     if (!weighing.sighted) return;
     // Not caught up to the head (an op still being flushed): what it holds is weighed again from the app as it stood, once it is.
@@ -962,7 +955,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
       const cursor = cursorAt(ops.at(-1)?.seq ?? seq);
       // A client the ops cannot catch up — behind the horizon, or past where it is now served — is told to take the state.
       // (The ops after the horizon still come, so a client that predates `reset` sees the gap and takes the state as it did.)
-      if (wire.behind(asked.seat, seq) || dropsKeptLink(asked.seat, store.log.opsFrom(Math.max(0, Math.floor(seq) + 1)))) return reply(200, { ops: opsFor(asked.opFormat, ops, served), cursor, reset: true, ...wire.horizonOf(), ...wire.servedOf(asked.seat, false), ...answering(asked) });
+      if (wire.behind(asked.seat, seq)) return reply(200, { ops: opsFor(asked.opFormat, ops, served), cursor, reset: true, ...wire.horizonOf(), ...wire.servedOf(asked.seat, false), ...answering(asked) });
       // Nothing new in the log, nothing new of its stops: a poll with no ops does not work them out.
       return reply(200, { ops: opsFor(asked.opFormat, ops, served), cursor, ...wire.servedOf(asked.seat, ops.length > 0), ...answering(asked) });
     },

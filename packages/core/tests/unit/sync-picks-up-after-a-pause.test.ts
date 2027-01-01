@@ -12,10 +12,13 @@ const document = {
   format: "graview-document",
   formatVersion: 2,
   name: "Meetings",
-  kinds: { meeting: { fields: { name: { type: "string", required: true }, starts: { type: "datetime" }, ends: { type: "datetime" }, where: { type: "string" }, notes: { type: "text" }, guests: { type: "list", of: "string" } } } },
-  acts: { "add-meeting": { creates: "meeting" } },
+  kinds: {
+    person: { fields: { name: { type: "string", required: true }, emails: { type: "list", of: "string" } } },
+    meeting: { fields: { name: { type: "string", required: true }, starts: { type: "datetime" }, ends: { type: "datetime" }, where: { type: "string" }, notes: { type: "text" } }, edges: { guests: { to: ["person"] } } },
+  },
+  acts: { "add-meeting": { creates: "meeting" }, "add-person": { creates: "person" } },
   connections: {
-    team: { system: "google-calendar", calendar: "team@example.com", kind: "meeting", fields: { summary: "name", start: "starts", end: "ends", location: "where", description: "notes", guests: "guests" }, direction: "both" },
+    team: { system: "google-calendar", calendar: "team@example.com", kind: "meeting", fields: { summary: "name", start: "starts", end: "ends", location: "where", description: "notes", guests: { via: "guests", invite: false } }, direction: "both" },
   },
 };
 
@@ -74,6 +77,7 @@ describe("a connection that picks up after a pause", () => {
     const gone = remote.add(event("Standup", 8));
     const edited = remote.add(event("Review", 10));
     const moved = remote.add(event("Retro", 12));
+    store.apply({ name: "add-person", args: { id: "person:lee", name: "Lee", emails: ["lee@example.com"] } }, { author: { kind: "human" as const, id: "nick" } });
     const first = connection({ name: "team", declaration: app.connections!["team"]!, app, store, calendarId: "team@example.com", token: () => "t", fetch: remote.fetch });
     await first.engine.run();
     const saved = first.engine.snapshot;
@@ -83,7 +87,10 @@ describe("a connection that picks up after a pause", () => {
     first.unguard?.();
     const owner = { author: { kind: "human" as const, id: "nick" } };
     store.apply({ name: "remove-meeting", args: { id: localOf(gone.id) } }, owner);
-    store.apply({ name: "edit-meeting", args: { id: localOf(edited.id), name: "Review: budget", notes: "Bring the numbers", guests: ["kim@example.com"] } }, owner);
+    store.apply({ name: "edit-meeting", args: { id: localOf(edited.id), name: "Review: budget", notes: "Bring the numbers" } }, owner);
+    store.apply({ name: "add-person", args: { id: "person:kim", name: "Kim", emails: ["kim@example.com"] } }, owner);
+    store.apply({ name: "connect-meeting-guests", args: { id: localOf(edited.id), to: "person:kim" } }, owner);
+    expect(store.graph.outEdges(localOf(edited.id)).length).toBe(1);
     store.apply({ name: "edit-meeting", args: { id: localOf(moved.id), starts: at(14), ends: at(15) } }, owner);
 
     const again = connection({ name: "team", declaration: app.connections!["team"]!, app, store, calendarId: "team@example.com", token: () => "t", fetch: remote.fetch, state: saved });

@@ -8,6 +8,7 @@ import { memoryPort } from "../../src/storage/memory.js";
 import { openPortStore } from "../../src/storage/port-store.js";
 import { historyPage } from "../../src/storage/port-history.js";
 import { busyMarksKept } from "../../src/storage/busy-kept.js";
+import { fillFromCheckpoint } from "../../src/storage/fill.js";
 import { busyMarksOf, lendBusyMarks } from "../../src/ops/kept-busy.js";
 import type { StoragePort } from "../../src/storage/port.js";
 
@@ -139,6 +140,25 @@ describe("security and reliability fixes", () => {
       expect(carries(opened.seenBy(member).log.epochs())).toEqual([]);
       expect(carries(opened.seenBy(member).graph.snapshot())).toEqual([]);
       expect(strip(opened.seenBy(member).graph.snapshot())).toBe(strip(whole.seenBy(member).graph.snapshot()));
+    }
+  });
+
+  it("serves from a port filled from a checkpoint between the two as the store in memory serves it", () => {
+    const made = plain();
+    const whole = twice(made);
+    for (let at = 2; at < whole.log.length; at++) {
+      const store = new Store<AnySchema>({ schema: made.schema, mutations: made.mutations ?? [], log: whole.log.all().slice(0, at) as Operation[] });
+      const checkpoint = store.checkpoint({ seq: at })!;
+      const raw = memoryPort();
+      const open = () => openPortStore<AnySchema>({ port: raw, app: { schema: made.schema, mutations: made.mutations as never } } as never);
+      const filling = open();
+      while (!fillFromCheckpoint(filling, { checkpoint, step: 40, steps: 1 }).done);
+      const port = open();
+      port.commitOps(whole.log.all().slice(at));
+      const opened = new Store<AnySchema>({ schema: made.schema, mutations: made.mutations ?? [], log: whole.log.all().slice(at) as Operation[], epochs: [checkpoint as Epoch], horizon: checkpoint.seq });
+      expect(carries(historyPage(port, member, { limit: 100 }).ops)).toEqual([]);
+      expect(JSON.stringify(historyPage(port, member, { limit: 100 }).ops)).toBe(JSON.stringify(logSeenBy(opened, member)));
+      expect([...busyMarksKept((port as unknown as { port: StoragePort }).port).values()]).toEqual([...busyMarksOf(opened).values()]);
     }
   });
 

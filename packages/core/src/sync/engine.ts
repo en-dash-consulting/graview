@@ -1836,7 +1836,8 @@ function followersOfFields(schema: AnySchema, graph: GraphReader, id: string, fi
       const options = { archived: "all" as const };
       for (const derived of (derives.sourceEnd === "to" ? graph.in(source.id, derives.via, options) : graph.out(source.id, derives.via, options)).filter((node) => node.kind === definition.kind)) {
         if (out.has(derived.id) || derived.id === id) continue;
-        const taken = Object.keys(derives.values(graph, source, derived)).filter((field) => !Object.hasOwn(derives.back, field) || read.includes(derives.back[field]!));
+        // What it works out now, and each field it takes as it is, though it work out to nothing now.
+        const taken = [...new Set([...Object.keys(derives.values(graph, source, derived)), ...Object.keys(derives.back)])].filter((field) => !Object.hasOwn(derives.back, field) || read.includes(derives.back[field]!));
         if (taken.length === 0) continue;
         out.set(derived.id, taken);
         visit(derived.id, taken);

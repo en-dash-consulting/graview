@@ -55,7 +55,13 @@ export function keptBy(op: Operation): { readonly id: string; readonly fields: r
   return out;
 }
 
-/** The later of two marks of one record, with what either keeps; the later one's reading, else the earlier's. The port's marks are merged by it too (`keepBusyMark`). */
+/**
+ * The later of two marks of one record, with what either keeps; the later
+ * one's reading, else the earlier's. Read right only where the later mark
+ * was read over the earlier (`read`'s seeds, a checkpoint's marks), so it
+ * keeps all the earlier keeps as of its own change. The port's marks are
+ * merged by it too (`keepBusyMark`).
+ */
 export function mergedMark(was: BusyMark | undefined, next: BusyMark): BusyMark {
   if (!was) return next;
   const [early, late] = was.through > next.through ? [next, was] : [was, next];
@@ -183,15 +189,15 @@ export function busyMarksOf(store: { readonly log: LogLike }): BusyMarks {
   // Lent where the marks could not be read then: read from the store they are of.
   const lent = given instanceof Map ? (given as BusyMarks) : busyMarksOf((given as { readonly from: { readonly log: LogLike } }).from);
   if (own.size === 0) return lent;
-  const key = MERGED.get(lent);
-  if (key?.own === own) return key.marks;
+  const key = MERGED.get(store);
+  if (key?.own === own && key.lent === lent) return key.marks;
   // Read over what was lent, so a record kept again by its own log reads all either keeps as of its own change: never a field at the lent reading past it.
   const { ops, epochs } = busyReadOf(store.log);
   const out = read(ops, epochs, lent);
-  MERGED.set(lent, { own, marks: out });
+  MERGED.set(store, { lent, own, marks: out });
   return out;
 }
-const MERGED = new WeakMap<BusyMarks, { readonly own: BusyMarks; readonly marks: BusyMarks }>();
+const MERGED = new WeakMap<object, { readonly lent: BusyMarks; readonly own: BusyMarks; readonly marks: BusyMarks }>();
 
 /** A record's fields as a mark serves them: each kept field the value it read, or off where it was not set. The same record where nothing changes. */
 function asMarked<N extends object>(node: N, mark: BusyMark): N {

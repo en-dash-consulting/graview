@@ -1,6 +1,6 @@
 import "@graview/core/serving";
 import { compileDocument } from "@graview/core/check";
-import { Store, type AnySchema, type GraviewApp, type Principal } from "@graview/core";
+import { PUBLISH, Store, type AnySchema, type GraviewApp, type Principal } from "@graview/core";
 import { describe, expect, it } from "vitest";
 import { liveProtocol, type LivePeer, type LiveServerMessage } from "../../src/index.js";
 
@@ -23,8 +23,8 @@ const app = (() => {
   return compiled.app as GraviewApp<AnySchema>;
 })();
 
-function opened() {
-  const store = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations ?? [] });
+function opened(publishes = false) {
+  const store = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations ?? [], ...(publishes ? { publishing: { mode: "on-publish", working: ["owner"] } } : {}) } as never);
   store.apply({ name: "add-person", args: { id: "person:lee", name: "Lee" } }, { author: owner });
   store.apply({ name: "add-meeting", args: { id: "meeting:one", name: "Lunch" } }, { author: owner });
   store.apply({ name: "connect-meeting-guests", args: { id: "meeting:one", to: "person:lee" } }, { author: owner });
@@ -68,5 +68,36 @@ describe("security and reliability fixes", () => {
     live.publish(store.log.opsFrom(before), [peer]);
     expect(heard.slice(1).some((message) => message.t === "welcome")).toBe(false);
     expect(heard.slice(1).some((message) => message.t === "ops")).toBe(true);
+  });
+  it("sends the state to a page that comes back from before the change", async () => {
+    const store = opened();
+    const live = liveProtocol({ store, version: 1 });
+    const before = store.log.length;
+    keep(store);
+    const heard: LiveServerMessage[] = [];
+    const peer: LivePeer = { ...live.open(member, "web"), send: (text) => heard.push(JSON.parse(text) as LiveServerMessage) };
+    await live.receive(peer, JSON.stringify({ t: "hello", seq: before - 1, opFormat: 3 }), [], [peer]);
+    const welcome = heard[0] as unknown as { t: string; state?: { snapshot: { edges: { from: string }[] } } };
+    expect(welcome.t).toBe("welcome");
+    expect(welcome.state).toBeDefined();
+    expect(linksIn(welcome.state!)).toBe(0);
+  });
+
+  it("does not send the state again and again to a reader while the change waits for a publish", async () => {
+    const store = opened(true);
+    store.apply({ name: PUBLISH, args: {} }, { author: owner });
+    const live = liveProtocol({ store, version: 1 });
+    const asking = { seat: member, via: "web", opFormat: 3 } as never;
+    const served = live.state(asking).body as { cursor?: string; seq?: string };
+    const heard: LiveServerMessage[] = [];
+    const peer: LivePeer = { ...live.open(member, "web"), send: (text) => heard.push(JSON.parse(text) as LiveServerMessage) };
+    await live.receive(peer, JSON.stringify({ t: "hello", seq: -1, opFormat: 3 }), [], [peer]);
+    const at = store.log.length;
+    const cursor = at - 1;
+    keep(store);
+    live.publish(store.log.opsFrom(at), [peer]);
+    expect(heard.slice(1).some((message) => message.t === "welcome")).toBe(false);
+    for (let poll = 0; poll < 3; poll++) expect((live.since(cursor, asking).body as { reset?: boolean }).reset).toBeUndefined();
+    expect(served).toBeDefined();
   });
 });
