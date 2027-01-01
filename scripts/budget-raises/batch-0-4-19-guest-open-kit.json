@@ -1,0 +1,6 @@
+{
+  "budget": "the guest host, drawing a worker view on the open kit",
+  "minified": 350,
+  "gzipped": 420,
+  "note": "Raised by the 0.4.19 batch, which carries security and reliability fixes and a pass that moves what a page does not draw with off its first load. Measured at 476_633 / 183_776 against 476_330 / 183_381."
+}
