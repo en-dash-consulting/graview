@@ -385,10 +385,7 @@ interface Judgments {
 type JudgedKinds = Map<string, Set<string>>;
 
 function fileKind(kinds: JudgedKinds, id: string, kind: string | undefined): void {
-  if (kind === undefined) return;
-  let ids = kinds.get(kind);
-  if (!ids) kinds.set(kind, (ids = new Set()));
-  ids.add(id);
+  if (kind !== undefined) (kinds.get(kind) ?? kinds.set(kind, new Set()).get(kind)!).add(id);
 }
 
 /** Nothing judged yet. */
@@ -781,23 +778,14 @@ function servedLogOf(store: Judged, principal: Principal, busy: BusyMarks | unde
       if (kinds) for (const id of touched) if (held.judgments.judged.has(id)) fileKind(kinds, id, store.graph.getNode(id)?.kind ?? records.kindOf(id));
       const moved = elsewhereKinds(store, touched);
       if (moved.size > 0) {
-        // Kept by kind where the policy moved anything when the log was served whole; every id judged otherwise.
-        const filed = kinds ? [...moved].map((kind) => kinds.get(kind) ?? NOTHING) : [held.judgments.judged.keys()];
-        const asked = new Set<string>();
-        walk: for (const ids of filed) {
-          for (const id of ids) {
-            if (filed.length > 1) {
-              if (asked.has(id)) continue;
-              asked.add(id);
-            }
-            const kind = store.graph.getNode(id)?.kind ?? records.kindOf(id);
-            if (kind === undefined || !moved.has(kind)) continue;
-            const sight = held.judgments.judged.get(id)!;
-            const served = held.judgments.shown.get(id);
-            if (now.sees(id) !== sight || (served !== undefined && now.shows(id) !== served)) {
-              still = false;
-              break walk;
-            }
+        // The ids of the kinds moved, kept by kind where a sight moved without a touch when the log was served whole; else every id judged. An id filed twice is asked twice, and answered the same.
+        for (const id of kinds ? [...moved].flatMap((kind) => [...(kinds.get(kind) ?? NOTHING)]) : held.judgments.judged.keys()) {
+          const kind = store.graph.getNode(id)?.kind ?? records.kindOf(id);
+          if (kind === undefined || !moved.has(kind)) continue;
+          const served = held.judgments.shown.get(id);
+          if (now.sees(id) !== held.judgments.judged.get(id) || (served !== undefined && now.shows(id) !== served)) {
+            still = false;
+            break;
           }
         }
       }
