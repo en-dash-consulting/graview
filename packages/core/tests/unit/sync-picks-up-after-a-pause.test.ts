@@ -52,7 +52,7 @@ function google() {
     }
     if (!was) return answer(404, {});
     if (method === "DELETE") {
-      touch({ ...was, status: "cancelled" });
+      events.delete(id);
       return answer(204);
     }
     return answer(200, bare(touch({ ...was, ...(JSON.parse(init!.body!) as object) })));
@@ -94,7 +94,7 @@ describe("a connection that picks up after a pause", () => {
     for (const write of remote.sent) expect(Object.keys(write.body ?? {}).every((key) => ["start", "end", "recurrence"].includes(key))).toBe(true);
     expect(remote.sent).toContainEqual({ method: "PATCH", id: moved.id, body: { start: { dateTime: at(14) }, end: { dateTime: at(15) } } });
     expect(remote.sent.some((write) => write.id === edited.id)).toBe(false);
-    expect(remote.events.get(gone.id)!["status"]).toBeUndefined();
+    expect(remote.events.has(gone.id)).toBe(true);
     const there = remote.events.get(edited.id)!;
     expect([there["summary"], there["description"], there["attendees"]]).toEqual(["Review", "Agenda", [{ email: "lee@example.com" }]]);
     expect(report.refused).toContainEqual(expect.objectContaining({ localId: localOf(edited.id), error: HELD }));
