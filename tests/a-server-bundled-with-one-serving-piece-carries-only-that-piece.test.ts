@@ -27,7 +27,7 @@ const PIECE_MODULES = {
 type Piece = keyof typeof PIECE_MODULES;
 type Bundled = typeof import("@graview/core");
 
-const bundles: Record<"present" | "busy" | "whole", { readonly modules: readonly string[]; readonly core: Bundled }> = {} as never;
+const bundles: Record<"present" | "busy" | "whole", { readonly modules: readonly string[]; readonly bytes: number; readonly core: Bundled }> = {} as never;
 
 beforeAll(async () => {
   const esbuild = await import("esbuild");
@@ -50,7 +50,7 @@ beforeAll(async () => {
     const modules = Object.entries(inputs)
       .filter(([, input]) => input.bytesInOutput > 0)
       .map(([path]) => path.replace(/^.*packages\//, ""));
-    bundles[name] = { modules, core: (await import(pathToFileURL(outfile).href)) as Bundled };
+    bundles[name] = { modules, bytes: Object.values(result.metafile.outputs)[0]!.bytes, core: (await import(pathToFileURL(outfile).href)) as Bundled };
   }
 }, 120_000);
 
@@ -113,6 +113,8 @@ describe("a server bundled with one serving piece", () => {
       const { modules } = bundles[loaded];
       for (const module of PIECE_MODULES[loaded]) expect(modules).toContain(module);
       for (const module of PIECE_MODULES[other]) expect(modules).not.toContain(module);
+      // What only the other piece carries stays out whole: thousands of bytes, not one module.
+      expect(bundles.whole.bytes - bundles[loaded].bytes).toBeGreaterThan(5_000);
     });
   }
 
@@ -121,6 +123,7 @@ describe("a server bundled with one serving piece", () => {
     const visiting = servedOrRefused(core, false, visitor);
     expect(visiting).toHaveProperty("served");
     expect((visiting as { served: string }).served).not.toContain(OLD);
+    expect((visiting as { served: string }).served).toContain("the words now");
     expect(servedOrRefused(core, true, visitor)).toEqual({ refused: "busy" });
     expect(servedOrRefused(core, true, member)).toEqual({ refused: "busy" });
   });
@@ -130,6 +133,7 @@ describe("a server bundled with one serving piece", () => {
     const serving = servedOrRefused(core, true, member);
     expect(serving).toHaveProperty("served");
     expect((serving as { served: string }).served).not.toContain(OLD);
+    expect((serving as { served: string }).served).toContain('"label":"Busy"');
     expect(servedOrRefused(core, false, visitor)).toEqual({ refused: "present" });
     expect(servedOrRefused(core, true, visitor)).toEqual({ refused: "present" });
   });
@@ -141,6 +145,7 @@ describe("a server bundled with one serving piece", () => {
       const served = servedOrRefused(core, true, seat);
       expect(served).toHaveProperty("served");
       expect((served as { served: string }).served).not.toContain(OLD);
+      expect((served as { served: string }).served).toContain('"label":"Busy"');
     }
   });
 });

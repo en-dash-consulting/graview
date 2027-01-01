@@ -167,6 +167,7 @@ describe("each piece of the part, loaded alone", () => {
       unload("busy");
       expect(said(store.seenBy(seat).log.all())).not.toContain(OLD);
       expect(said(logSeenBy(store, seat))).not.toContain(OLD);
+      expect(said(logSeenBy(store, seat))).toContain("the words now");
     });
 
     it(`refuses ${name}, naming the present piece, where only the busy piece is loaded`, () => {
@@ -190,7 +191,18 @@ describe("each piece of the part, loaded alone", () => {
     unload("present");
     expect(said(store.seenBy(member).log.all())).not.toContain(OLD);
     expect(said(logSeenBy(store, member))).not.toContain(OLD);
+    expect(said(logSeenBy(store, member))).toContain('"label":"Busy"');
   });
+
+  for (const piece of ["present", "busy"] as const) {
+    it(`leaves a store that holds only what its host served one seat served as it holds it, with only the ${piece} piece loaded`, () => {
+      const store = busy();
+      FIELD_SIGHT.served.add(store);
+      unload(piece);
+      expect(store.seenBy(onTheLink).log.all()).toHaveLength(store.log.all().length);
+      expect(store.seenBy(member).log.all()).toHaveLength(store.log.all().length);
+    });
+  }
 
   it("refuses a member, a change taken back for one and a compaction of a log that keeps a record as Busy, naming the busy piece, where only the present piece is loaded", () => {
     const store = busy();

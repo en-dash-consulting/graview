@@ -526,7 +526,7 @@ function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens
     // Keeping what its sight keeps of a record's fields, when field sight is loaded (Roadmap f-field-sight).
     const kept = FIELD_SIGHT.lens?.(lens, store, principal) ?? lens;
     // And served the app as it is now alone, a seat that is served nothing of its past (`servesPast`).
-    // Through `@graview/core/serving` (`presentPieceFor`): a store that holds only what its host served is served as it holds it.
+    // Through `@graview/core/serving/present` (`presentPieceFor`): a store that holds only what its host served is served as it holds it.
     const part = presentAlone ? presentPieceFor(store) : undefined;
     return part ? { ...kept, present: part.presentNow(store, principal, kept), ...(apart ? { talk: apart } : {}) } : kept;
   };
@@ -774,7 +774,7 @@ function servedLog(store: Judged, principal: Principal): readonly Operation[] {
   return visitorsApart(principal, presentServed(store, principal, ops));
 }
 
-/** A seat's served log as one served the app as it is now is served it (`servesPast`), through `@graview/core/serving`; the same list for any other seat, and for a store that holds only what its host served. */
+/** A seat's served log as one served the app as it is now is served it (`servesPast`), through `@graview/core/serving/present`; the same list for any other seat, and for a store that holds only what its host served. */
 function presentServed(store: Judged, principal: Principal, ops: readonly Operation[]): readonly Operation[] {
   if (servesPast(principal)) return ops;
   const part = presentPieceFor(store);

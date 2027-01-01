@@ -32,7 +32,7 @@ const BUSY_HELD = "Cannot undo this — it would bring back what a connection ha
 /** Whether taking these ops back, or the ones in its way, would bring back what is kept as Busy, for a seat but the owner's and the host's (`takesBackBusy`). */
 function busyHeld(store: object, check: UndoCheck, principal: Principal): boolean {
   if (busyExempt(principal) || !holdsBusy(store as never)) return false;
-  // Through `@graview/core/serving`: a store that holds only what its host served leaves it to its host, which judges the undo.
+  // Through `@graview/core/serving/busy` (`busyPieceFor`): a store that holds only what its host served leaves it to its host, which judges the undo.
   const part = busyPieceFor(store);
   if (!part) return false;
   const marks = part.busyMarksOf(store);
