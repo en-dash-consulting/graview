@@ -281,7 +281,7 @@ function unplaced(store: Judged, records: Records, id: string): string | undefin
  * `seesId` reads them again for every id — a served log asks of every
  * string in every op, and most are the same few ids.
  */
-function pinnedSight(store: Judged, asked: Principal, judged: Map<string, boolean> = new Map(), unnamed?: Set<string>): (id: string) => boolean {
+function pinnedSight(store: Judged, asked: Principal, judged: Map<string, boolean> = new Map(), unnamed?: Set<string>, kinds?: JudgedKinds): (id: string) => boolean {
   // The seat as it is bound now, taken once with the rest: a served log kept across a binding is kept under the seat it was judged as (`logSeenBy`).
   const principal = seatedIn(store.graph, asked);
   const off = turnedOff(store, principal);
@@ -305,6 +305,7 @@ function pinnedSight(store: Judged, asked: Principal, judged: Map<string, boolea
       } else seen = removedSeen(store, principal, records, id, kind, off, clock);
     }
     judged.set(id, seen);
+    if (kinds) fileKind(kinds, id, node?.kind ?? records.kindOf(id));
     return seen;
   };
   return sight;
@@ -368,6 +369,23 @@ interface Judgments {
   readonly shown: Map<string, boolean>;
   /** Strings it was asked about that named no record then: one a record takes later is a name it must judge again. */
   readonly unnamed?: Set<string>;
+  /** The ids judged, filed by the kind each is now (`JudgedKinds`), where a reading that goes on keeps them. */
+  readonly kinds?: JudgedKinds;
+}
+
+/**
+ * THE IDS JUDGED, BY KIND: every id in `judged` that is a record, or was one,
+ * filed under the kind it is as the store stands — the graph's, or the
+ * kind the log says it was. An id can be filed under a kind it is no
+ * longer, never missing from the one it is: a kind moves only by an op
+ * touching the id, and each such id is filed again (`fileKind`). So a
+ * change that can move the sight of some kinds' records without touching
+ * them reads those kinds' ids, not every id judged.
+ */
+type JudgedKinds = Map<string, Set<string>>;
+
+function fileKind(kinds: JudgedKinds, id: string, kind: string | undefined): void {
+  if (kind !== undefined) (kinds.get(kind) ?? kinds.set(kind, new Set()).get(kind)!).add(id);
 }
 
 /** Nothing judged yet. */
@@ -543,7 +561,7 @@ function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens
     let writers: Writers | undefined;
     const at = length();
     const records = recordsOf(store.log);
-    return over(pinnedSight(store, principal, memo.judged, memo.unnamed), () => (writers ??= writersOf(store.log as never)), () => at, (id) => graph.getNode(id)?.kind ?? records.kindOf(id), memo);
+    return over(pinnedSight(store, principal, memo.judged, memo.unnamed, memo.kinds), () => (writers ??= writersOf(store.log as never)), () => at, (id) => graph.getNode(id)?.kind ?? records.kindOf(id), memo);
   }
   /*
    * The seat's own lens judges each id once a moment: what judges it — the
@@ -754,17 +772,23 @@ function servedLogOf(store: Judged, principal: Principal, busy: BusyMarks | unde
        * that can move it, however far along what it follows the change was,
        * and whether or not the old ops ever named what changed.
        */
+      const records = recordsOf(store.log);
+      const kinds = held.judgments.kinds;
+      // A touched id is filed again under the kind it is now, whether or not this change moves anything: a later one reads it by kind.
+      if (kinds) for (const id of touched) if (held.judgments.judged.has(id)) fileKind(kinds, id, store.graph.getNode(id)?.kind ?? records.kindOf(id));
       const moved = elsewhereKinds(store, touched);
       if (moved.size > 0) {
-        for (const [id, sight] of held.judgments.judged) {
-          const kind = store.graph.getNode(id)?.kind ?? recordsOf(store.log).kindOf(id);
-          if (kind === undefined || !moved.has(kind)) continue;
-          const served = held.judgments.shown.get(id);
-          if (now.sees(id) !== sight || (served !== undefined && now.shows(id) !== served)) {
-            still = false;
-            break;
+        // The ids of the kinds moved. Every id judged only where none are kept by kind, which a store's fixed policy never leaves to a change that moves anything: a guard. An id filed twice is asked twice, and answered the same.
+        walk: for (const ids of kinds ? [...moved].map((kind) => kinds.get(kind) ?? NOTHING) : [held.judgments.judged.keys()])
+          for (const id of ids) {
+            const kind = store.graph.getNode(id)?.kind ?? records.kindOf(id);
+            if (kind === undefined || !moved.has(kind)) continue;
+            const served = held.judgments.shown.get(id);
+            if (now.sees(id) !== held.judgments.judged.get(id) || (served !== undefined && now.shows(id) !== served)) {
+              still = false;
+              break walk;
+            }
           }
-        }
       }
     }
     if (still) {
@@ -786,7 +810,8 @@ function servedLogOf(store: Judged, principal: Principal, busy: BusyMarks | unde
       return visitorsApart(principal, presentServed(store, principal, busied(ops)));
     }
   }
-  const judgments: Judgments = { ...fresh(), unnamed };
+  // Filed by kind only where some sight moves without a touch: nothing else reads them by kind.
+  const judgments: Judgments = { ...fresh(), unnamed, ...(movedElsewhere(store.policy).length > 0 ? { kinds: new Map() } : {}) };
   const ops = redactSighted(all, pinWith(judgments), NOT_BUSY);
   keepSeat(seats, key, { horizon, off, clock, length, last: all.at(-1), ops, judgments });
   return visitorsApart(principal, presentServed(store, principal, busied(ops)));
