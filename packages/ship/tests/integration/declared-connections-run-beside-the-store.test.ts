@@ -492,3 +492,93 @@ describe("runConnections hands a host each pass's reports", () => {
     expect(said).toContain("team: onReport failed: the host fell over");
   });
 });
+
+/* ------------------------------ what runConnections holds, let go of only when disposed (f-run-connections-releases-what-it-installed) */
+
+describe("runConnections lets go of what it put on the store", () => {
+  const as = { author: { kind: "human" as const, id: "nick" } };
+
+  /** A store whose meeting a running connection kept as Busy, the state it saved, and the pass that cleared it. */
+  async function keptBusy() {
+    const remote = google();
+    const event = remote.add({ summary: "Dentist", location: "Clinic", start: { dateTime: "2026-11-02T15:00:00Z" }, end: { dateTime: "2026-11-02T16:00:00Z" } });
+    const opened = open(document());
+    const states: Record<string, unknown> = {};
+    const state = { read: () => ({ ...states }) as never, write: (written: Record<string, unknown>) => void Object.assign(states, written) };
+    const running = runConnections({ ...opened, env, state, fetch: remote.fetch, token: () => "t" });
+    await running.firstPass;
+    const eventId = String((event as Record<string, unknown>)["id"]);
+    remote.events.set(eventId, { ...remote.events.get(eventId)!, visibility: "private", etag: '"e9"', seq: 9 });
+    await running.runNow();
+    const id = (opened.store.graph.allNodes()[0] as unknown as { id: string }).id;
+    expect((opened.store.graph.getNode(id) as unknown as { name: string }).name).toBe("Busy");
+    const clearing = opened.store.log.all().filter((op) => op.author.kind === "system").at(-1)!;
+    // The store as the pass left it, for a store opened again from it (which keeps no log to undo).
+    const snapshot = opened.store.snapshot() as never;
+    return { remote, opened, state, states, running, id, clearing, snapshot };
+  }
+
+  const held = (store: Store<AnySchema>, id: string, clearing?: { batch: string }) => {
+    expect(() => store.apply({ name: "edit-meeting", args: { id, name: "Dentist" } }, as)).toThrow(/kept as Busy/);
+    if (clearing) expect(() => store.undo(clearing.batch, as)).toThrow(/kept as Busy/);
+  };
+
+  it("keeps every hold when it stops, running or paused, and lets go of them all when disposed", async () => {
+    const { opened, running, id, clearing, states, snapshot } = await keptBusy();
+    await running.stop();
+    held(opened.store, id, clearing);
+    await running.dispose();
+    opened.store.apply({ name: "edit-meeting", args: { id, name: "Dentist" } }, as);
+    // Nothing of the store's own is left replaced once every hold is let go of.
+    expect(Object.prototype.hasOwnProperty.call(opened.store, "applyAll")).toBe(false);
+
+    const again = open(document(), snapshot);
+    const paused = runConnections({ ...again, env, paused: true, state: { read: () => ({ ...states }) as never, write: () => undefined } });
+    await paused.stop();
+    held(again.store, id);
+    await paused.dispose();
+    again.store.apply({ name: "edit-meeting", args: { id, name: "Dentist" } }, as);
+  });
+
+  it("leaves no moment a Busy record can be changed or undone when new connections take over and the old are disposed", async () => {
+    const { remote, opened, state, running, id, clearing } = await keptBusy();
+    const next = runConnections({ ...opened, env, state, fetch: remote.fetch, token: () => "t" });
+    held(opened.store, id, clearing);
+    const letting = running.dispose();
+    held(opened.store, id, clearing);
+    await letting;
+    held(opened.store, id, clearing);
+    await next.firstPass;
+    held(opened.store, id, clearing);
+    await next.stop();
+    held(opened.store, id, clearing);
+    await next.dispose();
+  });
+
+  it("lets go of what it put on the store when a declaration throws partway, and leaves a hold from before the call standing", async () => {
+    const { states, running, id, snapshot } = await keptBusy();
+    await running.dispose();
+    const two = document();
+    const both = { ...two, connections: { ...two.connections, later: { ...two.connections.team, calendar: { env: "LATER_CALENDAR" } } } };
+    const store = open(both, snapshot);
+    const saved = { read: () => ({ ...states }) as never, write: () => undefined };
+    const calendar = ({ connection: name }: { connection: string }) => {
+      if (name === "later") throw new Error("the host could not say the calendar");
+      return undefined;
+    };
+
+    // Nothing held before the call: the first connection's hold is let go of with the throw.
+    const shape = { ...store, env, state: saved, token: () => "t", calendar };
+    expect(() => runConnections(shape)).toThrow(/could not say the calendar/);
+    expect(Object.prototype.hasOwnProperty.call(store.store, "applyAll")).toBe(false);
+    store.store.apply({ name: "edit-meeting", args: { id, name: "Dentist" } }, as);
+
+    // Held before the call, by a host where nothing runs: it stands through the throw, and is its own to let go of.
+    const fresh = open(both, snapshot);
+    const release = holdKeptBusy({ ...fresh, states: { ...states } as never });
+    expect(() => runConnections({ ...shape, ...fresh })).toThrow(/could not say the calendar/);
+    held(fresh.store, id);
+    release();
+    fresh.store.apply({ name: "edit-meeting", args: { id, name: "Dentist" } }, as);
+  });
+});
