@@ -1,4 +1,4 @@
-import { type AnySchema, type Author, type Presence, type PresenceCaret, type Principal, type Store, VISITOR_PRESENCE_TTL_MS, boundPeopleFor, deckOf, hidesFrom, hueFor, isSharedSeat, labelOf, nameKey, parseParticipant, participantKey, profileOf, readsPublished, recordsOf, seatLens, seenBy, seesId, sha256Hex, visitorAskerOf } from "@graview/core";
+import { type AnySchema, type Author, type Presence, type PresenceCaret, type Principal, type Store, VISITOR_PRESENCE_TTL_MS, anyInChain, boundPeopleFor, deckOf, hidesFrom, hueFor, isSharedSeat, labelOf, nameKey, parseParticipant, participantKey, profileOf, readsPublished, recordsOf, seatLens, seatsOf, seenBy, seesId, sha256Hex, visitorAskerOf } from "@graview/core";
 import { servesPast } from "@graview/core/seat";
 import type { LiveSocketState } from "./shape.js";
 import { keptField } from "./wire.js";
@@ -200,7 +200,8 @@ export function whoFor<S extends AnySchema>(store: Store<S>, principal: Principa
   const now = Date.now();
   const standing = who.filter((presence) => presence.until === undefined || now < Date.parse(presence.until));
   const behind = readsPublished(store.publishing, principal);
-  if (!servesPast(principal)) return presentPresence(store, principal, standing, behind);
+  // A visitor, by the link or signed out, is told of the others as a seat served the present is.
+  if (!servesPast(principal) || seatsOf(principal).some((seat) => anyInChain(seat, (one) => one.shared === true || one.linkVisitor === true))) return presentPresence(store, principal, standing, behind);
   if (!hidesFrom(store, principal) && !behind) return standing;
   return seenPresence(store, principal, boundPresence(store, principal, standing), behind);
 }
@@ -210,7 +211,7 @@ const TOLD_AS = Symbol("told as");
 function presentPresence<S extends AnySchema>(store: Store<S>, principal: Principal, standing: readonly Presence[], behind: boolean): Presence[] {
   const tagged = standing.map((presence) => ({ ...presence, [TOLD_AS]: presence }));
   const told = (hidesFrom(store, principal) || behind ? seenPresence(store, principal, boundPresence(store, principal, tagged), behind) : tagged) as (Presence & { [TOLD_AS]?: Presence })[];
-  const someone = seatLens(store, principal).present?.someone;
+  const someone = (seatLens(store, principal).present ?? seatLens(store, { ...principal, seesPast: false }).present)?.someone;
   return told.flatMap(({ [TOLD_AS]: was, ...seen }) => {
     if (!was) return [];
     if (seatsOwnPresence(principal, was)) return [seen];
