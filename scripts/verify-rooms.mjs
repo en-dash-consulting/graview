@@ -194,7 +194,7 @@ const PHONE_KEYBOARD = () => {
       const box = field.getBoundingClientRect();
       if (box.bottom > tall() - up) window.scrollBy(0, box.bottom - (tall() - up) + 8);
       const frames = [];
-      window.__keyboard = { up: true, scrolled: scrollY, atFocus: field.getBoundingClientRect().top, frames };
+      window.__keyboard = { up: true, at: performance.now(), scrolled: scrollY, atFocus: field.getBoundingClientRect().top, frames };
       const begun = performance.now();
       const follow = () => {
         if (!field.isConnected) return;
@@ -901,22 +901,50 @@ try {
   const thumb = await opened("user-sam", "/~rooms/household", { width: 390, height: 844 }, PHONE_KEYBOARD);
   await thumb.waitForSelector(FIELD, { timeout: 30_000 });
   await thumb.waitForTimeout(800);
+  /*
+   * The keyboard put away after sending: a press on the page, then the
+   * keyboard off. For a few seconds after a send the composer puts a
+   * keyboard fallen to the page's body back in the field (keepTheKeyboard,
+   * packages/pages/src/chat.tsx), and a press is what ends that. Blurred
+   * alone, the field took the keyboard back on the next frame, the keyboard
+   * rose again, and the page was scrolled to its top under it: on a slow
+   * runner that scroll came after the rise and was read as the box moving
+   * 148 px, and on any runner the tap that followed found the keyboard
+   * already up, so "again" measured the page's own refocus and not the tap.
+   * The press ends the keeping at once, so a frame between it and the blur
+   * takes nothing back. A keyboard put away with no press at all (a phone's
+   * Done, a swipe down) within those seconds is not what this claim asks.
+   */
   const putAway = async () => {
+    await thumb.evaluate(() => document.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, composed: true })));
     await takeKeyboardOff(thumb);
+    const down = await thumb
+      .waitForFunction(() => !window.__keyboard.up && !document.activeElement?.closest?.('[data-testid="composer"]'), undefined, { timeout: 10_000 })
+      .then(() => true, () => false);
     await thumb.evaluate(() => scrollTo(0, 0));
     await thumb.waitForTimeout(800);
+    // Still down once the page has had its frames: nothing took the keyboard back.
+    return down && (await thumb.evaluate(() => !window.__keyboard.up && !document.activeElement?.closest?.('[data-testid="composer"]')));
+  };
+  // The tap on the field, and when it came: what is measured after is the keyboard the tap brought up.
+  const tapTheField = async () => {
+    const tapped = await thumb.evaluate(() => performance.now());
+    await thumb.click(FIELD);
+    await thumb.waitForTimeout(1_100);
+    return tapped;
   };
   // What is seen once the keyboard is up: the box, the last message above it, and where the box stood each frame from the focus on.
-  const aboveTheKeyboard = (page) =>
-    page.evaluate(() => {
+  const aboveTheKeyboard = (page, tapped) =>
+    page.evaluate((tapped) => {
       const seen = window.visualViewport;
       const top = seen.offsetTop;
       const bottom = seen.offsetTop + seen.height;
       const box = document.querySelector('[data-testid="room-page"] [data-testid="composer"] .gv-box').getBoundingClientRect();
       const last = [...document.querySelectorAll('[data-testid="room-page"] [data-testid="message"]')].at(-1)?.getBoundingClientRect();
       const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-      const { atFocus, frames, scrolled } = window.__keyboard;
-      const moved = frames.length ? Math.max(...frames.map((at) => Math.abs(at - Math.round(atFocus)))) : null;
+      const { at, atFocus, frames, scrolled } = window.__keyboard;
+      const byTheTap = typeof at === "number" && at >= tapped;
+      const moved = frames.length ? Math.max(...frames.map((stood) => Math.abs(stood - Math.round(atFocus)))) : null;
       const gap = Math.round(bottom - box.bottom);
       const log = document.querySelector('[data-testid="room-page"] [data-testid="chat-log"]');
       const logEnd = Math.round(log.scrollHeight - log.scrollTop - log.clientHeight);
@@ -932,14 +960,13 @@ try {
         gap,
         logEnd,
         reachable: !!hit?.closest('[data-testid="composer"]'),
-        ok: box.bottom <= bottom + 1 && gap <= 48 && moved !== null && moved <= 48 && lastAbove && !!hit?.closest('[data-testid="composer"]'),
+        byTheTap,
+        ok: byTheTap && box.bottom <= bottom + 1 && gap <= 48 && moved !== null && moved <= 48 && lastAbove && !!hit?.closest('[data-testid="composer"]'),
       };
-    });
-  await putAway();
+    }, tapped);
+  const downAtFirst = await putAway();
   const logEndAtRest = await thumb.$eval(LOG, (log) => Math.round(log.scrollHeight - log.scrollTop - log.clientHeight));
-  await thumb.click(FIELD);
-  await thumb.waitForTimeout(1_100);
-  const firstFocus = await aboveTheKeyboard(thumb);
+  const firstFocus = await aboveTheKeyboard(thumb, await tapTheField());
   await shot(thumb, "room-phone-keyboard-first-focus");
   await thumb.keyboard.type("Under the thumb.");
   await thumb.keyboard.press("Enter");
@@ -953,18 +980,18 @@ try {
     const bottom = seen.offsetTop + seen.height;
     return { gap: Math.round(bottom - box.bottom), lastSays: last?.querySelector('[data-testid="message-body"]')?.textContent ?? null, ok: box.bottom <= bottom + 1 && bottom - box.bottom <= 48 && !!lastBox && lastBox.top >= seen.offsetTop - 1 && lastBox.bottom <= box.top + 1 };
   });
-  await putAway();
-  await thumb.click(FIELD);
-  await thumb.waitForTimeout(1_100);
-  const again = await aboveTheKeyboard(thumb);
+  const downAfterSending = await putAway();
+  const again = await aboveTheKeyboard(thumb, await tapTheField());
   await shot(thumb, "room-phone-keyboard-again");
   report.checks.theKeyboardLeavesTheMessageBoxJustAboveIt = {
+    downAtFirst,
     logEndAtRest,
     firstFocus,
     sentUnderTheThumb,
     afterSending,
+    downAfterSending,
     again,
-    ok: firstFocus.ok && sentUnderTheThumb && afterSending.ok && /Under the thumb/.test(afterSending.lastSays ?? "") && again.ok,
+    ok: downAtFirst && downAfterSending && firstFocus.ok && sentUnderTheThumb && afterSending.ok && /Under the thumb/.test(afterSending.lastSays ?? "") && again.ok,
   };
   await thumb.close();
 

@@ -1482,19 +1482,6 @@
       "status": "open"
     },
     {
-      "id": "census:packages/core/src/document/covers.ts#uncovered",
-      "file": "packages/core/src/document/covers.ts",
-      "function": "uncovered",
-      "package": "core",
-      "reads": {
-        "nodesOfKind(": 1
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
       "id": "census:packages/core/src/document/describe-coverage.ts#coverageGrid",
       "file": "packages/core/src/document/describe-coverage.ts",
       "function": "coverageGrid",
@@ -1641,6 +1628,19 @@
       "id": "census:packages/core/src/document/template.ts#nodesOfKind",
       "file": "packages/core/src/document/template.ts",
       "function": "nodesOfKind",
+      "package": "core",
+      "reads": {
+        "nodesOfKind(": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
+      "id": "census:packages/core/src/document/uncovered.ts#uncovered",
+      "file": "packages/core/src/document/uncovered.ts",
+      "function": "uncovered",
       "package": "core",
       "reads": {
         "nodesOfKind(": 1

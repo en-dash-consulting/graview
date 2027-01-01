@@ -1,4 +1,5 @@
-import { LOCAL_LAYERS, OVERVIEW_PATH, ONE_FACE_LAYERS, countedSeen, countSeen, hueFor, labelOf, layer, listSeenBy, pluralLabel, type AnySchema } from "@graview/core";
+import { LOCAL_LAYERS, OVERVIEW_PATH, ONE_FACE_LAYERS, hueFor, labelOf, layer, listSeenBy, pluralLabel, type AnySchema } from "@graview/core";
+import { countedSeen, countSeen } from "@graview/core/count";
 import { RECORD_BOXES_ATTRIBUTE, RECORD_BOXES_MOVED, recordBoxesOf } from "@graview/core/record-boxes";
 import { retryingImport } from "@graview/core/retry";
 import { barPlaces, HOME_KEY, PastBar } from "@graview/primitives/pages";

@@ -1,0 +1,6 @@
+{
+  "budget": "the offline embed handed a compiled app, as one file",
+  "minified": 760,
+  "gzipped": 360,
+  "note": "Raised by the 0.4.19 batch, which carries security and reliability fixes and a pass that moves what a page does not draw with off its first load. Measured at 2_719_112 / 926_047 against 2_718_403 / 925_716."
+}

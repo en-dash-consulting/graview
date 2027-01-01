@@ -240,7 +240,9 @@ export const WRITES_METHODS = {
         this.graph.applyPrimitives(made);
         // Long text a splice wrote is kept once, in the log, and not again in the call (`keptCall`).
         const keeps = keptCall(call, made, (id, field) => (this.graph.getNode(id) as Record<string, unknown> | undefined)?.[field]);
-        const following = keepsLinked(this.schema) ? keepLinked(this.schema, this.graph, made, { mayWriteBack: this.writesBack(as as Principal), heldDay: this.heldRulesDay }).map(normalize) : [];
+        // A change that keeps a record as Busy leaves nothing of it in what follows it, where what follows cannot be worked out either.
+        const keeping = options.keptBusy !== undefined && (as as Principal | undefined)?.kind === "system";
+        const following = keepsLinked(this.schema) ? keepLinked(this.schema, this.graph, made, { mayWriteBack: this.writesBack(as as Principal), heldDay: this.heldRulesDay, clearUnworked: keeping }).map(normalize) : [];
         if (following.length > 0) personaWrite(following, call.name, false, as, true);
         madeIds[at] =compiled.primitives.find((primitive): primitive is Extract<Primitive, { op: "add-node" }> => primitive.op === "add-node")?.node.id;
         const op: Operation = {
@@ -395,17 +397,21 @@ export const WRITES_METHODS = {
     const intent = options.intent ?? "Apply a change";
     const lineage = this.heldLineage(lineageOf(options.lineage), author);
     const handed = keptMaking({ primitives: this.asSplices(primitives, options.base).map(normalize) }).primitives;
+    // Said by a connection's own system alone: a change that keeps a record as Busy, kept though it change nothing (what follows it, said again).
+    const keeping = options.keptBusy !== undefined && author.kind === "system" ? options.keptBusy : undefined;
     // What follows it (Roadmap f-keep-linked), worked out on the graph as it lands: the host's change keeps derived records in step too.
     let recorded = handed;
     try {
       this.graph.applyPrimitives(handed);
-      if (keepsLinked(this.schema)) recorded = [...handed, ...keepLinked(this.schema, this.graph, handed, { mayWriteBack: this.writesBack(author as Principal), heldDay: this.heldRulesDay }).map(normalize)];
+      // A change that keeps a record as Busy brings what follows it into step with it, and clears there what cannot be worked out.
+      const touching: Primitive[] = keeping ? [...handed, { op: "patch-node", id: keeping.id, before: {}, after: {} }] : handed;
+      if (keepsLinked(this.schema)) recorded = [...handed, ...keepLinked(this.schema, this.graph, touching, { mayWriteBack: this.writesBack(author as Principal), heldDay: this.heldRulesDay, clearUnworked: keeping !== undefined }).map(normalize)];
     } catch (error) {
       this.putBack(trial, this.log.length);
       throw error;
     }
     const ops: Operation[] = [];
-    if (recorded.length > 0) {
+    if (recorded.length > 0 || keeping) {
       const op: Operation = {
         id: this.nextId(),
         seq: this.log.length,
@@ -414,11 +420,13 @@ export const WRITES_METHODS = {
         intent,
         mutation: null,
         primitives: recorded,
-        reads: [],
+        // A change that keeps a record as Busy reads it: served withheld to a seat it is kept from.
+        reads: keeping ? [keeping.id] : [],
         writes: [...new Set(recorded.flatMap(writesOf))],
         at: this.now(),
         ...given("via", options.via),
         ...given("lineage", lineage),
+        ...given("keptBusy", keeping),
       };
       this.log.append(op);
       this.stamped(op);

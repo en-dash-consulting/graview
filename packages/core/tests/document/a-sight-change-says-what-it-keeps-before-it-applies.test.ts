@@ -5,7 +5,7 @@ import type { HostView } from "../../src/index.js";
 import { editDocument, type GraviewDocument } from "../../src/document/index.js";
 import { composeAppChange } from "../../src/composer.js";
 import { composeAppChange as composeWithTheChecker } from "../../src/compose.js";
-import { actsFromCode } from "../../src/index.js";
+import { actsFromCode } from "../../src/view-host.js";
 
 /*
  * A CHANGE TO WHO SEES WHAT SAYS WHAT IT KEEPS, BEFORE IT APPLIES (Graview

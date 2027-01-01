@@ -37,6 +37,8 @@ export interface DerivesDeclaration {
   readonly sourceEnd: "from" | "to";
   /** This kind's field → the source's own field it is set from as it is: a change to it here goes back. */
   readonly back: Readonly<Record<string, string>>;
+  /** Every field it may take from its source, whether or not it works out to anything now; unsaid, those `values` works out. */
+  readonly fields?: readonly string[];
   /** The fields this record takes from `source`, worked out over `graph` — on the day and at the instant the act that moved it held (`held`), where it held one. */
   values(graph: GraphReader, source: AnyGraphNode, derived: AnyGraphNode, held?: HeldDay): Readonly<Record<string, unknown>>;
 }
@@ -103,6 +105,8 @@ export interface KeepLinkedOptions {
   readonly mayWriteBack?: (source: AnyGraphNode, field: string, value: unknown) => boolean;
   /** The day and instant the act making the change held (`holdRulesDay`): what a following kind's values read, so one act reads one clock. */
   readonly heldDay?: HeldDay | undefined;
+  /** A field a following record cannot work out is cleared rather than left as it was (`DerivesDeclaration.fields`): what a change keeping its source as Busy asks. */
+  readonly clearUnworked?: boolean;
 }
 
 /**
@@ -198,6 +202,7 @@ export function keepLinked(schema: AnySchema, graph: KeptGraph, made: readonly P
     for (const [kind, derives] of bySource.get(source.kind) ?? []) {
       for (const derived of derivedOf(graph, kind, derives, source.id)) {
         const fields: Record<string, unknown> = { ...derives.values(graph, source, derived, options.heldDay) };
+        if (options.clearUnworked) for (const field of derives.fields ?? []) if (!Object.hasOwn(fields, field)) fields[field] = undefined;
         if (!setOnSource.has(source.id)) for (const field of setOnDerived.get(derived.id) ?? []) delete fields[field];
         if (archivedMoved) fields[ARCHIVED] = isArchived(source) ? true : undefined;
         const patch = patchTo(derived, fields);
