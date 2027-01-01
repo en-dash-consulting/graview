@@ -1,43 +1,26 @@
 /**
- * `@graview/core/serving` — WHAT ONLY A STORE THAT SERVES SEATS RUNS.
+ * `@graview/core/serving` — WHAT ONLY A STORE THAT SERVES SEATS RUNS: both
+ * of its pieces (`serving-part.ts`), each an entry of its own a host may
+ * load alone, so a bundle keeps only the pieces it loads.
  *
- * A seat served the app as it is now (`servesPast`: a visitor by the
- * app's link, the seat signed-out visitors share, a seat a host says
- * `seesPast: false` of) and a log that keeps a record as Busy
- * (`Operation.keptBusy`) are served through what this fills in
- * (`SERVING`, `serving-part.ts`). A page whose host served it its seat's
- * ops already (`openRemote`) draws what it was served and never needs it.
+ * - `@graview/core/serving/present`: a seat served the app as it is now
+ *   (`servesPast`: a visitor by the app's link, the seat signed-out
+ *   visitors share, a seat a host says `seesPast: false` of).
+ * - `@graview/core/serving/busy`: a log that keeps a record as Busy
+ *   (`Operation.keptBusy`).
+ *
+ * A page whose host served it its seat's ops already (`openRemote`) draws
+ * what it was served and needs neither.
  *
  * Loaded by `@graview/ship`'s server entries (`@graview/ship`,
  * `@graview/ship/runtime`), by `@graview/core/storage` and by the hub's
  * runtime. A host that opens its own `Store` and serves seats from it
- * imports it once, where the store is opened; a page that holds its whole
- * store and seats such a seat in it does too. Until it is loaded, such a
- * store refuses to serve those seats (`ServingPartNotLoaded`).
+ * imports it once, or the pieces it serves through, where the store is
+ * opened; a page that holds its whole store and seats such a seat in it
+ * does too. Until a piece is loaded, such a store refuses to serve what
+ * needs it (`ServingPartNotLoaded`, which names the piece).
  */
-import { SERVING } from "./serving-part.js";
-import { busyAt, busyBase, busyLinkShown, busyMarksBehind, busyMarksIn, busyMarksOf, busyNode, busyOps, takesBackBusy } from "./ops/kept-busy.js";
-import { presentOnly } from "./ops/present-only.js";
-import { busyAll, presentBase, presentNow, presentServed, someoneIn, talkApart } from "./seat-present.js";
-
-SERVING.part = {
-  presentNow,
-  presentServed,
-  presentBase,
-  // A room's messages written by a change as the seat is served them, before it is served the present (`talkApart`).
-  presentOnly: (ops, lens, latest) => presentOnly(lens.talk ? lens.talk.ops(ops, lens) : ops, lens, latest),
-  talkApart,
-  someoneIn,
-  busyMarksOf: (store) => busyMarksOf(store as never),
-  busyMarksIn,
-  busyAll,
-  busyOps,
-  busyBase,
-  busyNode,
-  busyLinkShown,
-  busyAt,
-  busyMarksBehind,
-  takesBackBusy,
-};
+import "./serving-present.js";
+import "./serving-busy.js";
 
 export { ServingPartNotLoaded } from "./serving-part.js";

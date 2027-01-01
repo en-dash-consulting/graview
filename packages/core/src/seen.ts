@@ -22,7 +22,7 @@ import { actingAs, sameVisitor, askersServed, chainMade, chainOf, personOf, gran
 import { PERSON_SEAT } from "./graph/archived.js";
 import { seatsKept, unseated } from "./binding-served.js";
 import { holdsBusy, type BusyMarks } from "./ops/busy-held.js";
-import { servingFor, servingPart } from "./serving-part.js";
+import { busyPiece, busyPieceFor, presentPiece, presentPieceFor } from "./serving-part.js";
 import { FIELD_SIGHT, fieldsJudged, holdsOwner, linksJudgedEach, movedElsewhere, partialSight, readsSightClock, recordsOf, scopedSight, sees, sightOptions, sightReaches, type Judged, type Records } from "./permissions/sight.js";
 import type { Principal } from "./permissions/types.js";
 import { credentialIdOf } from "./permissions/conditions/credential.js";
@@ -49,12 +49,12 @@ export const busyExempt = (principal: Principal): boolean => isSystem(principal)
 
 /**
  * What a store keeps as Busy, for a seat served it as it read once kept so: undefined for the owner and the host, or where nothing is.
- * Read through `@graview/core/serving`: where it is not loaded, a store that keeps anything so refuses to serve such a seat (`servingFor`).
+ * Read through `@graview/core/serving/busy`: where it is not loaded, a store that keeps anything so refuses to serve such a seat (`busyPieceFor`).
  */
 export function busyFor(store: { readonly log: unknown }, principal: Principal): BusyMarks | undefined {
   if (busyExempt(principal)) return undefined;
   if (!holdsBusy(store)) return undefined;
-  const part = servingFor(store);
+  const part = busyPieceFor(store);
   if (!part) return undefined;
   const marks = part.busyMarksOf(store);
   return marks.size > 0 ? marks : undefined;
@@ -63,11 +63,11 @@ export function busyFor(store: { readonly log: unknown }, principal: Principal):
 /** Ops of a store as one seat is served them, given what it keeps as Busy (`busyOp`): the same list for the owner and the host, or where nothing is. */
 export function busyServedTo(store: { readonly log: unknown }, principal: Principal, ops: readonly Operation[]): readonly Operation[] {
   const marks = busyFor(store, principal);
-  return marks ? servingPart().busyOps(ops, marks) : ops;
+  return marks ? busyPiece().busyOps(ops, marks) : ops;
 }
 
 /** Whether a link of the app at `seq` is served as what is kept as Busy serves it (`busyLinkShown`): every link where nothing is. */
-const busyLinkShownTo = (edge: GraphEdge, seq: number, marks: BusyMarks | undefined): boolean => marks === undefined || servingPart().busyLinkShown(edge, seq, marks);
+const busyLinkShownTo = (edge: GraphEdge, seq: number, marks: BusyMarks | undefined): boolean => marks === undefined || busyPiece().busyLinkShown(edge, seq, marks);
 
 const logLengthOf = (store: { readonly log: unknown }): number => (store.log as { readonly length?: number }).length ?? (store.log as OperationLog).all().length;
 
@@ -75,7 +75,7 @@ const logLengthOf = (store: { readonly log: unknown }): number => (store.log as 
 const busyGraphFor = (store: { readonly log: unknown }, principal: Principal): BusyMarks | undefined => {
   const marks = busyFor(store, principal);
   const length = logLengthOf(store);
-  return marks && servingPart().busyAt(length, marks) ? marks : undefined;
+  return marks && busyPiece().busyAt(length, marks) ? marks : undefined;
 };
 
 const NOTHING: ReadonlySet<string> = new Set();
@@ -372,7 +372,7 @@ function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens
   const optional = optionalIn(store.schema);
   const presentAlone = !servesPast(principal);
   // A message as a seat served the app as it is now is served it: nobody's account but its own (`talkApart`).
-  const apart = presentAlone ? servingFor(store)?.talkApart(principal, (author) => servingPart().someoneIn(store, author), (id) => peopleRecord(store, id)) : undefined;
+  const apart = presentAlone ? presentPieceFor(store)?.talkApart(store, principal, (id) => peopleRecord(store, id)) : undefined;
   /*
    * A SEAT IS SERVED ITS OWN WORDS (FR-55). A field whose value this seat
    * wrote — or the person an agent acts for — is served as written, though
@@ -409,7 +409,7 @@ function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens
       const out = servedAsWritten(given, writer);
       if (out === undefined) return out;
       const marks = busyGraphFor(store, principal);
-      return marks ? servingPart().busyNode(out, length(), marks) : out;
+      return marks ? busyPiece().busyNode(out, length(), marks) : out;
     };
     const servedAsWritten = <N extends { readonly id: string; readonly kind: string }>(given: N, writer: FieldWriter): N | undefined => {
       if (!sees(given.id)) return undefined;
@@ -526,8 +526,8 @@ function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens
     // Keeping what its sight keeps of a record's fields, when field sight is loaded (Roadmap f-field-sight).
     const kept = FIELD_SIGHT.lens?.(lens, store, principal) ?? lens;
     // And served the app as it is now alone, a seat that is served nothing of its past (`servesPast`).
-    // Through `@graview/core/serving` (`servingFor`): a store that holds only what its host served is served as it holds it.
-    const part = presentAlone ? servingFor(store) : undefined;
+    // Through `@graview/core/serving` (`presentPieceFor`): a store that holds only what its host served is served as it holds it.
+    const part = presentAlone ? presentPieceFor(store) : undefined;
     return part ? { ...kept, present: part.presentNow(store, principal, kept), ...(apart ? { talk: apart } : {}) } : kept;
   };
   function pinWith(memo: Judgments): SeatLens {
@@ -697,7 +697,7 @@ function servedLog(store: Judged, principal: Principal): readonly Operation[] {
   const all = store.log.all();
   // What is kept as Busy as it read once kept so, to every seat but the owner and the host (`busyOp`), whatever else is kept from it.
   const busy = busyFor(store, principal);
-  if (!hidesFrom(store, principal)) return visitorsApart(principal, busy ? servingPart().busyAll(store.log, busy, all) : all);
+  if (!hidesFrom(store, principal)) return visitorsApart(principal, busy ? busyPiece().busyAll(store.log, busy, all) : all);
   const length = (store.log as { readonly length?: number }).length ?? all.length;
   const horizon = length - all.length;
   const off = [...turnedOff(store, principal)].sort().join("\u0000");
@@ -777,7 +777,7 @@ function servedLog(store: Judged, principal: Principal): readonly Operation[] {
 /** A seat's served log as one served the app as it is now is served it (`servesPast`), through `@graview/core/serving`; the same list for any other seat, and for a store that holds only what its host served. */
 function presentServed(store: Judged, principal: Principal, ops: readonly Operation[]): readonly Operation[] {
   if (servesPast(principal)) return ops;
-  const part = servingFor(store);
+  const part = presentPieceFor(store);
   return part ? part.presentServed(store, principal, ops) : ops;
 }
 
@@ -1717,7 +1717,7 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
     const seat = lens.pin?.() ?? lens;
     // What is kept as Busy, as it read once kept so (`busyBase`).
     const marks = busyFor(store, principal);
-    const snapshot = marks ? servingPart().busyBase(given, seq, marks) : given;
+    const snapshot = marks ? busyPiece().busyBase(given, seq, marks) : given;
     const nodes = snapshot.nodes.flatMap((node) => seat.servedWith(node, (field) => writers.writerAt(node.id, field, seq)) ?? []);
     const kept = new Set(nodes.map((node) => node.id));
     return { nodes, edges: snapshot.edges.filter((edge) => kept.has(edge.from) && kept.has(edge.to) && !namesUnseen(edge, seat.sees)) };
@@ -1739,7 +1739,7 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
     const { keptBusy: _busy, ...unmarked } = exported;
     const rest = busyExempt(principal) ? exported : unmarked;
     const served = servedGraph(epoch.base, epoch.seq);
-    const base = lens.present ? servingPart().presentBase(served, lens) : served;
+    const base = lens.present ? presentPiece().presentBase(served, lens) : served;
     if (!epoch.creators) return { ...rest, base } as unknown as E;
     const kept = new Set(base.nodes.map((node) => node.id));
     // A maker bound to a person is that person's record to this seat, as an op's author is (`namedAuthors`), unless the seat is told its account.

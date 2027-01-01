@@ -1,6 +1,6 @@
 import { authoredBySeat, busyExempt, everBound, hidesFrom, readingOf, seatLens, seenBy } from "../seen.js";
 import { holdsBusy } from "../ops/busy-held.js";
-import { servingFor } from "../serving-part.js";
+import { busyPieceFor } from "../serving-part.js";
 import { servesPast } from "../seat-past.js";
 import { applyHoldingMomentsFromBefore } from "../graph/hold-from-before.js";
 import { edgeId, type GraphEdge } from "../graph/types.js";
@@ -33,7 +33,7 @@ const BUSY_HELD = "Cannot undo this — it would bring back what a connection ha
 function busyHeld(store: object, check: UndoCheck, principal: Principal): boolean {
   if (busyExempt(principal) || !holdsBusy(store as never)) return false;
   // Through `@graview/core/serving`: a store that holds only what its host served leaves it to its host, which judges the undo.
-  const part = servingFor(store);
+  const part = busyPieceFor(store);
   if (!part) return false;
   const marks = part.busyMarksOf(store);
   if (marks.size === 0) return false;

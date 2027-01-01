@@ -6,27 +6,46 @@ import { seatOf } from "./seat-of.js";
 import type { BusyMark, BusyMarks } from "./ops/busy-held.js";
 import type { Latest, PresentNow, SeatLens, TalkApart } from "./ops/withheld.js";
 import type { Epoch } from "./ops/log.js";
-import type { Author, Operation } from "./ops/types.js";
+import type { Operation } from "./ops/types.js";
 
 /**
  * WHAT ONLY A STORE THAT SERVES SEATS RUNS, apart from what a page draws
- * with: a seat served the app as it is now (`servesPast`), and what a
- * store keeps as Busy (`Operation.keptBusy`). `@graview/core/serving`
- * fills `SERVING.part` in as it loads; `@graview/ship`'s server entries,
+ * with, in two pieces a server loads each on its own, so a bundle keeps
+ * only the pieces it loads:
+ *
+ * - `present` — a seat served the app as it is now (`servesPast`), filled
+ *   in by `@graview/core/serving/present`;
+ * - `busy` — what a store keeps as Busy (`Operation.keptBusy`), filled in
+ *   by `@graview/core/serving/busy`.
+ *
+ * `@graview/core/serving` loads both; `@graview/ship`'s server entries,
  * `@graview/core/storage` and the hub's runtime load it, and so does a page
  * that holds its whole store and seats somebody in it who needs it.
  *
- * Until it is loaded, a store asked to serve such a seat, or to serve any
- * seat but the owner and the host a log that keeps something as Busy,
- * refuses (`ServingPartNotLoaded`) rather than serve it otherwise. A store
- * that holds only what its host served one seat (`FIELD_SIGHT.served`,
- * `openRemote`'s) is served as it holds it: the host judged it.
+ * Until a piece is loaded, a store asked to serve what needs it — a seat
+ * served the app as it is now, or any seat but the owner and the host a log
+ * that keeps something as Busy — refuses (`ServingPartNotLoaded`, naming
+ * the piece) rather than serve it otherwise. A store that holds only what
+ * its host served one seat (`FIELD_SIGHT.served`, `openRemote`'s) is served
+ * as it holds it: the host judged it.
  */
-export interface ServingPart {
+export interface ServingPieces {
+  readonly present: PresentPiece;
+  readonly busy: BusyPiece;
+}
+
+/** A seat served the app as it is now (`servesPast`): `@graview/core/serving/present`'s. */
+export interface PresentPiece {
   presentNow(store: Pick<Judged, "graph" | "log"> & { readonly schema?: unknown }, principal: Principal, lens: Pick<SeatLens, "served">): PresentNow;
   presentServed(store: Judged, principal: Principal, ops: readonly Operation[]): readonly Operation[];
   presentBase(base: GraphSnapshot, lens: SeatLens): GraphSnapshot;
   presentOnly(ops: readonly Operation[], lens: SeatLens, latest?: Latest): Operation[];
+  /** A room's messages as the seat is served them in this store: nobody's account but its own. */
+  talkApart(store: object, principal: Principal, person: (id: string) => boolean): TalkApart;
+}
+
+/** What a store keeps as Busy (`Operation.keptBusy`): `@graview/core/serving/busy`'s. */
+export interface BusyPiece {
   busyMarksOf(store: object): BusyMarks;
   busyMarksIn(log: { all(): readonly Operation[]; epochs(): readonly Epoch[] }): BusyMarks;
   busyAll(log: object, marks: BusyMarks, all: readonly Operation[]): readonly Operation[];
@@ -37,18 +56,19 @@ export interface ServingPart {
   busyAt(seq: number, marks: BusyMarks | undefined): boolean;
   busyMarksBehind(marks: BusyMarks, seq: number): BusyMark[];
   takesBackBusy(ops: readonly Operation[], marks: BusyMarks): boolean;
-  talkApart(principal: Principal, someone: (author: Author) => Author, person: (id: string) => boolean): TalkApart;
-  someoneIn(store: object, author: Author): Author;
 }
 
-/** Filled in by `@graview/core/serving`. */
-export const SERVING: { part?: ServingPart } = {};
+/** The name of one piece. */
+export type ServingPieceName = keyof ServingPieces;
 
-/** What a store says when it is asked to serve a seat through `@graview/core/serving`, and it is not loaded. */
+/** Each piece, filled in by its own entry under `@graview/core/serving`. */
+export const SERVING: { -readonly [P in ServingPieceName]?: ServingPieces[P] } = {};
+
+/** What a store says when it is asked to serve a seat through a piece of `@graview/core/serving` that is not loaded: the piece, and the entry that loads it. */
 export class ServingPartNotLoaded extends Error {
   override readonly name = "ServingPartNotLoaded";
-  constructor() {
-    super('This store cannot serve this seat: import "@graview/core/serving" where the store is opened');
+  constructor(readonly piece: ServingPieceName) {
+    super(`To serve this seat, import "@graview/core/serving/${piece}" where the store is opened`);
   }
 }
 
@@ -59,21 +79,23 @@ function heldServed(store: object): boolean {
   return behind !== undefined && behind !== store && FIELD_SIGHT.served.has(behind);
 }
 
-/** The part, where it is loaded; otherwise a refusal. */
-export function servingPart(): ServingPart {
-  const part = SERVING.part;
-  if (!part) throw new ServingPartNotLoaded();
-  return part;
+/**
+ * A piece: where it is loaded, it; for a store (`of`) that holds only what
+ * its host served one seat, none, since its host already did; otherwise a
+ * refusal that names it.
+ */
+function pieceOf<P extends ServingPieceName>(piece: P, of?: object): ServingPieces[P] | undefined {
+  const found = SERVING[piece];
+  if (found) return found as ServingPieces[P];
+  if (of !== undefined && heldServed(of)) return undefined;
+  throw new ServingPartNotLoaded(piece);
 }
 
-/**
- * The part to serve a store's seat through: where it is loaded, it; for a
- * store that holds only what its host served one seat, none, since its
- * host already did; otherwise a refusal.
- */
-export function servingFor(store: object): ServingPart | undefined {
-  const part = SERVING.part;
-  if (part) return part;
-  if (heldServed(store)) return undefined;
-  throw new ServingPartNotLoaded();
-}
+/** The present piece, where it is loaded; otherwise a refusal that names it. */
+export const presentPiece = (): PresentPiece => pieceOf("present")!;
+/** The busy piece, where it is loaded; otherwise a refusal that names it. */
+export const busyPiece = (): BusyPiece => pieceOf("busy")!;
+/** The present piece to serve a store's seat through (`pieceOf`). */
+export const presentPieceFor = (store: object): PresentPiece | undefined => pieceOf("present", store);
+/** The busy piece to serve a store's seat through (`pieceOf`). */
+export const busyPieceFor = (store: object): BusyPiece | undefined => pieceOf("busy", store);

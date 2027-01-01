@@ -1,0 +1,23 @@
+/**
+ * `@graview/core/serving/present` — WHAT A STORE SERVES A SEAT SERVED THE APP
+ * AS IT IS NOW THROUGH (`servesPast`: a visitor by the app's link, the seat
+ * signed-out visitors share, a seat a host says `seesPast: false` of). One
+ * piece of `@graview/core/serving` (`serving-part.ts`), loaded on its own
+ * by a host that serves such seats and keeps nothing as Busy; until it is
+ * loaded, a store refuses to serve those seats (`ServingPartNotLoaded`,
+ * `piece: "present"`).
+ */
+import { SERVING } from "./serving-part.js";
+import { presentOnly } from "./ops/present-only.js";
+import { presentBase, presentNow, presentServed, someoneIn, talkApart } from "./seat-present.js";
+
+SERVING.present = {
+  presentNow,
+  presentServed,
+  presentBase,
+  // A room's messages written by a change as the seat is served them, before it is served the present (`talkApart`).
+  presentOnly: (ops, lens, latest) => presentOnly(lens.talk ? lens.talk.ops(ops, lens) : ops, lens, latest),
+  talkApart: (store, principal, person) => talkApart(principal, (author) => someoneIn(store, author), person),
+};
+
+export { ServingPartNotLoaded } from "./serving-part.js";

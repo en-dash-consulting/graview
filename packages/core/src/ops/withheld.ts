@@ -8,7 +8,7 @@ import { DECLINES } from "./tidying.js";
 import { unseatedOp } from "../binding-served.js";
 import type { Author, Operation } from "./types.js";
 import type { BusyMarks } from "./busy-held.js";
-import { servingPart } from "../serving-part.js";
+import { busyPiece, presentPiece } from "../serving-part.js";
 
 /**
  * A LOG A SEAT MAY NOT FULLY SEE IS REDACTED, NOT GAPPED (FR-16).
@@ -264,11 +264,11 @@ export function redactSighted(ops: readonly Operation[], seeing: SeatLens | ((id
   // What is kept as Busy is served as it read once kept so, whatever else is kept from the seat (`busyOp`).
   const busy = given.busy?.();
   // A seat from whom nothing is kept is served the log as it is (FR-67).
-  if (given.hides?.() === false) return busy ? [...servingPart().busyOps(ops, busy)] : [...ops];
+  if (given.hides?.() === false) return busy ? [...busyPiece().busyOps(ops, busy)] : [...ops];
   const lens = given.pin?.() ?? given;
   // And no seat a person is bound to, in any op: that is the host's alone (Roadmap f-invite-binds-existing-person).
   const served = undoesFollow(judgedOps(ops, lens), lens).map((op) => unseatedOp(op, lens.keepsSeat)).map((op) => (lens.toldTouches?.() === false ? untouchedOp(op) : op)).map(saysOnlyWhatItServes);
-  return busy ? [...servingPart().busyOps(served, busy)] : served;
+  return busy ? [...busyPiece().busyOps(served, busy)] : served;
 }
 
 /**
@@ -278,7 +278,8 @@ export function redactSighted(ops: readonly Operation[], seeing: SeatLens | ((id
  */
 export function presentOnly(ops: readonly Operation[], lens: SeatLens, latest?: Latest): Operation[] {
   if (!lens.present) return [...ops];
-  return servingPart().presentOnly(lens.talk ? lens.talk.ops(ops, lens) : ops, lens, latest);
+  // The piece serves a room's messages as the seat is served them first (`talkApart`).
+  return presentPiece().presentOnly(ops, lens, latest);
 }
 
 /** Where in a list of ops each field, record and link was last written: what a seat served only the present is served the value by. */

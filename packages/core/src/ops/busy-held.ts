@@ -69,7 +69,7 @@ export function lendBusyMarks(store: object, marks: BusyMarks): void {
 /** Lends a store made of part of another the marks `from` keeps: read now where they can be, else when the store is served. */
 export function lendBusyOf(store: object, from: { readonly log: unknown }): void {
   if (!holdsBusy(from)) return;
-  const part = SERVING.part;
+  const part = SERVING.busy;
   if (part) lendBusyMarks(store, part.busyMarksOf(from));
   else LENT.set(store, { from });
 }

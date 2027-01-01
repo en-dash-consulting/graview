@@ -1,7 +1,7 @@
 /**
- * WHAT A SEAT SERVED THE APP AS IT IS NOW IS SERVED BY (`servesPast`), and a
- * log's ops as what it keeps as Busy serves them: `@graview/core/serving`'s,
- * apart from `seen.ts`, which reaches them through `SERVING` (`serving-part.ts`).
+ * WHAT A SEAT SERVED THE APP AS IT IS NOW IS SERVED BY (`servesPast`):
+ * `@graview/core/serving/present`'s, apart from `seen.ts`, which reaches it
+ * through `SERVING.present` (`serving-part.ts`).
  */
 import { edgeId, type GraphEdge, type GraphSnapshot } from "./graph/types.js";
 import type { Author, Operation } from "./ops/types.js";
@@ -9,8 +9,6 @@ import type { PresentNow, SeatLens, Latest, TalkApart } from "./ops/withheld.js"
 import type { Primitive } from "./graph/primitives.js";
 import { MESSAGE_KIND } from "./rooms/shape.js";
 import { noteLatest, presentOnly, sameValue as sameRecord } from "./ops/present-only.js";
-import { busyOps } from "./ops/kept-busy.js";
-import type { BusyMarks } from "./ops/busy-held.js";
 import { actingAs, isSharedSeat, visitorAskerOf, visitorShaped } from "./permissions/policy.js";
 import type { Judged } from "./permissions/sight.js";
 import type { Principal } from "./permissions/types.js";
@@ -186,23 +184,6 @@ export function talkApart(principal: Principal, someone: (author: Author) => Aut
     return out ?? list;
   };
   return { node, primitives, ops };
-}
-
-/** A log's ops as `busyOp` serves them, kept while the log grows and nothing new is kept as Busy: one list for every seat it is served to, grown in place. */
-const BUSY_ALL = new WeakMap<object, { readonly marks: BusyMarks; readonly first: Operation | undefined; length: number; last: Operation | undefined; readonly ops: Operation[] }>();
-export function busyAll(log: object, marks: BusyMarks, all: readonly Operation[]): readonly Operation[] {
-  const held = BUSY_ALL.get(log);
-  if (held && held.marks === marks && held.first === all[0] && held.length <= all.length && (held.length === 0 || all[held.length - 1] === held.last)) {
-    if (held.length < all.length) {
-      for (const op of busyOps(all.slice(held.length), marks)) held.ops.push(op);
-      held.length = all.length;
-      held.last = all.at(-1);
-    }
-    return held.ops;
-  }
-  const ops = [...busyOps(all, marks)];
-  BUSY_ALL.set(log, { marks, first: all[0], length: all.length, last: all.at(-1), ops });
-  return ops;
 }
 
 /** A checkpoint's graph as a seat served the app as it is now is served it (`servesPast`): the records it holds as they are now, and the links there now between them; the graph as it is otherwise. */

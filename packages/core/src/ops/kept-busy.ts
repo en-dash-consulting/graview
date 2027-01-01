@@ -401,3 +401,20 @@ export function takesBackBusy(ops: readonly Operation[], marks: BusyMarks): bool
     }
   return false;
 }
+
+/** A log's ops as `busyOp` serves them, kept while the log grows and nothing new is kept as Busy: one list for every seat it is served to, grown in place. */
+const BUSY_ALL = new WeakMap<object, { readonly marks: BusyMarks; readonly first: Operation | undefined; length: number; last: Operation | undefined; readonly ops: Operation[] }>();
+export function busyAll(log: object, marks: BusyMarks, all: readonly Operation[]): readonly Operation[] {
+  const held = BUSY_ALL.get(log);
+  if (held && held.marks === marks && held.first === all[0] && held.length <= all.length && (held.length === 0 || all[held.length - 1] === held.last)) {
+    if (held.length < all.length) {
+      for (const op of busyOps(all.slice(held.length), marks)) held.ops.push(op);
+      held.length = all.length;
+      held.last = all.at(-1);
+    }
+    return held.ops;
+  }
+  const ops = [...busyOps(all, marks)];
+  BUSY_ALL.set(log, { marks, first: all[0], length: all.length, last: all.at(-1), ops });
+  return ops;
+}
