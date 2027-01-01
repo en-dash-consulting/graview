@@ -2290,6 +2290,19 @@
       "status": "open"
     },
     {
+      "id": "census:packages/core/src/ops/busy-held.ts#busyReadOf",
+      "file": "packages/core/src/ops/busy-held.ts",
+      "function": "busyReadOf",
+      "package": "core",
+      "reads": {
+        "log.all()": 1
+      },
+      "design": null,
+      "oracle": null,
+      "source": "census",
+      "status": "open"
+    },
+    {
       "id": "census:packages/core/src/ops/log.ts#OperationLog.foldThrough",
       "file": "packages/core/src/ops/log.ts",
       "function": "OperationLog.foldThrough",
@@ -2855,9 +2868,9 @@
       "status": "open"
     },
     {
-      "id": "census:packages/core/src/seen.ts#length",
+      "id": "census:packages/core/src/seen.ts#logCopy",
       "file": "packages/core/src/seen.ts",
-      "function": "length",
+      "function": "logCopy",
       "package": "core",
       "reads": {
         "log.all()": 1
@@ -2868,9 +2881,9 @@
       "status": "open"
     },
     {
-      "id": "census:packages/core/src/seen.ts#logCopy",
+      "id": "census:packages/core/src/seen.ts#logLengthOf",
       "file": "packages/core/src/seen.ts",
-      "function": "logCopy",
+      "function": "logLengthOf",
       "package": "core",
       "reads": {
         "log.all()": 1
@@ -2926,19 +2939,6 @@
       "package": "core",
       "reads": {
         "nodesOfKind(": 1
-      },
-      "design": null,
-      "oracle": null,
-      "source": "census",
-      "status": "open"
-    },
-    {
-      "id": "census:packages/core/src/seen.ts#told",
-      "file": "packages/core/src/seen.ts",
-      "function": "told",
-      "package": "core",
-      "reads": {
-        "log.all()": 1
       },
       "design": null,
       "oracle": null,

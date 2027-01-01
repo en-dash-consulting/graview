@@ -1145,7 +1145,7 @@ root.render(&lt;PagesApp context={{ store, brand, principal, views: views() }} /
 </ul>
 <p>The app bar, one row over any shell (<code>barAbove</code>): the name, the place you are on — whose list holds the home, then every view as one list in the order <code>views.items</code> says them, with no heading (standing on a wide bar, else under More, as an empty kind is) — Find, standing, person. A shell with a rail of its own says <code>surface("shell", Shell, { without: ["places"] })</code>: the bar keeps all that and names no place. Each list, record and picture opens with a trail (<code>nav</code> "You are here": the section, the kind's list, the page itself current), its hrefs under the base.</p>
 <p><strong>Arrange it, declared</strong>: which kinds and lenses stand on the bar and in what order, which hide, where a visit lands and what the home opens on (blocks, or the jobs its people bring) is <code>examples/arrange-places.md</code>.</p>
-<p><strong>Say how the nav is drawn</strong>: <code>pages: { nav: { style, omit } }</code> — the full-width <code>"bar"</code> (unsaid), a <code>"pill"</code> that ends before the menu's control, or a <code>"side"</code> nav listing the app's views (<code>appViews</code>) at the page's left; on a phone every style is the pill, a side nav's views a sheet from it. <code>omit</code> leaves out <code>"places"</code>, <code>"people"</code>, <code>"inbox"</code> or <code>"talk"</code>; <code>graview check</code> refuses any other word, and the <code>set-nav</code> edit switches it in place: <code>examples/nav-styles.md</code>.</p>
+<p><strong>Say how the nav is drawn</strong>: <code>pages: { nav: { style, omit } }</code> — the full-width <code>"bar"</code> (unsaid), a <code>"pill"</code> that ends before the menu's control, or a <code>"side"</code> nav listing the app's views (<code>appViews</code>) at the page's left; on a phone every style is the pill, a side nav's views a sheet from it. <code>omit</code> leaves out <code>"places"</code>, <code>"people"</code>, <code>"inbox"</code> or <code>"talk"</code>; <code>graview check</code> refuses any other word, and the <code>set-nav</code> edit switches it in place: <code>examples/nav-styles.md</code>. Lines at Nearby leave only a part marked with its record (<code>data-graview-record</code>, <code>data-record</code>) or a link to its page: <code>examples/nearby-lines.md</code>.</p>
 <p><strong>With <code>views</code></strong> (plus <code>settings</code>/<code>presence</code>) the face puts the scene's provider under its routes:</p>
 <ul>
 <li><code>/places</code>, <code>/places/&lt;as&gt;</code> — every named lens as a page (fullscreen, over the kind's members, the beginning acts beneath unless the lens says <code>create: false</code>). A kind's page lists its pictures; a pick in a lens travels to the record. A kind's own row (one × glyph) is each line of its list, and its own page view (one × full) heads its record. A view whose manifest says <code>heading: "own"</code> has nothing drawn over it, and `create: false<code> no add forms under it (</code>graview-worker-view`).</li>
@@ -1266,6 +1266,20 @@ defineApp({ …, pages: { nav: { style: "side", omit: ["people"] } } });</code><
 </ul>
 <p>Then open it at a desk's width and a phone's, in the light scheme and the dark: the bar's <code>data-nav-drawn</code> says which style was drawn (<code>pnpm verify nav-styles</code> holds each, with the keyboard and axe).</p>
 <p>*From <code>examples/nav-styles.md</code>.*</p>
+<h3>Lines at Nearby come from parts marked with their record</h3>
+<p>At Nearby the one face draws a line from each part of the page in sight to its record's building (Graview HQ feature:f-docs-nearby-lines-need-record-marks). It finds those parts by their marks, not by what they look like, so a page of your own draws no line until it marks them:</p>
+<div class="code" data-scroller><pre><code class="language-tsx">// code: a home or page drawn in React, in the host's own page
+&lt;li data-graview-record={task.id}&gt;
+  &lt;a href={`/tasks/${task.id}`}&gt;{task.label}&lt;/a&gt;
+&lt;/li&gt;</code></pre></div>
+<ul>
+<li><strong>A page or home of your own</strong> (a React page, a design's surface, a <code>Shell</code>'s home): mark each part that shows a record with <code>data-graview-record="&lt;id&gt;"</code>, the mark the built-in pages put on their rows, or <code>data-record="&lt;id&gt;"</code>. A link whose address is the record's own page (<code>/tasks/t1</code>) draws one too. A card that opens on a click handler and carries neither draws none, and Nearby's camera, which frames the records a page marks, leaves it out.</li>
+<li><strong>A worker view or a frame view</strong> cannot be read by the page: it marks <code>data-record="&lt;id&gt;"</code> (<code>graview-view-links</code>), and its host reports where each marked part is, in sight or not, so the line leaves from it. A view of one record that marks nothing still has its one line, to that record.</li>
+<li><strong>The shipped lenses and a declared home's blocks</strong> mark themselves (<code>data-graview-pick</code>, <code>data-graview-record</code>): nothing to add.</li>
+</ul>
+<h4>Then find out whether it worked</h4>
+<p>Open the page on the one face, go to Nearby, and see a line from each part in sight to its building. A part with no line is a part with no mark.</p>
+<p>*From <code>examples/nearby-lines.md</code>.*</p>
 <h3>Type a record's prose together</h3>
 <p>A note, a brief, an essay: two people open the same record and type. A whole-value save makes the second Save overwrite the first. A field</p>
 <p><strong>typed together</strong> sends each keystroke as a splice instead, at once, with no Save, and draws the others' carets, so both keep their words.</p>

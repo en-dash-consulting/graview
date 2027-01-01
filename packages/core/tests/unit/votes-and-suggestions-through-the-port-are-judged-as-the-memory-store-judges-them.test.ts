@@ -1,3 +1,4 @@
+import "@graview/core/serving";
 import { describe, expect, it } from "vitest";
 import { createSchema, defineMutation, defineNode, nodeRef, Store, z, type AnySchema, type Author, type Operation, type Policy, type Principal } from "../../src/index.js";
 import { SIGN_IN_TO_VOTE } from "../../src/mutations/vote-suggestion.js";

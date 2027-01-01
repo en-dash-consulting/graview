@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { NotUniqueError, Store, validateGraph, type AnySchema, type GraviewApp, type Principal } from "@graview/core";
 import { compileDocument } from "@graview/core/check";
 import { memoryPort, openPortStore, type PortStore } from "@graview/core/storage";
+import { uniqueWithin } from "@graview/core/storage/unique-within";
 import { uniqueKeyOf } from "../packages/core/src/unique.js";
 
 /*
@@ -83,7 +84,7 @@ function seeded(within: Within = "app") {
   let m = 0;
   let p = 0;
   const memory = new Store<AnySchema>({ schema: declared.schema, mutations: declared.mutations ?? [], ...(declared.policy ? { policy: declared.policy } : {}), now: () => NOW, ids: () => `s${++m}` });
-  const port = openPortStore<AnySchema>({ port: memoryPort(), app: declared, now: () => NOW, ids: () => `s${++p}` });
+  const port = openPortStore<AnySchema>({ parts: [uniqueWithin], port: memoryPort(), app: declared, now: () => NOW, ids: () => `s${++p}` });
   const ids: string[] = [];
   for (const call of SEED) {
     const made = memory.apply({ name: call.name, args: call.args as never }, { author: ADMIN });
@@ -371,7 +372,7 @@ describe("a value held within sight is judged among many holders alike in memory
     let m = 0;
     let p = 0;
     const memory = new Store<AnySchema>({ schema: declared.schema, mutations: declared.mutations ?? [], ...(declared.policy ? { policy: declared.policy } : {}), now: () => NOW, ids: () => `s${++m}` });
-    const port = openPortStore<AnySchema>({ port: memoryPort(), app: declared, now: () => NOW, ids: () => `s${++p}` });
+    const port = openPortStore<AnySchema>({ parts: [uniqueWithin], port: memoryPort(), app: declared, now: () => NOW, ids: () => `s${++p}` });
     const calls: Call[] = [...Array.from({ length: count }, (_, at) => add({ name: ["x", "X", "x "][at % 3]!, note: `n${at}`, region: "south" }, MEMBER)), ...after];
     for (const call of calls) {
       memory.apply({ name: call.name, args: call.args as never }, { author: call.as ?? ADMIN });
@@ -511,7 +512,7 @@ describe("a value held within a relation is held per scope alike in memory and t
     let m = 0;
     let p = 0;
     const memory = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations ?? [], now: () => NOW, ids: () => `s${++m}` });
-    const port = openPortStore<AnySchema>({ port: memoryPort(), app, now: () => NOW, ids: () => `s${++p}` });
+    const port = openPortStore<AnySchema>({ parts: [uniqueWithin], port: memoryPort(), app, now: () => NOW, ids: () => `s${++p}` });
     // `@1`… name the records made so far, in the order they were made (the same in both stores).
     const made: string[] = [];
     const answer = (asked: Call) => {

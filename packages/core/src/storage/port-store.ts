@@ -1,4 +1,10 @@
-import { keepsRemoved } from "../seat-past.js";
+// A port store serves seats: what only a server serves a seat through loads with it (`@graview/core/serving`), whichever entry reached it.
+import "../serving.js";
+import { keepsRemoved, servesPast } from "../seat-past.js";
+import { someoneIn, talkApart } from "../seat-present.js";
+import type { TalkApart } from "../ops/withheld.js";
+import { lendBusyMarks } from "../ops/kept-busy.js";
+import { busyMarksKept } from "./busy-kept.js";
 import "../field-sight.js";
 import type { GraviewApp } from "../app.js";
 import { listed } from "../capital.js";
@@ -12,7 +18,8 @@ import { seatsKept, unseated } from "../binding-served.js";
 import { type AnyGraphNode, type GraphEdge, type GraphSnapshot } from "../graph/types.js";
 import type { Operation, Via } from "../ops/types.js";
 import type { MutationCall } from "../mutations/types.js";
-import { actingAs, askersServed, boundedRefusal, boundPersonOf, grantsTo, isBounded, isSharedSeat, isSystem, ownAccountOf, seatedIn, seatsOf } from "../permissions/policy.js";
+import { actingAs, askersServed, boundedRefusal, boundPersonOf, grantsTo, isBounded, isSharedSeat, isSystem, ownAccountOf, seatedIn, seatsOf, visitorAskerOf } from "../permissions/policy.js";
+import { sha256Hex } from "../sha256.js";
 import { SIGHT_CONDITIONS } from "../permissions/conditions/index.js";
 import { admitsSeat, heldAsOwner, readsSightClock, sees, type SeesOptions } from "../permissions/sight.js";
 import { PermissionDeniedError, type Principal, type Sight, type SightTest } from "../permissions/types.js";
@@ -43,21 +50,21 @@ import { declarationPrint, holdMigration, holdOpening, MIGRATED_KEY, MIGRATION_K
 import { historyResetOf, type HistoryReset } from "./history-kept.js";
 import { passedStoreOptions, refusedStoreOption, talkedApp, type PortStoreOptionsPassed } from "./port-store-options.js";
 import { relationWithin, uniqueKeyOf, type UniqueAsk } from "../unique.js";
-import { compareKeys, decodeKey, decodeNumber, encodeKey, prefixRange, stringPrefixRange, type Bytes, type Key, type KeyPart, type KeyRange } from "./key.js";
-import { json, namedBatchKey, WORDS_KEY, boundBeforeKey, decodeRecord, decodeTotals, writerBefore, writerNow, totalsIn, hexOf, MODULES_KEY, SHAPE_KEY, EVERY_SEAT, EVERY_UNKEPT, formatWrites, goneKey, idShaped, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming } from "./kept.js";
+import { compareKeys, decodeKey, decodeNumber, encodeKey, prefixRange, stringPrefixRange, type Bytes, type Key, type KeyRange } from "./key.js";
+import { historyKnownWhole, historyWholeAfter } from "./history-kept.js";
+import { json, namedBatchKey, WORDS_KEY, boundBeforeKey, decodeRecord, decodeTotals, writerBefore, writerNow, totalsIn, hexOf, MODULES_KEY, SHAPE_KEY, EVERY_SEAT, EVERY_UNKEPT, formatWrites, goneKey, idShaped, lastGoneKey, type LastGone, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming, seatBatchKey } from "./kept.js";
 import { isUnset } from "../graph/primitives.js";
-import { indexedFields, indexedPart, leadingTest, onlyWhere, scopedField, scopedOf } from "./field-index.js";
-import { reachOf, type RankedReach, type ReachContext } from "./sight-reach.js";
-import { formatPathOf, notReady } from "./format-steps.js";
-import { comparePortShapes, type PortShapeCompared } from "./port-shape.js";
+import { indexedFields, indexedPart, leadingTest, onlyWhere, scopedOf } from "./field-index.js";
+import { formatBefore, notReady } from "./format-before.js";
+import { compareShapes, type PortShapeCompared } from "./shape-compare.js";
 import { INDEX_FORMATS as layoutFormats, layout, type IndexedValue, type IndexName, type LinkDirection } from "./layouts.js";
 import { formatsOf, HEAD_KEY, keptHead, type ScanRange, type StoragePort, type Write } from "./port.js";
 import { logStartOf } from "./log-start.js";
 import { keptDeclinesOf } from "./declines-kept.js";
 import { CHECKPOINT_KEY, FILLING_KEY, fillingOf, keptCheckpointOf, type KeptCheckpoint } from "./fill-kept.js";
 import type { KeptDecline } from "../ops/tidying.js";
-import { arrangedPage, declaredListOf, type SeatPageGroup } from "./arranged-page.js";
-import { isoToday } from "../days.js";
+import type { SeatPageGroup } from "./arranged-page.js";
+import { PortPartNotLoaded } from "./not-loaded.js";
 import { cursorAfter, cursorKey, type Count, type Cursor, type EdgeRef, type Page, type PagedAsk, type SeamAsk, type StorageSeams } from "./seams.js";
 
 /*
@@ -115,8 +122,9 @@ export interface PortActAsked {
 /** Acts asked by one seat as one gesture (`PortStore.applyAll`): the first, and the rest after it. */
 interface GestureAsked extends PortActAsked {
   readonly also?: readonly PortAct[];
-  /** The batch its asker names for it (`PortGestureOptions.batch`): kept by name, so the same gesture asked again is answered as it was made. */
+  /** The batch it lands in; where its asker named one (`PortGestureOptions.batch`), minted for that name, which is kept as the seat's own so the same gesture asked again is answered as it was made. */
   readonly batch?: string;
+  readonly named?: string;
   /** What it came through, the host's word, recorded on each op (`ApplyOptions.via`). */
   readonly via?: Via;
   /** The instant the gesture is made at (`ApplyOptions.at`): what its acts' `$today`, `$now` and a following kind's values read. Unsaid, the clock as its first run begins. */
@@ -150,14 +158,29 @@ export interface PortGestureOptions {
   readonly author: Principal;
   readonly at?: number;
   readonly via?: Via;
-  /** The batch the gesture lands in, named by its asker; refused where it names one the port holds already. */
+  /** The name of the batch the gesture lands in, given by its asker and kept as its seat's own; refused where the seat gave it already. The batch it lands in is the one its ops carry (`NamedBatch.batch`). */
   readonly batch?: string;
 }
 
-/** A batch an asker named, as the port keeps it: who made it, and the ops it holds that the log still keeps (none once it was trimmed past them). */
+/** A batch an asker named, as the port keeps it: the batch its ops landed in, who made it, and the ops it holds that the log still keeps (none once it was trimmed past them). */
 export interface NamedBatch {
+  /** The batch its ops landed in, which its seat takes it back by. */
+  readonly batch: string;
   readonly author: Operation["author"];
   readonly ops: readonly Operation[];
+}
+
+/** The seat a batch name is kept for, as `authoredBy` tells one seat from another: its kind and id, the person an agent acts for, whether it is the seat signed-out visitors share and which visitor, and whether another seat's sight bounds it. */
+function batchSeatOf(author: Principal): string {
+  const shared = isSharedSeat(author);
+  return sha256Hex(`graview:batch-seat\u0000${JSON.stringify([author.kind, author.id ?? "", author.kind === "agent" ? (author.onBehalfOf?.id ?? "") : "", shared ? 1 : 0, shared ? (visitorAskerOf(author) ?? "") : "", isBounded(author) ? 1 : 0])}`).slice(0, 32);
+}
+
+/** A batch for a named gesture to land in: one of its own, which only its result says. */
+function mintedBatch(): string {
+  const bytes = new Uint8Array(16);
+  globalThis.crypto.getRandomValues(bytes);
+  return `served:named:${[...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("")}`;
 }
 
 /** The longest batch name the port keeps by name. */
@@ -239,7 +262,7 @@ export function memoOf<K, V>(memo: { has(key: K): boolean; get(key: K): V | unde
 /** What a read answers, with the key ranges its page was read from and those only its count was. */
 export interface Read {
   readonly page: SeatPage;
-  /** The day an arranged list was read on (`readArranged`): what its horizon and dates read. */
+  /** The day an arranged list was read on (`arrangedLists`): what its horizon and dates read. */
   readonly day?: string;
   readonly ranges: readonly KeyRange[];
   readonly counted?: readonly KeyRange[];
@@ -275,6 +298,16 @@ export interface PortStoreOptions<S extends AnySchema = AnySchema> extends PortS
   /** How far back an undo reaches (`PortStore.undo`): where `store.checkpoint` puts core's undo horizon, the last 1,000 ops or the last 90 days, whichever keeps more, unless said. */
   readonly undoHorizon?: Pick<CompactOptions, "keepOps" | "keepDays">;
   /**
+   * The parts a host loads apart, for an app that declares what they serve
+   * (Graview HQ feature:f-port-store-serving-under-half): `arrangedLists`
+   * from `@graview/core/storage/arranged`, for a list asked in its declared
+   * arrangement, and `uniqueWithin` from
+   * `@graview/core/storage/unique-within`, for a field held unique within a
+   * seat's sight or a relation. Without one, what it serves is refused
+   * (`PortPartNotLoaded`), never answered without it.
+   */
+  readonly parts?: readonly PortPart[];
+  /**
    * Told when the port begins its history afresh: a change found the moments it keeps (`layout.H`) not whole at the head, as
    * an older Graview leaves a port a later one wrote, so history before `toSeq` is no longer judged on them. It only reports:
    * the change is written whatever it does, and one that throws is passed over. Unless said, `console.warn` says it.
@@ -283,8 +316,38 @@ export interface PortStoreOptions<S extends AnySchema = AnySchema> extends PortS
   readonly onHistoryReset?: (said: HistoryReset) => void;
 }
 
-/** How many reads of a kind's budget an arranged list reads on through before it is arranged within what it read (`readArranged`). */
-const ARRANGED_READS = 16;
+/** A part of the store a host loads apart and hands to `openPortStore` (`PortStoreOptions.parts`), as its entry exports it. */
+export type PortPart = ArrangedListsPart | UniqueWithinPart;
+
+/** Lists in their declared order and groups (`arrangedLists`, `@graview/core/storage/arranged`). */
+export interface ArrangedListsPart {
+  readonly part: "arranged lists";
+  /** A seat's page of a kind's list in its declared arrangement: the store calls it, a host hands the part as its entry exports it. */
+  readonly read: <S extends AnySchema>(store: PortStore<S>, seat: Principal, ask: SeatPageAsk) => Read;
+}
+
+/** A value held unique within a seat's sight or within a relation (`uniqueWithin`, `@graview/core/storage/unique-within`). */
+export interface UniqueWithinPart {
+  readonly part: "unique within";
+  /** Whether a record past an act's working set holds the value, as the seat or the scope holds it: the store calls it, a host hands the part as its entry exports it. */
+  readonly held: <S extends AnySchema>(store: PortStore<S>, pending: Pending, ask: UniqueAsk, held: ReadonlySet<string>, author: Principal) => boolean;
+}
+
+/** The parts a store was opened with, by what each serves. */
+interface PartsLoaded {
+  readonly arranged?: ArrangedListsPart;
+  readonly uniqueWithin?: UniqueWithinPart;
+}
+
+function partsLoaded(parts: readonly PortPart[] | undefined): PartsLoaded {
+  const loaded: { arranged?: ArrangedListsPart; uniqueWithin?: UniqueWithinPart } = {};
+  for (const one of parts ?? []) {
+    if (one?.part === "arranged lists" && typeof one.read === "function") loaded.arranged = one;
+    else if (one?.part === "unique within" && typeof one.held === "function") loaded.uniqueWithin = one;
+    else throw new TypeError("A part handed to openPortStore is one its entry exports: arrangedLists (@graview/core/storage/arranged) or uniqueWithin (@graview/core/storage/unique-within).");
+  }
+  return loaded;
+}
 
 /** How a seat's read of a kind starts (D3). */
 export type Lead =
@@ -496,6 +559,7 @@ const exactly = (key: Key): KeyRange => ({ from: key, to: Uint8Array.from([...ke
 export const within = (key: Key, range: KeyRange): boolean => compareKeys(key, range.from) >= 0 && compareKeys(key, range.to) < 0;
 const EVERY_RECORD: KeyRange = prefixRange(["records"]);
 const EVERY_GONE: KeyRange = prefixRange(["meta", "gone"]);
+const EVERY_LAST_GONE: KeyRange = prefixRange(["meta", "last"]);
 /** The first key past every key that begins with `key`. */
 export const past = (key: Key): Key => Uint8Array.from([...key, 0xff]);
 
@@ -567,6 +631,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   private optional?: (kind: string, field: string) => boolean;
   /** The kind each id asked of was when taken out, or null for an id never taken out: read once, and again only after a commit takes it out or adds it back. */
   private readonly gone = new Map<string, string | null>();
+  private readonly lastGone = new Map<string, AnyGraphNode | null>();
   /** The person each seat asked of is bound to, and whether any seat is: read once, and again after the next commit, the only writer of the port. */
   private readonly boundTo = new Map<string, string | undefined>();
   /** Where each seat's read of a kind starts, until a commit binds a seat. */
@@ -577,11 +642,11 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   /** The time tests of every sight, by the kind they judge; null where a sight carries another condition that reads the clock, whose flips cannot be said. */
   private timeTests?: Map<string, readonly (Extract<SightTest, { after: string }> | Extract<SightTest, { before: string }>)[]> | null;
   private readsClock?: boolean;
-  /** The records each seat is served of a kind for its arranged lists, read once a head and an instant (`readArranged`). */
-  private arrangedReads: { readonly head: number; readonly instant: number; readonly held: Map<string, { readonly shown: readonly { readonly node: AnyGraphNode; readonly key: Key }[]; readonly ranges: readonly KeyRange[]; readonly led: Lead["by"]; readonly cut: boolean }> } | undefined;
   /** @internal What the windows open on this store are told of each commit's keys: set once a host opens them (`portWindows`). */
   committedKeys?: (keys: readonly Key[]) => void;
   /** @internal */ kept: number;
+  /** The head this store's own last commit left with the moments whole up to it: the next group it writes need not read so. */
+  private historyWhole: number | undefined;
   /** @internal */ readonly budget: number;
   private readonly most: number;
   private readonly mostInAGroup: number;
@@ -593,6 +658,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   private modulesSaid?: { readonly said: readonly string[] | undefined; readonly off: ReadonlySet<string> };
   /** The log an undo last read back, newest first, and the head it was read at (`undoHistory`). */
   private undoRead?: { readonly head: number; readonly from: number; readonly back: Operation[] };
+  /** The parts the host loaded apart (`PortStoreOptions.parts`). */
+  private readonly parts: PartsLoaded;
   /** The last change to the app that flipped the port, as it stood when this store opened: one after it, and the store reads and writes nothing more. */
   private readonly migrated: string | undefined;
   /** Whether the port was being filled from a checkpoint when this store opened (`fillFromCheckpoint`): nothing but the fill is served until it is done. */
@@ -614,6 +681,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     this.mostInAGroup = Math.max(1, options.mostInAGroup ?? 64);
     this.actBytes = Math.max(0, Math.floor(options.actBytes ?? MOST_ACT_BYTES));
     this.limits = options.limits ? limitsOf(options.limits) : undefined;
+    this.parts = partsLoaded(options.parts);
     const refused = refusedStoreOption(options);
     if (refused) throw new TypeError(refused);
     // The host's rooms folded in once, where it supplied talk: what the port reads, sights included, is the app every act runs on.
@@ -655,7 +723,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     // Compared as `comparePortShapes` compares two declarations, so the refusal names what differs and the way the port opens again.
     let compared: PortShapeCompared;
     try {
-      compared = comparePortShapes(text(kept), this.shape.said);
+      compared = compareShapes(text(kept), this.shape.said);
     } catch {
       // A shape this version cannot read: not this one's, whatever it differs in.
       throw new RangeError(`This port was written under a declaration whose ${EVERY_SHAPE_PART} differ from this one's: what it keeps turns on them. Build the port again from the app's log.`);
@@ -931,8 +999,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     return Number.isFinite(at) ? at : Date.now();
   }
 
-  /** The sight clock as a judgment reads it here: the instant and the zone a day is read in. */
-  private clockOptions(): Pick<SeesOptions, "now" | "timeZone"> {
+  /** @internal The sight clock as a judgment reads it here: the instant and the zone a day is read in. */
+  clockOptions(): Pick<SeesOptions, "now" | "timeZone"> {
     return { now: this.wallNow(), ...this.zoneSaid() };
   }
 
@@ -1041,113 +1109,6 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   }
 
   /**
-   * WHETHER A RECORD PAST AN ACT'S WORKING SET HOLDS A VALUE HELD WITHIN
-   * THE WRITER'S SIGHT (`unique: { within: "sight" }`): a record of the
-   * kind holding it that the writer sees, with the field in sight, judged
-   * as the seat's list judges a record (`seesRecord`, `served`) on the port
-   * as the group has written it so far. The holders are read a page at a
-   * time beside where the seat's reads start (`leadFor`): beside the values
-   * its `where` sight shows, or what it made, a step from each to the next
-   * entry both hold, so the records off its reads are passed in ranges.
-   * A seat whose sights no one index leads (several roles, a condition, a
-   * sight that follows another record or shows its credential) is read
-   * from the parts of each sight an index answers (`reachOf`), beside the
-   * holders whole, a step of each in turn. The first holder it sees
-   * answers.
-   */
-  private heldInSight(pending: Pending, ask: UniqueAsk, held: ReadonlySet<string>, author: Principal): boolean {
-    const graph = this.judgingOver(pending);
-    const seated = seatedIn(graph as never, author);
-    if (!(this.policy?.sees?.length ?? 0) || isSystem(seated)) return heldBeyond(pending, ask, held);
-    const maker = {
-      creatorOf: (id: string): string | undefined => {
-        const value = pending.get(makerKey(id));
-        return value === undefined ? undefined : text(value);
-      },
-    };
-    const options: SeesOptions = { records: maker, judged: true, linksJudged: false, ...this.clockOptions() };
-    const seats = isBounded(seated) ? seatsOf(seated) : [seated];
-    const counts = (id: string): boolean => {
-      if (id === ask.id || held.has(id)) return false;
-      const node = pending.record(id)?.node;
-      if (!node || isArchived(node) || node.kind !== ask.kind || uniqueKeyOf((node as Record<string, unknown>)[ask.field], ask.asWritten) !== ask.key) return false;
-      if (!sees(this.policy, seated, node, graph as never, options)) return false;
-      return !seats.some((one) => fieldsKept(this.policy, one, node, graph as never, maker, false, false, options)?.(ask.field) === true);
-    };
-    const lead = this.leadFor(author, ask.kind);
-    if (lead.by === "nothing") return false;
-    // Each record judged once, however many of the reads below reach it.
-    const answers = new Map<string, boolean>();
-    const judged = (id: string): boolean => {
-      let answer = answers.get(id);
-      if (answer === undefined) answers.set(id, (answer = counts(id)));
-      return answer;
-    };
-    const holders = function* (): Generator<boolean> {
-      for (const [key] of holderEntries(pending, ask)) yield judged(decodeKey(key).at(-1) as string);
-    };
-    if (lead.by === "K") {
-      for (const found of holders()) if (found) return true;
-      return false;
-    }
-    if (lead.by === "K, judged") {
-      // The parts of each sight an index answers, together: every record the seat may see is among them (`sight-reach.ts`). Bounded by another seat's sight, it sees only what each sees, so the first seat with a reach answers.
-      const context: ReachContext = { pending, policy: this.policy, schema: this.options.app.schema as never, turnedOff: this.turnedOff(), keepsAside: this.keepsAside(), paged: (range) => paged(pending, range) };
-      const reach = seats.map((one) => reachOf(context, one, ask.kind)).find((one) => one !== undefined);
-      if (reach === undefined) {
-        for (const found of holders()) if (found) return true;
-        return false;
-      }
-      // What the seat may reach, and the holders whole beside it once that has read more than a head start: whichever ends first has judged every record that could count, so the reads are the lesser of the two's, and a little more.
-      const whole = holders();
-      const narrow: Iterator<boolean>[] = [
-        stepsAlong(pending, ask, reach.ranked, judged),
-        (function* () {
-          for (const id of reach.ids()) yield judged(id);
-        })(),
-      ];
-      let reachReads = 0;
-      let wholeReads = 0;
-      for (;;) {
-        const from = pending.read;
-        if (reachReads > wholeReads + REACH_HEAD_START) {
-          const step = whole.next();
-          wholeReads += pending.read - from;
-          if (step.done) return false;
-          if (step.value) return true;
-          continue;
-        }
-        const one = narrow[0]!.next();
-        reachReads += pending.read - from + 1;
-        if (one.done) narrow.shift();
-        else if (one.value) return true;
-        if (narrow.length === 0) return false;
-      }
-    }
-    // Where the seat's reads start, each in rank order: the values its `where` sights show, or what it made.
-    const kind = ask.kind;
-    const seen: readonly Ranked[] =
-      lead.by === "F"
-        ? lead.field.map(({ field, value }) => ({ range: layout.F.ofValue(kind, field, value), at: (rank: string, id: string) => layout.F.entry(kind, field, value, rank, id) }))
-        : lead.maker !== undefined
-          ? [{ range: layout.C.of(lead.maker, kind), at: (rank: string, id: string) => layout.C.entry(lead.maker!, kind, rank, id) }]
-          : [];
-    if (lead.by === "C and E") {
-      // The seat's own records, and what its links reach: each end judged, a page of links at a time.
-      // Who the seat is as the group has bound it so far, beside who it was when its lead was read.
-      const acting = actingAs(seated);
-      const mine = [...new Set([...lead.me, ...[acting.id, boundPersonOf(acting)].filter((id): id is string => id !== undefined)])];
-      for (const me of mine) if (judged(me)) return true;
-      for (const me of mine) {
-        const ranges = lead.own ? [layout.E.ofRecord(me)] : lead.vias.flatMap((relation) => [layout.E.of(me, relation, "in"), layout.E.of(me, relation, "out")]);
-        for (const range of ranges) for (const [key] of paged(pending, range)) if (judged(decodeKey(key).at(-1) as string)) return true;
-      }
-    }
-    for (const found of stepsAlong(pending, ask, seen, judged)) if (found) return true;
-    return false;
-  }
-
-  /**
    * Whether a seat may be told of an id, as the memory store's `seesId`
    * judges it: a record judged by its sight; one taken out judged as a
    * record of the kind it was, with no fields and no links; a string that
@@ -1170,7 +1131,26 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     if (gone === null) return true;
     // A record taken out is none of a seat's that came by the link (`keepsRemoved`).
     if (off.has(gone) || keepsRemoved(seated)) return false;
-    return sees(this.policy, seated, { id, kind: gone } as AnyGraphNode, { out: () => [], in: () => [] } as never, this.seesOptions());
+    if (!this.policy?.sees?.length) return true;
+    // As it last stood, where the port kept that and no sight reads the clock; else as a record of the kind it was (`removedSeen`).
+    const last = (this.readsClock ??= readsSightClock(this.policy as never)) ? undefined : this.lastOf(id);
+    return sees(this.policy, seated, last ?? ({ id, kind: gone } as AnyGraphNode), { out: () => [], in: () => [] } as never, this.seesOptions());
+  }
+
+  /** @internal Forgets what was read of records taken out as they last stood: a trim of the log deletes some (`trimStep`). */
+  forgetLastGone(): void {
+    this.lastGone.clear();
+  }
+
+  /** A record taken out as it last stood, where the port kept it (`lastGoneKey`); read once an id. */
+  private lastOf(id: string): AnyGraphNode | undefined {
+    let last = this.lastGone.get(id);
+    if (last === undefined) {
+      if (this.lastGone.size > 100_000) this.lastGone.clear();
+      const value = this.port.get([lastGoneKey(id)])[0];
+      this.lastGone.set(id, (last = value === undefined ? null : (parsed<LastGone>(value).n as AnyGraphNode)));
+    }
+    return last ?? undefined;
   }
 
   /** The kind an id the port cannot place may be of, where the checkpoint it was filled from kept no record of what was taken out before it: the declared kind it begins with (`kind:…`). */
@@ -1222,7 +1202,9 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const judging = over ? over.graph : this.judging;
     const seesNamed = over ? over.seesId : (id: string) => this.seesId(seat, id);
     // A message's asker as it is served and matched (`servedAsker`), whatever form it was kept in, as the memory store's seat lens serves it.
-    const node = given.kind === MESSAGE_KIND ? askersServed(given) : given;
+    const asked = given.kind === MESSAGE_KIND ? askersServed(given) : given;
+    // And to a seat served the app as it is now, nobody's account but its own (`talkApart`).
+    const node = asked.kind === MESSAGE_KIND && !servesPast(seat) ? this.talkApartFor(seat).node(asked) : asked;
     const seated = seatedIn(judging as never, seat);
     const optional = this.optionalField;
     // Whose words are said back as written: never a seat bounded by another's sight, the seat every signed-out visitor shares, or the system (`seatLens`).
@@ -1252,6 +1234,21 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const each = how?.fieldsKept === false ? [] : (isBounded(seated) ? seatsOf(seated) : [seated]).flatMap((one) => fieldsKept(this.policy, one, out, judging as never, maker, false, false, this.seesOptions()) ?? []);
     if (without || each.length > 0) out = Object.fromEntries(Object.entries(out).filter(([field]) => field === "id" || field === "kind" || (!without?.includes(field) && !each.some((keeps) => keeps(field))))) as AnyGraphNode;
     return out;
+  }
+
+  private readonly talkApartOf = new WeakMap<Principal, TalkApart>();
+  /** @internal A room's messages as a seat served the app as it is now is served them (`talkApart`): its changes' authors' names, a record of the people as itself. */
+  talkApartFor(seat: Principal): TalkApart {
+    let apart = this.talkApartOf.get(seat);
+    if (!apart) {
+      const schema = this.options.app.schema as object;
+      const person = (id: string): boolean => {
+        const kind = this.recordOf(id)?.node.kind;
+        return kind !== undefined && this.shape.people(kind);
+      };
+      this.talkApartOf.set(seat, (apart = talkApart(seat, (author) => someoneIn({ schema }, author), person)));
+    }
+    return apart;
   }
 
   /** @internal */ get optionalField(): (kind: string, field: string) => boolean {
@@ -1402,87 +1399,6 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     return this.read(seat, ask).page;
   }
 
-  /**
-   * A SEAT'S PAGE OF A KIND'S LIST IN ITS DECLARED ORDER AND GROUPS
-   * (`arranged-page.ts`): every record of the kind the seat is served, read
-   * through its own sight-led read under the budget, arranged as the memory
-   * store's list page arranges it, and the page past where the last one
-   * ended cut from that. A cursor is a key in the kind's K range: the K key
-   * of the record a page ended on and the place it stood (its group and what
-   * it sorted by), so the next page goes on from that place however the
-   * record moved since. Its ranges are the read's and the kind's, and a
-   * commit that changes the kind, or a day turning, reads it again (`step`).
-   * The records one seat is served of a kind are read once a head and an
-   * instant, for every page and window of its list.
-   */
-  private readArranged(seat: Principal, ask: SeatPageAsk): Read {
-    const { kind } = ask;
-    if (ask.arrangement !== "declared") throw new TypeError(`A list is arranged as its app declares it ("declared"), or in rank order; not ${JSON.stringify(ask.arrangement)}.`);
-    const kindRange = layout.K.ofKind(kind);
-    const afterKey = ask.after ? cursorKey(ask.after, kindRange) : undefined;
-    const asOf = this.head;
-    /*
-     * Every record the seat is served, up to the budget of them: a read cut
-     * by its budget of rows judged is read on from where it stopped, so
-     * which records are arranged turns on the records the seat is served,
-     * not on how many it is not that come first. Past `ARRANGED_READS`
-     * budgets of rows the list is arranged within what was read.
-     */
-    const instant = this.wallNow();
-    if (this.arrangedReads?.head !== asOf || this.arrangedReads.instant !== instant || this.arrangedReads.held.size >= 256) this.arrangedReads = { head: asOf, instant, held: new Map() };
-    const served = memoOf(this.arrangedReads.held, JSON.stringify([seat, kind, this.budget]), () => {
-      let whole = this.read(seat, { kind, limit: this.budget });
-      const items = [...whole.page.items];
-      const ranges = [...whole.ranges, ...(whole.counted ?? [])];
-      for (let reads = 1; whole.page.cursor && items.length < this.budget && reads < ARRANGED_READS; reads++) {
-        whole = this.read(seat, { kind, limit: this.budget - items.length, after: whole.page.cursor });
-        items.push(...whole.page.items);
-        ranges.push(...whole.ranges, ...(whole.counted ?? []));
-      }
-      const records = this.load(items.map((node) => node.id));
-      const shown = items.flatMap((node, at) => (records[at] ? [{ node, key: this.kindKey(kind, records[at]!) }] : []));
-      return { shown, ranges, led: whole.page.led, cut: whole.page.cursor !== undefined || whole.page.partly === true };
-    });
-    const zone = dayZoneOf(this.options);
-    const today = isoToday(zone, instant);
-    // A kind the seat sees none of is answered as a kind the app does not declare: nothing of its list's declaration is said.
-    const declared = served.led === "nothing" ? undefined : declaredListOf(this.options.app.viewItems, kind);
-    const page = arrangedPage({
-      schema: this.options.app.schema,
-      kind,
-      list: declared,
-      shown: served.shown,
-      cut: served.cut,
-      limit: ask.limit,
-      ...(afterKey ? { after: afterKey } : {}),
-      today,
-      ...(zone !== undefined ? { timeZone: zone } : {}),
-      touched: toldTouches(this.judged, seat),
-      asOf,
-    });
-    const moved = ask.after && this.movedSince(kind, ask.after.asOf) ? { moved: true } : {};
-    const ranges = served.ranges;
-    return {
-      day: today,
-      page: {
-        kind,
-        items: page.items.map((one) => one.node),
-        ...(page.cursor ? { cursor: cursorAfter(page.cursor, asOf) } : {}),
-        count: page.count,
-        asOf,
-        ...moved,
-        ...(page.count.exact ? {} : { partly: true }),
-        led: served.led,
-        arranged: "declared",
-        ...(page.lost ? { lost: true as const } : {}),
-        ...(page.groups ? { groups: page.groups } : {}),
-        ...(page.unsorted ? { unsorted: true as const } : {}),
-        ...(page.ungrouped ? { ungrouped: true as const } : {}),
-      },
-      ranges: [...ranges, kindRange],
-    };
-  }
-
   /** How many records of a kind a seat sees (D3): exact, or at least n where the read was cut. */
   countSeen(seat: Principal, kind: string): Count {
     this.holdReads(seat);
@@ -1492,7 +1408,12 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   /** A seat's page and count; `pageOnly`, the page alone, for a page placed again that reads on past its end (its count is not read, and says nothing). */
   /** @internal */ read(seat: Principal, ask: SeatPageAsk, pageOnly = false): Read {
     this.servable(seat);
-    if (ask.arrangement !== undefined) return this.readArranged(seat, ask);
+    if (ask.arrangement !== undefined) {
+      if (ask.arrangement !== "declared") throw new TypeError(`A list is arranged as its app declares it ("declared"), or in rank order; not ${JSON.stringify(ask.arrangement)}.`);
+      // Arranged only by the part a host loads for it: never answered in rank order as though it were arranged.
+      if (!this.parts.arranged) throw new PortPartNotLoaded("arranged lists", `asks for its ${JSON.stringify(ask.kind)} list in its declared arrangement`);
+      return this.parts.arranged.read(this, seat, ask);
+    }
     const { kind } = ask;
     const limit = Math.max(0, Math.floor(ask.limit));
     const asOf = this.head;
@@ -2056,7 +1977,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    */
   applyAll(acts: readonly PortAct[], by: PortGestureOptions): PortActResult {
     this.holdWrites(by.author);
-    const named = this.batchNamedFree(by.batch);
+    const named = this.batchNamedFree(by.batch, by.author);
     if (named) return { ok: false, error: named };
     if (acts.length === 0) {
       // Nothing asked is still asked by its seat: judged as any gesture is before it runs.
@@ -2068,32 +1989,43 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       }
       return { ok: true, ops: [], seq: this.head };
     }
-    return this.committed([{ act: acts[0]!, also: acts.slice(1), author: by.author, ...(by.at !== undefined && Number.isFinite(by.at) ? { at: by.at } : {}), ...(by.batch !== undefined ? { batch: by.batch } : {}), ...(by.via !== undefined ? { via: by.via } : {}) }])[0]!;
+    return this.committed([{ act: acts[0]!, also: acts.slice(1), author: by.author, ...(by.at !== undefined && Number.isFinite(by.at) ? { at: by.at } : {}), ...(by.batch !== undefined ? { batch: mintedBatch(), named: by.batch } : {}), ...(by.via !== undefined ? { via: by.via } : {}) }])[0]!;
   }
 
   /**
-   * A BATCH AN ASKER NAMED, as the port keeps it: who made it and the ops
-   * of it the log still keeps; nothing where no gesture was made under that
-   * name. How a host answers a gesture sent again after its answer was lost
-   * with what it made the first time, and refuses one that names somebody
-   * else's batch, before anything is run.
+   * A BATCH A SEAT NAMED, as the port keeps it: the batch its ops landed
+   * in, who made it and the ops of it the log still keeps; nothing where
+   * that seat made no gesture under that name. How a host answers a gesture
+   * sent again after its answer was lost with what it made the first time,
+   * before anything is run. A name is its seat's own: another seat's
+   * gesture under the same name is another batch.
    */
-  namedBatch(batch: string): NamedBatch | undefined {
-    if (typeof batch !== "string" || batch.length === 0 || batch.length > MOST_NAMED_BATCH) return undefined;
+  namedBatch(name: string, seat: Principal): NamedBatch | undefined {
+    if (typeof name !== "string" || name.length === 0 || name.length > MOST_NAMED_BATCH || seat === null || typeof seat !== "object") return undefined;
+    const landed = this.port.get([seatBatchKey(name, batchSeatOf(seat))])[0];
+    if (landed === undefined) return undefined;
+    const batch = parsed<string>(landed);
     const kept = this.port.get([namedBatchKey(batch)])[0];
     if (kept === undefined) return undefined;
     const { a: author, f: from, t: to } = parsed<{ readonly a: Operation["author"]; readonly f: number; readonly t: number }>(kept);
     const start = Math.max(from, this.horizon);
     const ops = start > to ? [] : [...this.port.scan({ ...layout.log.between(start, to + 1), limit: to + 1 - start })].map(([, value]) => parsed<Operation>(value)).filter((op) => op.batch === batch);
-    return { author, ops };
+    return { batch, author, ops };
   }
 
-  /** Why a gesture may not land in the batch it names: a name the port does not keep, or one a gesture was made under already. */
-  private batchNamedFree(batch: string | undefined): Error | undefined {
+  /** Why a seat's gesture may not land in the batch it names: a name the port does not keep, or one the seat made a gesture under already. */
+  private batchNamedFree(batch: string | undefined, author: Principal): Error | undefined {
     if (batch === undefined) return undefined;
     if (typeof batch !== "string" || batch.length === 0 || batch.length > MOST_NAMED_BATCH) return new BatchNamedRefused(`A batch a change names is a string of 1 to ${MOST_NAMED_BATCH} characters.`);
-    if (this.port.get([namedBatchKey(batch)])[0] !== undefined) return new BatchNamedRefused("That batch was made already: a change sent again is answered with what it made (namedBatch), and a new one names a batch of its own.");
+    if (this.namedBatch(batch, author) !== undefined) return new BatchNamedRefused("That batch was made already: a change sent again is answered with what it made (namedBatch), and a new one names a batch of its own.");
     return undefined;
+  }
+
+  /** A batch a seat named, kept in the commit that makes it: where its name for it leads, and the ops it holds, which a trim forgets together. */
+  private keepNamed(pending: Pending, name: string, author: Principal, batch: string, ops: readonly Operation[]): void {
+    const seat = batchSeatOf(author);
+    pending.put(seatBatchKey(name, seat), json(batch));
+    pending.put(namedBatchKey(batch), json({ a: ops[0]!.author, f: ops[0]!.seq, t: ops.at(-1)!.seq, n: name, s: seat }));
   }
 
   private committed(asked: readonly GestureAsked[]): PortActResult[] {
@@ -2112,7 +2044,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
           const ops = this.run(pending, asked);
           this.written(pending, ops);
           // A batch its asker named, kept by name in the same commit: asked again, the gesture is answered as it was made.
-          if (asked.batch !== undefined && ops.length > 0) pending.put(namedBatchKey(asked.batch), json({ a: ops[0]!.author, f: ops[0]!.seq, t: ops.at(-1)!.seq }));
+          if (asked.batch !== undefined && asked.named !== undefined && ops.length > 0) this.keepNamed(pending, asked.named, asked.author, asked.batch, ops);
           made.push({ at, ops });
         } catch (error) {
           results[start + at] = { ok: false, error: error as Error };
@@ -2147,7 +2079,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   /** `undo` before its refusal is worded (`toldOfUndo`). */
   private undoing(batchIds: string | readonly string[], by: { readonly author: Principal; readonly via?: Via; readonly batch?: string }): PortActResult {
     this.holdWrites(by.author);
-    const named = this.batchNamedFree(by.batch);
+    const named = this.batchNamedFree(by.batch, by.author);
     if (named) return { ok: false, error: named };
     const batches = typeof batchIds === "string" ? [batchIds] : [...batchIds];
     // A change to the app's declaration is taken back whole, as a job of its own: never here, at an act's size.
@@ -2157,9 +2089,10 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const head = this.head;
     this.targetsFor(pending, head);
     try {
-      const ops = this.run(pending, { act: { name: "undo", args: {} }, author: by.author, ...(by.batch !== undefined ? { batch: by.batch } : {}), ...(by.via !== undefined ? { via: by.via } : {}) }, batches);
+      const batch = by.batch !== undefined ? mintedBatch() : undefined;
+      const ops = this.run(pending, { act: { name: "undo", args: {} }, author: by.author, ...(batch !== undefined ? { batch } : {}), ...(by.via !== undefined ? { via: by.via } : {}) }, batches);
       this.written(pending, ops);
-      if (by.batch !== undefined && ops.length > 0) pending.put(namedBatchKey(by.batch), json({ a: ops[0]!.author, f: ops[0]!.seq, t: ops.at(-1)!.seq }));
+      if (batch !== undefined && by.batch !== undefined && ops.length > 0) this.keepNamed(pending, by.batch, by.author, batch, ops);
       if (pending.size > 0) {
         this.port.batch(pending.writes(), { head });
         // Committed held to the head it read: the head now is the one the group wrote, or that one.
@@ -2189,6 +2122,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
 
   /** Lets an undo this group writes find the op it takes back in the log from the undo horizon, read only when one asks. */
   /** @internal */ targetsFor(pending: Pending, head: number): void {
+    // The moments are whole at the head this store's own last commit left, without reading so (`historyKnownWhole`).
+    if (this.historyWhole === head) historyKnownWhole(pending, head);
     let byId: Map<string, Operation> | undefined;
     findTargetsIn(pending, (id) => (byId ??= new Map(this.undoHistory(head).ops.map((op) => [op.id, op]))).get(id));
   }
@@ -2446,6 +2381,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   }
 
   /** @internal */ afterCommit(pending: Pending): void {
+    const whole = historyWholeAfter(pending);
+    this.historyWhole = whole !== undefined && whole === this.kept ? whole : undefined;
     const reset = historyResetOf(pending);
     if (reset) this.historyReset(reset);
     const keys = pending.keys();
@@ -2465,6 +2402,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       if (within(key, EVERY_RECORD)) this.forget(decodeKey(key)[1] as string);
       // An id taken out, or added again: what it was is read afresh.
       else if (within(key, EVERY_GONE)) this.gone.delete(decodeKey(key)[2] as string);
+      else if (within(key, EVERY_LAST_GONE)) this.lastGone.delete(decodeKey(key)[2] as string);
     }
     // The windows open on this store, told of the commit (`portWindows`, `@graview/core/storage/windows`): none where the host never opened one.
     this.committedKeys?.(keys);
@@ -2601,7 +2539,12 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       // Who else holds a `unique` value: F, past the records the working set holds, as the group has written it so far (`unique.ts`); one held within the writer's sight, among the records the writer sees; one held within a relation, among the records in its scope.
       // A holder whose links the working set did not load: its links of the relation read from E, so reading them is no walk past the working set.
       store.uniqueScopesOf = (id, relation) => (holdsLinks(set.linked, id, relation, "out") || pending.record(id) === undefined ? undefined : [...new Set([...paged(pending, layout.E.of(id, relation, "out"))].map(([key]) => decodeKey(key).at(-1) as string))].sort());
-      store.uniqueBeyond = (ask) => (ask.within === "sight" ? this.heldInSight(pending, ask, set.ids, asked.author) : relationWithin(ask.within) !== undefined && ask.scopes ? heldInScope(pending, ask, set.ids) : heldBeyond(pending, ask, set.ids));
+      // A value held within sight or a relation is judged only by the part a host loads for it: an act it would judge is refused without it, never let through.
+      store.uniqueBeyond = (ask) => {
+        if (ask.within !== "sight" && relationWithin(ask.within) === undefined) return heldBeyond(pending, ask, set.ids);
+        if (!this.parts.uniqueWithin) throw new PortPartNotLoaded("unique within", `holds ${JSON.stringify(ask.kind)}'s ${JSON.stringify(ask.field)} unique within ${ask.within === "sight" ? "a seat's sight" : `its ${JSON.stringify(ask.within)}`}`);
+        return this.parts.uniqueWithin.held(this, pending, ask, set.ids, asked.author);
+      };
       // An undo reads whom each seat was bound to as the memory store reads it from its whole graph: from every binding the port keeps, through the log from the horizon.
       if (undoing) {
         const people = Object.entries(this.bindings(pending)).map(([seat, id]) => ({ id, [PERSON_SEAT]: seat }));
@@ -2838,7 +2781,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     // What people declined behind the checkpoint the port was filled from, as the memory store opened on it holds them (`Epoch.declines`): their ops went to the archive, so S does not name them.
     const declined = this.keptDeclines();
     const declines = declined ? { declines: declined } : {};
-    return new Store<S>({
+    const store = new Store<S>({
       schema: app.schema,
       ...(app.mutations ? { mutations: app.mutations } : {}),
       ...(app.invariants ? { invariants: app.invariants } : {}),
@@ -2854,6 +2797,9 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       log: history?.ops ?? [],
       horizon: history?.from ?? head,
     });
+    // An undo's store knows what the port keeps as Busy, whatever of the log it holds (`takesBackBusy`).
+    if (history) lendBusyMarks(store, busyMarksKept(this.port));
+    return store;
   }
 
   /** Each seat bound to a person, as the group's writes so far and the port keep them (`$seat`): one entry a bound person, read for an act's working set. */
@@ -3213,7 +3159,7 @@ function actReads(pending: Pending, most: number): ActReads {
  * records only, as the memory store's check reads them. Read a page at a
  * time, and no further than the first.
  */
-function heldBeyond(pending: Pending, ask: UniqueAsk, held: ReadonlySet<string>): boolean {
+export function heldBeyond(pending: Pending, ask: UniqueAsk, held: ReadonlySet<string>): boolean {
   for (const [key] of holderEntries(pending, ask)) {
     const tuple = decodeKey(key);
     const id = tuple[tuple.length - 1] as string;
@@ -3223,89 +3169,16 @@ function heldBeyond(pending: Pending, ask: UniqueAsk, held: ReadonlySet<string>)
   return false;
 }
 
-/**
- * THE HOLDERS OF A VALUE AMONG ENTRIES IN RANK ORDER (`seen`: F of a
- * `where`'s values, C of what a seat made), a step at a time: from each
- * holder, to the first entry at or past it any of `seen` holds, and on to
- * the next holder at or past that, so the records off the reads are passed
- * in ranges. Each step yields whether the holder it met counts, or false
- * where it only moved on.
- */
-function* stepsAlong(pending: Pending, ask: UniqueAsk, seen: readonly Ranked[], counts: (id: string) => boolean): Generator<boolean> {
-  if (seen.length === 0) return;
-  const tail = (key: Key): [string, string] => {
-    const tuple = decodeKey(key);
-    return [tuple.at(-2) as string, tuple.at(-1) as string];
-  };
-  const order = (a: readonly [string, string], b: readonly [string, string]): number => compareKeys(encodeKey([...a]), encodeKey([...b]));
-  // Each way the value is written (a text folds several alike), its entries in rank order.
-  const range = holderRange(ask);
-  for (let variant = pending.scanSome(range, 1)[0]; variant !== undefined; ) {
-    const prefix = decodeKey(variant[0]).slice(0, -2) as KeyPart[];
-    const written = prefixRange(prefix);
-    let from = written.from;
-    for (;;) {
-      const holder = pending.scanSome({ from, to: written.to }, 1)[0];
-      if (!holder) break;
-      const at = tail(holder[0]);
-      // The first entry at or past it the seat's reads hold.
-      let next: [string, string] | undefined;
-      for (const one of seen) {
-        const entry = pending.scanSome({ from: one.at(at[0], at[1]), to: one.range.to }, 1)[0];
-        if (!entry) continue;
-        const there = tail(entry[0]);
-        if (!next || order(there, next) < 0) next = there;
-      }
-      if (!next) break;
-      if (order(next, at) === 0) {
-        yield counts(at[1]);
-        from = past(holder[0]);
-      } else {
-        yield false;
-        from = encodeKey([...prefix, next[0], next[1]]);
-      }
-    }
-    variant = pending.scanSome({ from: written.to, to: range.to }, 1)[0];
-  }
-}
-
-/**
- * WHETHER A RECORD PAST AN ACT'S WORKING SET, IN ONE OF THE ASKED SCOPES,
- * HOLDS A VALUE HELD WITHIN A RELATION (`unique: { within: "team" }`): one
- * linked to a record the asker links to through it, or, where the asker
- * links to none, one that links to none either. F keeps the field once
- * more by scope (`scopedField`), so each scope is one read of its holders
- * of the value, a page at a time, however many other scopes hold it. The
- * first holder in scope found answers. The asker's own links are the
- * working set's, as the act leaves them (`UniqueAsk.scopes`).
- */
-function heldInScope(pending: Pending, ask: UniqueAsk, held: ReadonlySet<string>): boolean {
-  const name = scopedField(ask.field, relationWithin(ask.within)!);
-  for (const scope of ask.scopes!.length === 0 ? [null] : ask.scopes!)
-    for (const [key] of paged(pending, holderRange(ask, name, [scope]))) {
-      const tuple = decodeKey(key);
-      const id = tuple[tuple.length - 1] as string;
-      if (id !== ask.id && !held.has(id) && holdsAsked(tuple, ask, 4)) return true;
-    }
-  return false;
-}
-
 /** The F range of a value a `unique` field holds: the number, the text as written, or every text that folds as it does; under `name` after `scope` where it is kept by scope. */
-const holderRange = (ask: UniqueAsk, name = ask.field, scope: readonly IndexedValue[] = []): KeyRange =>
+export const holderRange = (ask: UniqueAsk, name = ask.field, scope: readonly IndexedValue[] = []): KeyRange =>
   typeof ask.value === "number" ? layout.F.ofValue(ask.kind, name, [...scope, ask.value]) : ask.asWritten ? layout.F.ofValue(ask.kind, name, [...scope, { folded: ask.value }]) : layout.F.alike(ask.kind, name, ask.value, scope);
 
 /** Whether an F entry's value, at `at` in its key, compares as the asked one (`uniqueKeyOf`). */
-function holdsAsked(tuple: readonly unknown[], ask: UniqueAsk, at = 3): boolean {
+export function holdsAsked(tuple: readonly unknown[], ask: UniqueAsk, at = 3): boolean {
   const part = tuple[at];
   const value = part !== null && typeof part === "object" && "folded" in part ? (part as { folded: unknown }).folded : part;
   return uniqueKeyOf(value, ask.asWritten) === ask.key;
 }
-
-/** Entries in rank order a step reads along (`stepsAlong`): a reach's, without what it keeps apart. */
-type Ranked = Pick<RankedReach, "range" | "at">;
-
-/** How many reads what a seat may reach takes before the holders of a value are read whole beside it (`heldInSight`). */
-const REACH_HEAD_START = 256;
 
 /** How many entries one read of an index takes. */
 const HOLDERS_PAGE = 64;
@@ -3315,7 +3188,7 @@ const TAKEN_PAGE = 64;
 const FIRST_TAKEN_PAGE = 8;
 
 /** A range's entries in key order, read a page at a time as they are asked for, the group's writes so far among them. */
-function* paged(pending: Pending, range: KeyRange, page = HOLDERS_PAGE): Generator<[Key, Bytes]> {
+export function* paged(pending: Pending, range: KeyRange, page = HOLDERS_PAGE): Generator<[Key, Bytes]> {
   let from = range.from;
   for (;;) {
     const found = pending.scanSome({ from, to: range.to }, page);
@@ -3326,7 +3199,7 @@ function* paged(pending: Pending, range: KeyRange, page = HOLDERS_PAGE): Generat
 }
 
 /** Every F entry of the asked value, a page at a time. */
-const holderEntries = (pending: Pending, ask: UniqueAsk) => paged(pending, holderRange(ask));
+export const holderEntries = (pending: Pending, ask: UniqueAsk) => paged(pending, holderRange(ask));
 
 function fixedStream(candidates: readonly Candidate[]): Stream {
   const buffer = [...candidates];
@@ -3391,8 +3264,8 @@ export function openPortStore<S extends AnySchema>(options: PortStoreOptions<S>)
   for (const [index, version] of Object.entries(formats)) {
     const known = (layoutFormats as Record<string, number>)[index];
     if (known !== undefined && version > known) throw new RangeError(`This port keeps ${index} in format ${version}, which this version of Graview does not read (it reads ${known}).`);
-    // The format right before this version's, read as it was, by the path it declares (`FORMAT_PATHS`): what it lacks is built in steps (`stepIndexRebuild`) or from the log.
-    if (known !== undefined && version === known - 1 && formatPathOf(index, version) !== undefined) continue;
+    // The format right before this version's, read as it was, by the path it declares (`FORMATS_BEFORE`, `FORMAT_PATHS`): what it lacks is built in steps (`stepIndexRebuild`) or from the log.
+    if (known !== undefined && version === known - 1 && formatBefore(index, version) !== undefined) continue;
     // An index this version keeps, written in an earlier format, lacks what this version reads from it: built again from the log, not read (D10).
     if (known !== undefined && version < known && KEPT_INDEXES.includes(index as never)) throw new RangeError(`This port keeps ${index} in format ${version}, written by an earlier version of Graview; this version keeps format ${known}. Build the port again from the app's log.`);
   }

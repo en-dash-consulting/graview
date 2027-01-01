@@ -99,6 +99,11 @@ the project's `pnpm typecheck` covers the embed from day one.
     empty, so its own `data-act` buttons can hide. A role nobody holds
     instead draws every act to be refused. Hand your own `store` opened
     with `readOnly: true`.
+12. **Serving no site? Say `site: false`.** An app whose `pages.site` is
+    declared draws a visitor the design alone. Where you serve no site for
+    it (a private app, a site turned off), `mount({ site: false })` draws
+    them the app; a `site` you hand stands for the declaration's. A seat
+    `siteFaceFor(…).themed` is false for gets no theme stylesheet.
 
 A host whose page IS the app — a service that serves it, a chat's widget,
 the address bar, its own menu, knowing when a place has drawn, a view

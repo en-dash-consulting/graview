@@ -1,3 +1,4 @@
+import "@graview/core/serving";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import "../../src/publishing.js";

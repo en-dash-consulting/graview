@@ -51,6 +51,7 @@ export const STORE_OPTION_ROUTES = {
   workflows: "passed",
   seatNow: "passed",
   votes: "passed",
+  authorsApartKey: "passed",
   modules: "passed",
   enabledModules: "passed",
   chat: "passed",

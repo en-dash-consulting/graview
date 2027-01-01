@@ -90,7 +90,11 @@ export interface RunningConnections {
   readonly firstPass: Promise<Readonly<Record<string, SyncReport>>>;
   /** One pass of every running connection now, after any pass already going. */
   runNow(): Promise<Readonly<Record<string, SyncReport>>>;
-  /** Stops the timers, after the pass going finishes. */
+  /**
+   * Stops the timers, after the pass going finishes. What a connection kept
+   * as Busy stays held for as long as the store is open, paused, not started
+   * or running alike: only its times change there.
+   */
   stop(): Promise<void>;
 }
 
@@ -397,7 +401,6 @@ export function runConnections<S extends AnySchema>(options: RunConnectionsOptio
       if (settling) clearTimeout(settling);
       unsubscribe?.();
       await going;
-      for (const release of holds.splice(0)) release();
     },
   };
 }

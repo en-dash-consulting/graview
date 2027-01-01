@@ -14,6 +14,7 @@ import { layout, type IndexName, INDEX_FORMATS, type LinkDirection } from "./lay
 import { keepForSuggestions } from "./suggestions-kept.js";
 import { keepLinkMoment, keepLinkOrder, keepMoments, keepRecordOrder, keepTrail, SNAPSHOT_ORDER_AT } from "./history-kept.js";
 import { keepForKeptDeclines } from "./declines-kept.js";
+import { keepForKeptBusy } from "./busy-kept.js";
 import { formatKey, HEAD_KEY, keptHead, type StoragePort, type Write } from "./port.js";
 
 /**
@@ -85,6 +86,8 @@ const LINK_KEY = encodeKey(["meta", "link"]);
 export const boundBeforeKey = (seat: string): Key => encodeKey(["meta", "bound-before", seat]);
 /** Where the port keeps a batch an asker named (`PortGestureOptions.batch`): who made it, and the seqs of its ops; taken out with them when the log is trimmed past them. */
 export const namedBatchKey = (batch: string): Key => encodeKey(["meta", "batch", batch]);
+/** Where the batch one seat's name landed in is kept (`PortStore.namedBatch`): under the name and the seat. */
+export const seatBatchKey = (name: string, seat: string): Key => encodeKey(["meta", "seat-batch", seat, name]);
 /** Who wrote the fields of a record taken out, kept until it is added again (`KeptRecord.wrote`). */
 export const wroteGoneKey = (id: string): Key => encodeKey(["meta", "wrote", id]);
 
@@ -542,6 +545,7 @@ export function writeOp(pending: Pending, op: Operation): void {
   if (op.enabledModules !== undefined) pending.put(MODULES_KEY, json(op.enabledModules));
   keepForSuggestions(pending, op);
   keepForKeptDeclines(pending, op);
+  keepForKeptBusy(pending, op);
   const logged = json(op);
   if (pending.keepsTotals) moveTotals(pending, 0, 0, logged.length);
   pending.put(layout.log.entry(seq), logged);
@@ -643,6 +647,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       bind(pending, undefined, node);
       keepRecordOrder(pending, node.id, true);
       if (pending.get(goneKey(node.id)) !== undefined) pending.delete(goneKey(node.id));
+      if (pending.get(lastGoneKey(node.id)) !== undefined) pending.delete(lastGoneKey(node.id));
       const unkept = pending.shape?.unkeptBy(node.id);
       if (unkept && pending.get(unkeptKey(node.id)) === undefined) pending.put(unkeptKey(node.id), json(unkept));
       namingWrites(pending, was?.node, node);
@@ -654,7 +659,12 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
     }
     case "remove-node": {
       const record = pending.record(primitive.node.id);
-      if (!record) return;
+      // A removal of a record that is not there (an import's, a sync's) still says what the id was: judged from then on as a record of that kind taken out, never as a string that names none.
+      if (!record) {
+        if (pending.get(goneKey(primitive.node.id)) === undefined) pending.put(goneKey(primitive.node.id), bytesOf(primitive.node.kind));
+        if (pending.get(lastGoneKey(primitive.node.id)) === undefined) pending.put(lastGoneKey(primitive.node.id), json({ s: seq, n: primitive.node } satisfies LastGone));
+        return;
+      }
       // Its links go with it, at both ends.
       // Each link once: a link to itself is kept at it twice, out and in.
       const unlinked = new Set<string>();
@@ -675,6 +685,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       keepRecordOrder(pending, record.node.id, false);
       if (record.wrote) pending.put(wroteGoneKey(record.node.id), json(record.wrote));
       pending.put(goneKey(record.node.id), bytesOf(record.node.kind));
+      pending.put(lastGoneKey(record.node.id), json({ s: seq, n: record.node } satisfies LastGone));
       namingWrites(pending, record.node, undefined);
       fieldWrites(pending, record, undefined);
       wordWrites(pending, record, undefined);
@@ -781,6 +792,7 @@ export function writeCheckpointRecord(pending: Pending, folded: AnyGraphNode, sa
   bind(pending, undefined, node);
   keepRecordOrder(pending, node.id, true);
   if (pending.get(goneKey(node.id)) !== undefined) pending.delete(goneKey(node.id));
+  if (pending.get(lastGoneKey(node.id)) !== undefined) pending.delete(lastGoneKey(node.id));
   const unkept = pending.shape?.unkeptBy(node.id);
   if (unkept && pending.get(unkeptKey(node.id)) === undefined) pending.put(unkeptKey(node.id), json(unkept));
   namingWrites(pending, undefined, node);
@@ -1149,6 +1161,13 @@ function bind(pending: Pending, before: AnyGraphNode | undefined, after: AnyGrap
  */
 /** The kind a record was, kept once it is taken out: an id a field still names is judged as a record of that kind, as the memory store judges it from its log. */
 export const goneKey = (id: string): Key => encodeKey(["meta", "gone", id]);
+/** A record as it last stood, kept once it is taken out: a seat's sight judges what it may be told of the record by it, as the memory store judges it from its log (`lastStateOf`). */
+export const lastGoneKey = (id: string): Key => encodeKey(["meta", "last", id]);
+/** What `lastGoneKey` keeps: the seq of the removal, so a trim of the log past it forgets it (`trimStep`), and the record. */
+export interface LastGone {
+  readonly s: number;
+  readonly n: { readonly id: string; readonly kind: string } & Record<string, unknown>;
+}
 export const valKey = (value: string, id: string): Key => encodeKey(["meta", "val", value, id]);
 export const valRange = (value: string): KeyRange => prefixRange(["meta", "val", value]);
 export const namesKey = (kind: string, id: string): Key => encodeKey(["meta", "names", kind, id]);

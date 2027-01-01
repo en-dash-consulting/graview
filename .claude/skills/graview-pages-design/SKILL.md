@@ -119,6 +119,12 @@ it (Find in a bar above, the way back docked at the corner), and
   schemes.
 - **Say where a person is on every page, derived or not**, as above — one
   trail, not one from the design and one from the face.
+- **Mark each part that shows a record**, or Nearby draws it no line: the
+  one face draws lines only from a part marked `data-graview-record="<id>"`
+  (the built-in pages' mark) or `data-record="<id>"`, or a link to the
+  record's page. A card that opens on a click handler alone draws none. A
+  worker or frame view marks `data-record`, and its host reports where
+  (`graview-pages/examples/nearby-lines.md`).
 
 ## Then find out whether it worked
 

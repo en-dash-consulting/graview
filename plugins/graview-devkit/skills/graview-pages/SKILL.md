@@ -54,6 +54,9 @@ page's left; on a phone every style is the pill, a side nav's views a sheet
 from it. `omit` leaves out `"places"`, `"people"`, `"inbox"` or `"talk"`;
 `graview check` refuses any other word, and the `set-nav` edit switches it
 in place: `examples/nav-styles.md`.
+Lines at Nearby leave only a part marked with its record
+(`data-graview-record`, `data-record`) or a link to its page:
+`examples/nearby-lines.md`.
 
 **With `views`** (plus `settings`/`presence`) the face puts the scene's
 provider under its routes:

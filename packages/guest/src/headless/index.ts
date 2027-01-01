@@ -24,6 +24,8 @@
  * manifest, its drawing drawn by the open kit's own renderer into a tree of
  * plain objects, and said as a place is said.
  */
+// What only a server serves a seat through (`@graview/core/serving`): a check seats a visitor and every role, as a host does.
+import "@graview/core/serving";
 import { actsFromCode, HOME_SLUG, isArchived, OVERVIEW_SLUG, pluralOf, type AnySchema, type AppVideo, type BrandViews, type GraviewApp, type LinkedReader, type Principal, type Store } from "@graview/core";
 import type { PlaceDescription } from "@graview/core/describe";
 // Static, not fetched: the headless run is itself fetched where a page presses a draft, and a door to the seat's file from there split the page's first chunk.

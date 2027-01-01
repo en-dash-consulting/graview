@@ -612,8 +612,8 @@ describe.each(PORTS)("a window answers only what its seat sees, through %s", (_,
       for (let at = 0; at < 48 && open < 500; at++, open++) expect(each.open({ kind: `nothing-${open}`, limit: 1 }).ok).toBe(true);
     }
     expect(door.connect(visitor).open({ kind: "nothing-500", limit: 1 })).toEqual({ ok: false, reason: "limit", words: "People who are not signed in may hold 500 different windows open at once between them, and they hold that many now. Try again in a moment." });
-    // A visitor asking as another visitor already asked shares that window, and a member opens their own.
-    expect(door.connect(visitor).open({ kind: "nothing-0", limit: 1 }).ok).toBe(true);
+    // At their share, a visitor is answered alike whatever window it asks for, and a member opens their own.
+    expect(door.connect(visitor).open({ kind: "nothing-0", limit: 1 })).toEqual(door.connect(visitor).open({ kind: "nothing-501", limit: 1 }));
     expect(door.connect(reader).open({ kind: "nothing-500", limit: 1 }).ok).toBe(true);
   });
 

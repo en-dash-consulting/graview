@@ -14,7 +14,7 @@ import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { bundleEntry, entryFile, measure, WORKER_ENTRIES, WORKER_SHAPED } from "./lib/import-cost.mjs";
+import { bundleEntry, bundleWorker, entryFile, measure, WORKER_ENTRIES, WORKER_SHAPED } from "./lib/import-cost.mjs";
 
 const args = process.argv.slice(2);
 const profile = args.includes("--profile");
@@ -27,7 +27,7 @@ const worker = args.includes("--worker");
 const entries = worker ? [WORKER_SHAPED] : named.length ? named : WORKER_ENTRIES;
 
 for (const entry of entries) {
-  const target = bundled || worker ? await bundleEntry(entry, scratch) : null;
+  const target = worker ? await bundleWorker(scratch) : bundled ? await bundleEntry(entry, scratch) : null;
   const { cpu, wall } = measure(target?.file ?? entry, runs);
   const size = target ? `   ${(target.bytes / 1024).toFixed(0).padStart(5)} KB (zod ${(target.zod / 1024).toFixed(0)} KB)` : "";
   console.log(`${(worker ? "Cloud's worker imports" : entry).padEnd(30)} cpu ${cpu.toFixed(1).padStart(6)} ms   wall ${wall.toFixed(1).padStart(6)} ms${size}`);

@@ -1,5 +1,44 @@
 # @graview/ship
 
+## 0.4.17
+
+### Patch Changes
+
+- b38b05d: A host serving an app through its storage port loads only the parts its apps declare. Lists in their declared arrangement and values held unique within a seat's sight or a relation are each a part a host hands `openPortStore` in `parts`, from an entry of its own: `arrangedLists` from `@graview/core/storage/arranged` and `uniqueWithin` from `@graview/core/storage/unique-within`. A store opened without one fails closed: a list asked in its declared arrangement is refused rather than served in rank order, and every act a value held within sight or a relation judges is refused with nothing written, both with `PortPartNotLoaded`, whose message names the part and its entry. What the port keeps for such a field is written on every write either way, so a part can be handed later on the same port. The rebuilds' steps and the comparing of two declarations' shapes are modules of their own too, so the serving entry no longer leans on tree-shaking for them. Imported alone, `openPortStore` came to 525.6 KB minified and 183.6 KB gzipped bundled (106.2 KiB of it the storage modules); it is now 477.9 KB and 165.8 KB (94.6 KiB). `arrangedLists` adds 41.9 KB and 15.4 KB, most of it the arranging and the expression evaluator a declared sort reads; `uniqueWithin` adds 5.2 KB and 1.8 KB; with both, a host loads 525.0 KB and 183.3 KB, no more than before. `graview preview` over a port hands both.
+  
+  Compatibility: breaking for a host of the storage port whose apps declare a list arrangement or a `unique: { within: "sight" }` or `unique: { within: <relation> }` field: import `arrangedLists` from `@graview/core/storage/arranged` and `uniqueWithin` from `@graview/core/storage/unique-within`, and open with `openPortStore({ port, app, parts: [arrangedLists, uniqueWithin] })`; a host serving apps it does not know hands both. New on `@graview/core/storage`: `PortPartNotLoaded`, and the types `PortPart`, `ArrangedListsPart` and `UniqueWithinPart`; `PortStoreOptions` takes `parts`. A part not one an entry exports is refused when the store opens. Nothing else moved.
+- b38b05d: Security and reliability fixes
+  
+  Compatibility: `PortStore.namedBatch` now takes the seat that asks as its second argument and answers the batch the gesture landed in (`NamedBatch.batch`). A gesture given a batch through `PortStore.applyAll` or `PortStore.undo` lands in the batch its result's ops carry, no longer in the name itself, and is taken back by that batch, as a page takes one back by the batch its acknowledgment names; an acknowledgment for a change that made nothing names no batch. A gesture named before this version and sent again after it is made again, and a page open across this version may read a list again once.
+- e9c5da6: Security and reliability fixes.
+  
+  Compatibility: nothing to change for a host. Some of what an app serves changes; details follow in the release notes.
+- 2dbf26c: Security and reliability fixes.
+  
+  Compatibility: Some of what an app serves changes; details follow in the release notes.
+- b38b05d: Security and reliability fixes.
+  
+  Compatibility: new optional `StoreOptions.authorsApartKey`, which `openStore` sets from the app's own secret; new `SEAT_HEADERS.past` and `SEAT_HEADERS.forPast` (`@graview/ship`), which `seatHeaders` writes and `seatFromHeaders` reads. Some of what an app serves changes; details follow in the release notes.
+- b38b05d: Security and reliability fixes.
+  
+  Compatibility: new on `@graview/core/seat`, `busyServedTo`; new optional fields `Epoch.keptBusy` and `SeatLens.busy`. Some of what an app serves changes; details follow in the release notes.
+- b38b05d: What only a server serves a seat through loads where it serves: how a seat served the app as it is now (a person on the app's link, the seat signed-out visitors share, a seat a host says `seesPast: false` of) is served, and how a log that keeps a record as Busy is served, moved from `@graview/core` into a new side-effect entry, `@graview/core/serving`. Every page that draws what its host served it (the hosted page, the embed, a visitor's form) loads about 14 KB less up front.
+  
+  Compatibility: new entry `@graview/core/serving`, and new on `@graview/core`, `ServingPartNotLoaded`. `@graview/ship` (`openStore`, the store handler, the live protocol, so `@graview/ship/runtime` too), every store `@graview/core/storage` opens, `@graview/hub/runtime`, `@graview/pages/found`, `@graview/pages/static`, `@graview/pages/device` and `graview view check` load it. A host that opens its own `Store` and serves seats from it adds one line where the store is opened, `import "@graview/core/serving";`, and so does a page that holds its whole store and seats such a seat in it. Without it, such a store refuses to serve those seats, and any seat but the owner and the host once its log keeps a record as Busy: it throws `ServingPartNotLoaded` rather than serve them otherwise. A store `openRemote` made serves what its host served it, with or without it.
+- Updated dependencies [b38b05d]
+- Updated dependencies [b38b05d]
+- Updated dependencies [b38b05d]
+- Updated dependencies [b38b05d]
+- Updated dependencies [b38b05d]
+- Updated dependencies [b38b05d]
+- Updated dependencies [743633e]
+- Updated dependencies [06abea3]
+- Updated dependencies [b38b05d]
+- Updated dependencies [b38b05d]
+- Updated dependencies [b38b05d]
+- Updated dependencies [b38b05d]
+  - @graview/core@0.4.17
+
 ## 0.4.16
 
 ### Patch Changes

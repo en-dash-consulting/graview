@@ -16,6 +16,7 @@ import type { FileValue } from "../schema/files.js";
 import { scopedGroups, sharedGroupsSaid, type ScopedValue, type SharedGroupOf, type SharedValueKeep } from "../unique.js";
 import { indexesToRebuild, rebuildCursorKey, rebuildReadKey, STEP_ROWS, STEP_WALL_MS, stepShapeRebuild, type ShapeCursor } from "./format-steps.js";
 import { bytesOf, decodeRecord, decodeTotals, json, parsed, Pending, rebuildUnderKey, SHAPE_KEY, text, WORDS_KEY, writeOp, type KeptShape } from "./kept.js";
+import { historyResetOf, type HistoryReset } from "./history-kept.js";
 import { compareKeys, decodeKey, encodeKey, encodeNumber, prefixRange, type Bytes, type Key, type KeyPart, type KeyRange } from "./key.js";
 import { INDEX_FORMATS, layout } from "./layouts.js";
 import { logStartOf } from "./log-start.js";
@@ -241,6 +242,8 @@ export interface PortMigrationHooks {
   readonly flipMeta?: (finished: MigrationFinished) => readonly Write[];
   /** The host's tier: `perOp.primitives` bounds each op. */
   readonly limits?: AppLimitsTier;
+  /** Told once a step when its ops begin the port's history afresh, as a change through the port tells `PortStoreOptions.onHistoryReset`: warned where it is not given, and one that throws stops no step. */
+  readonly onHistoryReset?: (said: HistoryReset) => void;
 }
 
 /** What `applyPortMigration` is handed. */
@@ -1012,7 +1015,7 @@ function applyingStep(port: StoragePort, was: Marker, hooks: Partial<PortMigrati
     return progressOf(marker, built.read);
   }
 
-  if (was.undoes !== undefined) return undoPagesStep(port, was, shape, { limit, wallMs, now, started, head, taken });
+  if (was.undoes !== undefined) return undoPagesStep(port, was, shape, { limit, wallMs, now, started, head, taken, onHistoryReset: hooks.onHistoryReset });
 
   // THE PAGES: each staged page, in the plan's order, committed as ops of at most `perOp.primitives`, their index entries under the shape after.
   const space = was.space ?? was.id;
@@ -1094,7 +1097,24 @@ function applyingStep(port: StoragePort, was: Marker, hooks: Partial<PortMigrati
   };
   pending.put(MIGRATION_KEY, json(marker));
   port.batch(pending.writes(), { head });
+  told(pending, hooks.onHistoryReset);
   return progressOf(marker, used());
+}
+
+/** Tells the host where a step's ops began the port's history afresh (`PortMigrationHooks.onHistoryReset`), once a step. */
+// Said as the port store says it (`PortStore.historyReset`): warned where the host gave no callback, and a callback that throws stops nothing, since the step is written already.
+function told(pending: Pending, onHistoryReset: PortMigrationHooks["onHistoryReset"]): void {
+  const reset = historyResetOf(pending);
+  if (!reset) return;
+  if (!onHistoryReset) {
+    console.warn("history depth reset by an older Graview", { fromSeq: reset.fromSeq, toSeq: reset.toSeq });
+    return;
+  }
+  try {
+    onHistoryReset(reset);
+  } catch (error) {
+    console.error("onHistoryReset threw; the migration step was written all the same", error);
+  }
 }
 
 /**
@@ -1376,7 +1396,7 @@ function undoAfter(runs: readonly UndoRun[], at: { readonly run: number; readonl
  * they pass through no host rewrite and no judge of misfits: what they put
  * back was there. One batch held to the head, the job's cursor in it.
  */
-function undoPagesStep(port: StoragePort, was: Marker, shape: KeptShape, { limit, wallMs, now, started, head, taken }: { readonly limit: number; readonly wallMs: number; readonly now: () => number; readonly started: number; readonly head: number; readonly taken: number }): MigrationProgress {
+function undoPagesStep(port: StoragePort, was: Marker, shape: KeptShape, { limit, wallMs, now, started, head, taken, onHistoryReset }: { readonly limit: number; readonly wallMs: number; readonly now: () => number; readonly started: number; readonly head: number; readonly taken: number; readonly onHistoryReset: PortMigrationHooks["onHistoryReset"] }): MigrationProgress {
   const runs = was.runs ?? [];
   const pending = new Pending(port, shape);
   // The op each undo takes back, as the store's own undo finds it: what it was kept under for declines is read from it.
@@ -1430,5 +1450,6 @@ function undoPagesStep(port: StoragePort, was: Marker, shape: KeptShape, { limit
   };
   pending.put(MIGRATION_KEY, json(marker));
   port.batch(pending.writes(), { head });
+  told(pending, onHistoryReset);
   return progressOf(marker, used());
 }

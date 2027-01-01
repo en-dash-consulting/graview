@@ -55,6 +55,8 @@ class PortTrim<S extends AnySchema = AnySchema> {
       // The modules the log last said, kept under their key before the ops that may say them go, read back in steps of their own.
       if (!modulesStep(this.store.port, head, start, step)) continue;
       const made = trimStep(this.store.port, head, start, to, step, this.store.keepsTotals(), this.keptForDays());
+      // What the step forgot of records taken out before the log begins now is read afresh (`lastGoneKey`).
+      this.store.forgetLastGone();
       // Nothing of the next gesture may go: an op of it is kept for its days, where core's undo horizon by days holds the log.
       if (made.held) return { horizon: start.seq, to: start.seq, heldBy: "undo", done: true, deleted, kept };
       deleted += made.deleted;

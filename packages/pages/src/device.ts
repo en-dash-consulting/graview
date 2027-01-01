@@ -33,6 +33,8 @@
  * Runs in Node and a Worker: no DOM, no React, no global read at import.
  */
 // A reader of an app that publishes is drawn the last publish, as a printed page is (Roadmap f-publishing-lifecycle).
+// What only a server serves a seat through (`@graview/core/serving`): every store this opens or serves can serve every seat.
+import "@graview/core/serving";
 import "@graview/core/publishing";
 import { humanizeField, isCurrent, labelOf, pluralOf, recordPath, sayingIn, violationsTouching, type AnySchema, type AppPlace, type GraviewApp, type Principal, type Store } from "@graview/core";
 import { describeNode } from "@graview/core/words";

@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { NotUniqueError, Store, type AnySchema, type GraviewApp, type Principal } from "@graview/core";
 import { compileDocument } from "@graview/core/check";
 import { layout, memoryPort, openPortStore, type PortStore, type StoragePort } from "@graview/core/storage";
+import { uniqueWithin } from "@graview/core/storage/unique-within";
 import { rebuildFieldIndex } from "@graview/core/storage/rebuild";
 
 /*
@@ -76,7 +77,7 @@ function crowded(teams: number) {
   const declared = app();
   const { port, calls } = countedPort();
   let n = 0;
-  const store = openPortStore<AnySchema>({ port, app: declared, now: () => NOW, ids: () => `p${++n}` });
+  const store = openPortStore<AnySchema>({ parts: [uniqueWithin], port, app: declared, now: () => NOW, ids: () => `p${++n}` });
   const teamIds: string[] = [];
   const all = [...Array.from({ length: teams }, (_, at) => `Team ${at}`), "Red"];
   for (let from = 0; from < all.length; from += 500) {
@@ -157,7 +158,7 @@ describe("a key held within a relation is kept by scope as its links change", ()
     let m = 0;
     let p = 0;
     const memory = new Store<AnySchema>({ schema: declared.schema, mutations: declared.mutations ?? [], now: () => NOW, ids: () => `s${++m}` });
-    const port = openPortStore<AnySchema>({ port: memoryPort(), app: declared, now: () => NOW, ids: () => `s${++p}` });
+    const port = openPortStore<AnySchema>({ parts: [uniqueWithin], port: memoryPort(), app: declared, now: () => NOW, ids: () => `s${++p}` });
     const made: string[] = [];
     const answers: { memory: Said; port: Said }[] = [];
     for (const asked of [{ name: "add-team", args: { name: "Red" } }, { name: "add-team", args: { name: "Blue" } }, ...calls]) {
@@ -197,7 +198,7 @@ describe("a port written before a key was held within a relation builds F by sco
   it("F built again holds what a port written under the relation from the start holds, and judges a ticket in no team by it", () => {
     const seed = (port: StoragePort, declared: GraviewApp<AnySchema>) => {
       let n = 0;
-      const store = openPortStore<AnySchema>({ port, app: declared, now: () => NOW, ids: () => `s${++n}` });
+      const store = openPortStore<AnySchema>({ parts: [uniqueWithin], port, app: declared, now: () => NOW, ids: () => `s${++n}` });
       const red = store.apply({ name: "add-team", args: { name: "Red" } }, { author: ADMIN });
       if (!red.ok) throw red.error;
       const id = (red.ops[0]!.primitives[0] as { node: { id: string } }).node.id;
@@ -214,10 +215,10 @@ describe("a port written before a key was held within a relation builds F by sco
     seed(fresh, app("team"));
     const earlier = memoryPort();
     seed(earlier, app("app"));
-    expect(() => openPortStore<AnySchema>({ port: earlier, app: app("team") })).toThrow(/Build the port again/);
+    expect(() => openPortStore<AnySchema>({ parts: [uniqueWithin], port: earlier, app: app("team") })).toThrow(/Build the port again/);
     expect(rebuildFieldIndex<AnySchema>({ port: earlier, app: app("team") }).rebuilt).toBe(true);
     expect(ofF(earlier)).toEqual(ofF(fresh));
-    const store = openPortStore<AnySchema>({ port: earlier, app: app("team"), now: () => NOW, ids: () => "s9" });
+    const store = openPortStore<AnySchema>({ parts: [uniqueWithin], port: earlier, app: app("team"), now: () => NOW, ids: () => "s9" });
     const loose = store.apply({ name: "add-ticket", args: { note: "c", key: "a" } }, { author: ADMIN });
     expect(loose.ok).toBe(true);
   });

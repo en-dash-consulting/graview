@@ -627,10 +627,10 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
     /** Made already under the batch it names: answered as it was, by its own seat alone; true where this answered it. */
     const answeredBefore = (): boolean => {
       if (batch === undefined) return false;
-      const made = store.namedBatch(batch);
+      const made = store.namedBatch(batch, seat);
       if (!made) return false;
       if (!authoredBy(made.author, seat)) say(peer, { t: "refused", cid, reason: "invalid", sentence: "That batch is not this page's: a change names a batch of its own." });
-      else say(peer, { t: "ack", cid, batch, made: isSharedSeat(seat) && visitorAskerOf(seat) === undefined ? [] : madeFor(seat, held, made.ops) });
+      else say(peer, { t: "ack", cid, batch: made.batch, made: isSharedSeat(seat) && visitorAskerOf(seat) === undefined ? [] : madeFor(seat, held, made.ops) });
       return true;
     };
     if (answeredBefore()) return {};
@@ -690,7 +690,8 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
       }
       return {};
     }
-    const landedIn = result.ops[0]?.batch ?? batch;
+    // The batch its ops landed in, which the page takes it back by: none where it made nothing.
+    const landedIn = result.ops[0]?.batch;
     say(peer, { t: "ack", cid, ...(landedIn !== undefined ? { batch: landedIn } : {}), made: madeFor(seat, held, result.ops) });
     return result.ops.length > 0 ? { landed: result.ops } : {};
   };

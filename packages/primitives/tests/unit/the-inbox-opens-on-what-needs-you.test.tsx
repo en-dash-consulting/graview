@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+import "@graview/core/serving";
 import { bindSchema, createSchema, defineNode, nodeRef, Store, suggestionsMayWait, type Author, type Principal } from "@graview/core";
 import { stoppedSuggestions, stopSuggesting, suggest, suggestionKind, suggestions } from "@graview/core/tidying";
 import { EMPTY_VIEW } from "@graview/layout";

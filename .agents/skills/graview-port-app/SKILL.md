@@ -53,6 +53,12 @@ a thing that should have been a node all along.
    that works on twelve made-up nodes and falls over on the real graph has
    proved nothing.
 3. Register default views, look at it, and only then write custom ones.
+   A custom page or view marks each part that shows a record
+   (`data-graview-record="<id>"` in a page of your own, as the built-in
+   pages do; `data-record="<id>"` in a worker or frame view, which its host
+   reports), or a link to the record's page: Nearby draws lines only from
+   those, and a ported screen whose rows open on a click handler draws
+   none.
 4. Port the rules LAST, and port them as tests first.
 
 ## Worked example

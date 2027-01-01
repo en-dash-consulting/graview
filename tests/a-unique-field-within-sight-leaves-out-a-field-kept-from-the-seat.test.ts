@@ -3,6 +3,7 @@ import "@graview/core/field-sight";
 import { NotUniqueError, Store, type AnySchema, type GraviewApp, type Principal } from "@graview/core";
 import { compileDocument } from "@graview/core/check";
 import { memoryPort, openPortStore } from "@graview/core/storage";
+import { uniqueWithin } from "@graview/core/storage/unique-within";
 
 /*
  * HELD WITHIN THE WRITER'S SIGHT, FIELD BY FIELD: a seat that sees a
@@ -53,7 +54,7 @@ function both(within: "app" | "sight", calls: readonly { readonly args: Record<s
   let m = 0;
   let p = 0;
   const memory = new Store<AnySchema>({ schema: declared.schema, mutations: declared.mutations ?? [], ...(declared.policy ? { policy: declared.policy } : {}), now: () => NOW, ids: () => `s${++m}` });
-  const port = openPortStore<AnySchema>({ port: memoryPort(), app: declared, now: () => NOW, ids: () => `s${++p}` });
+  const port = openPortStore<AnySchema>({ parts: [uniqueWithin], port: memoryPort(), app: declared, now: () => NOW, ids: () => `s${++p}` });
   const said = (error: unknown) => (error instanceof NotUniqueError ? "not unique" : `refused: ${(error as Error).message}`);
   const inMemory = calls.map((call) => {
     try {

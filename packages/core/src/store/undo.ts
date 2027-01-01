@@ -1,4 +1,6 @@
-import { authoredBySeat, everBound, hidesFrom, readingOf, seatLens, seenBy } from "../seen.js";
+import { authoredBySeat, busyExempt, everBound, hidesFrom, readingOf, seatLens, seenBy } from "../seen.js";
+import { holdsBusy } from "../ops/busy-held.js";
+import { servingFor } from "../serving-part.js";
 import { servesPast } from "../seat-past.js";
 import { applyHoldingMomentsFromBefore } from "../graph/hold-from-before.js";
 import { edgeId, type GraphEdge } from "../graph/types.js";
@@ -19,15 +21,31 @@ import { personaWriteRefusal, sameSeat } from "../rooms/persona-writes.js";
 import { isPersonaAct } from "../rooms/persona-acts.js";
 import type { ApplyOptions, ApplyResult, Store, UndoPreview } from "../store.js";
 import { given, keptAuthor, putsBack } from "./common.js";
+import { CHANGED_SINCE, NO_LONGER, NOTHING_LEFT, ONLY_YOUR_OWN } from "./undo-sentences.js";
 
 /** What an undo is refused with where a later change the seat cannot see stands in its way. */
 const UNSEEN_LATER = "Cannot undo on its own — a later change you cannot see depends on it, which only somebody who can see it can take back.";
 
-/** Fixed sentences for an undo a seat served the app as it is now may not make. */
-export const ONLY_YOUR_OWN = "You can take back only a change you made yourself.";
-export const CHANGED_SINCE = "This can no longer be taken back: what it changed has been changed since.";
-export const NOTHING_LEFT = "Nothing of this is left to take back.";
-export const NO_LONGER = "This can no longer be taken back.";
+/** Why an undo a seat but the owner's asks for is refused, where it would bring back what a connection keeps as Busy. */
+const BUSY_HELD = "Cannot undo this — it would bring back what a connection has kept as Busy, which only the app's owner can take back.";
+
+/** Whether taking these ops back, or the ones in its way, would bring back what is kept as Busy, for a seat but the owner's and the host's (`takesBackBusy`). */
+function busyHeld(store: object, check: UndoCheck, principal: Principal): boolean {
+  if (busyExempt(principal) || !holdsBusy(store as never)) return false;
+  // Through `@graview/core/serving`: a store that holds only what its host served leaves it to its host, which judges the undo.
+  const part = servingFor(store);
+  if (!part) return false;
+  const marks = part.busyMarksOf(store);
+  if (marks.size === 0) return false;
+  return part.takesBackBusy([...check.ops, ...(check.ok ? [] : check.blockedBy.map((block) => block.op))], marks);
+}
+
+/** The refusal `busyHeld` says: one that names nothing, the fixed sentence where the undo could run, else the later change in its way. */
+function busyRefusal(check: UndoCheck): UndoCheck & { readonly ok: false } {
+  return check.ok ? { ok: false, ops: [], blockedBy: [], includeBatches: [], reason: "forbidden", code: "unseen", message: BUSY_HELD } : { ok: false, ops: [], blockedBy: [], includeBatches: [], code: "depends-on-unseen", message: UNSEEN_LATER };
+}
+
+export { CHANGED_SINCE, NO_LONGER, NOTHING_LEFT, ONLY_YOUR_OWN };
 
 /** Whether a seat is served the app as it is now (`servesPast`). */
 const presentAlone = (principal: Principal): boolean => !isSystem(principal) && !servesPast(principal);
@@ -76,7 +94,15 @@ function presentCheck(check: UndoCheck & { readonly ok: false }, owned: "own" | 
 
 /** An undo checked over the log as one seat sees it (FR-16): what `undo`, `mayUndo` and a told check judge a sighted seat by first. */
 function seatUndoCheck<S extends AnySchema>(store: Store<S>, ids: readonly string[], principal: Principal): UndoCheck {
-  return checkUndo(readingOf(redact(store.log.all(), seatLens(store, principal)), () => store.log.epochs()), ids, store.undoChecking());
+  const all = store.log.all();
+  const served = redact(all, seatLens(store, principal));
+  // A batch said to the seat otherwise (a suggestion it did not make, `batchApart`) is judged under what it is said as: every op stays in its place.
+  const asServed = ids.map((id) => {
+    const first = store.log.opsInBatch(id)[0];
+    const at = first === undefined ? -1 : first.seq - store.log.horizon;
+    return at >= 0 && all[at] === first && served[at]?.id === first!.id ? served[at]!.batch : id;
+  });
+  return checkUndo(readingOf(served, () => store.log.epochs()), asServed, store.undoChecking());
 }
 
 /** Whether a seat may take these batches back, and what stands in the way if not. */
@@ -92,6 +118,7 @@ function seatMayUndo<S extends AnySchema>(store: Store<S>, ids: readonly string[
     if (!seen.ok) return { ok: false, check: { ok: false, ops: [], blockedBy: [], includeBatches: [], code: seen.code, message: seen.message, ...(seen.reason ? { reason: seen.reason } : {}) } };
   }
   const check = store.canUndo(ids);
+  if (busyHeld(store, check, principal)) return { ok: false, check: busyRefusal(check) };
   const keptBinding = check.ok || !isSystem(principal) ? undefined : store.bindingKept(check.ops);
   if (keptBinding) return { ok: false, refusal: keptBinding };
   // What stands in the way, as this seat may be told it: in words, judged over what it sees, as `undo` says it.
@@ -113,6 +140,7 @@ export const UNDO_METHODS = {
     const owned = present ? ownBatches(this, ids, this.by as Principal) : "own";
     if (!owned) return { ok: false, check: { ok: false, ops: [], blockedBy: [], includeBatches: [], reason: "forbidden", code: "unseen", message: ONLY_YOUR_OWN } };
     const check = this.canUndo(batchIds);
+    if (busyHeld(this, check, this.by as Principal)) return { ok: false, check: busyRefusal(check) };
     if (!check.ok) return { ok: false, check: present ? presentCheck(check, owned) : check };
     const primitives = undoPrimitives(check.ops, this.log.all());
     const writes = new Set<string>();
@@ -168,6 +196,7 @@ export const UNDO_METHODS = {
       if (!seen.ok) throw new UndoBlockedError(seen);
     }
     const check = this.canUndo(ids);
+    if (busyHeld(this, check, author as Principal)) throw new UndoBlockedError(busyRefusal(check));
     // A binding its seat has acted as says so first to the host, which alone takes one back, whatever else stands in the way (Roadmap f-unbind-person).
     const keptBinding = check.ok || !isSystem(author as Principal) ? undefined : this.bindingKept(check.ops);
     if (keptBinding) this.refuse(keptBinding, author.id, true);
@@ -291,7 +320,8 @@ export const UNDO_METHODS = {
 
   mayUndo<S extends AnySchema>(this: Store<S>, batchIds: string | readonly string[], principal: Principal = this.by as Principal): MayUndo {
     const ids = typeof batchIds === "string" ? [batchIds] : batchIds;
-    if (!presentAlone(principal) || isBounded(principal)) return seatMayUndo(this, ids, principal);
+    // A seat bounded by another's sight that is served the app as it is now is told what such a seat is: it made none of it.
+    if (!presentAlone(principal)) return seatMayUndo(this, ids, principal);
     const owned = ownBatches(this, ids, principal);
     if (!owned) return { ok: false, refusal: notYours() };
     const told = seatMayUndo(this, ids, principal);
@@ -302,6 +332,7 @@ export const UNDO_METHODS = {
   /** An undo check as a seat other than the host is told it: its sentence, over the log as that seat sees it, and no op. */
   toldCheck<S extends AnySchema>(this: Store<S>, check: UndoCheck & { readonly ok: false }, ids: readonly string[], principal: Principal): UndoCheck {
     const sighted = (this.policy?.sees?.length ?? 0) > 0;
+    if (busyHeld(this, check, principal)) return busyRefusal(check);
     const seen = sighted ? seatUndoCheck(this, ids, principal) : check;
     // Refused only over what the seat cannot see: told so, and nothing of why the whole log refuses it, as `undo` throws it.
     if (seen.ok) return { ok: false, ops: [], blockedBy: [], includeBatches: [], code: "depends-on-unseen", message: UNSEEN_LATER };
