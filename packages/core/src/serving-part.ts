@@ -39,9 +39,11 @@ export interface PresentPiece {
   presentNow(store: Pick<Judged, "graph" | "log"> & { readonly schema?: unknown }, principal: Principal, lens: Pick<SeatLens, "served">): PresentNow;
   presentServed(store: Judged, principal: Principal, ops: readonly Operation[]): readonly Operation[];
   presentBase(base: GraphSnapshot, lens: SeatLens): GraphSnapshot;
-  presentOnly(ops: readonly Operation[], lens: SeatLens, latest?: Latest): Operation[];
-  /** A room's messages as the seat is served them in this store: nobody's account but its own. */
+  presentOnly(ops: readonly Operation[], lens: SeatLens, latest?: Latest, given?: readonly Operation[]): Operation[];
+  /** A room's messages as the seat is served them in this store, and who acts as a persona: nobody's account but its own. */
   talkApart(store: object, principal: Principal, person: (id: string) => boolean): TalkApart;
+  /** What is kept as Busy (`busied`, as the busy piece serves it), under no batch but the seat's own. */
+  busyApart(store: Judged, principal: Principal, all: readonly Operation[], served: readonly Operation[], busied: readonly Operation[], marks: BusyMarks): readonly Operation[];
 }
 
 /** What a store keeps as Busy (`Operation.keptBusy`): `@graview/core/serving/busy`'s. */

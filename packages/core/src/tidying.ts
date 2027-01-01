@@ -31,6 +31,7 @@
  * may run them accepts it — made as the reviewer, its lineage naming the
  * proposal and its proposer — or declines it, or the proposer withdraws it.
  */
+import { DECLINED_A_PROPOSAL } from "./ops/declined-words.js";
 import { credentialIdOf } from "./permissions/conditions/credential.js";
 import { GraphError } from "./graph/graph.js";
 import type { MutationCall } from "./mutations/types.js";
@@ -1121,12 +1122,10 @@ export function declineSuggestion<S extends AnySchema>(
   // From a seat the store would refuse the change, a vote against it (Roadmap f-suggestion-votes): a decline is whoever may decide's.
   if (!mayDecide(whole, suggestion, author as Principal))
     return voteSuggestion(whole, id, "against", { ...options, author });
-  // A person's proposal is answered in words (Roadmap f-proposals-for-review): "Declined Ada's proposal: …".
+  // A person's proposal is answered in words that name nobody (Roadmap f-proposals-for-review): each reader is told who proposed it as their sight allows (`declinedSaid`).
   const answered =
     isProposal(suggestion) && options.intent === undefined
-      ? {
-          intent: `Declined ${possessive(proposerName(suggestion))} proposal: ${suggestion.intent}`,
-        }
+      ? { intent: `${DECLINED_A_PROPOSAL}${suggestion.intent}` }
       : {};
   return whole.undo(suggestion.batch, { ...options, ...answered, author });
 }
@@ -1453,14 +1452,6 @@ VOTING.accepting = (held, vote) => {
  */
 export const isProposal = (suggestion: Pick<Suggestion, "lineage">): boolean =>
   suggestion.lineage?.proposedBy !== undefined;
-
-/** Who proposed a suggestion, as they are named: "Ada". */
-const proposerName = (suggestion: Pick<Suggestion, "author">): string =>
-  suggestion.author.name ?? suggestion.author.id ?? "Somebody";
-
-/** "Ada's", "Jess'". */
-const possessive = (name: string): string =>
-  /s$/i.test(name) ? `${name}'` : `${name}'s`;
 
 /**
  * PROPOSE CHANGES FOR REVIEW (Roadmap f-proposals-for-review): the calls

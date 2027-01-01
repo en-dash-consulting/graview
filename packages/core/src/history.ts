@@ -14,6 +14,7 @@
 export { digestWords, foldDigests, typedRowWords } from "./ops/digest.js";
 export type { ActivityRow, TypedRow } from "./ops/digest.js";
 import { capitalize } from "./capital.js";
+import { batchSaid } from "./ops/declined-words.js";
 import { humanizeField, nounOf } from "./schema/define-node.js";
 import { profileOf, sameVisitor } from "./permissions/policy.js";
 import { nameOfAuthor } from "./who.js";
@@ -264,7 +265,11 @@ export function tickDetails<S extends AnySchema>(store: Store<S>, tick: Playback
  */
 export function ticksOf<S extends AnySchema>(store: Store<S>, options: { readonly me?: Principal; readonly declarations?: readonly DeclarationMark[] } = {}): PlaybackTick[] {
   const ticks: PlaybackTick[] = [];
-  for (const batch of store.batches()) {
+  // A decline of a person's proposal names them as this reader is served the proposal (`declinedSaid`).
+  const find = (id: string) => store.log.get(id);
+  for (const given of store.batches()) {
+    const intent = batchSaid(given, find);
+    const batch = intent === given.intent ? given : { ...given, intent };
     const first = batch.ops[0]!;
     const last = batch.ops.at(-1)!;
     const withheld = opsSeen(batch).length === 0;
