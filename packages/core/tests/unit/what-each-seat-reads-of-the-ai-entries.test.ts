@@ -124,6 +124,15 @@ describe("the AI's entries kept in the graph", () => {
     expect(interactionBy(whole!, nobody)).toBe(false);
   });
 
+  it("are still a form visitor's own", () => {
+    const store = open();
+    const guest: Principal = { kind: "visitor", id: "guest-1", roles: [] };
+    store.apply(interactionTurn(store, entry("ai-guest", { kind: "human", id: "guest-1" } as Principal, "guest"))!, { author: aiFor(guest) });
+    const [theirs] = interactionsOf(store.graph as never, { principal: guest, policy: store.policy });
+    expect(theirs?.id).toBe("ai-guest");
+    expect(theirs!.by).not.toHaveProperty("shared");
+  });
+
   it("are still a member's own as before", () => {
     const store = kept();
     const [mine] = read(store, sam);
@@ -163,6 +172,17 @@ describe("the AI's entries a host keeps", () => {
       expect(served.find((one) => one.id === "h-sam")).toBe(hosted[2]);
     }
     expect(interactionServed(hosted[0]!, second).by).not.toHaveProperty("visitorKey");
+  });
+
+  it("are served to a person on a link who is not a member, and to a bounded seat, only as they asked them", () => {
+    const linked: Principal = { kind: "human", id: "user:lee", roles: [], linkVisitor: true };
+    expect(interactionsServed([...hosted, entry("h-lee", linked, "lee")], linked).map((one) => one.id)).toEqual(["h-lee"]);
+    const bounded: Principal = { ...sam, boundBy: first };
+    expect(interactionsServed(hosted, bounded).map((one) => one.id)).toEqual(["h-sam"]);
+  });
+
+  it("are asked by no agent that acts for nobody", () => {
+    expect(interactionBy(entry("h-ai", aiFor(sam), "ai"), { kind: "agent", id: "ai" })).toBe(false);
   });
 
   it("are served to the host's own seat with the key", () => {

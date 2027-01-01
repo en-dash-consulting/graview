@@ -113,9 +113,12 @@ const askerFor = (principal: Principal | undefined): string | undefined => (prin
 
 /** Whether the person at the keyboard asked an entry this page holds: the same visitor on the seat every signed-out visitor shares, else the same account. */
 const askedBy = (entry: AiInteraction, principal: Principal | undefined): boolean => {
-  const seat = principal ?? { kind: "human" };
-  return sameVisitor(entry.by, seat) ?? (seat.id !== undefined && (entry.by.id === seat.id || entry.by.onBehalfOf?.id === seat.id));
+  if (!principal || (principal.kind === "agent" && !principal.onBehalfOf)) return false;
+  return sameVisitor(entry.by, principal) ?? (principal.id !== undefined && (entry.by.id === principal.id || entry.by.onBehalfOf?.id === principal.id));
 };
+
+/** The host's entries as the person at the keyboard is served them: none where nobody is known to be there. */
+const hostedFor = (served: AiKeeper["interactionsServed"], hosted: readonly AiInteraction[], principal: Principal | undefined): readonly AiInteraction[] => (principal ? served(hosted, principal) : []);
 
 /** The graph as the person sees it. */
 const seenGraph = (held: AiDeskGraph) => held.store.seenBy(held.principal ?? { kind: "human" }).graph;
@@ -152,7 +155,7 @@ export function createAiDesk(host: () => AiInteractionHost | undefined, graph: (
     state = next;
     for (const listener of [...listeners]) listener();
   };
-  const draw = () => set({ ...state, entries: merged(merged(servedOf ? servedOf(hosted, graph()?.principal ?? { kind: "human" }) : [], kept), local) });
+  const draw = () => set({ ...state, entries: merged(merged(servedOf ? hostedFor(servedOf, hosted, graph()?.principal) : [], kept), local) });
   const catalog = (): Promise<AiKeeper> => (loader ? loader() : Promise.reject(new Error("No keeper was handed to the AI desk.")));
   /** Runs now where a keeper was handed, else once one is. */
   const once = (run: () => void) => {

@@ -38,7 +38,7 @@ describe("the AI desk", () => {
 
   it("asks the host for its entries once, and draws them beside the page's", async () => {
     const load = vi.fn(async () => [entry("stored", "2026-10-15T09:00:00Z", "dismissed")]);
-    const desk = createAiDesk(() => ({ load }));
+    const desk = createAiDesk(() => ({ load }), () => ({ store: { seenBy: () => ({ graph: {} }), subscribe: () => () => undefined, mutation: () => undefined }, principal: { kind: "human", id: "u-1", roles: [] } }) as never);
     desk.keepWith(async () => keeper);
     desk.record(entry("here", "2026-10-16T09:00:00Z"));
     desk.load();
@@ -70,6 +70,24 @@ describe("the AI desk", () => {
     const member = await drawn({ kind: "human", id: "u-1", roles: [] });
     expect(member.map((one) => one.id)).toEqual(["of-member", "of-second", "of-first"]);
     expect(JSON.stringify(member)).not.toContain("k-first");
+  });
+
+  it("draws none of a host's entries where nobody is known to be at the keyboard", async () => {
+    const desk = createAiDesk(() => ({ load: async () => [entry("stored", "2026-10-15T09:00:00Z")] }));
+    desk.keepWith(async () => keeper);
+    desk.load();
+    await new Promise((done) => setTimeout(done, 0));
+    expect(desk.get().entries).toEqual([]);
+  });
+
+  it("keeps, once another visitor sits down, none of the last visitor's entries", () => {
+    const seat = { kind: "human", id: "anonymous", roles: [], shared: true } as const;
+    let principal: object = { ...seat, visitorKey: "k-first" };
+    const desk = createAiDesk(() => ({ keep: () => undefined }), () => ({ store: { seenBy: () => ({ graph: {} }), subscribe: () => () => undefined, mutation: () => undefined }, principal }) as never);
+    desk.record({ ...entry("mine", "2026-10-16T09:00:00Z"), by: principal as never });
+    principal = { ...seat, visitorKey: "k-second" };
+    desk.reseat();
+    expect(desk.get().entries).toEqual([]);
   });
 
   it("holds the one ghost waiting, and lets it go", () => {

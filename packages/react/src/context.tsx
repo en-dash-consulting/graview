@@ -23,7 +23,7 @@ import type {
   ViewRegistry,
 } from "@graview/core";
 import type { DisplayOptionsHost } from "@graview/core";
-import { holdsBack, memorySubscriptions, openingOf, whenFilled, sayIn, tellTheWatchWhatIsUnseen, roleSeatKey, viewsSeenBy, type DismissalStore, type Place, type KeptViews, type PagesArrangement, type SubscriptionStore } from "@graview/core";
+import { holdsBack, isSharedSeat, memorySubscriptions, openingOf, visitorAskerOf, whenFilled, sayIn, tellTheWatchWhatIsUnseen, roleSeatKey, viewsSeenBy, type DismissalStore, type Place, type KeptViews, type PagesArrangement, type SubscriptionStore } from "@graview/core";
 import { NO_AI, type AffordanceProvider, type HostAi } from "@graview/tools/frame";
 import { honorSetting, loadSetting, rememberSetting, type ReaderMemory } from "./settings.js";
 import { createSeatTalk, type ComposeChangeHost, type DraftChangeHost, type KeepLensHost, type ProposeChangeHost, type SeatTalk } from "./seat-talk.js";
@@ -1141,7 +1141,8 @@ export function GraviewProvider<S extends AnySchema>({
   const who = useMemo<Principal>(() => ({ ...seatNow, session }), [seatNow, session]);
   deskGraph.current = { store: given as unknown as Store<AnySchema>, principal: who, agent: AI_SAID_AS };
   /* Another seat sat down: the desk draws their conversations, not the last person's. */
-  const seatedId = who.id;
+  // The seat every signed-out visitor shares is another seat for another visitor, and for none: its id is the same for all of them.
+  const seatedId = visitorAskerOf(who) ?? (isSharedSeat(who) ? "~shared" : who.id);
   const firstSeat = useRef(seatedId);
   useEffect(() => {
     if (firstSeat.current === seatedId) return;
