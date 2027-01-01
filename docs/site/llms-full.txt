@@ -1302,9 +1302,9 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 
 Published January 1, 2027 · the current version
 
-What only a server needs leaves the pages, so every page loads about 14 KB less, and a storage port writes less, loads only the parts its apps declare and can build its history back after a rollback.
+About 14 KB that only a server needs leaves the pages, and a storage port writes less, loads only the parts its apps declare and can build its history back after a rollback.
 
-- **Every page loads about 14 KB less.** What a server serves a seat through moved to a side-effect entry of its own, `@graview/core/serving`, which `@graview/ship`, the hub, static pages and a view's headless check load for you. A host that opens its own store adds one import, and without it such a store refuses to serve rather than serve otherwise.
+- **About 14 KB that only a server needs leaves the pages.** Against 0.4.16 a page loads about 4 KB less, since this version's other changes take back the rest. What a server serves a seat through moved to a side-effect entry of its own, `@graview/core/serving`, which `@graview/ship`, the hub, static pages and a view's headless check load for you. A host that opens its own store adds one import, and without it such a store refuses to serve rather than serve otherwise.
 - **A storage port does less.** A small change writes two fewer rows of history, and a host loads only the parts its apps declare: lists in their declared arrangement (`arrangedLists`) and values unique within a sight or a relation (`uniqueWithin`).
 - **A port's history can be built back.** After an older Graview began a port's history again, `stepHistoryRebuild` builds it back in steps from the log, as far as the log reaches. A migration that begins a port's history afresh now tells the host, as a change does.
 - **Hosts get a few small hooks.** An embed's mount takes the site it serves, a public page with no menu carries the host's "Report this app" link, a job can say a short name on the bar or stay off it, and the studio judges a change with the host's own fonts and views.
