@@ -37,6 +37,9 @@ export const WRITES_METHODS = {
    * (`openRemote` sends each one down the wire).
    */
   applying<S extends AnySchema>(this: Store<S>, asked: readonly MutationCall[], options: ApplyOptions, context?: InvariantContext): ApplyResult<S> {
+    // A reader's change, as its view judges and lands it (`judgedBehind`).
+    const behind = this.judgedBehind(options.author ?? this.by, options);
+    if (behind) return behind.applyAll(asked, options);
     // One gesture reads one instant: every act of it, what follows them, and the rules judged after (Graview HQ feature:f-held-day-everywhere).
     if (this.heldRulesDay === undefined) return this.heldOver(options.at, () => this.applying(asked, options, context));
     if (options.links === undefined) return this.applyingCalls(asked, options, context);

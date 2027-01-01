@@ -928,6 +928,11 @@ export function seenBy<T extends Viewed>(store: T, principal: Principal, options
   return heldBy(store, seatView(store, principal), principal);
 }
 
+/** The app as it is now, as a seat's sight serves it, whether or not it reads what was published: what a reader's change is done over at the head. */
+export function seenAtHead<T extends Viewed>(store: T, principal: Principal): T {
+  return heldBy(store, seatView(store, principal), principal);
+}
+
 /** Whether readers of an app that publishes can be served here: true once `@graview/core/publishing` is loaded. */
 export const servesReaders = (): boolean => PUBLISHING.served !== undefined;
 

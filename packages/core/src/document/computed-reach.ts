@@ -70,12 +70,15 @@ export function computedReachOver(schema: AnySchema, shapes: ReadonlyMap<string,
 /**
  * EVERY NAME ONE COMPUTED VALUE SAYS: its identifiers, members and string
  * literals, read from its expression without evaluating it — the fields it
- * is worked out from among them. `undefined` where the kind declares no
- * such value, or one this cannot read (`namedIn`).
+ * is worked out from among them — a field read through a name as
+ * `name.field` (`person.name`, and `person.salary` for `salary` in
+ * `person where salary > 0`), so a field of the records a relation reaches
+ * is told from a field of the value's own. `undefined` where the kind
+ * declares no such value, or one this cannot read (`namedIn`).
  */
 export function computedSaysOver(shapes: ReadonlyMap<string, KindShape>, kind: string, name: string): ReadonlySet<string> | undefined {
   const expr = shapes.get(kind)?.computed?.get(name);
-  return expr === undefined ? undefined : namedIn(expr);
+  return expr === undefined ? undefined : namedIn(expr, true);
 }
 
 /**
@@ -120,47 +123,62 @@ function relationEnds(schema: AnySchema): Map<string, Set<string>> | undefined {
   return ends;
 }
 
+/** A name read along relations, written out (`tasks.person.name`): `undefined` where any step is not a name. */
+function pathOf(at: Expr): string | undefined {
+  if (at.t === "ident") return at.name;
+  if (at.t !== "member") return undefined;
+  const object = pathOf(at.object);
+  return object === undefined ? undefined : `${object}.${at.name}`;
+}
+
 const EXPRESSIONS = new Set(["lit", "ident", "list", "member", "unary", "binary", "call", "where"]);
 
 /** Every name the expressions in a value say — identifiers, members and string literals, in an expression or a sentence's parts — or `undefined` where one sweeps, walks or reads facts by a name it does not write out. */
-function namedIn(value: unknown): Set<string> | undefined {
+function namedIn(value: unknown, paths = false): Set<string> | undefined {
   const names = new Set<string>();
   let unknown = false;
-  const visit = (at: Expr): void => {
+  // Where a filter reads the records of a relation (`person where name = "Ana"`), the relation: a name it says is a field of those.
+  const visit = (at: Expr, over?: string): void => {
     if (at === null || typeof at !== "object") return;
-    if (Array.isArray(at)) return (at as readonly Expr[]).forEach(visit);
-    if (!EXPRESSIONS.has((at as { readonly t?: unknown }).t as string)) return Object.values(at as object).forEach((one) => visit(one as Expr));
+    if (Array.isArray(at)) return (at as readonly Expr[]).forEach((one) => visit(one, over));
+    if (!EXPRESSIONS.has((at as { readonly t?: unknown }).t as string)) return Object.values(at as object).forEach((one) => visit(one as Expr, over));
     switch (at.t) {
       case "lit":
         if (typeof at.value === "string") names.add(at.value);
         return;
       case "ident":
-        names.add(at.name);
+        names.add(paths && over !== undefined ? `${over}.${at.name}` : at.name);
         return;
       case "list":
-        at.items.forEach(visit);
+        at.items.forEach((one) => visit(one, over));
         return;
-      case "member":
-        names.add(at.name);
-        visit(at.object);
+      case "member": {
+        // In paths, the whole chain it is read along, from the records a filter reads where it stands in one (`tasks where person.name = …` says `tasks.person.name`).
+        const path = paths ? pathOf(at) : undefined;
+        names.add(path === undefined ? at.name : over !== undefined ? `${over}.${path}` : path);
+        visit(at.object, over);
         return;
+      }
       case "unary":
-        visit(at.operand);
+        visit(at.operand, over);
         return;
       case "binary":
-        visit(at.left);
-        visit(at.right);
+        visit(at.left, over);
+        visit(at.right, over);
         return;
       case "where":
-        visit(at.set);
-        visit(at.filter);
+        visit(at.set, over);
+        {
+          const set = pathOf(at.set);
+          visit(at.filter, set === undefined ? over : over !== undefined && at.set.t !== "ident" ? `${over}.${set}` : set);
+        }
         return;
       case "call":
         // A sweep, a walk or a fact named by anything but a word written out is one this cannot follow.
         if ((at.fn === "all" || at.fn === "in" || at.fn === "out") && !at.args.some((arg) => arg.t === "lit" && typeof arg.value === "string")) unknown = true;
         // The facts of the whole graph, and what a cited field cites through, are read by names the expression does not say.
         if (at.fn === "fact" || at.fn === "uncited") unknown = true;
-        at.args.forEach(visit);
+        at.args.forEach((one) => visit(one, over));
         return;
     }
   };

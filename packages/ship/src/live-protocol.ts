@@ -377,6 +377,46 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
   /** Whether a socket's seat is the one a host's change names: the same kind of author with the same id. */
   const sameSeat = (one: Principal, other: Principal): boolean => one.kind === other.kind && one.id === other.id;
 
+  /*
+   * WHAT A READER SERVED BEHIND THE HEAD WAS TOLD ITS OWN CHANGE DID, by
+   * its batch: each op as its view judged it over what was published, said
+   * in place of the head's whenever those ops are sent it (an ack, an
+   * answer, the answer again) — the ids and seqs the head's, what they did
+   * never a value waiting to be published. The latest few hundred.
+   */
+  const told = new Map<string, readonly Operation[]>();
+  const keepTold = (batch: string, ops: readonly Operation[]): void => {
+    told.delete(batch);
+    told.set(batch, ops);
+    if (told.size > 500) told.delete(told.keys().next().value!);
+  };
+  const asTold = (seat: Principal, ops: readonly Operation[]): Operation[] => {
+    const served = wire.servedSeq(seat);
+    if (!ops.some((op) => op.seq >= served && !op.withheld)) return [...ops];
+    const seen = seenBy(store as unknown as Store<AnySchema>, seat).graph;
+    // Typing is said whole, as the seat is served the field: never a splice another reader of an older format would have rebuilt from the head.
+    const whole = (list: readonly Operation["primitives"][number][]): Operation["primitives"][number][] =>
+      list.map((one) => {
+        if (one.op !== "splice-text") return one;
+        const value = (seen.getNode(one.id) as Record<string, unknown> | undefined)?.[one.field];
+        const side = value === undefined ? {} : { [one.field]: value };
+        return { op: "patch-node", id: one.id, before: side, after: side };
+      });
+    const at = new Map<string, number>();
+    return ops.map((op) => {
+      if (op.seq < served || op.withheld) return op;
+      const index = at.get(op.batch) ?? 0;
+      at.set(op.batch, index + 1);
+      const one = told.get(op.batch)?.[index];
+      // An op told the seat, said as it was told; any other (one the head made beyond what was judged, or one no longer kept here) says nothing of what it did.
+      if (one && (one.mutation?.name ?? null) === (op.mutation?.name ?? null)) {
+        const primitives = whole(one.primitives);
+        return { ...op, author: one.author ?? op.author, intent: one.intent, mutation: one.mutation, primitives, inverse: one.inverse ? whole(one.inverse) : undefined, reads: one.reads, writes: one.writes, batchIntent: undefined } as unknown as Operation;
+      }
+      return { ...op, intent: "A change", mutation: null, primitives: [], inverse: [], reads: [], writes: [], batchIntent: undefined } as unknown as Operation;
+    });
+  };
+
   const landNow = async (seat: Principal, via: string, change: Change, bytes: number, links: LinkAnswers | undefined, applied?: (ops: readonly Operation[]) => void): Promise<Landing> => {
     // Judged against what has landed, after any wait for the host's answers, in the same turn as the change itself.
     if (change.t === "call") {
@@ -413,14 +453,16 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
       /*
        * A SEAT SERVED BEHIND THE HEAD (a reader of an app that publishes)
        * lands through the app as it is served: judged over what was
-       * published, made at the head only where the head does the same, and
-       * refused otherwise. What is kept is what the head made.
+       * published, done at the head as the head does it. Its ops are the
+       * head's, by their ids and seqs there, each saying what it did as the
+       * seat was told it — never a value waiting to be published.
        */
       const reader = wire.servedSeq(seat) < store.log.length ? seenBy(store as unknown as Store<AnySchema>, seat) : undefined;
       if (reader) {
         const from = store.log.length;
         const told = change.t === "undo" ? reader.undo(change.batches, applying) : reader.applyAll(change.calls, applying);
         result = { batch: told.batch, ops: store.log.opsFrom(from).filter((op) => op.batch === told.batch) };
+        keepTold(told.batch, told.ops);
       } else result = change.t === "undo" ? store.undo(change.batches, applying) : store.applyAll(change.calls, applying);
     } catch (error) {
       taking = undefined;
@@ -529,7 +571,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
       // A reader of an app that publishes is acked its own, and its cursor stays where it is served (Roadmap f-publishing-lifecycle).
       peer.cursor = Math.max(peer.cursor!, Math.min(own.at(-1)!.seq, wire.servedSeq(seat) - 1));
     }
-    const ops = again ? wire.replayed(seat, own) : wire.shown(seat, own);
+    const ops = asTold(seat, again ? wire.replayed(seat, own) : wire.shown(seat, own));
     say(peer, { t: "ack", cid, seq: cursorAt(ops.at(-1)?.seq ?? peer.cursor!), batch, ops, ...historyFor(seat) });
     settle(peer, seat, own);
     readLinkedPastTheCut(peer, seat, own);
@@ -724,7 +766,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
               return acked(peer, seat, cid, message.batch as string, claim.answered, flushed.saved, true);
             }
             catchUp(peer, undefined, seat);
-            say(peer, { t: "ack", cid, seq: cursorAt(claim.answered.at(-1)!.seq), batch: message.batch as string, ops: wire.replayed(seat, claim.answered), ...historyFor(seat) });
+            say(peer, { t: "ack", cid, seq: cursorAt(claim.answered.at(-1)!.seq), batch: message.batch as string, ops: asTold(seat, wire.replayed(seat, claim.answered)), ...historyFor(seat) });
             settle(peer, seat, claim.answered);
             return { cursor: peer.cursor };
           }
@@ -859,9 +901,9 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
         if (unsavedIn(claim.answered)) {
           const flushed = await durable([]);
           if (!("saved" in flushed)) return reply(503, { error: UNSAVED, refused: true, reason: "unavailable", ...said });
-          return { ...reply(200, { ops: opsFor(reads, wire.replayed(asked.seat, claim.answered), served), batch: change.batch, ...said, ...historyFor(asked.seat) }), landed: flushed.saved };
+          return { ...reply(200, { ops: opsFor(reads, asTold(asked.seat, wire.replayed(asked.seat, claim.answered)), served), batch: change.batch, ...said, ...historyFor(asked.seat) }), landed: flushed.saved };
         }
-        return reply(200, { ops: opsFor(reads, wire.replayed(asked.seat, claim.answered), served), batch: change.batch, ...said, ...historyFor(asked.seat) });
+        return reply(200, { ops: opsFor(reads, asTold(asked.seat, wire.replayed(asked.seat, claim.answered)), served), batch: change.batch, ...said, ...historyFor(asked.seat) });
       }
       /*
        * THE HOST'S LIMITS, BEFORE ANYTHING IS JUDGED. Busy is 429 and the
@@ -887,7 +929,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
       // Not durable: refused `unavailable`, which the client keeps and sends again.
       if (!landing.saved) return reply(503, { error: UNSAVED, refused: true, reason: "unavailable", ...said });
       // An act may make what its own seat may not see: that op goes back withheld, as it would on a poll.
-      return { ...reply(200, { ops: opsFor(reads, wire.shown(asked.seat, landing.result.ops), served), batch: landing.result.batch, ...said, ...historyFor(asked.seat) }), landed: landing.saved };
+      return { ...reply(200, { ops: opsFor(reads, asTold(asked.seat, wire.shown(asked.seat, landing.result.ops)), served), batch: landing.result.batch, ...said, ...historyFor(asked.seat) }), landed: landing.saved };
     },
     state(asked) {
       const sight = sightKeyOf(store, asked.seat);

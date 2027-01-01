@@ -7164,7 +7164,7 @@ It is read AS THE VIEWER: a field they may not see there reads as nothing. A lin
 
 1. **Show it.** A record's page and the scene's record panel draw the far record with its own card — label, describe line, a glance at its fields, its app's name — and `{ "field": "forHouse" }` in a card names it. Pressing it opens it in its own app through the host. A viewer who may not open that app sees "linked record (no access)" and nothing of it.
 
-1. **Read it in a worker view.** Name the relation in the manifest's `reads.edges` as you would one of this app's — `"reads": { "edges": ["person"] }` — and the host hands each linked record beside the view's records: an edge `{ kind: "person", from: <record id>, to: "@nick/org/person:p1" }` and `props.linked[to]`, the record as its app told this viewer (`label`, `describe`, `fields`, `href`, `app`) or `{ denied: true }` / `{ unread: true }` in its place. Read it from a record with `graview.linked(node, "person")` (a list, in the link's order), and say the marker rather than drawing nothing. Computed values the view is handed walk the link too (`who = person.name`). A frame view (`registerFrameView`) reads it the same way: its manifest names the relation in `reads.edges`, and its client reads it with `guest.linked(props.node, "person")`.
+1. **Read it in a worker view.** Name the relation in the manifest's `reads.edges` as you would one of this app's — `"reads": { "edges": ["person"] }` — and the host hands each linked record beside the view's records: an edge `{ kind: "person", from: <record id>, to: "@nick/org/person:p1" }` and `props.linked[to]`, the record as its app told this viewer (`label`, `describe`, `fields`, `href`, `app`) or `{ denied: true }` / `{ unread: true }` in its place. Read it from a record with `graview.linked(node, "person")` (a list, in the link's order), and say the marker rather than drawing nothing. To be handed only some of its fields, list them under `reads.fields["@nick/org/person"]` (`examples/far-fields-in-a-view.md`). Computed values the view is handed walk the link too (`who = person.name`). A frame view (`registerFrameView`) reads it the same way: its manifest names the relation in `reads.edges`, and its client reads it with `guest.linked(props.node, "person")`.
 
 ```js graview.onProps((p) => { const [person] = graview.linked(p.node, "person"); const who = !person ? "no one" : person.denied ? "linked record (no access)" : person.unread ? "…" : person.label; graview.render(graview.html`<p>Leaving: ${who}</p>`); }); ```
 
@@ -7190,6 +7190,30 @@ Report **the actual output**. What it catches here: `linked-target`, `linked-mix
 - Whether the other app exists, has that kind, or lets this viewer in: the host answers that, every time, and nothing in the document can.
 - Whether a far field the expression names (`listPrice`), or a relation a walk names (`'owner'`), is one the other app has: one it lacks, or hides from this viewer, reads as nothing.
 - Whether linking across apps was the right shape at all. If both kinds change together and the same people keep them, one app with a local relation is simpler.
+
+### Only the far fields a view reads
+
+A worker or frame view that lists fields in its manifest's `reads.fields` can list a far kind's fields too, under the kind as the relation names it:
+
+```json
+"reads": {
+  "edges": ["person"],
+  "fields": {
+    "departure": ["lastDay", "person"],
+    "@nick/org/person": ["name", "label"]
+  }
+}
+```
+
+- Each linked record of that kind is handed in `props.linked` with only the fields listed, whatever else its app would tell this viewer.
+- Its `label` is its app's name for it only where the list says `label`, and `describe` only where it says `describe`; otherwise the record is named by its id there (`p1`).
+- A computed value that names the record (`leaver = person`) names it the same way, and one that reads its fields (`who = person.name`) is handed only where the list holds each field it reads, judged by the relation it reads through, whatever this kind's own fields are called.
+- A record the app's host keeps is listed under its own kind here (`"app": ["name"]`, with `describe` for its line), and named by that kind's own label where that label reads only fields listed; else by its id.
+- A far kind listed by no relation in `reads.edges` is refused by the check. Once a view lists any fields, a far kind it lists nothing of is handed by its id alone, and a computed value that reads its fields is left out. A view that lists no fields is handed far records whole.
+
+The relation itself is a field of the record that links: list it (`"departure": ["person"]`) or nothing of it is handed.
+
+*From `examples/far-fields-in-a-view.md`.*
 
 ---
 

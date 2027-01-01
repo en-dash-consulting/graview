@@ -8,17 +8,38 @@ import { MOST_WALKED, type LinkedRead, type LinkedReader, type LinkedRecord, typ
 
 /** The most seats a bounded seat is judged as (`MOST_BOUNDS`, `permissions/policy.ts`), said here: this module carries nothing of the policy's. */
 const MOST_BOUNDS = 8;
-const oneKey = (viewer: LinkedViewer): string => `${viewer.kind}\u0000${viewer.id ?? ""}${viewer.shared ? "\u0000shared" : ""}${viewer.linkVisitor ? "\u0000link" : ""}${viewer.seesPast === undefined ? "" : `\u0000past:${viewer.seesPast}`}`;
-/** A viewer and the seats it is bounded by, `MOST_BOUNDS` of them at most: one bounded deeper is keyed as no seat it could be read as. */
-const viewerKey = (viewer: LinkedViewer): string => {
+/** The most viewers one key says, every seat each is bounded by and acts for together: past them, the key says no seat it could be read as. */
+const MOST_KEYED = 64;
+/** One viewer, keyed whole. */
+const oneKey = (viewer: LinkedViewer, left: { n: number }): string =>
+  JSON.stringify([
+    viewer.kind,
+    viewer.id ?? null,
+    Array.isArray(viewer.roles) ? [...viewer.roles].map(String).sort() : null,
+    viewer.credential ?? null,
+    viewer.shared === true,
+    viewer.linkVisitor === true,
+    viewer.visitorKey ?? null,
+    viewer.seesPast ?? null,
+    viewer.onBehalfOf === undefined || viewer.onBehalfOf === null || typeof viewer.onBehalfOf !== "object" ? null : viewerKey(viewer.onBehalfOf, left),
+  ]);
+/** A viewer and the seats it is bounded by, `MOST_BOUNDS` of them at most: one bounded deeper, or keyed past `MOST_KEYED` viewers, is keyed as no seat it could be read as. */
+function viewerKey(viewer: LinkedViewer, left: { n: number } = { n: MOST_KEYED }): string {
   const keys: string[] = [];
   for (let at: LinkedViewer | undefined = viewer; at !== undefined && at !== null && typeof at === "object"; at = at.boundBy) {
-    if (keys.length > MOST_BOUNDS) return `${keys.join("\u0000within\u0000")}\u0000within\u0000past`;
-    keys.push(oneKey(at));
+    if (keys.length > MOST_BOUNDS || --left.n < 0) return `${keys.join("\u0000within\u0000")}\u0000within\u0000past`;
+    keys.push(oneKey(at, left));
   }
   return keys.join("\u0000within\u0000");
+}
+/** Each viewer's key, said once: a reader keys every read by it. */
+const KEYS = new WeakMap<object, string>();
+const keyed = (viewer: LinkedViewer): string => {
+  let key = KEYS.get(viewer);
+  if (key === undefined) KEYS.set(viewer, (key = viewerKey(viewer)));
+  return key;
 };
-const keyOf = (ref: LinkedRecordRef, viewer: LinkedViewer) => `${viewerKey(viewer)}\u0000${ref.address}\u0000${ref.kind}\u0000${ref.id}`;
+const keyOf = (ref: LinkedRecordRef, viewer: LinkedViewer) => `${keyed(viewer)}\u0000${ref.address}\u0000${ref.kind}\u0000${ref.id}`;
 const walkKeyOf = (walk: LinkedWalk, viewer: LinkedViewer) => `${keyOf(walk.from, viewer)}\u0000${walk.direction}\u0000${walk.relation}`;
 
 /** A page's reading of far records, as one viewer: at once, from the answers in. */

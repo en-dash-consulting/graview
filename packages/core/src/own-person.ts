@@ -6,7 +6,7 @@ import { actingAs } from "./permissions/policy.js";
 import type { Principal } from "./permissions/types.js";
 
 interface Holds {
-  personOf(principal: Principal): string | undefined;
+  personOfHere(principal: Principal): string | undefined;
   readonly graph: { getNode(id: string): object | undefined };
   readonly log: { opsFrom(seq: number): readonly Operation[]; readonly horizon: number };
 }
@@ -22,7 +22,7 @@ const touches = (primitive: Primitive, id: string): boolean =>
  * bound it to, nor one somebody changed.
  */
 export function ownPersonOf(store: Holds, principal: Principal, from: number): ({ readonly id: string } & Record<string, unknown>) | undefined {
-  const id = store.personOf(principal);
+  const id = store.personOfHere(principal);
   const record = id === undefined ? undefined : (store.graph.getNode(id) as ({ readonly id: string } & Record<string, unknown>) | undefined);
   if (!record) return undefined;
   const seat = record[PERSON_SEAT];

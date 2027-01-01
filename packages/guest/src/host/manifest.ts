@@ -1,4 +1,4 @@
-import { TOUCHED_FIELDS, declaredRolesOf, hostWindowStateOf, madeByFor, touchesSaid, valuesSaid, farKindsRefused, isRoomAct, linkedRelations, rolesListFindings, isoToday, localeFor, roomsOpenToPrincipal, timeZoneFor, unhandedEdgeProblems, unhandedEdges, type AnySchema, type FileKind, type LinkedReader, type Principal, type Store } from "@graview/core";
+import { TOUCHED_FIELDS, declaredRolesOf, hostWindowStateOf, madeByFor, touchesSaid, valuesSaid, farKindsRefused, isAnyRecordRelation, isHostRelation, isLinkedTarget, isRoomAct, linkedRelations, linkedTargetOf, rolesListFindings, isoToday, localeFor, roomsOpenToPrincipal, timeZoneFor, unhandedEdgeProblems, unhandedEdges, type AnySchema, type FileKind, type LinkedReader, type Principal, type Store } from "@graview/core";
 // What names one standing fault of a view, core's, which a template's views are judged by too.
 export { farKindKey } from "@graview/core";
 import { fileFieldKind } from "./marks.js";
@@ -603,6 +603,20 @@ const MOST_KINDS_LISTED = 100;
 const MOST_FIELDS_LISTED = 200;
 const READS_SHAPE = 'The view\'s reads is { "kinds": [<kinds>], "edges": [<relations>], "fields": { "<kind>": [<fields>] } }, each a list of names.';
 
+/** Whether a relation the view reads links to records of this kind, one the app's host keeps. */
+function hostKindRead(schema: AnySchema, edges: readonly string[], target: string): boolean {
+  const read = new Set(edges);
+  return (schema.kinds as readonly string[]).some((kind) => [...linkedRelations(schema.tryDefinition(kind as never) as never)].some(([name, relation]) => read.has(name) && isHostRelation(relation) && relation.kinds.includes(target)));
+}
+
+/** Whether a relation the view reads links to records of this kind of another app: one that names it, or one to any record in any app. */
+function farKindRead(schema: AnySchema, edges: readonly string[], target: string): boolean {
+  const read = new Set(edges);
+  return (schema.kinds as readonly string[]).some((kind) =>
+    [...linkedRelations(schema.tryDefinition(kind as never) as never)].some(([name, relation]) => read.has(name) && !isHostRelation(relation) && (isAnyRecordRelation(relation) || relation.kinds.some((one) => linkedTargetOf({ address: relation.address, kind: one }) === target))),
+  );
+}
+
 /**
  * WHAT IS WRONG WITH THE FIELDS A VIEW SAYS IT READS (Graview HQ
  * feature:f-view-declares-what-it-reads): each kind it lists is one it is
@@ -618,16 +632,23 @@ export function readsFieldsProblems(schema: AnySchema, manifest: Pick<WorkerView
   const handed = new Set<string>([...(manifest.attach === "home" ? [] : [manifest.attach]), ...(manifest.reads?.kinds ?? [])]);
   const problems: string[] = [];
   for (const [kind, listed] of Object.entries(fields)) {
+    // Another app's kind, as a relation names it: the fields of its records the view's records link to by a relation it reads (`linkedHanded`).
+    if (isLinkedTarget(kind)) {
+      if (!farKindRead(schema, manifest.reads?.edges ?? [], kind)) problems.push(`The view reads the fields of "${kind}", which no relation it reads (reads.edges) links to.`);
+      continue;
+    }
     const definition = schema.tryDefinition(kind as never) as { readonly fields?: { readonly shape?: object }; readonly computed?: object } | undefined;
     if (!definition) {
       problems.push(`The view reads the fields of "${kind}", which is no kind of this app.`);
       continue;
     }
-    if (!handed.has(kind)) {
+    // A kind the app's host keeps, its records linked to by a relation the view reads: handed in `props.linked` (`linkedHanded`), named by its label, its line where it lists `describe`.
+    const hosted = hostKindRead(schema, manifest.reads?.edges ?? [], kind);
+    if (!handed.has(kind) && !hosted) {
       problems.push(`The view reads the fields of "${kind}", whose records it is not handed: add "${kind}" to its reads.kinds.`);
       continue;
     }
-    const has = new Set([...Object.keys(definition.fields?.shape ?? {}), ...Object.keys(definition.computed ?? {}), ...TOUCHED_FIELDS]);
+    const has = new Set([...Object.keys(definition.fields?.shape ?? {}), ...Object.keys(definition.computed ?? {}), ...TOUCHED_FIELDS, ...(hosted ? ["label", "describe"] : [])]);
     for (const field of listed) if (!has.has(field)) problems.push(`The view reads "${field}" of ${kind}, which is no field of it.`);
   }
   // A file it reads the bytes of, or a picture it chooses, is a field it reads.
@@ -1141,7 +1162,7 @@ export function workerViewPage<S extends AnySchema>(store: Store<S>, principal: 
   const plain = handedAs(store, principal, given, graph, manifest.reads);
   /* The records of other apps they link, by a relation to another app it reads, as the viewer's reader says them (HQ feature:f-linked-records-in-views). */
   // A relation to another app's kind is a field: one the view does not read hands nothing (`reads.fields`).
-  const far = linkedHanded(store.schema, cutAllToFieldsRead(manifest.reads, [...own, ...listed.values()] as GuestNode[]), new Set(manifest.reads?.edges ?? []), given.linked);
+  const far = linkedHanded(store.schema, cutAllToFieldsRead(manifest.reads, [...own, ...listed.values()] as GuestNode[]), new Set(manifest.reads?.edges ?? []), given.linked, manifest.reads);
   edges.push(...far.edges);
   /* Who is looking, as `$me` reads them (`whoIsLooking`, a frame's too). */
   const me = whoIsLooking(store, principal, graph, manifest.reads);

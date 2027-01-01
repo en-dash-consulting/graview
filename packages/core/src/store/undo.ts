@@ -160,6 +160,9 @@ export const UNDO_METHODS = {
   },
 
   undo<S extends AnySchema>(this: Store<S>, batchIds: string | readonly string[], options: ApplyOptions = {}): ApplyResult<S> {
+    // A reader's undo, as its view judges and lands it (`judgedBehind`).
+    const behind = this.judgedBehind(options.author ?? this.by, options);
+    if (behind) return behind.undo(batchIds, options);
     const author = withValidProfile(options.author ?? this.by) as Principal;
     if (!presentAlone(author) || isBounded(author)) return this.undoing(batchIds, options);
     this.writable("undo");
@@ -319,6 +322,11 @@ export const UNDO_METHODS = {
   },
 
   mayUndo<S extends AnySchema>(this: Store<S>, batchIds: string | readonly string[], principal: Principal = this.by as Principal): MayUndo {
+    return this.judgedBehind(principal)?.mayUndo(batchIds, principal) ?? this.mayUndoHere(batchIds, principal);
+  },
+
+  /** `mayUndo`, over this store as it is. */
+  mayUndoHere<S extends AnySchema>(this: Store<S>, batchIds: string | readonly string[], principal: Principal): MayUndo {
     const ids = typeof batchIds === "string" ? [batchIds] : batchIds;
     // A seat bounded by another's sight that is served the app as it is now is told what such a seat is: it made none of it.
     if (!presentAlone(principal)) return seatMayUndo(this, ids, principal);
@@ -425,7 +433,7 @@ export const UNDO_METHODS = {
         }
         // A suggestion is taken back by who made it, or decided by whoever may make its change: a seat that may not has a vote.
         if (judged.suggests && !isSystem(author as Principal) && (judged.author.kind !== author.kind || judged.author.id !== author.id)) {
-          const no = judged.suggests.map((call) => this.permits(call, author as Principal)).find((verdict) => !verdict.ok);
+          const no = judged.suggests.map((call) => this.permitsHere(call, author as Principal)).find((verdict) => !verdict.ok);
           /*
            * Said in one short sentence: who decides it, and what this seat
            * may do instead. The suggestion's own words name its records, and
@@ -477,7 +485,7 @@ export const UNDO_METHODS = {
     // Refused for something other than a role this seat lacks: that reason, which names no record.
     if (refusal.wouldNeed.length === 0 || refusal.wouldNeed.some((role) => author.roles?.includes(role))) return refusal.message;
     const decides = `That suggestion waits for ${rolesSaid(refusal.wouldNeed)} to decide.`;
-    const votes = this.mutations.has(VOTE_SUGGESTION) && this.permits({ name: VOTE_SUGGESTION, args: { suggestion: target.id, vote: "for" } }, author).ok;
+    const votes = this.mutations.has(VOTE_SUGGESTION) && this.permitsHere({ name: VOTE_SUGGESTION, args: { suggestion: target.id, vote: "for" } }, author).ok;
     return votes ? `${decides} You can vote on it, but not take it back.` : `${decides} You cannot take it back.`;
   },
-} satisfies Pick<Store<AnySchema>, "previewUndo" | "undo" | "undoing" | "refuseUnseenLinkIds" | "mayUndo" | "toldCheck" | "boundWhen" | "bindingKept" | "undoRefusal" | "suggestionWaits">;
+} satisfies Pick<Store<AnySchema>, "previewUndo" | "undo" | "undoing" | "refuseUnseenLinkIds" | "mayUndo" | "mayUndoHere" | "toldCheck" | "boundWhen" | "bindingKept" | "undoRefusal" | "suggestionWaits">;
