@@ -1497,14 +1497,14 @@ export class Store<S extends AnySchema> {
    * A page that never loads it (where the actor does not run) judges no declines.
    */
   /** A suggestion is refused when all of it is stopped, since a person is still asked about the rest; a change it would make, when any of it is. */
-  /** @internal */ refuseStopped(calls: readonly MutationCall[], author: Author | Principal, asking: boolean): void {
-    const ask = (some: readonly MutationCall[]) => DECLINES.stopped?.(this.log.all(), some, this.actMeanings(), this.log.horizonEpoch()?.declines);
+  /** @internal */ refuseStopped(calls: readonly MutationCall[], author: Author | Principal, asking: boolean, meanings: ActMeanings = this.actMeanings()): void {
+    const ask = (some: readonly MutationCall[]) => DECLINES.stopped?.(this.log.all(), some, meanings, this.log.horizonEpoch()?.declines);
     const stopped = asking ? ask(calls) : calls.map((call) => ask([call])).find(Boolean);
     if (stopped) this.refuse({ mutation: calls[0]!.name, message: `${this.authorName(author)} may not suggest this kind of thing: a person said not to on ${stopped.at.slice(0, 10)}.`, wouldNeed: [] }, author.id);
   }
 
-  /** @internal */ refuseDeclined(calls: readonly MutationCall[], author: Author | Principal): void {
-    const declined = DECLINES.declined?.(this.log.all(), calls, this.actMeanings(), this.log.horizonEpoch()?.declines);
+  /** @internal */ refuseDeclined(calls: readonly MutationCall[], author: Author | Principal, meanings: ActMeanings = this.actMeanings()): void {
+    const declined = DECLINES.declined?.(this.log.all(), calls, meanings, this.log.horizonEpoch()?.declines);
     if (declined) this.refuse({ mutation: calls[0]!.name, message: `${this.authorName(author)} may not make this again: a person declined it on ${declined.at.slice(0, 10)}.`, wouldNeed: [] }, author.id);
   }
 

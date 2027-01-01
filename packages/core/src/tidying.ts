@@ -220,6 +220,7 @@ interface Kept<S extends AnySchema> {
     calls: readonly MutationCall[],
     author: Author | Principal,
     asking: boolean,
+    meanings?: ActMeanings,
   ): void;
   viaOf(
     mutation: unknown,
@@ -250,6 +251,7 @@ interface Kept<S extends AnySchema> {
   refuseDeclined(
     calls: readonly MutationCall[],
     author: Author | Principal,
+    meanings?: ActMeanings,
   ): void;
   actMeanings(): ActMeanings;
 }
@@ -680,32 +682,36 @@ export function suggest<S extends AnySchema>(
     throw new GraphError(
       `A suggestion expires at a time: "${options.expiresAt}" is not one (an ISO time, like 2026-10-23T06:00:00Z).`,
     );
-  // The same change, however it is spelled, is the one that waits — even one a person said "not now" to.
-  const meanings = kept.actMeanings();
-  const key = meaningKey(calls, meanings);
   /*
    * A SEAT SERVED WHAT WAS PUBLISHED suggests over that (`judgedBehind`):
-   * judged and said there first, as its acts are, then kept at the head
-   * like any other. Of what waits already, its own is its answer.
+   * judged, matched and said there, as its acts are, then kept at the head
+   * like any other, under a batch of its own and placed where it would
+   * stand in what it is served. Of what waits already, its own is its answer.
    */
-  const behind = kept.judgedBehind(author);
+  const behind = kept.judgedBehind(author) as { readonly servedSeq?: number } | undefined;
   const over = behind
     ? (PUBLISHING.rehearsalOf?.(behind) as ReturnType<Kept<S>["rehearsal"]> | undefined)
     : undefined;
+  const told = (op: Operation): Operation =>
+    over ? { ...op, seq: behind?.servedSeq ?? 0 } : op;
+  // The same change, however it is spelled, is the one that waits — even one a person said "not now" to.
+  const meanings = (over ?? kept).actMeanings();
+  const key = meaningKey(calls, meanings);
   const waitingOf = (own: boolean) => {
     const waiting = suggestions(whole).find(
       (one) =>
         meaningKey(one.calls, meanings) === key &&
         (!own || sameSeat(one.author, author)),
     );
-    return waiting && whole.log.get(waiting.id);
+    const op = waiting && whole.log.get(waiting.id);
+    return op && told(op);
   };
   const heldBack = (): Operation | undefined => {
     const waiting = waitingOf(over !== undefined);
     if (waiting) return waiting;
-    kept.refuseDeclined(calls, author);
+    kept.refuseDeclined(calls, author, meanings);
     // What a person said not to suggest is said to the app's own tidying actor, not a workflow they set going or a chat agent (`isTidyingActor`).
-    if (isTidyingActor(author)) kept.refuseStopped(calls, author, true);
+    if (isTidyingActor(author)) kept.refuseStopped(calls, author, true, meanings);
     return undefined;
   };
   if (!over) {
@@ -735,10 +741,11 @@ export function suggest<S extends AnySchema>(
     calls.length > 1 && own.length === calls.length
       ? own.map((one) => one.intent)
       : undefined;
+  const batch = far ?? (over ? `batch:${globalThis.crypto.randomUUID()}` : kept.mintBatch("batch"));
   const op: Operation = {
-    id: kept.nextId(),
+    id: over ? `${batch}:0` : kept.nextId(),
     seq: whole.log.length,
-    batch: far ?? kept.mintBatch("batch"),
+    batch,
     author,
     intent: planned.ops.map((one) => one.intent).join("; "),
     ...given("batchIntent", options.intent),
@@ -756,7 +763,7 @@ export function suggest<S extends AnySchema>(
   };
   whole.log.append(op);
   whole.notify(EMPTY_DIFF as never, [op]);
-  return op;
+  return told(op);
 }
 
 /**

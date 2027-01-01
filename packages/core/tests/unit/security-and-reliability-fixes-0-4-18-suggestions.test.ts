@@ -122,13 +122,34 @@ describe.each(Object.entries(POLICIES))("security and reliability fixes 0.4.18, 
     expect(op).toBeDefined();
     expect(op!.intent).toBe("Rename One (first); Copy Mine");
     expect(JSON.stringify(op)).not.toMatch(unpublished);
-    expect(JSON.stringify(suggestions(store, seat))).not.toMatch(unpublished);
-    expect(JSON.stringify(suggestions(store.seenBy(seat)))).not.toMatch(unpublished);
     expect(JSON.stringify(store.seenBy(seat).log.all())).not.toMatch(unpublished);
-    expect(heard.join("")).not.toMatch(unpublished);
-    // It waits at the head, for a person who decides; asked again, it is the one that waits.
-    expect(suggestions(store, editor).map((one) => one.id)).toEqual([op!.id]);
-    expect(suggest(store, [renameOf("note:one"), copyFrom("note:one")], { author: seat, lineage })?.id).toBe(op!.id);
+    // Nothing is told to it live until it is published.
+    expect(heard).toEqual([]);
+    // It waits at the head, for a person who decides, as it was said; asked again, it is the one that waits.
+    expect(suggestions(store, editor).map((one) => [one.id, one.intent])).toEqual([[op!.id, "Rename One (first); Copy Mine"]]);
+    expect(suggest(store, [renameOf("note:one"), copyFrom("note:one")], { author: seat, lineage })).toEqual(op);
+  });
+
+  it.each([reader, agent])("answers a seat's suggestion the same however much waits to be published (%s)", (seat) => {
+    const answer = (more: number) => {
+      const store = drafted(policy);
+      for (let n = 0; n < more; n++) store.apply({ name: "add-note", args: { id: `note:more-${n}`, label: "More draft" } }, { author: editor });
+      const op = suggest(store, [renameOf("note:one")], { author: seat, lineage })!;
+      return { seq: op.seq, id: op.id.startsWith(op.batch), batch: op.batch.replace(/^batch:[0-9a-f-]{36}$/, "batch:-") };
+    };
+    expect(answer(0)).toEqual(answer(7));
+    expect(answer(0)).toEqual({ seq: 1, id: true, batch: "batch:-" });
+  });
+
+  it.each([reader, agent])("answers a seat's suggestion of an id only the head holds as of one it does not, where a like one was declined (%s)", (seat) => {
+    const answer = (id: string) => {
+      const store = drafted(policy);
+      store.apply({ name: "add-note", args: { id: "note:held.m", label: "Held draft" } }, { author: editor });
+      const op = suggest(store, [{ name: "add-note", args: { id: "note:fresh.m", label: "Same" } }], { author: helper, lineage })!;
+      declineSuggestion(store, op.id, { author: editor });
+      return said(() => suggest(store, [{ name: "add-note", args: { id, label: "Same" } }], { author: seat, lineage })).replaceAll(id, "X");
+    };
+    expect(answer("note:held.m")).toBe(answer("note:zed.m"));
   });
 
   it("keeps what an editor suggests as the head says it", () => {
