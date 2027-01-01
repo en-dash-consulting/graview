@@ -1,5 +1,24 @@
 # @graview/primitives
 
+## 0.4.18
+
+### Patch Changes
+
+- e013509: Security and reliability fixes
+  
+  Compatibility: Some of what an app serves changes; details follow in the release notes. New on `@graview/core/catalog`: `interactionServed`, `interactionsServed`.
+- Updated dependencies [1a0db8d]
+- Updated dependencies [e5bfcb2]
+- Updated dependencies [e013509]
+- Updated dependencies [d1d2176]
+- Updated dependencies [2c99058]
+- Updated dependencies [1a5f6b2]
+  - @graview/core@0.4.18
+  - @graview/react@0.4.18
+  - @graview/tools@0.4.18
+  - @graview/layout@0.4.18
+  - @graview/render@0.4.18
+
 ## 0.4.17
 
 ### Patch Changes

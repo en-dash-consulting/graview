@@ -1,7 +1,7 @@
 import { actsFromFrame, facesNotLentToFrames, frameFaceFix, frameFaceNotLentSentence } from "@graview/core/check";
 import { TOUCHED_FIELDS } from "@graview/core";
 import { computedSays } from "@graview/core/blocks";
-import { computedUnread, fieldsListed, labelUnread, readsField } from "./host/reads-fields.js";
+import { computedUnread, fieldsListed, labelUnread, readsField, saidHere } from "./host/reads-fields.js";
 import { checkFrameView, checkFrameViewAlone, FRAME_VIEW_OPTIONS, unknownFrameOptions, type FrameViewManifest } from "./host/manifest.js";
 import { kindsRead, sightIsTotal } from "./host/total.js";
 import { asksForWebgl } from "./headless/asks-in-page.js";
@@ -43,8 +43,8 @@ function computedUnreadWarnings(manifest: FrameViewManifest, schema: Parameters<
   const kinds = Object.keys(fields);
   return kinds.flatMap((kind) =>
     [...computedUnread(reads, schema, says, kind)].map((name) => {
-      const from = [...(says(kind, name) ?? [])].filter((one) => one !== name && kinds.some((other) => hasField(schema, other, one) && !readsField(reads, other, one)));
-      const leftOut = [...(fieldsListed(reads, kind) ?? [])].filter((one) => one !== name && (says(kind, name)?.has(one) ?? false) && computedUnread(reads, schema, says, kind).has(one));
+      const from = [...saidHere(schema as never, kind, says(kind, name) ?? new Set())].filter((one) => one !== name && kinds.some((other) => hasField(schema, other, one) && !readsField(reads, other, one)));
+      const leftOut = [...(fieldsListed(reads, kind) ?? [])].filter((one) => one !== name && saidHere(schema as never, kind, says(kind, name) ?? new Set()).has(one) && computedUnread(reads, schema, says, kind).has(one));
       const why = [...from, ...leftOut];
       return {
         code: "frame-reads-computed-unread" as const,

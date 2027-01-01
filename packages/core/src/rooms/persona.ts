@@ -87,7 +87,7 @@ function claim(ctx: MutationContext<AnySchema>, args: { readonly id: string; rea
   if (ctx.by?.system !== true && (ctx.by?.kind !== "agent" || me === undefined || !owners.includes(me))) throw new ActRefusal(`Only an agent acting for ${nameOf(ctx, persona)}'s owner may act as it.`, "forbidden");
   const held = holderOf(persona, now);
   if (held && held.seat !== seat) throw new ActRefusal(`${held.name ?? "Another seat"} is acting as ${nameOf(ctx, persona)} until ${clockOf(held.until)}.`, "refused");
-  ctx.patchNode(persona.id, { heldBy: seat, heldByName: ctx.by?.name ?? seat, heldFor: me, heldUntil: untilOf(now, args.minutes) } as never);
+  ctx.patchNode(persona.id, { heldBy: seat, heldByName: ctx.by?.name ?? "An agent", heldFor: me, heldUntil: untilOf(now, args.minutes) } as never);
 }
 
 function letGo(ctx: MutationContext<AnySchema>, args: { readonly id: string }): void {

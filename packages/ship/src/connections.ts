@@ -93,9 +93,23 @@ export interface RunningConnections {
   /**
    * Stops the timers, after the pass going finishes. What a connection kept
    * as Busy stays held for as long as the store is open, paused, not started
-   * or running alike: only its times change there.
+   * or running alike: only its times change there. Stopping lets go of
+   * nothing; `dispose` does.
    */
   stop(): Promise<void>;
+  /**
+   * STOPS, AND LETS GO OF EVERY HOLD THESE CONNECTIONS PUT ON THE STORE:
+   * what a connection kept as Busy, and a kind it only reads. Call it only
+   * when the store is closing, or once a new `runConnections` over the same
+   * store has taken over. To replace them: `await old.stop()` (its pass
+   * ends, its state is written, every hold stays), then the new
+   * `runConnections`, then `await old.dispose()`. Holds stack and each lets
+   * go of its own alone, so nothing is unheld in between, and the new one
+   * reads the state the old one's last pass left. Called on a store that
+   * stays open with nothing taking over, what was kept as Busy could be
+   * changed and undone again. Once disposed, `runNow` runs nothing.
+   */
+  dispose(): Promise<void>;
 }
 
 /** Every connection's engine state, by connection name. */
@@ -176,7 +190,7 @@ export function holdKeptBusy<S extends AnySchema>(options: { readonly app: Gravi
     return release ? [release] : [];
   });
   return () => {
-    for (const release of holds.splice(0)) release();
+    for (const release of holds.splice(0).reverse()) release();
   };
 }
 
@@ -187,6 +201,12 @@ export function runConnections<S extends AnySchema>(options: RunConnectionsOptio
   const kept: ConnectionStates = options.state?.read() ?? {};
   const engines: { name: string; every: number; engine: ReturnType<typeof connection<S>>["engine"] }[] = [];
   const links = sharedLinks();
+  /* Every hold put on the store here — a running engine's guard, a connection not running's Busy hold — let go of together. */
+  const holds: (() => void)[] = [];
+  // The last put on first let go of: a guard puts the store's methods back only while it is the one on top.
+  const letGo = () => {
+    for (const release of holds.splice(0).reverse()) release();
+  };
 
   /*
    * A TODOIST CONNECTION NOT RUNNING still says which tasks are whose: its
@@ -206,18 +226,18 @@ export function runConnections<S extends AnySchema>(options: RunConnectionsOptio
    * (`busyGuard`), from the state it saved: only their times change here,
    * whatever an act, an undo or a Restore to here would put back.
    */
-  const holds: (() => void)[] = [];
   const holdBusy = (name: string, declaration: ConnectionDeclaration) => {
     const release = busyGuard({ name, declaration, app: options.app, store: options.store, ...(kept[name] ? { state: kept[name] } : {}) });
     if (release) holds.push(release);
   };
 
-  for (const [name, declaration] of declared) {
+  /* What one declaration starts: an engine, or what it holds while it does not run. */
+  const install = (name: string, declaration: ConnectionDeclaration): void => {
     if (options.paused || declaration.paused) {
       say(`${name}: paused${options.paused ? " (--no-sync)" : " (declared)"}; nothing is synced`);
       notRunning(name, declaration);
       holdBusy(name, declaration);
-      continue;
+      return;
     }
     const lookup = lookupFor(declaration, env, options.readFile);
     if (declaration.system === "todoist") {
@@ -225,7 +245,7 @@ export function runConnections<S extends AnySchema>(options: RunConnectionsOptio
       if (!project) {
         say(`${name}: not started: no project in ${typeof declaration.project === "string" ? "the declaration" : declaration.project.env}`);
         notRunning(name, declaration);
-        continue;
+        return;
       }
       const secretName = `${declaration.auth?.env ?? TODOIST_AUTH_ENV}_TOKEN`;
       const host = options.token;
@@ -233,7 +253,7 @@ export function runConnections<S extends AnySchema>(options: RunConnectionsOptio
       if (!host && !value) {
         notRunning(name, declaration);
         say(`${name}: not started: ${secretName} is not set${declaration.auth?.file ? ` in the environment or ${declaration.auth.file}` : " in the environment"}`);
-        continue;
+        return;
       }
       const made = connection<S>({
         name,
@@ -249,14 +269,15 @@ export function runConnections<S extends AnySchema>(options: RunConnectionsOptio
         links,
       });
       engines.push({ name, every: (declaration.every ?? 30) * 1000, engine: made.engine });
+      if (made.unguard) holds.push(made.unguard);
       say(`${name}: ${declaration.direction === "read" ? "reading" : "keeping in step with"} a Todoist project into ${declaration.kind}, every ${declaration.every ?? 30} s`);
-      continue;
+      return;
     }
     if (declaration.system === "notion") {
       const databaseId = options.database?.({ connection: name, declaration }) ?? (typeof declaration.database === "string" ? declaration.database : lookup(declaration.database.env));
       if (!databaseId) {
         say(`${name}: not started: no database id in ${typeof declaration.database === "string" ? "the declaration" : declaration.database.env}`);
-        continue;
+        return;
       }
       const secretName = `${declaration.auth?.env ?? NOTION_AUTH_ENV}_TOKEN`;
       let secret: () => Promise<string> | string;
@@ -267,7 +288,7 @@ export function runConnections<S extends AnySchema>(options: RunConnectionsOptio
         const value = lookup(secretName);
         if (!value) {
           say(`${name}: not started: ${secretName} is not set${declaration.auth?.file ? ` in the environment or ${declaration.auth.file}` : " in the environment"}`);
-          continue;
+          return;
         }
         secret = () => value;
       }
@@ -285,14 +306,15 @@ export function runConnections<S extends AnySchema>(options: RunConnectionsOptio
         links,
       });
       engines.push({ name, every: (declaration.every ?? 30) * 1000, engine: made.engine });
+      if (made.unguard) holds.push(made.unguard);
       say(`${name}: ${declaration.direction === "read" ? "reading" : "keeping in step with"} a Notion database into ${notionSourcesOf(declaration).map((one) => one.kind).join(", ")}, every ${declaration.every ?? 30} s`);
-      continue;
+      return;
     }
     const calendarId =options.calendar?.({ connection: name, declaration }) ?? (typeof declaration.calendar === "string" ? declaration.calendar : lookup(declaration.calendar.env));
     if (!calendarId) {
       say(`${name}: not started: no calendar id in ${typeof declaration.calendar === "string" ? "the declaration" : declaration.calendar.env}`);
       holdBusy(name, declaration);
-      continue;
+      return;
     }
     let token: (request?: GoogleTokenRequest) => Promise<string> | string;
     if (options.token) {
@@ -306,7 +328,7 @@ export function runConnections<S extends AnySchema>(options: RunConnectionsOptio
       if (missing.length > 0) {
         say(`${name}: not started: ${missing.join(", ")} ${missing.length === 1 ? "is" : "are"} not set${declaration.auth?.file ? ` in the environment or ${declaration.auth.file}` : " in the environment"}`);
         holdBusy(name, declaration);
-        continue;
+        return;
       }
       token = refreshingToken(values as { clientId: string; clientSecret: string; refreshToken: string }, name, options.fetch ?? (globalThis.fetch as Fetcher));
     }
@@ -321,13 +343,33 @@ export function runConnections<S extends AnySchema>(options: RunConnectionsOptio
       ...(kept[name] ? { state: kept[name] } : {}),
     });
     engines.push({ name, every: (declaration.every ?? 30) * 1000, engine: made.engine });
+    if (made.unguard) holds.push(made.unguard);
     say(`${name}: ${declaration.direction === "read" ? "reading" : "keeping in step with"} a Google calendar into ${declaration.kind}, every ${declaration.every ?? 30} s`);
+  };
+
+  /*
+   * A THROW PARTWAY — a declaration the engine cannot map, a host's callback
+   * that fails — leaves the caller no handle on what was installed before
+   * it: what this call put on the store is let go of before the throw goes
+   * on. A hold from before the call is another's, and stands.
+   */
+  try {
+    for (const [name, declaration] of declared) install(name, declaration);
+  } catch (error) {
+    letGo();
+    throw error;
   }
 
   /* One pass at a time: a pass asked for while one runs is queued once, and every asker waits on that one. */
   let going: Promise<Readonly<Record<string, SyncReport>>> | undefined;
   let queued: Promise<Readonly<Record<string, SyncReport>>> | undefined;
   let stopped = false;
+  let disposed = false;
+  const timers: ReturnType<typeof setInterval>[] = [];
+  let settling: ReturnType<typeof setTimeout> | undefined;
+  let unsubscribe: (() => void) | undefined;
+  let firstPass: Promise<Readonly<Record<string, SyncReport>>> = Promise.resolve({});
+
   const pass = async (): Promise<Readonly<Record<string, SyncReport>>> => {
     const reports: Record<string, SyncReport> = {};
     for (const { name, engine } of engines) {
@@ -362,6 +404,8 @@ export function runConnections<S extends AnySchema>(options: RunConnectionsOptio
     return reports;
   };
   const runNow = (): Promise<Readonly<Record<string, SyncReport>>> => {
+    // Disposed, nothing is held here any more: a pass would land changes unguarded and write over the state of whatever took over.
+    if (disposed) return Promise.resolve({});
     if (!going) {
       going = pass().finally(() => {
         going = undefined;
@@ -375,10 +419,6 @@ export function runConnections<S extends AnySchema>(options: RunConnectionsOptio
     return queued;
   };
 
-  const timers: ReturnType<typeof setInterval>[] = [];
-  let settling: ReturnType<typeof setTimeout> | undefined;
-  let unsubscribe: (() => void) | undefined;
-  let firstPass: Promise<Readonly<Record<string, SyncReport>>> = Promise.resolve({});
   if (engines.length > 0) {
     const every = Math.min(...engines.map((one) => one.every));
     timers.push(setInterval(() => void runNow(), every));
@@ -391,16 +431,30 @@ export function runConnections<S extends AnySchema>(options: RunConnectionsOptio
     firstPass = runNow();
   }
 
+  const quiet = () => {
+    stopped = true;
+    for (const timer of timers) clearInterval(timer);
+    if (settling) clearTimeout(settling);
+    unsubscribe?.();
+  };
+
   return {
     running: engines.map((one) => one.name),
     firstPass,
     runNow,
     async stop() {
-      stopped = true;
-      for (const timer of timers) clearInterval(timer);
-      if (settling) clearTimeout(settling);
-      unsubscribe?.();
+      quiet();
       await going;
+    },
+    async dispose() {
+      disposed = true;
+      quiet();
+      // A pass that fails (its state could not be written) still lets go; its failure is the caller's to hear.
+      try {
+        await going;
+      } finally {
+        letGo();
+      }
     },
   };
 }

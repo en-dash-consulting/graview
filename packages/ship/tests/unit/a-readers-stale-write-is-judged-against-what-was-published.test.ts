@@ -1,7 +1,7 @@
 import { createSchema, defineMutation, defineNode, PUBLISH, Store, TYPE_TEXT, UNSET, type AnySchema, type Principal } from "@graview/core";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { liveProtocol } from "../../src/index.js";
+import { liveProtocol, type LivePeer } from "../../src/index.js";
 
 /**
  * A READER'S STALE WRITE IS JUDGED AGAINST WHAT WAS PUBLISHED (Roadmap
@@ -107,20 +107,46 @@ const saysNothingKept = (answer: { body: unknown }) => {
 };
 
 describe("a reader's change over the wire", () => {
-  it("is refused where the head would do otherwise than what was published, and the head is left as it was", async () => {
-    const store = drafted();
-    const before = JSON.stringify(store.graph.getNode("c0"));
+  it("lands as the head does it where the head holds otherwise than what was published, and says nothing kept back", async () => {
     for (const [n, calls] of [
       [1, [{ name: "bump", args: { id: "c0" } }]],
       [2, [{ name: "drop", args: { id: "c0" } }]],
-      [3, [{ name: TYPE_TEXT, args: { node: "c0", field: "notes", at: 3, remove: 1, insert: "X", rev: 0 } }]],
     ] as const) {
+      const store = drafted();
       const answer = await sent(store, { calls, batch: `batch:raetab:${n}` });
-      expect(answer.status).toBe(409);
+      expect(answer.status).toBe(200);
       saysNothingKept(answer);
+      if (n === 1) expect(store.graph.getNode("c0")).toMatchObject({ count: 3 });
+      else expect(store.graph.getNode("c0")).toBeUndefined();
     }
-    expect(JSON.stringify(store.graph.getNode("c0"))).toBe(before);
-    expect(store.graph.snapshot().edges.length).toBe(1);
+  });
+
+  it("is told its typing as it was published, read in any op format, and again when it sends it again", async () => {
+    for (const opFormat of [1, 2, 3]) {
+      const store = drafted();
+      const live = liveProtocol({ store });
+      const body = JSON.stringify({ calls: [{ name: TYPE_TEXT, args: { node: "c0", field: "notes", at: 3, remove: 1, insert: "X", rev: 0 } }], batch: `batch:raetab:${opFormat}`, opFormat });
+      const answer = await live.post(body, { seat: rae, via: "web" });
+      expect(answer.status).toBe(200);
+      saysNothingKept(answer);
+      saysNothingKept(await live.post(body, { seat: rae, via: "web" }));
+    }
+  });
+
+  it("is acked over a socket as it was published, and when it sends the same batch again", async () => {
+    const store = drafted();
+    const live = liveProtocol({ store, version: 1 });
+    const heard: unknown[] = [];
+    const peer: LivePeer = { ...live.open(rae, "web"), send: (text) => heard.push(JSON.parse(text)) };
+    await live.receive(peer, JSON.stringify({ t: "hello", seq: -1 }));
+    const call = (cid: string) => JSON.stringify({ t: "call", cid, batch: "batch:raetab:40", calls: [{ name: "bump", args: { id: "c0" } }] });
+    await live.receive(peer, call("r1"));
+    await live.receive(peer, call("r2"));
+    expect(store.graph.getNode("c0")).toMatchObject({ count: 3 });
+    const acks = heard.filter((one) => (one as { t?: string }).t === "ack");
+    expect(acks).toHaveLength(2);
+    for (const ack of acks) saysNothingKept({ body: ack });
+    expect(JSON.stringify(acks)).not.toMatch(/"count":3\b/);
   });
 
   it("lands where the head does the same, and its undo says nothing kept back", async () => {

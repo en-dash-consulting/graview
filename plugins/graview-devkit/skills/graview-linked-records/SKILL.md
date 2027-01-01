@@ -86,7 +86,9 @@ host's to say, every time, as the viewer.
    told this viewer (`label`, `describe`, `fields`, `href`, `app`) or `{
    denied: true }` / `{ unread: true }` in its place. Read it from a record
    with `graview.linked(node, "person")` (a list, in the link's order), and
-   say the marker rather than drawing nothing. Computed values the view is
+   say the marker rather than drawing nothing. To be handed only some of
+   its fields, list them under `reads.fields["@nick/org/person"]`
+   (`examples/far-fields-in-a-view.md`). Computed values the view is
    handed walk the link too (`who = person.name`). A frame view
    (`registerFrameView`) reads it the same way: its manifest names the
    relation in `reads.edges`, and its client reads it with

@@ -1,15 +1,16 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import "../../src/serving.js";
-import { SERVING, ServingPartNotLoaded, type ServingPart } from "../../src/serving-part.js";
+import { SERVING, ServingPartNotLoaded, type ServingPieceName, type ServingPieces } from "../../src/serving-part.js";
 import { FIELD_SIGHT } from "../../src/permissions/sight.js";
 import { bindSchema, createSchema, defineNode, logSeenBy, nodeRef, redact, seatLens, Store, type AnySchema, type Operation, type Policy, type Principal } from "../../src/index.js";
 
 /*
  * What only a server serves a seat through is `@graview/core/serving`'s
- * (`serving-part.ts`). Loaded, every seat is served as the rest of the suite
- * says; not loaded, a store refuses each seat it would serve through it, and
- * serves every other seat as before.
+ * (`serving-part.ts`), in two pieces a host loads each on its own:
+ * `present` and `busy`. Loaded, every seat is served as the rest of the
+ * suite says; a piece not loaded, a store refuses each seat it would serve
+ * through that piece, naming it, and serves every other seat as before.
  */
 const note = defineNode("note", {
   fields: z.object({ label: z.string(), body: z.string().max(5000).optional() }),
@@ -62,13 +63,28 @@ function busy(): Store<AnySchema> {
   return store;
 }
 
-const loaded = SERVING.part as ServingPart;
-const unload = () => {
-  delete SERVING.part;
+const loaded = { present: SERVING.present!, busy: SERVING.busy! } satisfies ServingPieces;
+/** Takes the pieces named (both, unsaid) out, as a bundle that never loaded them. */
+const unload = (...pieces: ServingPieceName[]) => {
+  for (const piece of pieces.length > 0 ? pieces : (["present", "busy"] as const)) delete SERVING[piece];
 };
 afterEach(() => {
-  SERVING.part = loaded;
+  SERVING.present = loaded.present;
+  SERVING.busy = loaded.busy;
 });
+
+/** Whether `run` refuses, naming the piece that is not loaded. */
+const refusesFor = (piece: ServingPieceName, run: () => unknown) => {
+  let thrown: unknown;
+  try {
+    run();
+  } catch (error) {
+    thrown = error;
+  }
+  expect(thrown).toBeInstanceOf(ServingPartNotLoaded);
+  expect((thrown as ServingPartNotLoaded).piece).toBe(piece);
+  expect((thrown as Error).message).toContain(`@graview/core/serving/${piece}`);
+};
 
 /** What ops say, but for the ids each store mints its batches with. */
 const said = (ops: readonly Operation[]) => JSON.stringify(ops.map(({ batch: _batch, at: _at, ...rest }) => rest));
@@ -141,5 +157,61 @@ describe("a store that holds only what its host served one seat", () => {
     unload();
     expect(store.seenBy(onTheLink).log.all()).toHaveLength(store.log.all().length);
     expect(store.seenBy(member).log.all()).toHaveLength(store.log.all().length);
+  });
+});
+
+describe("each piece of the part, loaded alone", () => {
+  for (const [name, seat] of [["a person on the app's link", onTheLink], ["the seat signed-out visitors share", signedOut], ["a seat its host serves the present alone", presentAlone]] as const) {
+    it(`serves ${name} through the present piece alone where nothing is kept as Busy`, () => {
+      const store = opened();
+      unload("busy");
+      expect(said(store.seenBy(seat).log.all())).not.toContain(OLD);
+      expect(said(logSeenBy(store, seat))).not.toContain(OLD);
+      expect(said(logSeenBy(store, seat))).toContain("the words now");
+    });
+
+    it(`refuses ${name}, naming the present piece, where only the busy piece is loaded`, () => {
+      const store = opened();
+      unload("present");
+      refusesFor("present", () => store.seenBy(seat).log.all());
+      refusesFor("present", () => logSeenBy(store, seat));
+      refusesFor("present", () => seatLens(store, seat));
+    });
+
+    it(`refuses ${name} a log that keeps a record as Busy, naming the busy piece, where only the present piece is loaded`, () => {
+      const store = busy();
+      unload("busy");
+      refusesFor("busy", () => store.seenBy(seat).log.all());
+      refusesFor("busy", () => logSeenBy(store, seat));
+    });
+  }
+
+  it("serves a member a log that keeps a record as Busy through the busy piece alone", () => {
+    const store = busy();
+    unload("present");
+    expect(said(store.seenBy(member).log.all())).not.toContain(OLD);
+    expect(said(logSeenBy(store, member))).not.toContain(OLD);
+    expect(said(logSeenBy(store, member))).toContain('"label":"Busy"');
+  });
+
+  for (const piece of ["present", "busy"] as const) {
+    it(`leaves a store that holds only what its host served one seat served as it holds it, with only the ${piece} piece loaded`, () => {
+      const store = busy();
+      FIELD_SIGHT.served.add(store);
+      unload(piece);
+      expect(store.seenBy(onTheLink).log.all()).toHaveLength(store.log.all().length);
+      expect(store.seenBy(member).log.all()).toHaveLength(store.log.all().length);
+    });
+  }
+
+  it("refuses a member, a change taken back for one and a compaction of a log that keeps a record as Busy, naming the busy piece, where only the present piece is loaded", () => {
+    const store = busy();
+    unload("busy");
+    refusesFor("busy", () => store.seenBy(member).log.all());
+    refusesFor("busy", () => logSeenBy(store, member));
+    refusesFor("busy", () => store.seenBy(member).graph.getNode("note:a"));
+    const first = store.log.all()[0]!.batch;
+    refusesFor("busy", () => store.mayUndo(first, member));
+    refusesFor("busy", () => store.checkpoint({ seq: 3 }));
   });
 });

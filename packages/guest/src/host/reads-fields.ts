@@ -1,4 +1,4 @@
-import { linkedRelations, TOUCHED_FIELDS } from "@graview/core";
+import { isAnyRecordRelation, isHostRelation, isLinkedTarget, linkedRelations, linkedTargetOf, TOUCHED_FIELDS } from "@graview/core";
 import type { GuestNode } from "../protocol.js";
 
 /*
@@ -90,12 +90,27 @@ const EVERY_KIND_CUT = Object.freeze([]) as unknown as Readonly<Record<string, r
  * cutting every kind to its id, kind and name. A host that mounts a view
  * its check never judged (a frame) reads by this.
  */
-export function sealedReads<R extends ReadsFields | undefined>(kinds: Iterable<string>, reads: R): R {
+export function sealedReads<R extends ReadsFields | undefined>(schema: KindsDeclared & { readonly kinds: readonly string[] }, reads: R): R {
   const fields = (reads as { readonly fields?: unknown } | undefined)?.fields;
   if (fields === undefined) return reads;
-  const known = new Set(kinds);
-  const sound = isPlainObject(fields) && Object.entries(fields).every(([kind, list]) => known.has(kind) && Array.isArray(list) && list.every((one) => typeof one === "string"));
+  const known = new Set(schema.kinds);
+  // A kind of another app, or of the app's host, that a relation of this app links (`@nick/org/person`, `app`): it lists the fields its records linked to are handed (`linkedHanded`).
+  const far = farKindsLinked(schema);
+  const sound = isPlainObject(fields) && Object.entries(fields).every(([kind, list]) => (known.has(kind) || far.kinds.has(kind) || (far.any && isLinkedTarget(kind))) && Array.isArray(list) && list.every((one) => typeof one === "string"));
   return sound ? reads : ({ ...reads, fields: EVERY_KIND_CUT } as R);
+}
+
+/** The kinds of other apps and of the app's host that a relation of this app links, as `reads.fields` lists them (`listedAs`); and whether one links any record in any app. */
+export function farKindsLinked(schema: KindsDeclared & { readonly kinds: readonly string[] }): { readonly kinds: ReadonlySet<string>; readonly any: boolean } {
+  const kinds = new Set<string>();
+  let any = false;
+  for (const kind of schema.kinds) {
+    for (const [, relation] of linkedRelations(schema.tryDefinition(kind as never) as never)) {
+      if (isAnyRecordRelation(relation)) any = true;
+      else for (const one of relation.kinds) kinds.add(isHostRelation(relation) ? one : linkedTargetOf({ address: relation.address, kind: one }));
+    }
+  }
+  return { kinds, any };
 }
 
 /** Every name one computed value of a kind says (`computedSays`, `@graview/core/blocks`): the fields it is worked out from among them. `undefined` where that cannot be told. */
@@ -171,8 +186,9 @@ function everyComputedUnread(reads: ReadsFields | undefined, schema: KindsDeclar
       const listed = fieldsListed(reads, kind) ?? declared.get(kind)!.computed;
       for (const name of listed) {
         if (!declared.get(kind)!.computed.has(name) || cut.get(kind)!.has(name)) continue;
-        const named = says?.(kind, name);
-        if (named === undefined || [...named].some((one) => one !== name && unreadName(one, reachOf(kind, named)))) {
+        const said = says?.(kind, name);
+        const named = said && saidHere(schema, kind, said);
+        if (named === undefined || [...named].some((one) => one !== name && unreadName(one, reachOf(kind, named))) || farUnread(reads, schema, kind, said!)) {
           cut.get(kind)!.add(name);
           changed = true;
         }
@@ -180,6 +196,60 @@ function everyComputedUnread(reads: ReadsFields | undefined, schema: KindsDeclar
     }
   }
   return cut;
+}
+
+/**
+ * THE NAMES A COMPUTED VALUE SAYS AS NAMES OF THIS APP'S RECORDS: each
+ * name, and each field it reads through a name (`owner.name`, as
+ * `computedSays` says it) as that field — but not one it reads through a
+ * relation to another app or to the app's host, which is that far kind's
+ * to list (`farUnread`), whatever it shares a name with here.
+ */
+export function saidHere(schema: KindsDeclared, kind: string, said: ReadonlySet<string>): ReadonlySet<string> {
+  const far = farRelations(schema, kind);
+  const here = new Set<string>();
+  for (const one of said) {
+    const steps = one.split(".");
+    if (steps.slice(0, -1).some((step) => far.has(step))) continue;
+    here.add(steps.at(-1)!);
+  }
+  return here;
+}
+
+/** Each relation to another app's records or the host's, by its name, over this kind and every other: a name said along a path is judged by any it could be. */
+function farRelations(schema: KindsDeclared, kind: string): Map<string, ReturnType<typeof linkedRelations> extends Iterable<[string, infer L]> ? L[] : never> {
+  const far = new Map<string, never[]>();
+  for (const one of new Set([kind, ...(schema.definitions ?? []).flatMap((definition) => (typeof definition.kind === "string" ? [definition.kind] : []))])) for (const [name, linked] of linkedRelations(schema.tryDefinition(one as never) as never)) far.set(name, [...(far.get(name) ?? []), linked as never]);
+  return far as never;
+}
+
+/**
+ * WHETHER A COMPUTED VALUE READS A FIELD OF A FAR RECORD THE VIEW DOES NOT
+ * READ: a field it reads through a relation to another app or to the app's
+ * host (`person.name`, or along a relation here, `tasks.person.name`, as
+ * `computedSays` says it), of a kind whose list leaves that field out, or
+ * of a kind it lists nothing for — handed by its id alone
+ * (`linkedHanded`). Judged by the relation each is read through, never by
+ * the bare name, which may be a field of this kind too.
+ */
+function farUnread(reads: ReadsFields | undefined, schema: KindsDeclared, kind: string, named: ReadonlySet<string>): boolean {
+  const far = farRelations(schema, kind);
+  for (const one of named) {
+    const steps = one.split(".");
+    for (let at = 0; at < steps.length - 1; at++) {
+      const field = steps[at + 1]!;
+      if (field === "id" || field === "kind") continue;
+      for (const linked of far.get(steps[at]!) ?? []) {
+        // A relation to any record in any app reaches kinds no list can name.
+        if (isAnyRecordRelation(linked as never)) return true;
+        const relation = linked as { readonly kinds: readonly string[]; readonly address?: string };
+        for (const target of relation.kinds.map((each) => (isHostRelation(linked as never) ? each : linkedTargetOf({ address: relation.address as never, kind: each })))) {
+          if (!fieldsListed(reads, target)?.has(field)) return true;
+        }
+      }
+    }
+  }
+  return false;
 }
 
 /**
@@ -238,6 +308,7 @@ export function labelReads(definition: unknown, kind: string): ReadonlySet<strin
   const read = new Set<string>();
   // Asked twice: of a record holding a word in every field, and of one holding none, so a fallback (`nickname ?? name`) is read both ways.
   let told = 0;
+  let whole = false;
   for (const word of ["x", undefined]) {
     const own = { id: `${kind}:x`, kind } as Record<string, unknown>;
     const asked = (field: string | symbol): unknown => {
@@ -248,6 +319,11 @@ export function labelReads(definition: unknown, kind: string): ReadonlySet<strin
     };
     const record = new Proxy(own, {
       get: (_target, field) => asked(field),
+      // A label that lists the record's keys (a spread, `Object.keys`, `JSON.stringify`) may read any field: every field of the kind.
+      ownKeys: () => {
+        whole = true;
+        return Reflect.ownKeys(own);
+      },
       has: (_target, field) => typeof field === "string",
       getOwnPropertyDescriptor: (_target, field) => (typeof field === "string" ? { value: asked(field), writable: false, enumerable: true, configurable: true } : undefined),
     });
@@ -258,6 +334,7 @@ export function labelReads(definition: unknown, kind: string): ReadonlySet<strin
       // A label that cannot be asked so is read by the other.
     }
   }
+  if (whole) for (const field of [...Object.keys((definition as { readonly fields?: { readonly shape?: object } } | undefined)?.fields?.shape ?? {}), ...TOUCHED_FIELDS]) read.add(field);
   return told > 0 ? read : undefined;
 }
 

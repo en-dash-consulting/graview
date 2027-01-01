@@ -1,6 +1,6 @@
 {
   "name": "@graview/core",
-  "version": "0.4.17",
+  "version": "0.4.18",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -201,6 +201,14 @@
       "types": "./dist/serving.d.ts",
       "default": "./dist/serving.js"
     },
+    "./serving/present": {
+      "types": "./dist/serving-present.d.ts",
+      "default": "./dist/serving-present.js"
+    },
+    "./serving/busy": {
+      "types": "./dist/serving-busy.d.ts",
+      "default": "./dist/serving-busy.js"
+    },
     "./typing": {
       "types": "./dist/typing.d.ts",
       "default": "./dist/typing.js"
@@ -348,9 +356,13 @@
     "./dist/publishing.js",
     "./dist/rooms/persona.js",
     "./dist/serving.js",
+    "./dist/serving-present.js",
+    "./dist/serving-busy.js",
     "./src/rooms/persona.ts",
     "./src/publishing.ts",
     "./src/serving.ts",
+    "./src/serving-present.ts",
+    "./src/serving-busy.ts",
     "./dist/tidying.js",
     "./src/tidying.ts",
     "./dist/typing.js",

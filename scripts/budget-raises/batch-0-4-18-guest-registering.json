@@ -1,0 +1,6 @@
+{
+  "budget": "the guest host, registering a worker view",
+  "minified": 3200,
+  "gzipped": 1150,
+  "note": "Raised by the 0.4.18 batch, which carries security and reliability fixes. Measured at 156_946 / 61_869 against 153_822 / 60_748."
+}

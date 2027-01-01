@@ -8,8 +8,9 @@ import { SERVING } from "../../../core/src/serving-part.js";
  */
 describe("graview view check", () => {
   it("loads what serves every seat it runs a view as", async () => {
-    expect(SERVING.part).toBeUndefined();
+    expect(SERVING.present ?? SERVING.busy).toBeUndefined();
     await import("../../src/cli.js");
-    expect(SERVING.part).toBeDefined();
+    expect(SERVING.present).toBeDefined();
+    expect(SERVING.busy).toBeDefined();
   }, 60_000);
 });

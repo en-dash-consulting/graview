@@ -8,8 +8,9 @@ import { SERVING } from "../../../core/src/serving-part.js";
  */
 describe("a place drawn on a host", () => {
   it("loads what serves every seat, as static HTML", async () => {
-    expect(SERVING.part).toBeUndefined();
+    expect(SERVING.present ?? SERVING.busy).toBeUndefined();
     await import("../../src/static.js");
-    expect(SERVING.part).toBeDefined();
+    expect(SERVING.present).toBeDefined();
+    expect(SERVING.busy).toBeDefined();
   });
 });

@@ -12,6 +12,7 @@ import { checkUndo, type UndoCheck, type UndoCheckOptions } from "./ops/undo.js"
 import { NO_LONGER } from "./store/undo-sentences.js";
 import type { Author, Batch, Operation } from "./ops/types.js";
 import type { FieldWriter, Timeline } from "./ops/served.js";
+import type { Lineage } from "./ops/lineage.js";
 import { writersOf, type Writers } from "./ops/writers.js";
 import { wouldRefuse } from "./graph/would-refuse.js";
 import type { Primitive } from "./graph/primitives.js";
@@ -22,7 +23,7 @@ import { actingAs, sameVisitor, askersServed, chainMade, chainOf, personOf, gran
 import { PERSON_SEAT } from "./graph/archived.js";
 import { seatsKept, unseated } from "./binding-served.js";
 import { holdsBusy, type BusyMarks } from "./ops/busy-held.js";
-import { servingFor, servingPart } from "./serving-part.js";
+import { busyPiece, busyPieceFor, presentPiece, presentPieceFor } from "./serving-part.js";
 import { FIELD_SIGHT, fieldsJudged, holdsOwner, linksJudgedEach, movedElsewhere, partialSight, readsSightClock, recordsOf, scopedSight, sees, sightOptions, sightReaches, type Judged, type Records } from "./permissions/sight.js";
 import type { Principal } from "./permissions/types.js";
 import { credentialIdOf } from "./permissions/conditions/credential.js";
@@ -49,12 +50,12 @@ export const busyExempt = (principal: Principal): boolean => isSystem(principal)
 
 /**
  * What a store keeps as Busy, for a seat served it as it read once kept so: undefined for the owner and the host, or where nothing is.
- * Read through `@graview/core/serving`: where it is not loaded, a store that keeps anything so refuses to serve such a seat (`servingFor`).
+ * Read through `@graview/core/serving/busy`: where it is not loaded, a store that keeps anything so refuses to serve such a seat (`busyPieceFor`).
  */
 export function busyFor(store: { readonly log: unknown }, principal: Principal): BusyMarks | undefined {
   if (busyExempt(principal)) return undefined;
   if (!holdsBusy(store)) return undefined;
-  const part = servingFor(store);
+  const part = busyPieceFor(store);
   if (!part) return undefined;
   const marks = part.busyMarksOf(store);
   return marks.size > 0 ? marks : undefined;
@@ -63,11 +64,11 @@ export function busyFor(store: { readonly log: unknown }, principal: Principal):
 /** Ops of a store as one seat is served them, given what it keeps as Busy (`busyOp`): the same list for the owner and the host, or where nothing is. */
 export function busyServedTo(store: { readonly log: unknown }, principal: Principal, ops: readonly Operation[]): readonly Operation[] {
   const marks = busyFor(store, principal);
-  return marks ? servingPart().busyOps(ops, marks) : ops;
+  return marks ? busyPiece().busyOps(ops, marks) : ops;
 }
 
 /** Whether a link of the app at `seq` is served as what is kept as Busy serves it (`busyLinkShown`): every link where nothing is. */
-const busyLinkShownTo = (edge: GraphEdge, seq: number, marks: BusyMarks | undefined): boolean => marks === undefined || servingPart().busyLinkShown(edge, seq, marks);
+const busyLinkShownTo = (edge: GraphEdge, seq: number, marks: BusyMarks | undefined): boolean => marks === undefined || busyPiece().busyLinkShown(edge, seq, marks);
 
 const logLengthOf = (store: { readonly log: unknown }): number => (store.log as { readonly length?: number }).length ?? (store.log as OperationLog).all().length;
 
@@ -75,7 +76,7 @@ const logLengthOf = (store: { readonly log: unknown }): number => (store.log as 
 const busyGraphFor = (store: { readonly log: unknown }, principal: Principal): BusyMarks | undefined => {
   const marks = busyFor(store, principal);
   const length = logLengthOf(store);
-  return marks && servingPart().busyAt(length, marks) ? marks : undefined;
+  return marks && busyPiece().busyAt(length, marks) ? marks : undefined;
 };
 
 const NOTHING: ReadonlySet<string> = new Set();
@@ -372,7 +373,8 @@ function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens
   const optional = optionalIn(store.schema);
   const presentAlone = !servesPast(principal);
   // A message as a seat served the app as it is now is served it: nobody's account but its own (`talkApart`).
-  const apart = presentAlone ? servingFor(store)?.talkApart(principal, (author) => servingPart().someoneIn(store, author), (id) => peopleRecord(store, id)) : undefined;
+  // And who acts as a persona: a seat, said as the changes' authors are.
+  const apart = presentAlone ? presentPieceFor(store)?.talkApart(store, principal, (id) => peopleRecord(store, id)) : undefined;
   /*
    * A SEAT IS SERVED ITS OWN WORDS (FR-55). A field whose value this seat
    * wrote — or the person an agent acts for — is served as written, though
@@ -409,13 +411,13 @@ function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens
       const out = servedAsWritten(given, writer);
       if (out === undefined) return out;
       const marks = busyGraphFor(store, principal);
-      return marks ? servingPart().busyNode(out, length(), marks) : out;
+      return marks ? busyPiece().busyNode(out, length(), marks) : out;
     };
     const servedAsWritten = <N extends { readonly id: string; readonly kind: string }>(given: N, writer: FieldWriter): N | undefined => {
       if (!sees(given.id)) return undefined;
       // A message's asker as it is served and matched (`servedAsker`), whatever form it was kept in.
       const asked = given.kind === MESSAGE_KIND ? askersServed(given) : given;
-      const node = apart && asked.kind === MESSAGE_KIND ? apart.node(asked) : asked;
+      const node = apart ? apart.node(asked) : asked;
       let without: string[] | undefined;
       for (const field in node) {
         // The four are taken off below, whatever they name: never a reason to keep a record from the seat.
@@ -526,8 +528,8 @@ function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens
     // Keeping what its sight keeps of a record's fields, when field sight is loaded (Roadmap f-field-sight).
     const kept = FIELD_SIGHT.lens?.(lens, store, principal) ?? lens;
     // And served the app as it is now alone, a seat that is served nothing of its past (`servesPast`).
-    // Through `@graview/core/serving` (`servingFor`): a store that holds only what its host served is served as it holds it.
-    const part = presentAlone ? servingFor(store) : undefined;
+    // Through `@graview/core/serving/present` (`presentPieceFor`): a store that holds only what its host served is served as it holds it.
+    const part = presentAlone ? presentPieceFor(store) : undefined;
     return part ? { ...kept, present: part.presentNow(store, principal, kept), ...(apart ? { talk: apart } : {}) } : kept;
   };
   function pinWith(memo: Judgments): SeatLens {
@@ -633,11 +635,10 @@ interface ServedLog {
   /** The ops served, grown in place as the log grows: never handed to a reader, which is handed a copy (`logSeenBy`). */
   readonly ops: Operation[];
   readonly judgments: Judgments;
-  /** What was kept as Busy when it was served (`busyFor`): something new kept so serves it again whole. */
-  readonly busy: BusyMarks | undefined;
 }
 
 const SERVED_LOGS = new WeakMap<object, Map<string, ServedLog>>();
+const NOT_BUSY = { busy: false } as const;
 
 /**
  * EVERY STRING A SERVED LOG'S READING ASKED ABOUT THAT NAMED NO RECORD THEN,
@@ -693,11 +694,21 @@ export function logSeenBy(store: Judged, principal: Principal): readonly Operati
 
 /** The log as one seat is served it, read only for what is new as it grows: a list this module keeps, and grows, so read here and never handed on as it is. */
 function servedLog(store: Judged, principal: Principal): readonly Operation[] {
+  const busy = busyFor(store, principal);
   // Which visitor did what is the host's and that visitor's (`visitorsApart`), whatever else is kept from the seat.
   const all = store.log.all();
+  const served = servedLogOf(store, principal, busy, all);
+  // What is kept as Busy, to a seat served the app as it is now, under no session's batch but its own (`busyApart`).
+  if (!busy || servesPast(principal)) return served;
+  const present = presentPieceFor(store);
+  return present ? present.busyApart(store, principal, all, served, busyPiece().busyAll(store.log, busy, all), busy) : served;
+}
+
+function servedLogOf(store: Judged, principal: Principal, busy: BusyMarks | undefined, all: readonly Operation[]): readonly Operation[] {
   // What is kept as Busy as it read once kept so, to every seat but the owner and the host (`busyOp`), whatever else is kept from it.
-  const busy = busyFor(store, principal);
-  if (!hidesFrom(store, principal)) return visitorsApart(principal, busy ? servingPart().busyAll(store.log, busy, all) : all);
+  if (!hidesFrom(store, principal)) return visitorsApart(principal, busy ? busyPiece().busyAll(store.log, busy, all) : all);
+  // The seat's sight judged alone, and what is kept as Busy served over it (`busyAll`): a mark new since judges nothing again.
+  const busied = (ops: readonly Operation[]): readonly Operation[] => (busy ? busyPiece().busyAll(ops, busy, ops) : ops);
   const length = (store.log as { readonly length?: number }).length ?? all.length;
   const horizon = length - all.length;
   const off = [...turnedOff(store, principal)].sort().join("\u0000");
@@ -712,9 +723,9 @@ function servedLog(store: Judged, principal: Principal): readonly Operation[] {
   const { pinWith } = lensFor(store, principal);
   let unnamed = UNNAMED.get(store.log);
   if (!unnamed) UNNAMED.set(store.log, (unnamed = new Set()));
-  const grown = held !== undefined && held.busy === busy && held.horizon === horizon && held.off === off && held.clock === clock && held.length <= length && (held.length === horizon || all[held.length - 1 - horizon] === held.last);
+  const grown = held !== undefined && held.horizon === horizon && held.off === off && held.clock === clock && held.length <= length && (held.length === horizon || all[held.length - 1 - horizon] === held.last);
   if (held && grown) {
-    if (held.length === length) return visitorsApart(principal, presentServed(store, principal, held.ops));
+    if (held.length === length) return visitorsApart(principal, presentServed(store, principal, busied(held.ops)));
     const added = all.slice(held.length - horizon);
     // Judged afresh, to compare with what serving the old ops read.
     const now = pinWith(fresh());
@@ -763,21 +774,21 @@ function servedLog(store: Judged, principal: Principal): readonly Operation[] {
       // What the old ops read stands: the new ones are judged over it, and what they read is kept with it.
       // Grown in place, so what reads it after (`visitorsApart`, `namedAuthors`) reads only what is new.
       const ops = held.ops;
-      for (const op of redactSighted(added, pinWith(held.judgments))) ops.push(op);
-      keepSeat(seats, key, { horizon, off, clock, length, last: all.at(-1), ops, judgments: held.judgments, busy });
-      return visitorsApart(principal, presentServed(store, principal, ops));
+      for (const op of redactSighted(added, pinWith(held.judgments), NOT_BUSY)) ops.push(op);
+      keepSeat(seats, key, { horizon, off, clock, length, last: all.at(-1), ops, judgments: held.judgments });
+      return visitorsApart(principal, presentServed(store, principal, busied(ops)));
     }
   }
   const judgments: Judgments = { ...fresh(), unnamed };
-  const ops = redactSighted(all, pinWith(judgments));
-  keepSeat(seats, key, { horizon, off, clock, length, last: all.at(-1), ops, judgments, busy });
-  return visitorsApart(principal, presentServed(store, principal, ops));
+  const ops = redactSighted(all, pinWith(judgments), NOT_BUSY);
+  keepSeat(seats, key, { horizon, off, clock, length, last: all.at(-1), ops, judgments });
+  return visitorsApart(principal, presentServed(store, principal, busied(ops)));
 }
 
-/** A seat's served log as one served the app as it is now is served it (`servesPast`), through `@graview/core/serving`; the same list for any other seat, and for a store that holds only what its host served. */
+/** A seat's served log as one served the app as it is now is served it (`servesPast`), through `@graview/core/serving/present`; the same list for any other seat, and for a store that holds only what its host served. */
 function presentServed(store: Judged, principal: Principal, ops: readonly Operation[]): readonly Operation[] {
   if (servesPast(principal)) return ops;
-  const part = servingFor(store);
+  const part = presentPieceFor(store);
   return part ? part.presentServed(store, principal, ops) : ops;
 }
 
@@ -924,6 +935,11 @@ export function seenBy<T extends Viewed>(store: T, principal: Principal, options
     throw new Error("Load @graview/core/publishing to serve a reader of an app that publishes.");
   }
   // As the seat is served it, however it was asked for: what its sight keeps judged too (`FIELD_SIGHT.held`).
+  return heldBy(store, seatView(store, principal), principal);
+}
+
+/** The app as it is now, as a seat's sight serves it, whether or not it reads what was published: what a reader's change is done over at the head. */
+export function seenAtHead<T extends Viewed>(store: T, principal: Principal): T {
   return heldBy(store, seatView(store, principal), principal);
 }
 
@@ -1092,37 +1108,36 @@ export function namedAuthors(store: Judged, lens: Pick<SeatLens, "shows" | "serv
       const named = said === undefined ? person : profile ? (profile.name === said ? person : { ...person, profile: { ...person.profile!, name: said } }) : person.name === said ? person : { ...person, name: said };
       if (named !== person) out = { ...out, author: withPersonAtEnd(author, person, named) };
     }
-    // Who proposed it, and who voted for it: never an account this reader may not be told.
-    const lineage = op.lineage;
-    if (lineage && (lineage.proposedBy !== undefined || lineage.voters !== undefined)) {
+    // Who proposed it, and who voted for it: never an account this reader may not be told — in what it carries, and in what it took back (a decline's `undoneLineage`).
+    const lineageSaid = (lineage: Lineage | undefined, suggestion: string | undefined): Lineage | undefined => {
+      if (!lineage || (lineage.proposedBy === undefined && lineage.voters === undefined)) return lineage;
       /*
        * Who proposed it is a person by their account: read as that person is,
        * profile and all — this op's author when they proposed it, the
-       * proposal's author when this op accepted it.
+       * proposal's author when this op accepted or declined it.
        */
-      const proposal = lineage.suggestion === undefined ? undefined : (store.log as { get?(id: string): Operation | undefined }).get?.(lineage.suggestion);
+      const proposal = suggestion === undefined ? undefined : (store.log as { get?(id: string): Operation | undefined }).get?.(suggestion);
       const proposer = proposal && !isWithheld(proposal) ? ((personOf(proposal.author as Principal) ?? proposal.author) as typeof person) : person;
       const them = proposer === person ? { seat, account, bound } : seated(proposer);
       const by = lineage.proposedBy === undefined ? undefined : them.seat !== undefined && lineage.proposedBy === them.account ? them.bound : as(lineage.proposedBy);
       const voters = lineage.voters?.flatMap((voter) => seatSaid(voter) ?? []);
       const votersMoved = voters !== undefined && (voters.length !== lineage.voters!.length || voters.some((one, at) => one !== lineage.voters![at]));
-      if (by !== undefined || votersMoved) {
-        const { proposedBy, voters: _voters, ...rest } = lineage;
-        const name = by?.shown ? nameOf(by.id) : undefined;
-        // The default words name the proposer by their account's name: said again as the record — and, with the proposal behind a horizon, whatever name they gave.
-        const ownName = by !== undefined && rest.basis.startsWith("Proposed by ") && (proposal === undefined || [proposer.name, proposer.profile?.name, lineage.proposedBy].some((one) => one !== undefined && rest.basis === `Proposed by ${one}`));
-        out = {
-          ...out,
-          lineage: {
-            ...rest,
-            ...(ownName ? { basis: name !== undefined ? `Proposed by ${name}` : "Proposed" } : {}),
-            // Somebody, where the reader may not see them: still a proposal, by nobody it may be told of.
-            ...(proposedBy === undefined ? {} : by === undefined ? { proposedBy } : { proposedBy: by.shown ? by.id : SOMEONE.id }),
-            ...(voters !== undefined ? { voters } : {}),
-          },
-        };
-      }
-    }
+      if (!(by !== undefined || votersMoved)) return lineage;
+      const { proposedBy, voters: _voters, ...rest } = lineage;
+      const name = by?.shown ? nameOf(by.id) : undefined;
+      // The default words name the proposer by their account's name: said again as the record — and, with the proposal behind a horizon, whatever name they gave.
+      const ownName = by !== undefined && rest.basis.startsWith("Proposed by ") && (proposal === undefined || [proposer.name, proposer.profile?.name, lineage.proposedBy].some((one) => one !== undefined && rest.basis === `Proposed by ${one}`));
+      return {
+        ...rest,
+        ...(ownName ? { basis: name !== undefined ? `Proposed by ${name}` : "Proposed" } : {}),
+        // Somebody, where the reader may not see them: still a proposal, by nobody it may be told of.
+        ...(proposedBy === undefined ? {} : by === undefined ? { proposedBy } : { proposedBy: by.shown ? by.id : SOMEONE.id }),
+        ...(voters !== undefined ? { voters } : {}),
+      };
+    };
+    const lineage = lineageSaid(op.lineage, op.lineage?.suggestion);
+    const undone = lineageSaid(op.undoneLineage, op.undoes);
+    if (lineage !== op.lineage || undone !== op.undoneLineage) out = { ...out, ...(lineage ? { lineage } : {}), ...(undone ? { undoneLineage: undone } : {}) };
     if (out !== op) changed = true;
     return out;
   });
@@ -1717,7 +1732,7 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
     const seat = lens.pin?.() ?? lens;
     // What is kept as Busy, as it read once kept so (`busyBase`).
     const marks = busyFor(store, principal);
-    const snapshot = marks ? servingPart().busyBase(given, seq, marks) : given;
+    const snapshot = marks ? busyPiece().busyBase(given, seq, marks) : given;
     const nodes = snapshot.nodes.flatMap((node) => seat.servedWith(node, (field) => writers.writerAt(node.id, field, seq)) ?? []);
     const kept = new Set(nodes.map((node) => node.id));
     return { nodes, edges: snapshot.edges.filter((edge) => kept.has(edge.from) && kept.has(edge.to) && !namesUnseen(edge, seat.sees)) };
@@ -1739,7 +1754,7 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
     const { keptBusy: _busy, ...unmarked } = exported;
     const rest = busyExempt(principal) ? exported : unmarked;
     const served = servedGraph(epoch.base, epoch.seq);
-    const base = lens.present ? servingPart().presentBase(served, lens) : served;
+    const base = lens.present ? presentPiece().presentBase(served, lens) : served;
     if (!epoch.creators) return { ...rest, base } as unknown as E;
     const kept = new Set(base.nodes.map((node) => node.id));
     // A maker bound to a person is that person's record to this seat, as an op's author is (`namedAuthors`), unless the seat is told its account.

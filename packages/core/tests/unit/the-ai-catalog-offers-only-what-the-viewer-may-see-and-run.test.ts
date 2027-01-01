@@ -206,7 +206,7 @@ describe("what an interaction leaves behind", () => {
     expect(interactionTouches(one, "t-2")).toBe(false);
     expect(interactionTouches(one, "t-2", () => ["t-2"])).toBe(false);
     expect(interactionTouches({ ...one, batches: ["b1"] }, "t-2", () => ["t-2"])).toBe(true);
-    expect(interactionBy(one, "u-mo")).toBe(true);
+    expect(interactionBy(one, { kind: "human", id: "u-mo" })).toBe(true);
     expect(interactionCost(one)).toBeCloseTo(0.003);
   });
 });

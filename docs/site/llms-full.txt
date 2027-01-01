@@ -6,7 +6,7 @@
 - Start a product: `npm create graview@latest my-app` (Node 22.22 or later; Node 24 from March 2027)
 - License: Elastic License 2.0 — source-available, free to build with and to ship products on
 - Source: https://github.com/en-dash-consulting/graview
-- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.4.17)
+- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.4.18)
 - Hosted: Graview Cloud, https://graview.cloud (private alpha, invite-only)
 
 ## Questions, answered plainly
@@ -1054,7 +1054,7 @@ Ids stay readable slugs when nobody asks for one. Every act that creates — an 
 
 The five surfaces are what stored data, a declaration and a model depend on. From 1.0 the JavaScript a host and a product call is held to semver as well: within a major nothing exported from a package's `exports` entries is removed or renamed, a function's parameters change only by an optional addition, and a type changes only so that what compiled against it still compiles — an interface a host implements (`PersistenceAdapter`, `SubscriptionStore`, `KeptViews`, `RemoteSystem`) gains only optional members, and a union a host reads (`RefusalReason`, `Author["kind"]`) may grow, so a host's `switch` keeps a default. That holds for `Store` and its options, `openStore`, `openRemote`, `createStoreHandler`, `serveStore`, the persistence adapters, `SyncEngine`, the React hooks and providers of `@graview/react`, and the declaration's `define*` functions. What a page draws — the React components of `@graview/primitives`, `@graview/pages` and `@graview/embed`, and their DOM — is the look (below) except where this page names a marker a host reaches. A module a package does not list in `exports`, and anything named internal, is not held.
 
-A store a host opens itself rather than through `@graview/ship`'s `openStore`, `serve` or runtime (from 0.4.17) imports `@graview/core/serving` once, a side-effect entry that lends what a server serves a seat through. Without it, a store asked to serve a seat that is served the app only as it is now (a link visitor, a shared seat, `seesPast: false`), or a log holding records kept as Busy, throws `ServingPartNotLoaded` and serves nothing; a seat served the past over a log with no Busy marks is served as before. `@graview/ship`, `@graview/hub/runtime`, `@graview/pages/static`, `@graview/pages/device`, `@graview/guest/headless` and `@graview/core/storage` load it themselves; a page `openRemote` serves needs none.
+A store a host opens itself rather than through `@graview/ship`'s `openStore`, `serve` or runtime (from 0.4.17) imports `@graview/core/serving` once, a side-effect entry that lends what a server serves a seat through. Without it, a store asked to serve a seat that is served the app only as it is now (a link visitor, a shared seat, `seesPast: false`), or a log holding records kept as Busy, throws `ServingPartNotLoaded` and serves nothing; a seat served the past over a log with no Busy marks is served as before. `@graview/ship`, `@graview/hub/runtime`, `@graview/pages/static`, `@graview/pages/device`, `@graview/guest/headless` and `@graview/core/storage` load it themselves; a page `openRemote` serves needs none. From 0.4.18 it is two pieces, each an entry a host may import alone so its bundle keeps only what it serves through: `@graview/core/serving/present` for a seat served the app only as it is now, `@graview/core/serving/busy` for a log holding records kept as Busy; `@graview/core/serving` imports both. With either missing, a store asked to serve what needs it throws `ServingPartNotLoaded`, whose `piece` (`"present"` or `"busy"`) and message name the entry to import.
 
 A host's own items reach every face through one shape (HQ feature:f-one-menu-top-right, 0.3.0; reshaped as drawn in HQ feature:f-one-menu-as-drawn, 0.3.2): `menu`, an optional `BarMenu` (`{ mark?, avatar?, app?: BarMenuItem[], host?: { label?, card?: { label, icon?, items }, items? }, search?: { at?, label?, onSearch? } }`, each item `{ label, icon?, href?, target?, onSelect? }`, exported from `@graview/primitives`, `@graview/primitives/pages` and `@graview/embed`), on `mount`, `<Embed>`, the pages' `mount`, `PagesApp`'s `PageContext` and the Shell, changed by `setMenu` on a handle. The bar holds the app, its pages and the person's indicator (`personIndicator`, `@graview/core`), which opens the one menu as a card: the app's part, then the host's part where `host` is given; search in the host's part unless `search.at` says `"app"` or `"first"`. Its control is `[data-testid="app-menu-open"]`, its pane `[data-testid="app-menu"]` (role `dialog`), each part `[data-testid="app-menu-part-app"]` and `[data-testid="app-menu-part-host"]`, each item `[data-testid="app-menu-item"]`, and the nested card `[data-testid="app-menu-card"]`. It is held as this section says. The same bar stands on a host's own page outside any app (HQ feature:f-host-pages-wear-the-bar): `mountHostBar(element, options)` and `HostBar` from `@graview/embed/host-bar` (`HostBar` also from `@graview/primitives/host-bar`), `{ name, mark?, home?, tabs?, search?, menu?, heading?, scheme?, schemes? }`, with two optional members of `BarMenu` only such a page is read for: `person` and `notifications` (`BarNotifications`: `{ href?, target?, onSelect?, unread? }`, its row `[data-testid="app-menu-notifications"]`). Inside an app both are the app's own, and are not read. The Graverse page takes it as `bar` (`GraverseOptions`).
 
@@ -1145,6 +1145,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.4.18`](https://graview.dev/docs/releases.html#v0-4-18)
 - [`0.4.17`](https://graview.dev/docs/releases.html#v0-4-17)
 - [`0.4.16`](https://graview.dev/docs/releases.html#v0-4-16)
 - [`0.4.15`](https://graview.dev/docs/releases.html#v0-4-15)
@@ -1298,9 +1299,24 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.4.17
+## 0.4.18
 
 Published January 1, 2027 · the current version
+
+Security and reliability fixes across what an app serves, and a server now loads only the serving pieces it calls. Take this version promptly.
+
+- **Security and reliability fixes.** Several, across what an app serves its seats, what a view is handed of another app, and what the app's AI keeps. Take this version promptly.
+- **A server keeps only the serving it calls.** `@graview/core/serving` is now two pieces, `/serving/present` and `/serving/busy`, each an entry a host may import alone. A server that loads only one carries about 7.5 KB or 10 KB less, minified. `@graview/core/serving` loads both, as before.
+- **Connections let go of what they installed.** `RunningConnections.dispose()` stops a runner and lets go of every hold it put on the store. To replace a runner over the same store: stop the old one, start the new one, then dispose of the old one.
+- **A view may ask for another app's fields by name.** A view's manifest may list another app's kind in `reads.fields`, named as a relation names it.
+
+**Before you upgrade:** Breaks, for a host that calls `interactionBy` from `@graview/core/catalog`: it takes the seat as a `Principal`, not an id string. Breaks, for a host that keeps AI interaction entries (`AiInteractionHost`): put a signed-out visitor's `visitorKey` on the page's principal and keep each entry's whole `by`; serve `load()` per seat with `interactionsServed(entries, seat)`. Without the key, a signed-out visitor is shown none of the host's entries. Changed: where a view's manifest lists fields, another app's kind it lists nothing for is handed by its id alone. A record a connection kept as Busy before 0.4.18 carries no `followers` until the connection keeps it again. Additive: `@graview/core/serving/present` and `@graview/core/serving/busy`, with `ServingPartNotLoaded.piece`; `RunningConnections.dispose()` on `@graview/ship`; `KeptBusy.followers`; `interactionServed` and `interactionsServed` on `@graview/core/catalog`; the optional `reads` argument on `linkedHanded`. Some of what an app serves and answers changes; details follow in the release notes.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.4.18) · [The full changelog for 0.4.18](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0418)
+
+## 0.4.17
+
+Published January 1, 2027
 
 About 14 KB that only a server needs leaves the pages, and a storage port writes less, loads only the parts its apps declare and can build its history back after a rollback.
 
@@ -3808,7 +3824,7 @@ Source: https://graview.dev/docs/packages/core.html
 pnpm add @graview/core
 ```
 
-Entry points: `@graview/core`, `@graview/core/document`, `@graview/core/compiled`, `@graview/core/retry`, `@graview/core/describe`, `@graview/core/figures`, `@graview/core/scene`, `@graview/core/city`, `@graview/core/check`, `@graview/core/migrate`, `@graview/core/blocks`, `@graview/core/arrange`, `@graview/core/shown`, `@graview/core/kind-pages`, `@graview/core/record-boxes`, `@graview/core/app-address`, `@graview/core/limits`, `@graview/core/head`, `@graview/core/revisions`, `@graview/core/csv`, `@graview/core/navigate`, `@graview/core/provenance`, `@graview/core/history`, `@graview/core/past`, `@graview/core/linked`, `@graview/core/tidying`, `@graview/core/catalog`, `@graview/core/jobs`, `@graview/core/devices`, `@graview/core/findable`, `@graview/core/rooms`, `@graview/core/workflows`, `@graview/core/friction`, `@graview/core/css`, `@graview/core/learn`, `@graview/core/told`, `@graview/core/compose`, `@graview/core/composer`, `@graview/core/traits`, `@graview/core/subscriptions`, `@graview/core/markdown`, `@graview/core/words`, `@graview/core/seat`, `@graview/core/declaration-seen`, `@graview/core/binding`, `@graview/core/host`, `@graview/core/publishing`, `@graview/core/field-sight`, `@graview/core/serving`, `@graview/core/typing`, `@graview/core/search`, `@graview/core/forms`, `@graview/core/lines`, `@graview/core/json-schema`, `@graview/core/sync`, `@graview/core/import`, `@graview/core/snapshot`, `@graview/core/conformance`, `@graview/core/storage`, `@graview/core/storage/windows`, `@graview/core/storage/history`, `@graview/core/storage/preview`, `@graview/core/storage/suggestions`, `@graview/core/storage/fill`, `@graview/core/storage/trim`, `@graview/core/storage/migrate`, `@graview/core/storage/rebuild`, `@graview/core/storage/arranged`, `@graview/core/storage/unique-within`, `@graview/core/storage/conformance`, `@graview/core/sqlite`, `@graview/core/scaffold`, `@graview/core/cli`, `@graview/core/testing`, `@graview/core/typed`, `@graview/core/document.schema.json`, `@graview/core/starters/*`
+Entry points: `@graview/core`, `@graview/core/document`, `@graview/core/compiled`, `@graview/core/retry`, `@graview/core/describe`, `@graview/core/figures`, `@graview/core/scene`, `@graview/core/city`, `@graview/core/check`, `@graview/core/migrate`, `@graview/core/blocks`, `@graview/core/arrange`, `@graview/core/shown`, `@graview/core/kind-pages`, `@graview/core/record-boxes`, `@graview/core/app-address`, `@graview/core/limits`, `@graview/core/head`, `@graview/core/revisions`, `@graview/core/csv`, `@graview/core/navigate`, `@graview/core/provenance`, `@graview/core/history`, `@graview/core/past`, `@graview/core/linked`, `@graview/core/tidying`, `@graview/core/catalog`, `@graview/core/jobs`, `@graview/core/devices`, `@graview/core/findable`, `@graview/core/rooms`, `@graview/core/workflows`, `@graview/core/friction`, `@graview/core/css`, `@graview/core/learn`, `@graview/core/told`, `@graview/core/compose`, `@graview/core/composer`, `@graview/core/traits`, `@graview/core/subscriptions`, `@graview/core/markdown`, `@graview/core/words`, `@graview/core/seat`, `@graview/core/declaration-seen`, `@graview/core/binding`, `@graview/core/host`, `@graview/core/publishing`, `@graview/core/field-sight`, `@graview/core/serving`, `@graview/core/serving/present`, `@graview/core/serving/busy`, `@graview/core/typing`, `@graview/core/search`, `@graview/core/forms`, `@graview/core/lines`, `@graview/core/json-schema`, `@graview/core/sync`, `@graview/core/import`, `@graview/core/snapshot`, `@graview/core/conformance`, `@graview/core/storage`, `@graview/core/storage/windows`, `@graview/core/storage/history`, `@graview/core/storage/preview`, `@graview/core/storage/suggestions`, `@graview/core/storage/fill`, `@graview/core/storage/trim`, `@graview/core/storage/migrate`, `@graview/core/storage/rebuild`, `@graview/core/storage/arranged`, `@graview/core/storage/unique-within`, `@graview/core/storage/conformance`, `@graview/core/sqlite`, `@graview/core/scaffold`, `@graview/core/cli`, `@graview/core/testing`, `@graview/core/typed`, `@graview/core/document.schema.json`, `@graview/core/starters/*`
 
 ## What it is
 
@@ -7164,7 +7180,7 @@ It is read AS THE VIEWER: a field they may not see there reads as nothing. A lin
 
 1. **Show it.** A record's page and the scene's record panel draw the far record with its own card — label, describe line, a glance at its fields, its app's name — and `{ "field": "forHouse" }` in a card names it. Pressing it opens it in its own app through the host. A viewer who may not open that app sees "linked record (no access)" and nothing of it.
 
-1. **Read it in a worker view.** Name the relation in the manifest's `reads.edges` as you would one of this app's — `"reads": { "edges": ["person"] }` — and the host hands each linked record beside the view's records: an edge `{ kind: "person", from: <record id>, to: "@nick/org/person:p1" }` and `props.linked[to]`, the record as its app told this viewer (`label`, `describe`, `fields`, `href`, `app`) or `{ denied: true }` / `{ unread: true }` in its place. Read it from a record with `graview.linked(node, "person")` (a list, in the link's order), and say the marker rather than drawing nothing. Computed values the view is handed walk the link too (`who = person.name`). A frame view (`registerFrameView`) reads it the same way: its manifest names the relation in `reads.edges`, and its client reads it with `guest.linked(props.node, "person")`.
+1. **Read it in a worker view.** Name the relation in the manifest's `reads.edges` as you would one of this app's — `"reads": { "edges": ["person"] }` — and the host hands each linked record beside the view's records: an edge `{ kind: "person", from: <record id>, to: "@nick/org/person:p1" }` and `props.linked[to]`, the record as its app told this viewer (`label`, `describe`, `fields`, `href`, `app`) or `{ denied: true }` / `{ unread: true }` in its place. Read it from a record with `graview.linked(node, "person")` (a list, in the link's order), and say the marker rather than drawing nothing. To be handed only some of its fields, list them under `reads.fields["@nick/org/person"]` (`examples/far-fields-in-a-view.md`). Computed values the view is handed walk the link too (`who = person.name`). A frame view (`registerFrameView`) reads it the same way: its manifest names the relation in `reads.edges`, and its client reads it with `guest.linked(props.node, "person")`.
 
 ```js graview.onProps((p) => { const [person] = graview.linked(p.node, "person"); const who = !person ? "no one" : person.denied ? "linked record (no access)" : person.unread ? "…" : person.label; graview.render(graview.html`<p>Leaving: ${who}</p>`); }); ```
 
@@ -7190,6 +7206,30 @@ Report **the actual output**. What it catches here: `linked-target`, `linked-mix
 - Whether the other app exists, has that kind, or lets this viewer in: the host answers that, every time, and nothing in the document can.
 - Whether a far field the expression names (`listPrice`), or a relation a walk names (`'owner'`), is one the other app has: one it lacks, or hides from this viewer, reads as nothing.
 - Whether linking across apps was the right shape at all. If both kinds change together and the same people keep them, one app with a local relation is simpler.
+
+### Only the far fields a view reads
+
+A worker or frame view that lists fields in its manifest's `reads.fields` can list a far kind's fields too, under the kind as the relation names it:
+
+```json
+"reads": {
+  "edges": ["person"],
+  "fields": {
+    "departure": ["lastDay", "person"],
+    "@nick/org/person": ["name", "label"]
+  }
+}
+```
+
+- Each linked record of that kind is handed in `props.linked` with only the fields listed, whatever else its app would tell this viewer.
+- Its `label` is its app's name for it only where the list says `label`, and `describe` only where it says `describe`; otherwise the record is named by its id there (`p1`).
+- A computed value that names the record (`leaver = person`) names it the same way, and one that reads its fields (`who = person.name`) is handed only where the list holds each field it reads, judged by the relation it reads through, whatever this kind's own fields are called.
+- A record the app's host keeps is listed under its own kind here (`"app": ["name"]`, with `describe` for its line), and named by that kind's own label where that label reads only fields listed; else by its id.
+- A far kind listed by no relation in `reads.edges` is refused by the check. Once a view lists any fields, a far kind it lists nothing of is handed by its id alone, and a computed value that reads its fields is left out. A view that lists no fields is handed far records whole.
+
+The relation itself is a field of the record that links: list it (`"departure": ["person"]`) or nothing of it is handed.
+
+*From `examples/far-fields-in-a-view.md`.*
 
 ---
 
@@ -9302,7 +9342,7 @@ Often the records already live somewhere: a tracker, an analysis, a calendar. Th
 
 1. **A remote that speaks MCP** is `mcpRemote({ call, pull, push })`: `call` is `mcpClient({ url, allow })` in Node, or `doorClient()` in a page behind `mcpDoor({ call, allow, admit: fromThisApp })` on the dev server (`fromThisApp`, `openDoors` from `@graview/ship/dev`) — the door holds the token, takes only JSON from its own origin on this machine (`hosts` names others), from the page opened at the address the dev server printed, and only the allowed tools. It knows no seat: never put it where sight is a boundary.
 
-1. **Declare a connection when the other system is one Graview knows.** A document's `connections.<name>` names its `system`, the `kind` it keeps, how fields map, `direction` (`"read"` refuses acts on the kind; `"both"`), `conflicts`, `every` and `paused`. `serve` and `preview` run it, the cursor in `connections.json` beside the data; `--no-sync` leaves it off. A host calls `runConnections({ app, store, state, token, onReport })`: each pass's reports, whole; `firstPass`. Each system has its own page: a Google calendar is `examples/google-calendar.md`, a Notion database `examples/notion.md`, a Todoist project the `graview-todoist` skill.
+1. **Declare a connection when the other system is one Graview knows.** A document's `connections.<name>` names its `system`, the `kind` it keeps, how fields map, `direction` (`"read"` refuses acts on the kind; `"both"`), `conflicts`, `every` and `paused`. `serve` and `preview` run it, the cursor in `connections.json` beside the data; `--no-sync` leaves it off. A host calls `runConnections({ app, store, state, token, onReport })`: each pass's reports, whole; `firstPass`. `stop()` keeps what was kept as Busy held; `dispose()` lets go, once the store closes or after `stop()` a new `runConnections` over it has started. Each system has its own page: a Google calendar is `examples/google-calendar.md`, a Notion database `examples/notion.md`, a Todoist project the `graview-todoist` skill.
 
 What a change there lands through, credited to the system: a page or event made there becomes a record through `add-<kind>`, or else the first act that creates the kind with no `on` and requires only mapped fields — never one that logs it on another record. When none fits, `connection-creates` says so in the person's words ("Blocks need a Type, and Google events don't have one.") with `fixes` a host offers as buttons — a default, the field left blank, an event part mapped, another kind, a kind made for events — each with its edits (`set-default`, `set-required`, `set-connection`, `add-kind`) where one can be written, and the framework's sentence as `details`. A change lands through the derived `edit-<kind>`, which writes every mapped field even where a named step (a status moved along) writes it too, so declare no `edit-<kind>` of your own unless it writes them all (`connection-edit`). One this store refuses (a blank row) is said once, kept as `skipped`, and tried again when it changes there.
 
@@ -12581,7 +12621,7 @@ Source: https://graview.dev/docs/site.html
 
 # This site is a Graview app
 
-graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 689 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
+graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 692 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
 
 ## The site, running
 
@@ -12597,7 +12637,7 @@ This is that declaration, compiled in your browser by the same compiler `graview
 | --- | --- | --- |
 | `page` | An address graview.dev serves: a web page, the Markdown twin beside it, or a file for crawlers and models. | 77 |
 | `package` | An npm package Graview ships, read off its package.json, its README.md and its barrel. | 16 |
-| `entry` | One subpath a package exports, as a product imports it. | 164 |
+| `entry` | One subpath a package exports, as a product imports it. | 166 |
 | `skill` | An authoring skill an assistant reads before it changes a Graview app, read off its SKILL.md. | 34 |
 | `check` | A thing graview check can say, read out of the checker's source. | 179 |
 | `command` | A graview subcommand, read off the help the CLI prints. | 16 |
@@ -12606,7 +12646,7 @@ This is that declaration, compiled in your browser by the same compiler `graview
 | `chapter` | A step of the garden, grown: a declaration that passes its own check, opened in a browser on every push. | 16 |
 | `example` | An example app in the repository, described by its own package.json. | 5 |
 | `question` | A question the front page answers plainly, read off its FAQ. | 8 |
-| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 158 |
+| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 159 |
 | `scaffold` | What graview create writes, read from the generator itself. | 1 |
 | `starter` | A starter the CLI carries by name for graview create --template, and the add-ons graview add-on takes into a project made from it, read from packages/core/starters/. | 2 |
 

@@ -74,6 +74,12 @@ export interface PublishingServed {
   };
   /** The `publish` act's input, made with the page's own zod — so the module a page fetches brings none. */
   input?: () => unknown;
+  /** The view a reader's call on the store is answered by, where it is served behind the head; else undefined (`Store.judgedBehind`). */
+  judging?: (store: object, principal: Principal) => unknown;
+  /** The option a change carries once its seat's view has answered it, as the store makes it. */
+  atHead?: symbol;
+  /** A rehearsal of what a reader's view (`judging`) judges its calls on, over what was published: what a suggestion of its is judged and told on. */
+  rehearsalOf?: (view: object) => object | undefined;
   /** The reader's views, whose problems are already judged as the seat is served them over what was published, never again over the head. */
   sighted?: WeakSet<object>;
   op?: (store: object, made: { readonly id: string; readonly at: string }, call: { readonly name: string; readonly args: Record<string, unknown> }, batch: string, author: Principal, options: { readonly intent?: string; readonly via?: unknown; readonly lineage?: unknown }) => Operation;
@@ -86,4 +92,5 @@ export interface PublishingServed {
  * store (the guest host) does not load the seat view for its sake.
  */
 export const PUBLISHING: PublishingServed = ((globalThis as Record<symbol, PublishingServed | undefined>)[Symbol.for("@graview/core:publishing")] ??= {});
+PUBLISHING.atHead ??= Symbol("answered by the seat's view");
 PUBLISHING.input = () => z.object({ through: z.optional(z.number()) });

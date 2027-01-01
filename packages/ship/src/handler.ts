@@ -151,7 +151,7 @@ export const WIRE = [
   { method: "GET", path: "/graview/since", says: "the ops after ?seq=<cursor> that the asking seat is served — everyone else's, through the seq it is served (the head, or for a reader of an app that publishes what was published, said as servedThrough), and the cursor after them; `reset: true` when they cannot catch it up and it takes the state" },
   { method: "GET", path: "/graview/health", says: "ship's own report, plus where the data is" },
   { method: "GET", path: "/graview/export", says: "the whole store as one bundle, the way out" },
-  { method: "POST", path: "/graview/here", says: "say where you are; answers with who else is, the ops since `seq`, and the `participant` key you are held under" },
+  { method: "POST", path: "/graview/here", says: "say where you are; answers with who else is, the ops since `seq`, the `participant` key you are held under, and `reset: true` when the ops cannot catch it up and it takes the state" },
   { method: "GET", path: "/graview/who", says: "who is here right now" },
   { method: "POST", path: "/graview/leave", says: "say you have gone — only ever yourself" },
   { method: "GET", path: SUBSCRIPTIONS_PATH, says: "the asking seat's own subscriptions (Notify me); POST `{ add: { when, alsoMine? } }` keeps one for the seat's person, `{ remove: id }` takes one of theirs away; 400 with a sentence when it could never be told anything, 403 for a seat with no id" },
@@ -1080,7 +1080,7 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       return send(200, {
         participant: mine.participant,
         who: wire.whoFor(asking, alive().filter((presence) => presence.participant !== mine.participant)),
-        ...(since ? { ops: opsFor(opFormatOf(url), since, store), cursor: cursorAt(since.at(-1)?.seq ?? from!) } : {}),
+        ...(since ? { ops: opsFor(opFormatOf(url), since, store), cursor: cursorAt(since.at(-1)?.seq ?? from!), ...(wire.behind(asking, from!) ? { reset: true } : {}) } : {}),
         ...answering(asking),
         // A poller that only says where it is learns the hold, and its end, here too (FR-66).
         ...(holding ? { held: holding } : {}),

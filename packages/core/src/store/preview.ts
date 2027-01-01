@@ -50,6 +50,8 @@ const rehearsedOver = <S extends AnySchema>(store: Store<S>, snapshot: ReturnTyp
 
 export const PREVIEW_METHODS = {
   wouldChange<S extends AnySchema>(this: Store<S>, call: MutationCall, author?: Principal): boolean {
+    const behind = this.judgedBehind(author ?? this.by);
+    if (behind) return behind.wouldChange(call, author);
     try {
       return compileMutation(this.graph, this.mutation(call.name), call.args, this.sighted(author)).primitives.length > 0;
     } catch {
@@ -60,6 +62,8 @@ export const PREVIEW_METHODS = {
   },
 
   wouldDo<S extends AnySchema>(this: Store<S>, calls: readonly MutationCall[], author: Author | Principal = this.by): readonly ("changes" | "nothing" | { readonly refused: unknown })[] {
+    const behind = this.judgedBehind(author);
+    if (behind) return behind.wouldDo(calls, author);
     const as = withValidProfile(author) as Principal;
     const person = this.personFor(as);
     return person ? this.withPersonMade(as).compiledEach(calls, as) : this.compiledEach(calls, as);
@@ -103,7 +107,7 @@ export const PREVIEW_METHODS = {
     // And people who came by the app's link, who with no policy only read (`permits`).
     const verdict = this.policy || cameByLink(as as Principal) || (this.publisher && call.name === PUBLISH) || voting || binding || this.mutations.get(call.name) === this.proposer ? this.judged(call, as as Principal) : undefined;
     // Rehearsing a proposal, an act its author may propose stands as the reviewer's would (Roadmap f-proposals-for-review).
-    if (verdict && !verdict.ok && !(this.proposing && this.mayPropose(call, as as Principal))) this.refuse(verdict.refusal, as.id);
+    if (verdict && !verdict.ok && !(this.proposing && this.mayProposeHere(call, as as Principal))) this.refuse(verdict.refusal, as.id);
   },
 
   /**
@@ -113,7 +117,7 @@ export const PREVIEW_METHODS = {
    * What it makes, or the refusal thrown.
    */
   judgedCall<S extends AnySchema>(this: Store<S>, definition: AnyMutationDefinition<S>, call: MutationCall, as: Author | Principal, decided: boolean, hint?: string): ReturnType<typeof compileMutation> {
-    const missing = this.missingFor(call, as as Principal);
+    const missing = this.missingForHere(call, as as Principal);
     if (missing) throw missing;
     // An act takes only the kinds it names: its subject's, and each record argument's. Binding a person says its own refusal.
     if (!this.isBinder(definition)) this.keepsToItsKinds(definition, call);
@@ -140,6 +144,8 @@ export const PREVIEW_METHODS = {
   },
 
   wouldApply<S extends AnySchema>(this: Store<S>, call: MutationCall, author: Author | Principal, land: (graph: Graph<S>, primitives: readonly Primitive[]) => unknown, seen?: (made: readonly Primitive[]) => void): unknown {
+    const behind = this.judgedBehind(author);
+    if (behind) return behind.wouldApply(call, author, land, seen);
     const as = withValidProfile(author) as Principal;
     const person = this.personFor(as);
     const store = person ? this.withPersonMade(as) : this;
@@ -201,6 +207,8 @@ export const PREVIEW_METHODS = {
   },
 
   preview<S extends AnySchema>(this: Store<S>, call: MutationCall, context?: InvariantContext, options: { readonly author?: Principal; readonly judged?: false } = {}): Preview<S> {
+    const behind = this.judgedBehind(options.author ?? this.by);
+    if (behind) return behind.preview(call, context, options);
     // As the apply would: one instant for the act and what follows it.
     if (this.heldRulesDay === undefined) return this.heldOver(undefined, () => this.preview(call, context, options));
     call = this.spelledCall(call);

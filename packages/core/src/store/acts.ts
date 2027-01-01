@@ -1,5 +1,5 @@
 import { isRoomAct } from "../rooms/kind.js";
-import { hidesFrom, seenBy, seesEveryRecord, seesId } from "../seen.js";
+import { hidesFrom, seenAtHead, seenBy, seesEveryRecord, seesId } from "../seen.js";
 import { GraphError, MissingRecordError } from "../graph/graph.js";
 import { type Primitive, isUnset } from "../graph/primitives.js";
 import { LabelIndex, type RefCandidate, type RefResolution, refusalFor } from "../labels.js";
@@ -205,14 +205,19 @@ export const ACTS_METHODS = {
     if (!this.policy) return undefined;
     return (source, field, value) => {
       try {
-        return this.permits({ name: `edit-${source.kind}`, args: { id: source.id, [field]: value } }, principal).ok;
+        return this.permitsHere({ name: `edit-${source.kind}`, args: { id: source.id, [field]: value } }, principal).ok;
       } catch {
         return false;
       }
     };
   },
 
-  permits<S extends AnySchema>(this: Store<S>, call: MutationCall, principal: Principal = HUMAN): ReturnType<typeof permits> {
+  permits<S extends AnySchema>(this: Store<S>, call: MutationCall, principal?: Principal): ReturnType<typeof permits> {
+    return this.judgedBehind(principal ?? this.by)?.permits(call, principal) ?? this.permitsHere(call, principal ?? HUMAN);
+  },
+
+  /** `permits`, over this store as it is. */
+  permitsHere<S extends AnySchema>(this: Store<S>, call: MutationCall, principal: Principal): ReturnType<typeof permits> {
     const verdict = this.judged(call, principal);
     /*
      * THE SAME ANSWER `apply` WOULD GIVE, FOR A PERSON NOT MADE YET. What an
@@ -363,12 +368,17 @@ export const ACTS_METHODS = {
     return permits(this.policy, principal, call.name, kind, removeVia([...this.mutations.values()], mutation.derived.kind), typeof id === "string" ? id : undefined, this.words, undefined, undefined, undefined, held);
   },
 
-  mayPropose<S extends AnySchema>(this: Store<S>, call: MutationCall, principal: Principal = HUMAN): boolean {
+  mayPropose<S extends AnySchema>(this: Store<S>, call: MutationCall, principal?: Principal): boolean {
+    return this.judgedBehind(principal ?? this.by)?.mayPropose(call, principal) ?? this.mayProposeHere(call, principal ?? HUMAN);
+  },
+
+  /** `mayPropose`, over this store as it is. */
+  mayProposeHere<S extends AnySchema>(this: Store<S>, call: MutationCall, principal: Principal): boolean {
     if (!this.policy || this.past || signedOutSeat(principal)) return false;
     call = this.spelledCall(call);
     const mutation = this.mutations.get(call.name);
     if (!mutation || mutation === this.proposer || mutation === this.voter || this.isBinder(mutation) || this.refusesAgent(call, principal) || this.namesTurnedOff(call, principal)) return false;
-    if (this.permits(call, principal).ok) return false;
+    if (this.permitsHere(call, principal).ok) return false;
     /*
      * A link it would make with the record it makes (Graview HQ
      * feature:f-add-acts-take-links) is one this principal may make or
@@ -376,8 +386,8 @@ export const ACTS_METHODS = {
      * them, proposing the act with them is proposing those links.
      */
     const links = linksGiven(mutation, call.args);
-    if (links.some(([, act, to]) => !this.permits({ name: act, args: { to } }, principal).ok && !this.mayPropose({ name: act, args: { to } }, principal))) return false;
-    if (links.length > 0 && this.permits({ ...call, args: Object.fromEntries(Object.entries(call.args).filter(([arg]) => !links.some(([relation]) => relation === arg))) }, principal).ok) return true;
+    if (links.some(([, act, to]) => !this.permitsHere({ name: act, args: { to } }, principal).ok && !this.mayProposeHere({ name: act, args: { to } }, principal))) return false;
+    if (links.length > 0 && this.permitsHere({ ...call, args: Object.fromEntries(Object.entries(call.args).filter(([arg]) => !links.some(([relation]) => relation === arg))) }, principal).ok) return true;
     const id = mutation.subject && call.args[mutation.subject.arg];
     const subject = typeof id === "string" ? this.graph.getNode(id) : undefined;
     const seat = this.seated(principal);
@@ -433,8 +443,8 @@ export const ACTS_METHODS = {
     const calls = Array.isArray(call.args["calls"]) ? (call.args["calls"] as MutationCall[]) : [];
     for (const one of calls) {
       if (typeof one?.name !== "string") continue;
-      const verdict = this.permits(one, principal);
-      if (verdict.ok || this.mayPropose(one, principal)) continue;
+      const verdict = this.permitsHere(one, principal);
+      if (verdict.ok || this.mayProposeHere(one, principal)) continue;
       return no(`Not permitted to propose this: ${verdict.refusal.message.replace(/^Not permitted: /, "")}`);
     }
     return { ok: true } as ReturnType<typeof permits>;
@@ -621,7 +631,8 @@ export const ACTS_METHODS = {
     if (author !== undefined && readsPublished(this.publishing, author) && PUBLISHING.served) {
       const view = seenBy(this, author);
       const served = view.graph;
-      const head = this.sightedAtHead(author, me);
+      // Done over the app as it is now, as its sight serves it there: what it reads, the head holds (what it may run was judged over what was published, `judgedBehind`).
+      const head = this.sightedAtHead(author, me, true);
       // Its own person, as it made it, is there for it to read before it is published, as over what was published (`ownPersonOf`).
       const own = head.seen ? ownPersonOf(this, author, view.servedSeq) : undefined;
       const seen = own ? (new Proxy(head.seen!, { get: (target, prop) => (prop === "getNode" ? (id: string) => (id === own.id ? own : target.getNode(id)) : prop === "has" ? (id: string) => id === own.id || target.has(id) : bound(target, prop)) }) as typeof head.seen) : head.seen;
@@ -631,14 +642,14 @@ export const ACTS_METHODS = {
   },
 
   /** @internal */
-  sightedAtHead<S extends AnySchema>(this: Store<S>, author: Principal | undefined, me: NonNullable<Parameters<typeof compileMutation<S>>[3]>): NonNullable<Parameters<typeof compileMutation<S>>[3]> {
+  sightedAtHead<S extends AnySchema>(this: Store<S>, author: Principal | undefined, me: NonNullable<Parameters<typeof compileMutation<S>>[3]>, reader = false): NonNullable<Parameters<typeof compileMutation<S>>[3]> {
     if (author === undefined || !hidesFrom(this, author)) return this.servedLacking().mayLack ? { ...me, check: this.keptOnServed() } : me;
     // And a seat that writes a value naming what it may not see has written its own words, though the store held them already.
     const hidden = seesId(this, author);
     // Not where they are its own words already: the write changes nothing, and whatever its value names is not looked at.
     const actor = isBounded(author as Principal) || isSharedSeat(author) ? undefined : actingAs(author as Principal).id;
     const ownAlready = (field: string, node: object): boolean => actor !== undefined && writersOf(this.log as never).writerAt((node as { readonly id: string }).id, field, this.log.length) === actor;
-    return { ...me, seen: seenBy(this, author).graph as never, keepUnchanged: (value: unknown, field: string, node: object) => !ownAlready(field, node) && namesUnseen(value, hidden), seesInFull: seesEveryRecord(this as never, author), ...(this.servedLacking().mayLack ? { check: this.keptOnServed() } : {}) };
+    return { ...me, seen: (reader ? seenAtHead(this, author) : seenBy(this, author)).graph as never, keepUnchanged: (value: unknown, field: string, node: object) => !ownAlready(field, node) && namesUnseen(value, hidden), seesInFull: seesEveryRecord(this as never, author), ...(this.servedLacking().mayLack ? { check: this.keptOnServed() } : {}) };
   },
 
   /**
@@ -697,7 +708,13 @@ export const ACTS_METHODS = {
     return primitives.flatMap((one) => (whole(one) ? [one] : TYPING.asSplices!(this, [one], base)));
   },
 
-  missingFor<S extends AnySchema>(this: Store<S>, call: MutationCall, principal: Principal = HUMAN): MissingRecordError | undefined {
+  missingFor<S extends AnySchema>(this: Store<S>, call: MutationCall, principal?: Principal): MissingRecordError | undefined {
+    const behind = this.judgedBehind(principal ?? this.by);
+    return behind ? behind.missingFor(call, principal) : this.missingForHere(call, principal ?? HUMAN);
+  },
+
+  /** `missingFor`, over this store as it is. */
+  missingForHere<S extends AnySchema>(this: Store<S>, call: MutationCall, principal: Principal): MissingRecordError | undefined {
     call = this.spelledCall(call);
     const mutation = this.mutations.get(call.name);
     const named = new Set(this.namedIn(call));
@@ -720,9 +737,16 @@ export const ACTS_METHODS = {
     });
   },
 
-  resolveRef<S extends AnySchema>(this: Store<S>, arg: Pick<NodeRefArg, "name" | "kinds">, given: string, principal: Principal = HUMAN): RefResolution {
+  resolveRef<S extends AnySchema>(this: Store<S>, arg: Pick<NodeRefArg, "name" | "kinds">, given: string, principal?: Principal): RefResolution {
+    const behind = this.judgedBehind(principal ?? this.by);
+    if (behind) return behind.resolveRef(arg, given, principal);
+    return this.resolveRefHere(arg, given, principal ?? HUMAN);
+  },
+
+  /** `resolveRef`, over this store as it is. */
+  resolveRefHere<S extends AnySchema>(this: Store<S>, arg: Pick<NodeRefArg, "name" | "kinds">, given: string, principal: Principal): RefResolution {
     const sighted = (this.policy?.sees?.length ?? 0) > 0;
-    const visible = (id: string): boolean => !sighted || this.sees(principal, id);
+    const visible = (id: string): boolean => !sighted || this.seesHere(principal, id);
     const named = this.graph.getNode(given);
     this.labels ??= new LabelIndex(this.graph);
     if (named && visible(given)) return { ok: true, id: given, label: this.labels.labelOf(given) ?? given, by: "id" };
@@ -796,4 +820,4 @@ export const ACTS_METHODS = {
     if (!isSystem(principal) && !seenBy(this, principal).graph.has(id)) return undefined;
     return this.graph.getNode(id)?.kind as string | undefined;
   },
-} satisfies Pick<Store<AnySchema>, "mutation" | "spelled" | "heldLineage" | "ownBatch" | "answersSuggestion" | "spelledCall" | "viaOf" | "writesBack" | "permits" | "refusedOncePersonMade" | "judged" | "mayPropose" | "proposal" | "permitsProposal" | "repeatMakes" | "madeBy" | "holdsAcross" | "namedIn" | "refusesAgent" | "namesTurnedOff" | "keepsToItsKinds" | "ofKinds" | "seatMarkOf" | "sighted" | "sightedAtHead" | "keptOnServed" | "asSplices" | "typedAsSplices" | "missingFor" | "mayAdminister" | "resolveRef" | "offeredTo" | "subjectKindOf">;
+} satisfies Pick<Store<AnySchema>, "mutation" | "spelled" | "heldLineage" | "ownBatch" | "answersSuggestion" | "spelledCall" | "viaOf" | "writesBack" | "permits" | "refusedOncePersonMade" | "judged" | "mayPropose" | "proposal" | "permitsProposal" | "repeatMakes" | "madeBy" | "holdsAcross" | "namedIn" | "refusesAgent" | "namesTurnedOff" | "keepsToItsKinds" | "ofKinds" | "seatMarkOf" | "sighted" | "sightedAtHead" | "keptOnServed" | "asSplices" | "typedAsSplices" | "missingFor" | "missingForHere" | "permitsHere" | "mayProposeHere" | "resolveRefHere" | "mayAdminister" | "resolveRef" | "offeredTo" | "subjectKindOf">;

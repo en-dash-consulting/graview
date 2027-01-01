@@ -43,9 +43,12 @@ export interface Wire<S extends AnySchema> {
    * Whether a client that has every op through `seq` must take the whole
    * state instead of the ops after it: when the ops between it and the
    * horizon were compacted away (FR-23), or when it holds ops past where
-   * the seat is now served (a publish taken back).
+   * the seat is now served (a publish taken back), or when a change since
+   * takes a link away that it is served without (`keptLinkDropped`).
    */
   behind(principal: Principal, seq: number): boolean;
+  /** Whether a change among these, up to where the seat is served, takes away a link a page may hold that the seat is served without (`busyServedTo`): that page takes the state. */
+  keptLinkDropped(principal: Principal, ops: readonly Operation[]): boolean;
   /** `{ servedThrough }` for a seat of an app that publishes, as a cursor (the position after the last op it is served); nothing otherwise. */
   servedOf(principal: Principal, stops?: boolean): { servedThrough?: Cursor; stops?: ServedStops["stops"]; stoppedKinds?: ServedStops["kinds"]; toldTouches: boolean; own?: readonly string[]; heldRoles?: readonly ServedHeld[] };
   /** The records served that are the seat's own, where its page cannot read its links to them (`ownServedTo`), and the roles it holds in them, where its page cannot read the memberships (`heldServedTo`); nothing where nothing is said. */
@@ -268,6 +271,12 @@ export function wireOf<S extends AnySchema>(store: Store<S>, withheldKey?: strin
     if (servedRevs?.key !== key) servedRevs = { key, revs: FieldRevisions.of(served > store.log.horizon ? store.log.opsFrom(store.log.horizon).filter((op) => op.seq < served) : [], { horizon: store.log.horizon }) };
     return servedRevs.revs;
   };
+  const links = (op: Operation): number => op.primitives.filter((primitive) => primitive.op === "remove-edge").length;
+  const keptLinkDropped = (principal: Principal, ops: readonly Operation[]): boolean => {
+    const served = servedTo(principal);
+    const keeping = ops.filter((op) => op.keptBusy !== undefined && op.seq < served && links(op) > 0);
+    return keeping.length > 0 && busyServedTo(store, principal, keeping).some((op, at) => links(op) < links(keeping[at]!));
+  };
   return {
     store,
     lastSeq: () => store.log.length - 1,
@@ -278,7 +287,8 @@ export function wireOf<S extends AnySchema>(store: Store<S>, withheldKey?: strin
       const served = servedTo(principal);
       return shown(principal, store.log.opsFrom(Math.max(0, Math.floor(seq) + 1)).filter((op) => op.seq < served));
     },
-    behind: (principal, seq) => Number.isFinite(seq) && (Math.floor(seq) + 1 < store.log.horizon || (Math.floor(seq) >= servedTo(principal) && servedTo(principal) < store.log.length)),
+    behind: (principal, seq) => Number.isFinite(seq) && (Math.floor(seq) + 1 < store.log.horizon || (Math.floor(seq) >= servedTo(principal) && servedTo(principal) < store.log.length) || keptLinkDropped(principal, store.log.opsFrom(Math.max(0, Math.floor(seq) + 1)))),
+    keptLinkDropped: (principal, ops) => keptLinkDropped(principal, ops),
     ownOf: (principal) => ownOf(principal),
     servedOf: (principal, stops = true) => {
       // What this seat may be told of the stops standing, which the log it is sent may not hold (`servedStops`).

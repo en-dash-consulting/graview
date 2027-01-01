@@ -5,7 +5,7 @@ import { talkedParts, talkOptionsOf } from "./rooms/talk.js";
 import { talkOfSchema } from "./rooms/kind.js";
 import type { TalkOptions, TalkSwitch } from "./rooms/talk-shape.js";
 import { everBound, keepAuthorsApartKey, seenBy, seesId, toldTouches, type SeenOptions } from "./seen.js";
-import { servedHeld, servedTold, TOLD_TO, UNSEATED } from "./served-touches.js";
+import { servedHeld, servedStore, servedTold, TOLD_TO, UNSEATED } from "./served-touches.js";
 import { frozenDeclaration } from "./frozen-declaration.js";
 import { isoToday } from "./days.js";
 import type { IntelligenceProviderDeclaration } from "./app.js";
@@ -50,7 +50,7 @@ import { type GraphFinding } from "./validate-graph.js";
 import { tellTheWatchOfAStore, tellTheWatchOfARefusal } from "./watched.js";
 import { type Tick } from "./clock.js";
 import { isHostRelation, linkedRelations, type LinkedRecordRef } from "./schema/linked.js";
-import { PUBLISH, PUBLISHING, type Publishing } from "./publish.js";
+import { PUBLISH, PUBLISHING, readsPublished, type Publishing } from "./publish.js";
 import { type DeferredFields, type FilledValues } from "./deferred.js";
 import { HeldBackText } from "./held-back.js";
 import { LIMITS, type AppLimitsTier } from "./limits-hook.js";
@@ -1110,7 +1110,29 @@ export class Store<S extends AnySchema> {
 
   /** Whether a principal may see one record (the policy's `sees`). */
   sees(principal: Principal, id: string): boolean {
+    return this.judgedBehind(principal)?.sees(principal, id) ?? this.seesHere(principal, id);
+  }
+
+  /** @internal */ seesHere(principal: Principal, id: string): boolean {
     return this.graph.has(id) && seesId(this, principal)(id);
+  }
+
+  /*
+   * A READER OF AN APP THAT PUBLISHES, SERVED BEHIND THE HEAD (Roadmap
+   * f-publishing-lifecycle): what it asks of an act, and does, is answered
+   * by its own view (`seenBy`) — judged over the app as it was published,
+   * done at the head, and told as it was published. Resolved once, where a
+   * call names its seat (else the store's own, `principal`), by every act
+   * and every question about one; never for the store's host (no
+   * principal), a rehearsal, a past, a page's own store, or a change its
+   * view has already answered.
+   */
+  /** @internal */ judgedBehind(seat: unknown, options?: object): Store<S> | undefined {
+    if (seat === undefined || seat === null || typeof seat !== "object" || seat === UNSEATED || !this.publishing || !PUBLISHING.judging) return undefined;
+    if (this.rehearsing || this.past !== undefined || FIELD_SIGHT.served.has(this) || servedStore(this)) return undefined;
+    if (options !== undefined && PUBLISHING.atHead !== undefined && Object.hasOwn(options, PUBLISHING.atHead)) return undefined;
+    if (!readsPublished(this.publishing, seat as Principal)) return undefined;
+    return PUBLISHING.judging(this, seat as Principal) as Store<S> | undefined;
   }
 
   /**
@@ -1119,6 +1141,10 @@ export class Store<S extends AnySchema> {
    * person (`meOf`). What a host or a view says "you" with.
    */
   personOf(principal: Principal): string | undefined {
+    return this.judgedBehind(principal)?.personOf(principal) ?? this.personOfHere(principal);
+  }
+
+  /** @internal */ personOfHere(principal: Principal): string | undefined {
     return meOf(this.seated(principal));
   }
 
@@ -1269,6 +1295,8 @@ export class Store<S extends AnySchema> {
    * seat's sight and records from, as `apply` would after making the person.
    */
   judgedAs(author: Author | Principal): Store<S> {
+    const behind = this.judgedBehind(author);
+    if (behind) return behind.judgedAs(author);
     const as = withValidProfile(author) as Principal;
     const person = this.personFor(as);
     return person ? this.withPersonMade(as) : this;
@@ -1345,6 +1373,8 @@ export class Store<S extends AnySchema> {
    * cannot be mistaken for one that was.
    */
   previewAll(calls: readonly MutationCall[], options: PreviewOptions = {}): BatchPreview<S> {
+    const behind = this.judgedBehind(options.author ?? this.by, options);
+    if (behind) return behind.previewAll(calls, options);
     const { context, ...applying } = options;
     const result = this.rehearsal().applying(calls, applying, context);
     return { ...result, kept: false };
@@ -1467,14 +1497,14 @@ export class Store<S extends AnySchema> {
    * A page that never loads it (where the actor does not run) judges no declines.
    */
   /** A suggestion is refused when all of it is stopped, since a person is still asked about the rest; a change it would make, when any of it is. */
-  /** @internal */ refuseStopped(calls: readonly MutationCall[], author: Author | Principal, asking: boolean): void {
-    const ask = (some: readonly MutationCall[]) => DECLINES.stopped?.(this.log.all(), some, this.actMeanings(), this.log.horizonEpoch()?.declines);
+  /** @internal */ refuseStopped(calls: readonly MutationCall[], author: Author | Principal, asking: boolean, meanings: ActMeanings = this.actMeanings()): void {
+    const ask = (some: readonly MutationCall[]) => DECLINES.stopped?.(this.log.all(), some, meanings, this.log.horizonEpoch()?.declines);
     const stopped = asking ? ask(calls) : calls.map((call) => ask([call])).find(Boolean);
     if (stopped) this.refuse({ mutation: calls[0]!.name, message: `${this.authorName(author)} may not suggest this kind of thing: a person said not to on ${stopped.at.slice(0, 10)}.`, wouldNeed: [] }, author.id);
   }
 
-  /** @internal */ refuseDeclined(calls: readonly MutationCall[], author: Author | Principal): void {
-    const declined = DECLINES.declined?.(this.log.all(), calls, this.actMeanings(), this.log.horizonEpoch()?.declines);
+  /** @internal */ refuseDeclined(calls: readonly MutationCall[], author: Author | Principal, meanings: ActMeanings = this.actMeanings()): void {
+    const declined = DECLINES.declined?.(this.log.all(), calls, meanings, this.log.horizonEpoch()?.declines);
     if (declined) this.refuse({ mutation: calls[0]!.name, message: `${this.authorName(author)} may not make this again: a person declined it on ${declined.at.slice(0, 10)}.`, wouldNeed: [] }, author.id);
   }
 
@@ -1644,6 +1674,8 @@ export interface Store<S extends AnySchema> {
 
   permits(call: MutationCall, principal?: Principal): ReturnType<typeof permits>;
 
+  /** @internal */ permitsHere(call: MutationCall, principal: Principal): ReturnType<typeof permits>;
+
   /** @internal */ refusedOncePersonMade(call: MutationCall, principal: Principal): Refusal | undefined;
 
   /** @internal */ judged(call: MutationCall, principal: Principal, undoing?: boolean): ReturnType<typeof permits>;
@@ -1656,6 +1688,8 @@ export interface Store<S extends AnySchema> {
    * through.
    */
   mayPropose(call: MutationCall, principal?: Principal): boolean;
+
+  /** @internal */ mayProposeHere(call: MutationCall, principal: Principal): boolean;
 
   /** @internal */ proposal(call: MutationCall, batch: string, author: Principal, via: Via | undefined): Operation | undefined;
 
@@ -1688,7 +1722,7 @@ export interface Store<S extends AnySchema> {
   seatMarkOf(me: string | Principal | undefined): string | undefined;
 
   /** @internal */ sighted(author: Principal | undefined): NonNullable<Parameters<typeof compileMutation<S>>[3]>;
-  /** @internal */ sightedAtHead(author: Principal | undefined, me: NonNullable<Parameters<typeof compileMutation<S>>[3]>): NonNullable<Parameters<typeof compileMutation<S>>[3]>;
+  /** @internal */ sightedAtHead(author: Principal | undefined, me: NonNullable<Parameters<typeof compileMutation<S>>[3]>, reader?: boolean): NonNullable<Parameters<typeof compileMutation<S>>[3]>;
 
   /** @internal */ keptOnServed(): (primitives: readonly Primitive[], definition: { readonly name: string }) => readonly string[];
 
@@ -1710,6 +1744,8 @@ export interface Store<S extends AnySchema> {
    */
   missingFor(call: MutationCall, principal?: Principal): MissingRecordError | undefined;
 
+  /** @internal */ missingForHere(call: MutationCall, principal: Principal): MissingRecordError | undefined;
+
   /**
    * Whether a principal may run ANY act of a module drawn only for those
    * who administer it. This is the one question the interface asks before
@@ -1729,6 +1765,8 @@ export interface Store<S extends AnySchema> {
    * matches are refused with every candidate; none says so.
    */
   resolveRef(arg: Pick<NodeRefArg, "name" | "kinds">, given: string, principal?: Principal): RefResolution;
+
+  /** @internal */ resolveRefHere(arg: Pick<NodeRefArg, "name" | "kinds">, given: string, principal: Principal): RefResolution;
 
   /**
    * The kinds of administered modules this principal may not see at all.
@@ -2005,6 +2043,8 @@ export interface Store<S extends AnySchema> {
    * one the store refuses.
    */
   mayUndo(batchIds: string | readonly string[], principal?: Principal): { readonly ok: true } | { readonly ok: false; readonly refusal?: Refusal; readonly check?: UndoCheck };
+
+  /** @internal */ mayUndoHere(batchIds: string | readonly string[], principal: Principal): { readonly ok: true } | { readonly ok: false; readonly refusal?: Refusal; readonly check?: UndoCheck };
 
   /** @internal */ toldCheck(check: UndoCheck & { readonly ok: false }, ids: readonly string[], principal: Principal): UndoCheck;
 
