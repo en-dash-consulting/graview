@@ -22,3 +22,5 @@ export type { VisitorForm } from "./mutations/visitor-form.js";
 export { MOST_FORM_BYTES, runVisitorForm, visitorFormCall } from "./mutations/visitor-form-answer.js";
 export type { HostForms, VisitorFormAnswer } from "./visitor-form-shape.js";
 export { VISITOR_ROLE } from "./visitor-form-shape.js";
+// What a seat is not asked for an act, because its sight keeps the field it writes: what the actions strip and a form offer by.
+export { keptArguments } from "./mutations/kept-arguments.js";

@@ -1,4 +1,5 @@
-import { countSeen, holdsBack, numberAsRead, pluralLabel, whenFilled, type AnySchema, type Principal, type SiteDeclaration, type Store } from "@graview/core";
+import { holdsBack, numberAsRead, pluralLabel, whenFilled, type AnySchema, type Principal, type SiteDeclaration, type Store } from "@graview/core";
+import { countSeen } from "@graview/core/count";
 import { askerOfReader, readsSharedTalk, talkSeenOf } from "./asker-of-reader.js";
 import { BrowserRouter, HashRouter, Link, MemoryRouter, Navigate, Route, Routes } from "react-router";
 import { HOME_SLUG, listSeenBy, openingOf, OVERVIEW_PATH, OVERVIEW_SLUG, roleSeatKey, sayIn, viewsSeenBy } from "@graview/core";

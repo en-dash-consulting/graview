@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { compare, differences, foldedFrom, largeApp, LIVE_ACTS, seats, storesAt } from "./large-apps/oracle.js";
-import { countSeen, type AnySchema, type Store } from "@graview/core";
+import { type AnySchema, type Store } from "@graview/core";
+import { countSeen } from "@graview/core/count";
 import { countSurface, surfacesFor } from "./large-apps/surfaces.js";
 
 /*

@@ -1,7 +1,7 @@
 import { localeFor, numberAsRead, TIME_OF_DAY, timeAsRead } from "../days.js";
-import { typedFieldOf } from "./typed-field-of.js";
 import type { TypedField } from "./typed-fields.js";
 import type { AmountMark } from "./amount-mark.js";
+import { fieldSays, workedOut, type Readable } from "./field-says.js";
 
 /*
  * A PHONE NUMBER, A PLACE AND A DURATION, SAID AND LINKED (`typed-fields.ts`
@@ -117,31 +117,6 @@ export function mapsHref(place: string, apple: boolean = onApple()): string {
   return apple ? `https://maps.apple.com/?q=${query}` : `https://www.google.com/maps/search/?api=1&query=${query}`;
 }
 
-type Readable = { readonly fields?: unknown; readonly computed?: unknown };
-const shapeOf = (definition: Readable | undefined): Record<string, unknown> => (definition?.fields as { shape?: Record<string, unknown> } | undefined)?.shape ?? {};
-const ownField = (definition: Readable | undefined, key: string): TypedField | undefined => {
-  const shape = shapeOf(definition);
-  return Object.hasOwn(shape, key) ? typedFieldOf(shape[key]) : undefined;
-};
-
-/*
- * A COMPUTED FIELD THAT WORKS OUT A LENGTH OF TIME says so: `as:
- * "duration"` on its declaration, which a document's compile writes for each
- * one it reads as a sum of durations from the parsed expression
- * (`document/durations.ts`) and a TypeScript declaration says itself. A face
- * reads that and nothing of the expression's words.
- */
-type WorkedOut = { readonly as?: string; readonly format?: string; readonly unit?: string; readonly hidden?: boolean; readonly amount?: AmountMark };
-const workedOut = (definition: Readable | undefined, key: string): WorkedOut | undefined => {
-  const computed = definition?.computed as Record<string, string | WorkedOut> | undefined;
-  const entry = computed && Object.hasOwn(computed, key) ? computed[key] : undefined;
-  return typeof entry === "object" ? entry : undefined;
-};
-const workedOutAs = (definition: Readable, key: string): unknown => {
-  const entry = workedOut(definition, key);
-  return entry?.as ?? (entry?.format === "duration" ? "duration" : undefined);
-};
-
 /**
  * WHAT A COMPUTED FIELD'S NUMBER IS SAID AS (FR-217): money or a percent,
  * in a unit — what a document's compile writes as `amount`, in the brand's
@@ -161,10 +136,7 @@ export function workedOutHidden(definition: Readable | undefined, key: string): 
   return workedOut(definition, key)?.hidden === true;
 }
 
-/** What a kind's field holds where it is a phone, a place or a duration: a stored field's mark, or a computed field that works out a length of time. */
-export function fieldSays(definition: Readable | undefined, key: string): TypedField | undefined {
-  return ownField(definition, key) ?? (definition && workedOutAs(definition, key) === "duration" ? "duration" : undefined);
-}
+export { fieldSays };
 
 /** A phone, a place, a duration or a time of day in words ("3:00 PM" in en-US, "15:00" in en-GB); undefined for a value that is not one. */
 export function typedWords(type: TypedField | undefined, value: unknown, locale?: string): string | undefined {

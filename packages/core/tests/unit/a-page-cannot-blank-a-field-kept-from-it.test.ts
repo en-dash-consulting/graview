@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { keptArguments, Store, type AnySchema, type Operation } from "../../src/index.js";
+import { Store, type AnySchema, type Operation } from "../../src/index.js";
+import { keptArguments } from "../../src/forms.js";
 import { mayRun } from "../../src/seat.js";
 import { describeActForm, creatingActs } from "../../src/document/describe-forms.js";
 import { FIELD_SIGHT } from "../../src/permissions/sight.js";

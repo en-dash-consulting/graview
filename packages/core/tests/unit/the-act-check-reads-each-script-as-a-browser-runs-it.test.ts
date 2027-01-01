@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actsFromCode } from "../../src/index.js";
+import { actsFromCode } from "../../src/view-host.js";
 import { actsFromFrame } from "../../src/permissions/acts-from-frame.js";
 
 /**

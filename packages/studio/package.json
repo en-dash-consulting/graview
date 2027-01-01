@@ -18,6 +18,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./kept": {
+      "types": "./dist/kept.d.ts",
+      "default": "./dist/kept.js"
     }
   },
   "scripts": {

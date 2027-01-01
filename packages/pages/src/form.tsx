@@ -12,7 +12,8 @@ import {
 import { amountBox, amountInBox, argumentWords, endAfterStartMoved, failureWords, readAmount, startAndEndOf, tellApart } from "@graview/core/words";
 import type { AmountMark } from "@graview/core";
 import { askedFormFields, changedArgs, editStart, formArgs, type FormField } from "@graview/core/forms";
-import { holdsBack, keptArguments, PROPOSE_CHANGES, whenFilled, type AnyMutationDefinition } from "@graview/core";
+import { holdsBack, PROPOSE_CHANGES, whenFilled, type AnyMutationDefinition } from "@graview/core";
+import { keptArguments } from "@graview/core/forms";
 import type { OpenParameter } from "@graview/tools";
 import { Files, LinkedPicker, RepeatPicker, WhenInput } from "@graview/primitives/form";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";

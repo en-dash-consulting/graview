@@ -1,4 +1,5 @@
-import { pluralOf, counted, coverageUnlinkedWords, labelOf, LOCAL_LAYERS, nounOf, sortForGrid, walkKinds, type AnySchema, type GridSort, type NodeOfSchema } from "@graview/core";
+import { pluralOf, counted, labelOf, LOCAL_LAYERS, nounOf, sortForGrid, walkKinds, type AnySchema, type GridSort, type NodeOfSchema } from "@graview/core";
+import { coverageUnlinkedWords } from "@graview/core/words";
 import { useGraview, type ViewProps } from "@graview/react";
 import { onTheHorizon } from "./horizon.js";
 import { useArranging } from "./arranging.js";
