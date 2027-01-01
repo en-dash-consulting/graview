@@ -170,10 +170,16 @@ export function talkApart(principal: Principal, someone: (author: Author) => Aut
   const persona = (kind: string): boolean => (schema?.tryDefinition(kind) as { readonly persona?: boolean } | undefined)?.persona === true;
   const own = new Set<string>();
   for (const id of [principal.id, actingAs(principal).id, visitorAskerOf(principal)]) if (typeof id === "string") own.add(id);
+  /** The records of the people a message was served naming as themselves: served again once one is gone. */
+  let people: string[] | undefined;
   /** A seat field's value as the seat is served it. */
   const seatSaid = (field: string, value: unknown, kind: unknown): unknown => {
     // A name already said apart is said once: what is served may be served again. A visitor's is no account, and kept apart as it is (`visitorAskerOf`).
-    if (typeof value !== "string" || own.has(value) || NO_ACCOUNT.has(value) || value.startsWith("someone~") || visitorShaped(value) || person(value)) return value;
+    if (typeof value !== "string" || own.has(value) || NO_ACCOUNT.has(value) || value.startsWith("someone~") || visitorShaped(value)) return value;
+    if (person(value)) {
+      people?.push(value);
+      return value;
+    }
     return someone({ kind: field === "author" && kind === "agent" ? "agent" : "human", id: value } as Author).id;
   };
   /** A message's fields, or what a change wrote of them, as served; the same object where nothing moves. A persona's (`personaOf`), its holder's seat alone. */
@@ -196,13 +202,15 @@ export function talkApart(principal: Principal, someone: (author: Author) => Aut
     }
     return (out ?? fields) as F;
   };
-  const made = new WeakMap<object, object>();
+  const made = new WeakMap<object, { readonly served: object; readonly people: readonly string[] }>();
   const node = <N extends { readonly id: string; readonly kind: string }>(message: N): N => {
     const held = made.get(message);
-    if (held) return held as N;
+    if (held?.people.every(person)) return held.served as N;
     const fields = message as unknown as Record<string, unknown>;
+    const kept: string[] = (people = []);
     const served = (message.kind === MESSAGE_KIND ? fieldsApart(fields, fields["authorKind"], fields["asker"]) : persona(message.kind) ? fieldsApart(fields, undefined, undefined, true) : fields) as unknown as N;
-    made.set(message, served);
+    people = undefined;
+    made.set(message, { served, people: kept });
     return served;
   };
   const primitiveApart = (primitive: Primitive, lens: SeatLens): Primitive => {
@@ -222,7 +230,7 @@ export function talkApart(principal: Principal, someone: (author: Author) => Aut
         }
         if (kind !== MESSAGE_KIND) return primitive;
         // Whose conversation it is, as the seat is served it now: its own asker is said as it is.
-        const now = lens.present?.node(primitive.id);
+        const now = lens.present?.node(primitive.id) ?? lens.timeline?.present.getNode(primitive.id);
         const asker = now?.["asker"];
         const authorKind = now?.["authorKind"];
         const before = fieldsApart(primitive.before, authorKind, asker);
