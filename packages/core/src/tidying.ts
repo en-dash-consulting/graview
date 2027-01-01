@@ -34,6 +34,8 @@
 import { DECLINED_A_PROPOSAL } from "./ops/declined-words.js";
 import { credentialIdOf } from "./permissions/conditions/credential.js";
 import { GraphError } from "./graph/graph.js";
+import { PUBLISHING } from "./publish.js";
+import { sameSeat } from "./rooms/persona-writes.js";
 import type { MutationCall } from "./mutations/types.js";
 import {
   advisoryVoterOf,
@@ -205,6 +207,7 @@ export interface SuggestionsOptions {
 interface Kept<S extends AnySchema> {
   readonly by: Author | Principal;
   rehearsal(): Kept<S> & { suggesting: boolean; proposing: boolean };
+  judgedBehind(seat: unknown): object | undefined;
   refuse(
     refusal: {
       readonly mutation: string;
@@ -218,6 +221,7 @@ interface Kept<S extends AnySchema> {
     calls: readonly MutationCall[],
     author: Author | Principal,
     asking: boolean,
+    meanings?: ActMeanings,
   ): void;
   viaOf(
     mutation: unknown,
@@ -248,6 +252,7 @@ interface Kept<S extends AnySchema> {
   refuseDeclined(
     calls: readonly MutationCall[],
     author: Author | Principal,
+    meanings?: ActMeanings,
   ): void;
   actMeanings(): ActMeanings;
 }
@@ -678,23 +683,53 @@ export function suggest<S extends AnySchema>(
     throw new GraphError(
       `A suggestion expires at a time: "${options.expiresAt}" is not one (an ISO time, like 2026-10-23T06:00:00Z).`,
     );
+  /*
+   * A SEAT SERVED WHAT WAS PUBLISHED suggests over that (`judgedBehind`):
+   * judged, matched and said there, as its acts are, then kept at the head
+   * like any other, under a batch of its own and placed where it would
+   * stand in what it is served. Of what waits already, its own is its answer.
+   */
+  const behind = kept.judgedBehind(author) as { readonly servedSeq?: number } | undefined;
+  const over = behind
+    ? (PUBLISHING.rehearsalOf?.(behind) as ReturnType<Kept<S>["rehearsal"]> | undefined)
+    : undefined;
+  const told = (op: Operation): Operation =>
+    over ? { ...op, seq: behind?.servedSeq ?? 0 } : op;
   // The same change, however it is spelled, is the one that waits — even one a person said "not now" to.
-  const meanings = kept.actMeanings();
+  const meanings = (over ?? kept).actMeanings();
   const key = meaningKey(calls, meanings);
-  const waiting = suggestions(whole).find(
-    (one) => meaningKey(one.calls, meanings) === key,
-  );
-  if (waiting) return whole.log.get(waiting.id);
-  kept.refuseDeclined(calls, author);
-  // What a person said not to suggest is said to the app's own tidying actor, not a workflow they set going or a chat agent (`isTidyingActor`).
-  if (isTidyingActor(author)) kept.refuseStopped(calls, author, true);
-  const rehearsal = kept.rehearsal();
+  const waitingOf = (own: boolean) => {
+    const waiting = suggestions(whole).find(
+      (one) =>
+        meaningKey(one.calls, meanings) === key &&
+        (!own || sameSeat(one.author, author)),
+    );
+    const op = waiting && whole.log.get(waiting.id);
+    return op && told(op);
+  };
+  const heldBack = (): Operation | undefined => {
+    const waiting = waitingOf(over !== undefined);
+    if (waiting) return waiting;
+    kept.refuseDeclined(calls, author, meanings);
+    // What a person said not to suggest is said to the app's own tidying actor, not a workflow they set going or a chat agent (`isTidyingActor`).
+    if (isTidyingActor(author)) kept.refuseStopped(calls, author, true, meanings);
+    return undefined;
+  };
+  if (!over) {
+    const waiting = heldBack();
+    if (waiting) return waiting;
+  }
+  const rehearsal = over ?? kept.rehearsal();
   rehearsal.suggesting = true;
   const planned = rehearsal.applying(calls, {
     author,
     lineage,
     ...given("via", options.via),
   });
+  if (over) {
+    const waiting = heldBack();
+    if (waiting) return waiting;
+  }
   if (planned.ops.length === 0) return undefined;
   const described = [
     ...new Set(planned.ops.flatMap((op) => op.described ?? [])),
@@ -707,10 +742,11 @@ export function suggest<S extends AnySchema>(
     calls.length > 1 && own.length === calls.length
       ? own.map((one) => one.intent)
       : undefined;
+  const batch = far ?? (over ? `batch:${globalThis.crypto.randomUUID()}` : kept.mintBatch("batch"));
   const op: Operation = {
-    id: kept.nextId(),
+    id: over ? `${batch}:0` : kept.nextId(),
     seq: whole.log.length,
-    batch: far ?? kept.mintBatch("batch"),
+    batch,
     author,
     intent: planned.ops.map((one) => one.intent).join("; "),
     ...given("batchIntent", options.intent),
@@ -728,7 +764,7 @@ export function suggest<S extends AnySchema>(
   };
   whole.log.append(op);
   whole.notify(EMPTY_DIFF as never, [op]);
-  return op;
+  return told(op);
 }
 
 /**
