@@ -236,30 +236,3 @@ export function outOfStep(schema: AnySchema, graph: GraphReader, nodes: Iterable
   }
   return out;
 }
-
-/**
- * THE RECORDS THAT FOLLOW ONE, AND WHAT OF EACH FOLLOWS THESE FIELDS OF IT:
- * each field a follower takes from one of `fields` as it is (`back`), and
- * each it works out any other way, which may read any of them; and on,
- * through what follows a follower. What a connection keeping a record as
- * Busy keeps so of the records that follow it (`KeptBusy.followers`).
- */
-export function followersOfFields(schema: AnySchema, graph: GraphReader, id: string, fields: readonly string[]): { readonly id: string; readonly fields: readonly string[] }[] {
-  const { bySource } = followersOf(schema);
-  const out = new Map<string, Set<string>>();
-  const visit = (sourceId: string, read: readonly string[]): void => {
-    const source = graph.getNode(sourceId);
-    if (!source || read.length === 0) return;
-    for (const [kind, derives] of bySource.get(source.kind) ?? []) {
-      for (const derived of derivedOf(graph, kind, derives, source.id)) {
-        if (out.has(derived.id) || derived.id === id) continue;
-        const taken = Object.keys(derives.values(graph, source, derived)).filter((field) => !Object.hasOwn(derives.back, field) || read.includes(derives.back[field]!));
-        if (taken.length === 0) continue;
-        out.set(derived.id, new Set(taken));
-        visit(derived.id, taken);
-      }
-    }
-  };
-  visit(id, fields);
-  return [...out].map(([one, taken]) => ({ id: one, fields: [...taken] }));
-}

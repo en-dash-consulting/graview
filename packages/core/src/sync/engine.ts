@@ -5,7 +5,7 @@ import { splicedRecord } from "../graph/primitives.js";
 import { PermissionDeniedError } from "../permissions/types.js";
 import type { AppendOp, ApplyOptions, PlannedChange, Store } from "../store.js";
 import type { KeptBusy } from "../ops/types.js";
-import { followersOfFields } from "../keep-linked.js";
+import type { DerivesDeclaration } from "../keep-linked.js";
 import { labelOf, nounOf, pluralOf } from "../schema/define-node.js";
 import { passSaid, recordSaid, refusedSaid } from "./guest-words.js";
 import type { AnySchema, NodeOfSchema } from "../schema/schema.js";
@@ -1815,4 +1815,34 @@ export class SyncEngine<S extends AnySchema> {
     const kind = this.ownedKindOf(mutation);
     return kind === undefined ? undefined : this.because(this.ownedMapping(kind) as ResourceMapping);
   }
+}
+
+/**
+ * THE RECORDS THAT FOLLOW ONE (`derives`), AND WHAT OF EACH FOLLOWS THESE
+ * FIELDS OF IT: each field a follower takes from one of `fields` as it is
+ * (`back`), and each it works out any other way, which may read any of
+ * them; and on, through what follows a follower. What a connection keeping
+ * a record as Busy keeps so of the records that follow it
+ * (`KeptBusy.followers`).
+ */
+function followersOfFields(schema: AnySchema, graph: GraphReader, id: string, fields: readonly string[]): { readonly id: string; readonly fields: readonly string[] }[] {
+  const out = new Map<string, readonly string[]>();
+  const visit = (sourceId: string, read: readonly string[]): void => {
+    const source = graph.getNode(sourceId);
+    if (!source || read.length === 0) return;
+    for (const definition of schema.definitions) {
+      const derives = (definition as { derives?: DerivesDeclaration }).derives;
+      if (derives?.from !== source.kind) continue;
+      const options = { archived: "all" as const };
+      for (const derived of (derives.sourceEnd === "to" ? graph.in(source.id, derives.via, options) : graph.out(source.id, derives.via, options)).filter((node) => node.kind === definition.kind)) {
+        if (out.has(derived.id) || derived.id === id) continue;
+        const taken = Object.keys(derives.values(graph, source, derived)).filter((field) => !Object.hasOwn(derives.back, field) || read.includes(derives.back[field]!));
+        if (taken.length === 0) continue;
+        out.set(derived.id, taken);
+        visit(derived.id, taken);
+      }
+    }
+  };
+  visit(id, fields);
+  return [...out].map(([one, taken]) => ({ id: one, fields: taken }));
 }
