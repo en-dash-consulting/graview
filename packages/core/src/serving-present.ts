@@ -9,7 +9,7 @@
  */
 import { SERVING } from "./serving-part.js";
 import { presentOnly } from "./ops/present-only.js";
-import { quotedIn, quotesSeen, seatNamed } from "./ops/ids-in-text.js";
+import { quotedIn, quotesSeen, seatNamed, seatsApart, seatsMet } from "./ops/ids-in-text.js";
 import { recordsOf, type Judged, type Records } from "./permissions/sight.js";
 import { busyApart, presentBase, presentNow, presentServed, someoneIn, talkApart } from "./seat-present.js";
 
@@ -20,7 +20,10 @@ SERVING.present = {
   // A room's messages written by a change as the seat is served them, before it is served the present (`talkApart`).
   presentOnly: (ops, lens, latest, given) => presentOnly(lens.talk ? lens.talk.ops(ops, lens) : ops, lens, latest, given),
   // The log's records are one object, read up to date as the store is judged (`recordsOf`).
-  talkApart: (store, principal, person, records?: Records) => talkApart(principal, (author) => someoneIn(store, author), person, (store as { readonly schema?: { tryDefinition(kind: string): unknown } }).schema, (value) => typeof value === "string" && value.includes(":") && seatNamed(store as Judged, (records ??= recordsOf((store as Judged).log)), value)),
+  talkApart: (store, principal, person, records?: Records) => {
+    const held = () => (records ??= recordsOf((store as Judged).log));
+    return talkApart(principal, (author) => someoneIn(store, author), person, (store as { readonly schema?: { tryDefinition(kind: string): unknown } }).schema, (value) => typeof value === "string" && value.includes(":") && seatNamed(store as Judged, held(), value), (text, said) => seatsApart(store as Judged, held(), text, principal, said), () => seatsMet(store as Judged, held()));
+  },
   busyApart,
   quotes: quotesSeen,
   quoted: quotedIn,

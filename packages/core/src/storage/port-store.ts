@@ -14,6 +14,7 @@ import { isArchived, type ArchivedOption } from "../graph/archived.js";
 import { CREATED_BY, isTouchedField, untouched, UPDATED_BY } from "../graph/touched.js";
 import { PERSON_SEAT } from "../graph/archived.js";
 import { namesUnseen } from "../ops/withheld.js";
+import { bare, namedSeat, noteSeat, quotesIn, seatsApartIn, seatsOfOp, type Held } from "../ops/ids-in-text.js";
 import { seatsKept, unseated } from "../binding-served.js";
 import { type AnyGraphNode, type GraphEdge, type GraphSnapshot } from "../graph/types.js";
 import type { Operation, Via } from "../ops/types.js";
@@ -52,7 +53,7 @@ import { passedStoreOptions, refusedStoreOption, talkedApp, type PortStoreOption
 import { relationWithin, uniqueKeyOf, type UniqueAsk } from "../unique.js";
 import { compareKeys, decodeKey, decodeNumber, encodeKey, prefixRange, stringPrefixRange, type Bytes, type Key, type KeyRange } from "./key.js";
 import { historyKnownWhole, historyWholeAfter } from "./history-kept.js";
-import { json, namedBatchKey, WORDS_KEY, boundBeforeKey, decodeRecord, decodeTotals, writerBefore, writerNow, totalsIn, hexOf, MODULES_KEY, SHAPE_KEY, EVERY_SEAT, EVERY_UNKEPT, formatWrites, goneKey, idShaped, lastGoneKey, type LastGone, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming, seatBatchKey } from "./kept.js";
+import { json, namedBatchKey, WORDS_KEY, boundBeforeKey, decodeRecord, decodeTotals, writerBefore, writerNow, totalsIn, hexOf, MODULES_KEY, SHAPE_KEY, EVERY_NAMED, EVERY_SEAT, EVERY_UNKEPT, NAMED_KEPT, formatWrites, goneKey, idShaped, lastGoneKey, type LastGone, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming, seatBatchKey } from "./kept.js";
 import { isUnset } from "../graph/primitives.js";
 import { indexedFields, indexedPart, leadingTest, onlyWhere, scopedOf } from "./field-index.js";
 import { formatBefore, notReady } from "./format-before.js";
@@ -1126,21 +1127,76 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     const off = isSystem(seated) ? NO_KINDS : this.turnedOff();
     if (record && off.has(record.node.kind)) return false;
     if (record) return sees(this.policy, seated, record.node, this.judging as never, this.seesOptions());
-    let gone = this.gone.get(id);
-    if (gone === undefined) {
-      if (this.gone.size > 100_000) this.gone.clear();
-      const value = this.port.get([goneKey(id)])[0];
-      this.gone.set(id, (gone = value === undefined ? null : text(value)));
-    }
     // A port filled from a checkpoint that kept no record of what was taken out before it judges a string it cannot place as core's store opened on one judges it (FR-199): a record of the kind it begins with, taken out.
-    if (gone === null) gone = this.unplaced(id) ?? null;
-    if (gone === null) return true;
+    const gone = this.goneOf(id) ?? this.unplaced(id);
+    // A string that names no record is nothing to keep, unless it quotes one, or another seat (`quotesIn`), as the memory store judges it.
+    // Nothing of the app kept from it but what was taken out: as the memory store, it is judged by no record a text quotes.
+    if (gone === undefined) return quotesIn(this.named(), this.isRecord, id, this.policy?.sees?.length || off.size > 0 || keepsRemoved(seated) ? (one) => this.seesId(seat, one) : undefined, seated);
     // A record taken out is none of a seat's that came by the link (`keepsRemoved`).
     if (off.has(gone) || keepsRemoved(seated)) return false;
     if (!this.policy?.sees?.length) return true;
     // As it last stood, where the port kept that and no sight reads the clock; else as a record of the kind it was (`removedSeen`).
     const last = (this.readsClock ??= readsSightClock(this.policy as never)) ? undefined : this.lastOf(id);
     return sees(this.policy, seated, last ?? ({ id, kind: gone } as AnyGraphNode), { out: () => [], in: () => [] } as never, this.seesOptions());
+  }
+
+  /** The kind a record taken out was, where the port keeps it; read once an id. */
+  private goneOf(id: string): string | undefined {
+    let gone = this.gone.get(id);
+    if (gone === undefined) {
+      if (this.gone.size > 100_000) this.gone.clear();
+      const value = this.port.get([goneKey(id)])[0];
+      this.gone.set(id, (gone = value === undefined ? null : text(value)));
+    }
+    return gone ?? undefined;
+  }
+
+  /** Whether the port holds a record of an id, or held one since taken out. */
+  private readonly isRecord = (id: string): boolean => this.recordOf(id) !== undefined || this.goneOf(id) !== undefined;
+
+  private namedHeld?: Held;
+  /** What each id a text may hold was found to be, as of `namedHeld.ops`, kept apart from the working set. */
+  private readonly askedIds = new Map<string, boolean>();
+  /**
+   * THE SEATS A TEXT IS JUDGED BY, as the memory store's log names them
+   * (`quotesIn`): what the port keeps of them (`namedKey`), read once, then
+   * what each change after names. A port that kept them from no first
+   * change is read for them once: who made each record, whom a binding
+   * bound, its people by what follows their kind, and its log.
+   */
+  private named(): Held {
+    const head = this.head;
+    let held = this.namedHeld;
+    if (held?.ops === head) return held;
+    this.askedIds.clear();
+    if (!held || held.ops > head) {
+      const behind = this.port.get([NAMED_KEPT])[0] === undefined;
+      const all = (range: KeyRange) => this.port.scan({ ...range, limit: Number.MAX_SAFE_INTEGER });
+      held = this.namedHeld = { read: 0, ops: behind ? this.horizon : head, longest: 0, ids: new Set(), firsts: new Set(), seats: new Map(), people: new Set(), has: (id) => this.askedId(id) };
+      if (!behind) for (const [key, value] of all(EVERY_NAMED)) noteSeat(held, decodeKey(key)[2], -1, text(value), decodeKey(key)[3] === "p");
+      else {
+        for (const [, value] of all(prefixRange(["meta", "maker"]))) noteSeat(held, text(value));
+        for (const [key] of all(EVERY_SEAT)) noteSeat(held, decodeKey(key)[2]);
+        for (const kind of this.options.app.schema.kinds as readonly string[]) if (this.shape.people(kind)) for (const [key] of all(layout.K.ofKind(kind))) noteSeat(held, bare(decodeKey(key)[3] as string), -1, decodeKey(key)[3], true);
+      }
+    }
+    for (const [, value] of this.port.scan({ ...layout.log.between(held.ops, head), limit: Number.MAX_SAFE_INTEGER })) {
+      const op = parsed<Operation>(value);
+      for (const id of seatsOfOp(op)) noteSeat(held, id);
+      for (const one of op.primitives) if (one.op === "add-node" && this.shape.people(one.node.kind)) noteSeat(held, bare(one.node.id), -1, one.node.id, true);
+    }
+    held.ops = head;
+    return held;
+  }
+
+  /** Whether an id a text may hold is a record's: read apart from the working set, so a text read leaves it as it was. */
+  private askedId(id: string): boolean {
+    let is = this.askedIds.get(id);
+    if (is === undefined) {
+      if (this.askedIds.size > 50_000) this.askedIds.clear();
+      this.askedIds.set(id, (is = this.cache.get(id)?.record != null || this.port.get([layout.records.entry(id), goneKey(id)]).some((one) => one !== undefined)));
+    }
+    return is;
   }
 
   /** @internal Forgets what was read of records taken out as they last stood: a trim of the log deletes some (`trimStep`). */
@@ -1251,7 +1307,8 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         const kind = this.recordOf(id)?.node.kind;
         return kind !== undefined && this.shape.people(kind);
       };
-      this.talkApartOf.set(seat, (apart = talkApart(seat, (author) => someoneIn(this.apart, author), person, this.options.app.schema)));
+      // A seat the log names, whole or quoted in a text, said apart as the memory store says it (`serving-present.ts`).
+      this.talkApartOf.set(seat, (apart = talkApart(seat, (author) => someoneIn(this.apart, author), person, this.options.app.schema, (value) => typeof value === "string" && value.includes(":") && namedSeat(this.named(), this.isRecord, value), (said, as) => seatsApartIn(this.named(), this.isRecord, said, seat, as), () => this.named().seats.size)));
     }
     return apart;
   }
