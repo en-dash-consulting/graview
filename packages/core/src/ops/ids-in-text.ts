@@ -33,7 +33,9 @@ export function namedIn(graph: object, records: { ids(): readonly string[] }, te
   if (!held) {
     HELD.set(records, (held = { read: 0, longest: 0, ids: new Set(), firsts: new Set() }));
     // The graph's own records, read as they are held (`Graph.nodes`), once: any it takes later comes by the log. Asked for as a judgment would say it read the whole graph (`readsOf`).
-    for (const id of (graph as { readonly nodes?: ReadonlyMap<string, unknown> }).nodes?.keys() ?? []) add(id);
+    // Only a graph that holds its records in a map (`Graph`); any other reader's records come by the log.
+    const nodes = (graph as { readonly nodes?: unknown }).nodes;
+    if (nodes instanceof Map) for (const id of nodes.keys()) add(id as string);
   }
   while (held.read < order.length) add(order[held.read++]!);
   const found: string[] = [];
