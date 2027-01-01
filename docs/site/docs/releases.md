@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.4.19`](https://graview.dev/docs/releases.html#v0-4-19)
 - [`0.4.18`](https://graview.dev/docs/releases.html#v0-4-18)
 - [`0.4.17`](https://graview.dev/docs/releases.html#v0-4-17)
 - [`0.4.16`](https://graview.dev/docs/releases.html#v0-4-16)
@@ -158,9 +159,23 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.4.18
+## 0.4.19
 
 Published January 1, 2027 · the current version
+
+Security and reliability fixes across what an app serves its visitors, and a hosted page loads about 17 KB less before it draws. Take this version promptly.
+
+- **Security and reliability fixes.** Several, across what an app serves its visitors and what a calendar connection keeps. Take this version promptly.
+- **A hosted page loads less before it draws.** About 17 KB less where its host hands it the declaration and 20 KB less where it hands a compiled app, about 7 KB less gzipped, and Graview Cloud's worker carries half a kilobyte less. What a page does not draw with moved to entries of its own, and a page fetches it only where it is used.
+- **A calendar connection's first pass keeps what it holds whole.** A log written before 0.4.18 is brought up to date on the first pass after opening, once.
+
+**Before you upgrade:** Breaks, for a host that imports these from `@graview/core`: `changeInOneLine` and `coverageUnlinkedWords` move to `@graview/core/words`; `keptArguments` to `@graview/core/forms`; `COUNT_BUDGET`, `countedSeen`, `countSeen`, `readSeen` and `seenCountSaid` to the new `@graview/core/count`; `actsFromCode`, `everyKindSeenWhole`, `madeByFor`, `farKindKey`, `farKindsRefused`, `unhandedEdges`, `unhandedEdgeProblems`, `declaredRolesOf` and `rolesListFindings` to the new `@graview/core/view-host`. Their types stay on `@graview/core`. Additive: `@graview/studio/kept` (`keptBy`, `uneditable`, which `@graview/studio` still says), `DerivesDeclaration.fields` and `SyncEngine.keepWhole`. A derived value that works out to nothing now clears its field rather than refusing the change. Some of what an app serves changes; details follow in the release notes.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.4.19) · [The full changelog for 0.4.19](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0419)
+
+## 0.4.18
+
+Published January 1, 2027
 
 Security and reliability fixes across what an app serves, and a server now loads only the serving pieces it calls. Take this version promptly.
 

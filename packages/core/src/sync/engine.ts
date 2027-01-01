@@ -5,7 +5,7 @@ import { splicedRecord } from "../graph/primitives.js";
 import { PermissionDeniedError } from "../permissions/types.js";
 import type { AppendOp, ApplyOptions, PlannedChange, Store } from "../store.js";
 import type { KeptBusy } from "../ops/types.js";
-import type { DerivesDeclaration } from "../keep-linked.js";
+import { followersOfFields, keptSaid, keptWhole } from "./busy-followers.js";
 import { labelOf, nounOf, pluralOf } from "../schema/define-node.js";
 import { passSaid, recordSaid, refusedSaid } from "./guest-words.js";
 import type { AnySchema, NodeOfSchema } from "../schema/schema.js";
@@ -881,6 +881,7 @@ export class SyncEngine<S extends AnySchema> {
     const refused: SyncRefusal[] = [];
     const gone: string[] = [];
     this.release();
+    this.keepWhole();
     const held = this.held();
     const policy = this.policy;
     const alone = this.alone();
@@ -1761,9 +1762,35 @@ export class SyncEngine<S extends AnySchema> {
     const edges = Object.entries(mapping.edges ?? {}).filter(([, theirs]) => !busy.sends(theirs)).map(([ours]) => ours);
     const fields = Object.entries(mapping.fields).filter(([ours, theirs]) => !busy.sends(theirs) && !edges.includes(ours)).map(([ours]) => ours);
     // And what of each record that follows it takes from what is kept: kept so too, whatever this change writes of it.
-    const followers = followersOfFields(this.options.store.schema as AnySchema, this.options.store.graph as unknown as GraphReader, localId, fields);
+    const followers = followersOfFields(this.options.store.schema as AnySchema, this.options.store.graph as unknown as GraphReader, this.options.store.log, localId, fields);
     return { id: localId, fields, ...(edges.length > 0 ? { edges } : {}), ...(followers.length > 0 ? { followers } : {}) };
   }
+
+  /**
+   * EACH RECORD KEPT AS BUSY KEPT SO AGAIN, where the log does not yet keep
+   * all of it (`keptWhole`): what follows it, in a log written before a
+   * change said so. A change of its own that changes nothing; once for each
+   * engine, and where the store refuses it, tried again on the next pass.
+   */
+  keepWhole(): void {
+    if (this.keptWholeOnce) return;
+    const store = this.options.store;
+    try {
+      let said: ReturnType<typeof keptSaid> | undefined;
+      for (const [localId, link] of Object.entries(this.state.links)) {
+        if (!link.busy) continue;
+        const node = store.graph.getNode(localId) as Record<string, unknown> | undefined;
+        const mapping = node ? this.mappingFor(node["kind"] as string) : undefined;
+        const kept = mapping ? this.keptBusyOf(localId, mapping) : undefined;
+        if (!kept || keptWhole((said ??= keptSaid(store.log)), kept)) continue;
+        store.applyPrimitives([], { author: systemAuthor(this.options.mapping.system), intent: `${this.options.mapping.system}: kept as Busy`, keptBusy: kept });
+      }
+      this.keptWholeOnce = true;
+    } catch {
+      // A store that takes no change now (read-only, closing): the next pass asks again.
+    }
+  }
+  private keptWholeOnce = false;
 
   /** Whether the asker is the remote's own system: the author every inbound change is applied as. */
   private isOwnSystem(principal?: Principal): boolean {
@@ -1817,33 +1844,3 @@ export class SyncEngine<S extends AnySchema> {
   }
 }
 
-/**
- * THE RECORDS THAT FOLLOW ONE (`derives`), AND WHAT OF EACH FOLLOWS THESE
- * FIELDS OF IT: each field a follower takes from one of `fields` as it is
- * (`back`), and each it works out any other way, which may read any of
- * them; and on, through what follows a follower. What a connection keeping
- * a record as Busy keeps so of the records that follow it
- * (`KeptBusy.followers`).
- */
-function followersOfFields(schema: AnySchema, graph: GraphReader, id: string, fields: readonly string[]): { readonly id: string; readonly fields: readonly string[] }[] {
-  const out = new Map<string, readonly string[]>();
-  const visit = (sourceId: string, read: readonly string[]): void => {
-    const source = graph.getNode(sourceId);
-    if (!source || read.length === 0) return;
-    for (const definition of schema.definitions) {
-      const derives = (definition as { derives?: DerivesDeclaration }).derives;
-      if (derives?.from !== source.kind) continue;
-      const options = { archived: "all" as const };
-      for (const derived of (derives.sourceEnd === "to" ? graph.in(source.id, derives.via, options) : graph.out(source.id, derives.via, options)).filter((node) => node.kind === definition.kind)) {
-        if (out.has(derived.id) || derived.id === id) continue;
-        // What it works out now, and each field it takes as it is, though it work out to nothing now.
-        const taken = [...new Set([...Object.keys(derives.values(graph, source, derived)), ...Object.keys(derives.back)])].filter((field) => !Object.hasOwn(derives.back, field) || read.includes(derives.back[field]!));
-        if (taken.length === 0) continue;
-        out.set(derived.id, taken);
-        visit(derived.id, taken);
-      }
-    }
-  };
-  visit(id, fields);
-  return [...out].map(([one, taken]) => ({ id: one, fields: taken }));
-}

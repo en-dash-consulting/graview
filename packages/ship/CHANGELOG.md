@@ -1,5 +1,20 @@
 # @graview/ship
 
+## 0.4.19
+
+### Patch Changes
+
+- b293543: Security and reliability fixes
+  
+  Compatibility: Some of what an app serves changes; details follow in the release notes. New: `DerivesDeclaration.fields` and `SyncEngine.keepWhole`.
+- a4f8de4: Security and reliability fixes
+  
+  Compatibility: Some of what an app serves changes; details follow in the release notes.
+- Updated dependencies [0cce064]
+- Updated dependencies [b293543]
+- Updated dependencies [6ec7172]
+  - @graview/core@0.4.19
+
 ## 0.4.18
 
 ### Patch Changes

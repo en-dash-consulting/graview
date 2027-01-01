@@ -63,6 +63,7 @@ export const IMPORT_BUDGET = {
    */
   "@graview/ship/runtime": 40,
   "@graview/studio": 140,
+  "@graview/studio/kept": 10,
   "@graview/guest/headless": 18,
   "@graview/guest/client": 10,
   "@graview/guest/host": 18,

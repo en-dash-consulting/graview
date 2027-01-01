@@ -9,6 +9,7 @@
  */
 import { SERVING } from "./serving-part.js";
 import { presentOnly } from "./ops/present-only.js";
+import { namedIn, quotedIn } from "./ops/ids-in-text.js";
 import { busyApart, presentBase, presentNow, presentServed, someoneIn, talkApart } from "./seat-present.js";
 
 SERVING.present = {
@@ -19,6 +20,8 @@ SERVING.present = {
   presentOnly: (ops, lens, latest, given) => presentOnly(lens.talk ? lens.talk.ops(ops, lens) : ops, lens, latest, given),
   talkApart: (store, principal, person) => talkApart(principal, (author) => someoneIn(store, author), person, (store as { readonly schema?: { tryDefinition(kind: string): unknown } }).schema),
   busyApart,
+  named: namedIn,
+  quoted: quotedIn,
 };
 
 export { ServingPartNotLoaded } from "./serving-part.js";

@@ -779,6 +779,8 @@ export function busyGuard<S extends AnySchema>(run: Pick<ConnectionRun<S>, "name
     { ...declaration, direction: "both" },
     (remote) => ({ name: remote.name, pull: async () => ({ changes: [], cursor: "" }), push: async () => [] }),
   );
+  // Kept whole where no pass runs: what follows a record kept so, in a log written before a change said it.
+  made.engine.keepWhole();
   return made.unguard;
 }
 

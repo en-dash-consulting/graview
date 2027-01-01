@@ -46,6 +46,8 @@ import * as words from "../../src/words.js";
 import * as markdown from "../../src/markdown.js";
 import * as navigate from "../../src/navigate.js";
 import * as tidying from "../../src/tidying.js";
+import * as viewHost from "../../src/view-host.js";
+import * as count from "../../src/count.js";
 import * as storage from "../../src/storage/index.js";
 import * as storageConformance from "../../src/storage/conformance.js";
 import * as storageWindows from "../../src/storage/windows.js";
@@ -102,8 +104,12 @@ const OFF_THE_PAGE = {
   // and a far act's door (HQ feature:f-far-act-made-once-everywhere): the batch a change from another app is kept in, and what its key made.
   "@graview/core/linked": { from: linked, names: ["applyChecked", "askLinks", "checksLinks", "FAR_BATCH", "farMade", "findLinkedRecords", "HOST_LINKS_JUDGED_ELSEWHERE", "isFarBatch", "linkWriterOf", "linkedAppsOf", "linkedChange", "linkedRecordsOver", "linkedRelationWords", "linksTheHost", "readLinkedRecord", "recordLinkedChange", "recordsLinking", "refuseHostLinksJudgedElsewhere", "walkLinkedRecord", "watchLinkedApps"] },
   "@graview/core/blocks": { from: blocks, names: ["compileBlocks", "homeSaysTheLine", "fieldSpecsOf", "isTallBlock", "resolveBlocks", "safeHref", "sayNumber", "whatBlocksSay", "blocksName", "computedNames", "computedValues", "withComputed", "computedReach", "computedSays", "factNames", "factValues", "blockContextFor", "CARD_BUDGET", "PAGE_BUDGET", "fieldSpecOf", "fileFieldsOf", "fileWords", "firstPicture", "sizeWords", "typeWords", "videoClock", "openingSaid", "saysCount"] },
+  // Graview HQ feature:f-0-4-19-saves-room-first: what a host judges a drawn view by — the relations it is never handed, whether its code asks for acts, whether every member sees everything whole, who made each record, a roles list's faults — the guest host's, the checker's and a headless run's, on no first chunk.
+  // HQ feature:f-sighted-count: how many records of a kind a seat sees — a counting face's and a host's, on an entry holding nothing else.
+  "@graview/core/count": { from: count, names: ["COUNT_BUDGET", "countedSeen", "countSeen", "readSeen", "seenCountSaid"] },
+  "@graview/core/view-host": { from: viewHost, names: ["actsFromCode", "declaredRolesOf", "everyKindSeenWhole", "farKindKey", "farKindsRefused", "madeByFor", "rolesListFindings", "unhandedEdgeProblems", "unhandedEdges"] },
   "@graview/core/field-sight": { from: fieldSight, names: ["fieldsKept", "keptFrom", "ownServedTo", "partialKinds", "withoutKeptFields"] },
-  "@graview/core/forms": { from: forms, names: ["askedFormFields", "changedArgs", "editStart", "formArgs", "formComplete", "formField", "formFields", "undecidableArguments", "VISITOR_ROLE", "formReceived", "formVisitor", "pickersIn", "visitorForm", "visitorSeesKind", "visitorFormCall", "runVisitorForm", "MOST_FORM_BYTES"] },
+  "@graview/core/forms": { from: forms, names: ["askedFormFields", "changedArgs", "editStart", "formArgs", "formComplete", "formField", "formFields", "undecidableArguments", "VISITOR_ROLE", "formReceived", "formVisitor", "pickersIn", "visitorForm", "visitorSeesKind", "visitorFormCall", "runVisitorForm", "MOST_FORM_BYTES", "keptArguments"] },
   "@graview/core/import": { from: importing, names: ["coerceCell", "ImportMappingError", "importRows", "parseCsv", "previewImport", "proposeMapping", "readBoolean", "readDateTime", "readDay", "readNumber", "readOption"] },
   // Roadmap f-device-nav-bar: the screens a device offers, read by the e-ink render, the checker and the edits — on no page.
   // Graview HQ feature:f-chat-rooms: an app's rooms read (and, feature:f-mention-any-marked-kind-and-act-as, whom a mention reaches and who acts as a persona) — what was said, what is unread, whom it mentions — and the support thread's transport; fetched by a page that draws a room.
@@ -120,7 +126,7 @@ const OFF_THE_PAGE = {
   "@graview/core/json-schema": { from: jsonSchema, names: ["argumentsNeverShown", "mutationToolSchema", "nodeJsonSchema", "schemaJson", "toJsonSchema"] },
   // FR-179: the matcher, a record and an argument said in words, and what the seat and the seeding read.
   "@graview/core/search": { from: search, names: ["MATCHED_MOST", "NEAR_BELOW", "PORT_SEARCH", "actsOn", "conditionWords", "describeSearched", "fold", "fragmentOf", "matchNode", "parseQuery", "search", "searchableFields", "slipsBetween", "squeeze", "stemOf", "strengthOf", "touchWeights"] },
-  "@graview/core/words": { from: words, names: ["argShape", "arrivingWords", "argumentWords", "describeArg", "describeNode", "excerptOf", "failureWords", "isLongText", "isMarkdownField", "pageSections", "readableFields", "repeatAsRead", "repeatingDateAsRead", "tellApart", "viaSaid", "fieldSays", "mapsHref", "parseDuration", "sayDuration", "sayPhone", "telHref", "typedHref", "typedWords", "typedFieldOf", "parseTimeOfDay", "edgeWords", "valueWords", "amountBox", "amountInBox", "readAmount", "endAfterStartMoved", "namesInstant", "readPartialDay", "readWhenTyped", "startAndEndOf", "storedOfWall", "wallNow", "wallOfStored", "zoneSaid", "capitalize", "lowerFirst", "keptInStepWith", "CHANGED", "changedOnce", "changedWords", "whoIn"] },
+  "@graview/core/words": { from: words, names: ["argShape", "arrivingWords", "argumentWords", "describeArg", "describeNode", "excerptOf", "failureWords", "isLongText", "isMarkdownField", "pageSections", "readableFields", "repeatAsRead", "repeatingDateAsRead", "tellApart", "viaSaid", "fieldSays", "mapsHref", "parseDuration", "sayDuration", "sayPhone", "telHref", "typedHref", "typedWords", "typedFieldOf", "parseTimeOfDay", "edgeWords", "valueWords", "amountBox", "amountInBox", "readAmount", "endAfterStartMoved", "namesInstant", "readPartialDay", "readWhenTyped", "startAndEndOf", "storedOfWall", "wallNow", "wallOfStored", "zoneSaid", "capitalize", "lowerFirst", "keptInStepWith", "CHANGED", "changedOnce", "changedWords", "whoIn", "changeInOneLine", "coverageUnlinkedWords"] },
   // FR-180: Markdown read into blocks, fetched with the first a page draws.
   "@graview/core/markdown": { from: markdown, names: ["escapeHtml", "headingLevel", "inlineOf", "markdownBlocks", "markdownHtml", "safeHref"] },
   // A seat's declaration as it may see it, edited from the whole one: a host's, on no page.

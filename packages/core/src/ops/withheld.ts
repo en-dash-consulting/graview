@@ -269,7 +269,9 @@ export function redactSighted(ops: readonly Operation[], seeing: SeatLens | ((id
   if (given.hides?.() === false) return busy ? [...busyPiece().busyOps(ops, busy)] : [...ops];
   const lens = given.pin?.() ?? given;
   // And no seat a person is bound to, in any op: that is the host's alone (Roadmap f-invite-binds-existing-person).
-  const served = undoesFollow(judgedOps(ops, lens), lens).map((op) => unseatedOp(op, lens.keepsSeat)).map((op) => (lens.toldTouches?.() === false ? untouchedOp(op) : op)).map(saysOnlyWhatItServes);
+  let served = undoesFollow(judgedOps(ops, lens), lens).map((op) => unseatedOp(op, lens.keepsSeat)).map((op) => (lens.toldTouches?.() === false ? untouchedOp(op) : op)).map(saysOnlyWhatItServes);
+  // A room's messages as a seat that came by the link is served them, where it is served the past (`talkApart`): a seat served only the present is served them so later (`presentOnly`).
+  if (given.talk && !given.present) served = given.talk.ops(served, lens) as Operation[];
   return busy ? [...busyPiece().busyOps(served, busy)] : served;
 }
 
@@ -448,7 +450,8 @@ export function whole(op: Operation, lens: SeatLens, served?: readonly Primitive
   if (served) collect(served);
   const told = (id: string) => lens.sees(id) || said.has(id);
   if (namesUnseen(putBack, told)) return undefined;
-  if (own && op.mutation) collect(op.mutation.args);
+  // The seat's own sentence is worded from its own call.
+  if (own && op.mutation) collect([op.mutation.args, op.intent]);
   return namesUnseen({ ...tidy, primitives: [], inverse: [] }, own ? told : lens.sees) ? undefined : tidy;
 }
 

@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import { Store, type AnySchema, type GraviewApp, type Principal } from "../../src/index.js";
 import { compileDocumentWithoutCheck } from "../../src/document/index.js";
 import { seatJudgment } from "../../src/revisions/policy-views.js";
-import { declaredRolesOf, VISITOR_SEAT } from "../../src/views/seen-by-role.js";
+import { VISITOR_SEAT } from "../../src/views/seen-by-role.js";
+import { declaredRolesOf } from "../../src/views/roles-list.js";
 
 /*
  * A SEAT IS JUDGED WITHOUT A STORE AS A STORE JUDGES IT (Graview HQ

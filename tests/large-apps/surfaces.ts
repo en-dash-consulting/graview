@@ -4,7 +4,8 @@
  * `docs/larger-apps-inventory.json` will move onto a paged graph. Each
  * answers as plain data, ids and words, so two stores' answers compare.
  */
-import { countSeen, logSeenBy, type AnySchema, type GraviewApp, type GraphReader, type Principal, type Store } from "@graview/core";
+import { logSeenBy, type AnySchema, type GraviewApp, type GraphReader, type Principal, type Store } from "@graview/core";
+import { countSeen } from "@graview/core/count";
 import { arrangeable } from "@graview/core/arrange";
 import { describePlace } from "@graview/core/describe";
 import { search } from "@graview/core/search";

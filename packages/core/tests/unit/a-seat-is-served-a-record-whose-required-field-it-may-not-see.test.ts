@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import "../../src/field-sight.js";
-import { keptArguments, labelOf, refusalOf, Store, type AnySchema, type MutationCall, type Principal } from "../../src/index.js";
+import { labelOf, refusalOf, Store, type AnySchema, type MutationCall, type Principal } from "../../src/index.js";
+import { keptArguments } from "../../src/forms.js";
 import { search } from "../../src/search.js";
 import { answerSeenBy, mayRun } from "../../src/seat.js";
 import { listCsvRows, toCsv } from "../../src/csv.js";

@@ -2,7 +2,7 @@ import type { GraviewApp, LensDeclaration } from "./app.js";
 import { parseArrangement } from "./arrangement-words.js";
 import { defOf } from "./schema/zod.js";
 import { gridSortProblem } from "./grid-sort.js";
-import { fieldSays } from "./schema/field-words.js";
+import { fieldSays } from "./schema/field-says.js";
 import type { AnySchema } from "./schema/schema.js";
 import { kindPath, placeSlug, VIEW_REFERENCE, type PagesArrangement, type Place } from "./views/types.js";
 import { own } from "./own.js";

@@ -3,7 +3,7 @@ import "../../src/field-sight.js";
 import { checkApp, compileDocument } from "../../src/check.js";
 import { computedValues } from "../../src/blocks.js";
 import { editDocument, type GraviewDocument } from "../../src/document/index.js";
-import { keptArguments } from "../../src/index.js";
+import { keptArguments } from "../../src/forms.js";
 import { importRows, ImportMappingError } from "../../src/import/index.js";
 import { checkApp as checkTs } from "../../src/check.js";
 import { Store, type AnySchema, type GraviewApp, type Principal } from "../../src/index.js";

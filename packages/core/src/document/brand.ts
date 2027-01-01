@@ -62,9 +62,4 @@ export function brandOf(document: GraviewDocument, findings: Finding[]): Brand {
   };
 }
 
-/** The app's money (FR-100): what `{x | money}` says, from the brand's currency and locale alone — and its zone, the clock an instant is said on. */
-export function moneyOf(document: GraviewDocument): { currency?: string; locale?: string; timeZone?: string } {
-  const { currency, locale, timeZone } = document.brand ?? {};
-  return { ...(currency ? { currency } : {}), ...(locale ? { locale } : {}), ...(timeZone ? { timeZone } : {}) };
-}
-
+export { moneyOf } from "./money-of.js";

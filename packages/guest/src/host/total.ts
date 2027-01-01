@@ -1,4 +1,5 @@
-import { everyKindSeenWhole, isFrameworkKind, isLinkVisitor, isSharedSeat, isVisitorAuthor, type AnySchema, type Principal, type Store } from "@graview/core";
+import { isFrameworkKind, isLinkVisitor, isSharedSeat, isVisitorAuthor, type AnySchema, type Principal, type Store } from "@graview/core";
+import { everyKindSeenWhole } from "@graview/core/view-host";
 
 /*
  * WHETHER WHAT A VIEW IS HANDED IS WHAT EVERY MEMBER READS. Its own module:

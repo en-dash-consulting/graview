@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { actsFromCode, createSchema, defineApp, defineNode, z } from "../../src/index.js";
+import { createSchema, defineApp, defineNode, z } from "../../src/index.js";
+import { actsFromCode } from "../../src/view-host.js";
 import { actsFromFrame } from "../../src/permissions/acts-from-frame.js";
 import { viewsHeld } from "../../src/document/sight-notices.js";
 import type { HostView } from "../../src/views/types.js";

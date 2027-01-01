@@ -1,7 +1,8 @@
 import { argumentWords, lowerFirst } from "@graview/core/words";
-import { type AnySchema, type Author, type Primitive, type FieldConflict, type FieldRevision, FieldRevisions, InvalidArguments, type MutationCall, type Operation, type Presence, type Principal, type SeatLens, type Store, TYPE_TEXT, UnknownMutationError, type WireRefusal, applySplice, isSharedSeat, visitorAskerOf, hidesFrom, isUnset, namedAuthors, namesUnseen, redact, refusalOf, seatLens, seenBy, sha256Hex, toldTouches, visitorsApart } from "@graview/core";
+import { type AnySchema, type Author, type Primitive, type FieldConflict, type FieldRevision, FieldRevisions, InvalidArguments, type MutationCall, type Operation, type Presence, type Principal, type SeatLens, type Store, TYPE_TEXT, UnknownMutationError, type WireRefusal, applySplice, isSharedSeat, visitorAskerOf, hidesFrom, isUnset, namedAuthors, namesUnseen, redact, refusalOf, seatLens, seenBy, seesId, sha256Hex, toldTouches, visitorsApart } from "@graview/core";
 import { type ServedHeld, busyServedTo, heldServedTo, servesPast } from "@graview/core/seat";
 import { ownServedTo } from "@graview/core/field-sight";
+import { pastOf } from "@graview/core/past";
 import { type ServedStops, servedStops } from "@graview/core/tidying";
 import { type Cursor, cursorAt } from "../cursor.js";
 import { type BatchClaim, authoredBy, isClientBatch, mintTag } from "./batches.js";
@@ -271,11 +272,19 @@ export function wireOf<S extends AnySchema>(store: Store<S>, withheldKey?: strin
     if (servedRevs?.key !== key) servedRevs = { key, revs: FieldRevisions.of(served > store.log.horizon ? store.log.opsFrom(store.log.horizon).filter((op) => op.seq < served) : [], { horizon: store.log.horizon }) };
     return servedRevs.revs;
   };
-  const links = (op: Operation): number => op.primitives.filter((primitive) => primitive.op === "remove-edge").length;
+  const links = (op: Operation): string[] => op.primitives.flatMap((primitive) => (primitive.op === "remove-edge" ? [`${primitive.edge.kind} ${primitive.edge.from} ${primitive.edge.to}`] : []));
   const keptLinkDropped = (principal: Principal, ops: readonly Operation[]): boolean => {
     const served = servedTo(principal);
-    const keeping = ops.filter((op) => op.keptBusy !== undefined && op.seq < served && links(op) > 0);
-    return keeping.length > 0 && busyServedTo(store, principal, keeping).some((op, at) => links(op) < links(keeping[at]!));
+    const keeping = ops.filter((op) => op.keptBusy !== undefined && op.seq < served && links(op).length > 0);
+    if (keeping.length === 0) return false;
+    return busyServedTo(store, principal, keeping).some((op, at) => {
+      const still = new Set(links(op));
+      const dropped = keeping[at]!.primitives.filter((primitive) => primitive.op === "remove-edge" && !still.has(`${primitive.edge.kind} ${primitive.edge.from} ${primitive.edge.to}`));
+      if (dropped.length === 0) return false;
+      // Only a link the seat was sent: one with an end it did not see as the change was made never was (FR-55).
+      const sees = sighted(principal) ? seesId(pastOf(store, keeping[at]!.seq), principal) : () => true;
+      return dropped.some((primitive) => primitive.op === "remove-edge" && sees(primitive.edge.from) && sees(primitive.edge.to));
+    });
   };
   return {
     store,

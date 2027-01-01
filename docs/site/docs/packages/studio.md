@@ -6,6 +6,8 @@
 pnpm add @graview/studio
 ```
 
+Entry points: `@graview/studio`, `@graview/studio/kept`
+
 ## What it is
 
 The declaration itself as a graph. Kinds, fields, edges, acts, rules, roles, grants, lenses and the brand are nodes of a meta-schema declared with the same `defineNode` an app uses, so the studio is a Graview app over the declaration: adding a field is an act, renaming a kind is an act, every change is an op with an author, an intent and an inverse, and `graview check` judges the result before it is applied.

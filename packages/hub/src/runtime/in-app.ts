@@ -1,7 +1,8 @@
 // What only a server serves a seat through (`@graview/core/serving`): every store this opens or serves can serve every seat.
 import "@graview/core/serving";
 import "@graview/core/field-sight";
-import { countSeen, isArchived, isoToday, kindPath, labelOf, listSeenBy, MOST_WALKED, pluralOf, recordPath, roomsOfferedIn, roomsOpenToPrincipal, touchedOf, withTalk, type AnySchema, type GraviewApp, type LinkedViewer, type Principal, type SeenCount, type Store, type Why } from "@graview/core";
+import { isArchived, isoToday, kindPath, labelOf, listSeenBy, MOST_WALKED, pluralOf, recordPath, roomsOfferedIn, roomsOpenToPrincipal, touchedOf, withTalk, type AnySchema, type GraviewApp, type LinkedViewer, type Principal, type SeenCount, type Store, type Why } from "@graview/core";
+import { countSeen } from "@graview/core/count";
 import { mutationToolSchema } from "@graview/core/json-schema";
 import { findLinkedRecords, readLinkedRecord, walkLinkedRecord } from "@graview/core/linked";
 import { conditionWords, fold, fragmentOf, search, squeeze } from "@graview/core/search";
