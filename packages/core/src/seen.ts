@@ -37,7 +37,7 @@ import { markSeat } from "./seat-of.js";
 import { own } from "./own.js";
 import { anyBound, everBound, SOMEONE, touchesRebound, touchesSaid } from "./touches-said.js";
 import { holdsVisitorKeys, keepsAskersOtherwise, keepsVisitorMakers, visitorsApart } from "./visitors-apart.js";
-import { keepsRemoved, lastStateOf, removalsHeld, servesPast } from "./seat-past.js";
+import { keepsRemoved, lastStateOf, servesPast } from "./seat-past.js";
 
 export { everBound, touchesRebound, touchesSaid };
 
@@ -99,8 +99,8 @@ export function hidesFrom(store: Judged, principal: Principal): boolean {
   // A seat bounded by another's sight is always judged: what it is served is what both see, and never its own words (Graview HQ feature:f-seat-bounded-by-another-seat).
   if (isBounded(principal)) return true;
   if (isSystem(principal)) return false;
-  // A seat served the app as it is now, or kept from what was removed, is always judged (`servesPast`, `keepsRemoved`).
-  if (!servesPast(principal) || (keepsRemoved(principal) && removalsHeld(store.log))) return true;
+  // A seat served the app as it is now, or one that came by the link, is always judged (`servesPast`, `keepsRemoved`).
+  if (!servesPast(principal) || keepsRemoved(principal)) return true;
   return sightsKeep(store) || turnedOff(store, principal).size > 0 || anyBound(store) || keepsKindsInTheHost(store);
 }
 
@@ -196,7 +196,8 @@ export function seesEveryRecord(store: Judged & { readonly schema: { readonly ki
  */
 export function toldTouches(store: Judged & { readonly schema: { readonly kinds: readonly string[] } }, principal: Principal): boolean {
   // Nor a seat served the app as it is now (`servesPast`): who made and changed a record is the app's past.
-  if (!servesPast(principal)) return false;
+  // Nor one that came by the link, served it (`keepsRemoved`): who made and changed a record is nobody's account.
+  if (!servesPast(principal) || keepsRemoved(principal)) return false;
   if (!hidesFrom(store, principal)) return true;
   // Bounded by another seat's sight: told only what both are told.
   if (isBounded(principal)) return seatsOf(principal).every((seat) => toldTouches(store, seat));
@@ -1774,7 +1775,7 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
       return bound === undefined ? maker : bound.shown ? bound.id : undefined;
     };
     // Nor who made what but itself, to a seat served the app as it is now (`servesPast`): it is told no other account.
-    const self = lens.present ? new Set([mine, actingAs(principal).id].filter((one) => one !== undefined)) : undefined;
+    const self = lens.present || keepsRemoved(principal) ? new Set([mine, actingAs(principal).id].filter((one) => one !== undefined)) : undefined;
     const creators = Object.fromEntries(Object.entries(epoch.creators).flatMap(([id, maker]) => (kept.has(id) ? [[id, madeBy(maker)] as const] : [])).filter((entry): entry is readonly [string, string] => entry[1] !== undefined && !namesUnseen(entry[1], lens.sees) && (self === undefined || self.has(entry[1]))));
     return { ...rest, base, creators } as unknown as E;
   };

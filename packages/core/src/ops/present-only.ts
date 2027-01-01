@@ -116,7 +116,7 @@ function presentOp(op: Operation, now: PresentNow, lens: SeatLens, placed: Place
  * name — its author under the name its author is given. `own` says the op
  * is the seat's own change; `by`, who made it.
  */
-function peopleApart(op: Operation, now: PresentNow, own: boolean, by: Author = op.author): Operation {
+export function peopleApart(op: Operation, now: Pick<PresentNow, "someone">, own: boolean, by: Author = op.author): Operation {
   const self = own ? actingAs(op.author as Principal).id : undefined;
   const maker = actingAs(by as Principal).id;
   const apart = (lineage: Lineage | undefined): Lineage | undefined => {

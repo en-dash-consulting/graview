@@ -9,7 +9,7 @@ import type { BusyMarks } from "./ops/busy-held.js";
 import type { PresentNow, SeatLens, Latest, TalkApart } from "./ops/withheld.js";
 import { isUnset, type Primitive } from "./graph/primitives.js";
 import { MESSAGE_KIND } from "./rooms/shape.js";
-import { noteLatest, presentOnly, sameValue as sameRecord } from "./ops/present-only.js";
+import { noteLatest, peopleApart, presentOnly, sameValue as sameRecord } from "./ops/present-only.js";
 import { actingAs, cameByLink, isSharedSeat, visitorAskerOf, visitorShaped } from "./permissions/policy.js";
 import type { Judged } from "./permissions/sight.js";
 import type { Principal } from "./permissions/types.js";
@@ -261,12 +261,17 @@ export function talkApart(principal: Principal, someone: (author: Author) => Aut
     });
     return out ?? list;
   };
+  // Served the past, who made each change too, as the present says it (`presentOp`): its own as they are, anybody else's and whom they acted for said apart.
+  const past = linked && servesPast(principal);
   const ops = (list: readonly Operation[], lens: SeatLens): readonly Operation[] => {
     let out: Operation[] | undefined;
     list.forEach((op, at) => {
       const served = primitives(op.primitives, lens);
       const inverse = op.inverse ? primitives(op.inverse, lens) : undefined;
-      if (served !== op.primitives || inverse !== op.inverse) (out ??= [...list])[at] = { ...op, primitives: served, ...(inverse ? { inverse } : {}) };
+      let one = served !== op.primitives || inverse !== op.inverse ? { ...op, primitives: served, ...(inverse ? { inverse } : {}) } : op;
+      const own = authoredBySeat(op.author, principal);
+      if (past && !op.withheld) one = peopleApart(own ? one : { ...one, author: someone(op.author) }, { someone }, own, op.author);
+      if (one !== op) (out ??= [...list])[at] = one;
     });
     return out ?? list;
   };

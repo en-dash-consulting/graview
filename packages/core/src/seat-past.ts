@@ -12,8 +12,9 @@ import { recordsOf, type RecordedLog } from "./permissions/sight.js";
  * app as it is now: no value since replaced, no record since removed, and
  * nobody's account in who made or changed what, but its own. A host says
  * otherwise for one seat with `Principal.seesPast`: `true` serves such a
- * seat the past as a member's sight would, `false` serves any seat the
- * present alone. A seat bounded by another's sight (`Principal.boundBy`) is
+ * seat the past as a member's sight would, but who made and changed what,
+ * which it is told as a seat served the present is (`talkApart`); `false`
+ * serves any seat the present alone. A seat bounded by another's sight (`Principal.boundBy`) is
  * served the past only where every seat it is judged as is.
  */
 export function servesPast(principal: Principal): boolean {
@@ -49,9 +50,4 @@ export function keepsRemoved(principal: Principal): boolean {
  */
 export function lastStateOf(log: RecordedLog, id: string): ({ readonly id: string; readonly kind: string } & Record<string, unknown>) | undefined {
   return recordsOf(log).lastOf(id);
-}
-
-/** Whether the log holds the removal of any record not since put back. */
-export function removalsHeld(log: RecordedLog): boolean {
-  return recordsOf(log).removedAny();
 }
