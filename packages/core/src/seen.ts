@@ -99,7 +99,7 @@ export function hidesFrom(store: Judged, principal: Principal): boolean {
   // A seat bounded by another's sight is always judged: what it is served is what both see, and never its own words (Graview HQ feature:f-seat-bounded-by-another-seat).
   if (isBounded(principal)) return true;
   if (isSystem(principal)) return false;
-  // A seat served the app as it is now, or kept from what was removed and from the others' accounts, is always judged (`servesPast`, `keepsRemoved`).
+  // A seat served the app as it is now, or one that came by the link, is always judged (`servesPast`, `keepsRemoved`).
   if (!servesPast(principal) || keepsRemoved(principal)) return true;
   return sightsKeep(store) || turnedOff(store, principal).size > 0 || anyBound(store) || keepsKindsInTheHost(store);
 }
@@ -196,7 +196,8 @@ export function seesEveryRecord(store: Judged & { readonly schema: { readonly ki
  */
 export function toldTouches(store: Judged & { readonly schema: { readonly kinds: readonly string[] } }, principal: Principal): boolean {
   // Nor a seat served the app as it is now (`servesPast`): who made and changed a record is the app's past.
-  if (!servesPast(principal)) return false;
+  // Nor one that came by the link, served it (`keepsRemoved`): who made and changed a record is nobody's account.
+  if (!servesPast(principal) || keepsRemoved(principal)) return false;
   if (!hidesFrom(store, principal)) return true;
   // Bounded by another seat's sight: told only what both are told.
   if (isBounded(principal)) return seatsOf(principal).every((seat) => toldTouches(store, seat));
@@ -405,8 +406,8 @@ function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens
   const presentAlone = !servesPast(principal);
   // A message as a seat served the app as it is now is served it: nobody's account but its own (`talkApart`).
   // And who acts as a persona: a seat, said as the changes' authors are.
-  // So is a seat that came by the app's link and is served the past, where the store serves seats.
-  const apart = (presentAlone ? presentPieceFor(store) : cameByLink(principal) ? SERVING.present : undefined)?.talkApart(store, principal, (id) => peopleRecord(store, id));
+  // So is a seat that came by the app's link and is served the past, or one judged as such a seat (`keepsRemoved`).
+  const apart = (presentAlone || keepsRemoved(principal) ? presentPieceFor(store) : undefined)?.talkApart(store, principal, (id) => peopleRecord(store, id));
   /*
    * A SEAT IS SERVED ITS OWN WORDS (FR-55). A field whose value this seat
    * wrote — or the person an agent acts for — is served as written, though
@@ -1807,7 +1808,7 @@ function servedView<T extends Viewed>(store: T, principal: Principal): T {
       return bound === undefined ? maker : bound.shown ? bound.id : undefined;
     };
     // Nor who made what but itself, to a seat served the app as it is now (`servesPast`): it is told no other account.
-    const self = lens.present ? new Set([mine, actingAs(principal).id].filter((one) => one !== undefined)) : undefined;
+    const self = lens.present || keepsRemoved(principal) ? new Set([mine, actingAs(principal).id].filter((one) => one !== undefined)) : undefined;
     const creators = Object.fromEntries(Object.entries(epoch.creators).flatMap(([id, maker]) => (kept.has(id) ? [[id, madeBy(maker)] as const] : [])).filter((entry): entry is readonly [string, string] => entry[1] !== undefined && !namesUnseen(entry[1], lens.sees) && (self === undefined || self.has(entry[1]))));
     return { ...rest, base, creators } as unknown as E;
   };
