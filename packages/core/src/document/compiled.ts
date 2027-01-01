@@ -506,16 +506,18 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
     via: plan.via,
     sourceEnd: plan.sourceEnd,
     back: plan.back,
+    fields: plan.set.map(([field]) => field),
     values(graph, source, derived, held) {
       const values: Record<string, unknown> = {};
       const clock = clockOf(held);
       for (const [field, value] of plan.set) {
-        if ("value" in value) values[field] = value.value;
+        if ("value" in value) values[field] = value.value ?? undefined;
         else {
           try {
             const worked = evaluateExpr(value.expr, { graph, subject: source, kinds: shapes, bindings: { to: derived }, today: clock.day, ...(clock.now ? { now: clock.now } : {}), ...saying });
-            // A value a field holds: a record or a set of them is not one.
-            if (worked === null || typeof worked !== "object" || Array.isArray(worked)) values[field] = worked;
+            // A value a field holds: a record or a set of them is not one; nothing clears it, as no field holds null.
+            if (worked === null) values[field] = undefined;
+            else if (typeof worked !== "object" || Array.isArray(worked)) values[field] = worked;
           } catch (e) {
             if (!(e instanceof ExprEvalError)) throw e;
           }
