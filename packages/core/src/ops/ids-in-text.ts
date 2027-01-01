@@ -91,6 +91,7 @@ function heldOf(store: Store, records: Records): Held {
 
 /** A seat the log names, by its id and, where it is its own, by what follows its kind: the first time it is met. */
 export const noteSeat = (held: Held, id: unknown, seq = -1, as = id): void => {
+  if (held.seats.has(id)) return;
   for (const [said, one] of seatWords(id, as)) if (!held.seats.has(said)) held.seats.set(said, [one, seq]), (held.words = undefined);
 };
 
