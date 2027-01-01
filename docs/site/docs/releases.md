@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.4.18`](https://graview.dev/docs/releases.html#v0-4-18)
 - [`0.4.17`](https://graview.dev/docs/releases.html#v0-4-17)
 - [`0.4.16`](https://graview.dev/docs/releases.html#v0-4-16)
 - [`0.4.15`](https://graview.dev/docs/releases.html#v0-4-15)
@@ -157,9 +158,24 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.4.17
+## 0.4.18
 
 Published January 1, 2027 · the current version
+
+Security and reliability fixes across what an app serves, and a server now loads only the serving pieces it calls. Take this version promptly.
+
+- **Security and reliability fixes.** Several, across what an app serves its seats, what a view is handed of another app, and what the app's AI keeps. Take this version promptly.
+- **A server keeps only the serving it calls.** `@graview/core/serving` is now two pieces, `/serving/present` and `/serving/busy`, each an entry a host may import alone. A server that loads only one carries about 7.5 KB or 10 KB less, minified. `@graview/core/serving` loads both, as before.
+- **Connections let go of what they installed.** `RunningConnections.dispose()` stops a runner and lets go of every hold it put on the store. To replace a runner over the same store: stop the old one, start the new one, then dispose of the old one.
+- **A view may ask for another app's fields by name.** A view's manifest may list another app's kind in `reads.fields`, named as a relation names it.
+
+**Before you upgrade:** Breaks, for a host that calls `interactionBy` from `@graview/core/catalog`: it takes the seat as a `Principal`, not an id string. Breaks, for a host that keeps AI interaction entries (`AiInteractionHost`): put a signed-out visitor's `visitorKey` on the page's principal and keep each entry's whole `by`; serve `load()` per seat with `interactionsServed(entries, seat)`. Without the key, a signed-out visitor is shown none of the host's entries. Changed: where a view's manifest lists fields, another app's kind it lists nothing for is handed by its id alone. A record a connection kept as Busy before 0.4.18 carries no `followers` until the connection keeps it again. Additive: `@graview/core/serving/present` and `@graview/core/serving/busy`, with `ServingPartNotLoaded.piece`; `RunningConnections.dispose()` on `@graview/ship`; `KeptBusy.followers`; `interactionServed` and `interactionsServed` on `@graview/core/catalog`; the optional `reads` argument on `linkedHanded`. Some of what an app serves and answers changes; details follow in the release notes.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.4.18) · [The full changelog for 0.4.18](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0418)
+
+## 0.4.17
+
+Published January 1, 2027
 
 About 14 KB that only a server needs leaves the pages, and a storage port writes less, loads only the parts its apps declare and can build its history back after a rollback.
 

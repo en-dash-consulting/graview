@@ -1,5 +1,28 @@
 # @graview/core
 
+## 0.4.18
+
+### Patch Changes
+
+- 1a0db8d: Security and reliability fixes
+  
+  Compatibility: Some of what an app serves changes; details follow in the release notes.
+- e5bfcb2: Security and reliability fixes
+  
+  Compatibility: Some of what an app serves changes; details follow in the release notes. New: `KeptBusy.followers`.
+- e013509: Security and reliability fixes
+  
+  Compatibility: Some of what an app serves changes; details follow in the release notes. New on `@graview/core/catalog`: `interactionServed`, `interactionsServed`.
+- d1d2176: Security and reliability fixes
+  
+  Compatibility: Some of what an app serves changes; details follow in the release notes.
+- 2c99058: Security and reliability fixes.
+  
+  Compatibility: a view's manifest may list another app's kind in `reads.fields`, named as a relation names it (`"@nick/org/person": ["name"]`); new optional `reads` argument on `linkedHanded`. Where a view lists fields, a far kind it lists nothing for is handed by its id alone. Some of what an app serves and answers changes; details follow in the release notes.
+- 1a5f6b2: What a server serves a seat through keeps only what it calls: `@graview/core/serving` is now two pieces, each an entry of its own a host may import alone, so a bundle keeps only the pieces it loads. `@graview/core/serving/present` serves a seat the app as it is now (a person on the app's link, the seat signed-out visitors share, a seat a host says `seesPast: false` of); `@graview/core/serving/busy` serves a log that keeps a record as Busy. A server that loads only the present piece carries about 7.5 KB less, minified, and one that loads only the busy piece about 10 KB less; `@graview/core/serving` loads both, as before.
+  
+  Compatibility: new entries `@graview/core/serving/present` and `@graview/core/serving/busy`; `@graview/core/serving` and every entry that loads it (`@graview/ship`, `@graview/ship/runtime`, `@graview/core/storage`, `@graview/hub/runtime`, `@graview/pages/static`, `@graview/pages/device`, `@graview/pages/found`, `@graview/guest/headless`) load both pieces and serve as before. `ServingPartNotLoaded` now carries `piece` (`"present"` or `"busy"`), and its message names the entry that loads the piece; a store missing either piece refuses what needs that piece and serves everything else.
+
 ## 0.4.17
 
 ### Patch Changes

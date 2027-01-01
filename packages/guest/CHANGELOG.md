@@ -1,5 +1,21 @@
 # @graview/guest
 
+## 0.4.18
+
+### Patch Changes
+
+- 2c99058: Security and reliability fixes.
+  
+  Compatibility: a view's manifest may list another app's kind in `reads.fields`, named as a relation names it (`"@nick/org/person": ["name"]`); new optional `reads` argument on `linkedHanded`. Where a view lists fields, a far kind it lists nothing for is handed by its id alone. Some of what an app serves and answers changes; details follow in the release notes.
+- Updated dependencies [1a0db8d]
+- Updated dependencies [e5bfcb2]
+- Updated dependencies [e013509]
+- Updated dependencies [d1d2176]
+- Updated dependencies [2c99058]
+- Updated dependencies [1a5f6b2]
+  - @graview/core@0.4.18
+  - @graview/react@0.4.18
+
 ## 0.4.17
 
 ### Patch Changes
