@@ -39,9 +39,8 @@ export interface Held {
   readonly people: Set<unknown>;
   /** Each of them as words of a text, made again once another is met. */
   words?: RegExp | undefined;
-  /** Whether an id is a record's, where the records are asked one by one (a port's) rather than held in `ids`, and `ask` told first of every id a text may hold: each id then begins a word, says its kind and holds no space (`idShaped`). */
+  /** Whether an id is a record's, where the records are asked one by one (a port's) rather than held in `ids`: each id then begins a word, says its kind and holds no space (`idShaped`). */
   readonly has?: (id: string) => boolean;
-  readonly ask?: (ids: readonly string[]) => void;
 }
 
 /** The ids to find in texts, kept with a log's records: each read once, as the records read it, and the graph's own once. */
@@ -152,16 +151,13 @@ export function quotesIn(held: Held, record: (id: string) => boolean, text: stri
   return true;
 }
 
-/** A text as a seat kept apart is told it: each seat it quotes that is no record's and not the reader's own said as `said` says it, its kind with it; the same string where none is. */
+/** A text as a seat kept apart is told it: each seat it quotes that is no record's and not the reader's own said as `said` says it; the same string where none is. */
 export function seatsApartIn(held: Held, record: (id: string) => boolean, text: string, seat: Principal, said: (account: string) => string): string {
   let out: string | undefined;
   let from = 0;
   for (const [at, word, account] of seatsQuoted(held, text, seat)) {
     if (!namedSeat(held, record, account) || ownSeat(seat, account)) continue;
-    const kind = account.length - word.length;
-    const start = kind > 0 && at >= kind && text.startsWith(account.slice(0, kind), at - kind) && !wordy(text, at - kind - 1) ? at - kind : at;
-    if (start < from) continue;
-    out = (out ?? "") + text.slice(from, start) + said(account);
+    out = (out ?? "") + text.slice(from, at) + said(account);
     from = at + word.length;
   }
   return out === undefined ? text : out + text.slice(from);
@@ -178,7 +174,7 @@ export const namedIn = (store: Store, records: Records, text: string): string[] 
 
 /** The ids held that a text names as words of it; undefined where it may hold more than are asked one by one (`asked`). */
 function scan(held: Held, text: string): string[] | undefined {
-  if (held.has) return asked(held, held.has, text);
+  if (held.has) return asked(held.has, text);
   const found: string[] = [];
   for (let from = 0; from < text.length; from++)
     if (held.firsts.has(text[from]!) && !wordy(text, from - 1))
@@ -198,32 +194,27 @@ const MOST_ASKED = 1024;
 /**
  * `scan` where the records are asked one by one: at each kind said (`:`),
  * the two words nearest before it that may begin an id and the eight ends
- * after it, within one run of no space and 200 characters, each asked once
- * and together (`Held.ask`); undefined past `MOST_ASKED`.
+ * after it, the longest first, within one run of no space and 200
+ * characters; undefined past `MOST_ASKED` asks.
  */
-function asked(held: Held, has: (id: string) => boolean, text: string): string[] | undefined {
-  const tried = new Map<number, number[]>();
+function asked(has: (id: string) => boolean, text: string): string[] | undefined {
+  const found: string[] = [];
+  let after = 0;
   let count = 0;
   for (let colon = text.indexOf(":"); colon > 0; colon = text.indexOf(":", colon + 1)) {
     const starts: number[] = [];
-    for (let at = colon - 1; at >= 0 && at > colon - 200 && starts.length < 2 && !/\s/.test(text[at]!); at--) if (wordy(text, at) && !wordy(text, at - 1)) starts.push(at);
+    for (let at = colon - 1; at >= after && at > colon - 200 && starts.length < 2 && !/\s/.test(text[at]!); at--) if (wordy(text, at) && !wordy(text, at - 1)) starts.unshift(at);
     for (const from of starts) {
-      const ends = tried.get(from) ?? [];
-      for (let to = colon + 1; to <= text.length && to - from <= 200 && ends.length < 8 && !/\s/.test(text[to - 1]!); to++) if (to - from > 3 && !wordy(text, to) && !ends.includes(to)) ends.push(to), count++;
-      tried.set(from, ends);
+      const ends: number[] = [];
+      for (let to = colon + 1; to <= text.length && to - from <= 200 && ends.length < 8 && !/\s/.test(text[to - 1]!); to++) if (to - from > 3 && !wordy(text, to)) ends.unshift(to);
+      const to = ends.find((end) => ++count <= MOST_ASKED && has(text.slice(from, end)));
+      if (count > MOST_ASKED) return undefined;
+      if (to === undefined) continue;
+      // What follows is read after it: no id is found inside another.
+      if (to - from < text.length) found.push(text.slice(from, to));
+      after = to;
+      break;
     }
-    if (count > MOST_ASKED) return undefined;
-  }
-  const order = [...tried].sort(([one], [other]) => one - other);
-  held.ask?.(order.flatMap(([from, ends]) => ends.map((to) => text.slice(from, to))));
-  const found: string[] = [];
-  let after = 0;
-  for (const [from, ends] of order) {
-    if (from < after) continue;
-    const to = ends.sort((one, other) => other - one).find((end) => has(text.slice(from, end)));
-    if (to === undefined) continue;
-    if (to - from < text.length) found.push(text.slice(from, to));
-    after = to;
   }
   return found;
 }

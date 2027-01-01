@@ -1155,7 +1155,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   private readonly isRecord = (id: string): boolean => this.recordOf(id) !== undefined || this.goneOf(id) !== undefined;
 
   private namedHeld?: Held;
-  /** What each id a text may hold was found to be, as of `namedHeld.ops`: asked together, and kept apart from the working set. */
+  /** What each id a text may hold was found to be, as of `namedHeld.ops`, kept apart from the working set. */
   private readonly askedIds = new Map<string, boolean>();
   /**
    * THE SEATS A TEXT IS JUDGED BY, as the memory store's log names them
@@ -1172,7 +1172,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     if (!held || held.ops > head) {
       const behind = this.port.get([NAMED_KEPT])[0] === undefined;
       const all = (range: KeyRange) => this.port.scan({ ...range, limit: Number.MAX_SAFE_INTEGER });
-      held = this.namedHeld = { read: 0, ops: behind ? this.horizon : head, longest: 0, ids: new Set(), firsts: new Set(), seats: new Map(), people: new Set(), has: (id) => this.askedIds.get(id) ?? this.isRecord(id), ask: (ids) => this.askIds(ids) };
+      held = this.namedHeld = { read: 0, ops: behind ? this.horizon : head, longest: 0, ids: new Set(), firsts: new Set(), seats: new Map(), people: new Set(), has: (id) => this.askedId(id) };
       if (!behind) for (const [key, value] of all(EVERY_NAMED)) noteSeat(held, decodeKey(key)[2], -1, text(value), decodeKey(key)[3] === "p");
       else {
         for (const [, value] of all(prefixRange(["meta", "maker"]))) noteSeat(held, text(value));
@@ -1189,13 +1189,14 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
     return held;
   }
 
-  /** Whether each id a text may hold is a record's, asked of the port together for those the working set and what was asked do not hold. */
-  private askIds(ids: readonly string[]): void {
-    const unread = [...new Set(ids)].filter((id) => !this.askedIds.has(id) && !this.cache.has(id));
-    if (unread.length === 0) return;
-    if (this.askedIds.size > 50_000) this.askedIds.clear();
-    const values = this.port.get(unread.flatMap((id) => [layout.records.entry(id), goneKey(id)]));
-    unread.forEach((id, at) => this.askedIds.set(id, values[2 * at] !== undefined || values[2 * at + 1] !== undefined));
+  /** Whether an id a text may hold is a record's: read apart from the working set, so a text read leaves it as it was. */
+  private askedId(id: string): boolean {
+    let is = this.askedIds.get(id);
+    if (is === undefined) {
+      if (this.askedIds.size > 50_000) this.askedIds.clear();
+      this.askedIds.set(id, (is = this.cache.get(id)?.record != null || this.port.get([layout.records.entry(id), goneKey(id)]).some((one) => one !== undefined)));
+    }
+    return is;
   }
 
   /** @internal Forgets what was read of records taken out as they last stood: a trim of the log deletes some (`trimStep`). */
