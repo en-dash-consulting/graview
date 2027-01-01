@@ -7,7 +7,7 @@ import type { CheckContext } from "./context.js";
  * AN APP'S JOBS, HELD TO THE DECLARATION (Roadmap f-app-jobs):
  * `defineApp({ purpose })` is asked what a document's `purpose` is asked, in
  * the same words and codes (`job-kind`, `job-where`, `job-sort`, `job-act`,
- * `job-act-kind`, `job-role`, `job-name-taken`, `jobs-too-many`). A
+ * `job-act-kind`, `job-role`, `job-bar`, `job-name-taken`, `jobs-too-many`). A
  * document's are judged with its own sentences, at its own paths
  * (`compileDocument`), so an app compiled from one is not asked twice.
  */

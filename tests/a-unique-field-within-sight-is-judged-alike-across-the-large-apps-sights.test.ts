@@ -3,6 +3,7 @@ import "@graview/core/field-sight";
 import { NotUniqueError, Store, type AnySchema, type GraviewApp, type Operation, type Principal } from "@graview/core";
 import { compileDocument } from "@graview/core/check";
 import { memoryPort, openPortStore, type PortStore } from "@graview/core/storage";
+import { uniqueWithin } from "@graview/core/storage/unique-within";
 import { largeAppDocument, largeAppLog } from "../scripts/lib/large-app.mjs";
 import { NOW, seats, TODAY } from "./large-apps/oracle.js";
 
@@ -25,7 +26,7 @@ function build(records: number) {
     return { now: () => NOW, sightClock: () => Date.parse(NOW), ids: () => `op${++n}`, invariantOptions: { today: TODAY } };
   };
   const memory = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations ?? [], invariants: app.invariants ?? [], ...(app.policy ? { policy: app.policy } : {}), ...opts(1e6), log: structuredClone(log) });
-  const port = openPortStore<AnySchema>({ port: memoryPort(), app, ...opts(1e6) });
+  const port = openPortStore<AnySchema>({ parts: [uniqueWithin], port: memoryPort(), app, ...opts(1e6) });
   for (let at = 0; at < log.length; at += 500) port.commitOps(log.slice(at, at + 500));
   return { memory, port: port as PortStore<AnySchema>, app };
 }
@@ -89,7 +90,7 @@ describe("a holder seen only through follows counts through a port", () => {
       return { now: () => NOW, sightClock: () => Date.parse(NOW), ids: () => `op${++n}`, invariantOptions: { today: TODAY } };
     };
     const memory = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations ?? [], invariants: app.invariants ?? [], ...(app.policy ? { policy: app.policy } : {}), ...opts(), log: structuredClone(log) });
-    const port = openPortStore<AnySchema>({ port: memoryPort(), app, ...opts() });
+    const port = openPortStore<AnySchema>({ parts: [uniqueWithin], port: memoryPort(), app, ...opts() });
     for (let at = 0; at < log.length; at += 500) port.commitOps(log.slice(at, at + 500));
     const seat = SEATS.staffA!;
     const seen = memory.seenBy(seat).graph.nodesOfKind("comment" as never) as unknown as Record<string, any>[];
@@ -135,7 +136,7 @@ describe("a holder loaded as a link's end is judged by a sight two walks away", 
       return { now: () => NOW, sightClock: () => Date.parse(NOW), ids: () => `op${++n}`, invariantOptions: { today: TODAY } };
     };
     const memory = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations ?? [], invariants: app.invariants ?? [], ...(app.policy ? { policy: app.policy } : {}), ...opts(), log: structuredClone(log) });
-    const port = openPortStore<AnySchema>({ port: memoryPort(), app, ...opts() });
+    const port = openPortStore<AnySchema>({ parts: [uniqueWithin], port: memoryPort(), app, ...opts() });
     for (let at = 0; at < log.length; at += 500) port.commitOps(log.slice(at, at + 500));
     const seat = SEATS.staffA!;
     const seen = memory.seenBy(seat).graph.nodesOfKind("comment" as never) as unknown as Record<string, any>[];
@@ -180,7 +181,7 @@ describe("a seat's credential: the record it came in on is one it sees", () => {
       return { now: () => NOW, sightClock: () => Date.parse(NOW), ids: () => `op${++n}`, invariantOptions: { today: TODAY } };
     };
     const memory = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations ?? [], invariants: app.invariants ?? [], ...(app.policy ? { policy: app.policy } : {}), ...opts(), log: structuredClone(log) });
-    const port = openPortStore<AnySchema>({ port: memoryPort(), app, ...opts() });
+    const port = openPortStore<AnySchema>({ parts: [uniqueWithin], port: memoryPort(), app, ...opts() });
     for (let at = 0; at < log.length; at += 500) port.commitOps(log.slice(at, at + 500));
     const all = memory.graph.nodesOfKind("pass" as never) as unknown as Record<string, any>[];
     const held = memory.seenBy(SEATS.guest!).graph.nodesOfKind("pass" as never) as unknown as Record<string, any>[];

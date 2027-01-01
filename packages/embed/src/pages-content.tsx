@@ -109,6 +109,8 @@ export function PagesContent<S extends AnySchema>({
             ...(props.subscriptions ? { subscriptions: props.subscriptions } : {}),
             /* Chat with the host's staff, its panel this face's (Graview HQ feature:f-support-chat). */
             ...(props.support ? { support: props.support } : {}),
+            /* The host's "Report this app" at a site's visitor's foot (Graview HQ feature:f-report-this-app-hook). */
+            ...(props.reportLink ? { reportLink: props.reportLink } : {}),
             /* The host's guess at what words in Talk are (Graview HQ feature:f-talk-host-intent-guesser). */
             ...(props.intentGuesser ? { intentGuesser: props.intentGuesser } : {}),
             /* The host's own actions on a request to the owners, for the owners and its own seat (Graview HQ feature:f-talk-host-request-actions). */
@@ -122,6 +124,8 @@ export function PagesContent<S extends AnySchema>({
             ...(quickAsk !== undefined ? { quickAsk } : {}),
           }}
           {...(props.pages ? { registry: props.pages } : {})}
+          /* The site the host serves, or none (Graview HQ feature:f-embed-mount-takes-site); unsaid, the declaration's. */
+          {...(props.site !== undefined ? { site: props.site } : {})}
           {...(steering ? { steering } : {})}
           /*
            * WHO OWNS THE ADDRESS (FR-106): somebody else's page keeps the face

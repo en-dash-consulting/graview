@@ -165,7 +165,11 @@ describe("a served store's declared connections", () => {
       { ...open(document(), opened.store.snapshot() as never), env: {} },
     ];
     for (const one of cases) {
-      expect(runConnections({ ...one, state: saved }).running).toEqual([]);
+      const stopped = runConnections({ ...one, state: saved });
+      expect(stopped.running).toEqual([]);
+      expect(() => one.store.apply({ name: "edit-meeting", args: { id, name: "Dentist" } }, as)).toThrow(/kept as Busy/);
+      // Stopping the timers leaves the record held while the store stays open.
+      await stopped.stop();
       expect(() => one.store.apply({ name: "edit-meeting", args: { id, name: "Dentist" } }, as)).toThrow(/kept as Busy/);
       one.store.apply({ name: "edit-meeting", args: { id, starts: "2026-11-02T17:00:00Z" } }, as);
     }

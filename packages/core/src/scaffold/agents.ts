@@ -104,6 +104,15 @@ npx graview describe --document app.json   # what a blank installation meets
 npx graview preview app.json --seed seed.json   # the one face over a snapshot (Page, Nearby, Map): open the address it prints (it carries the run's key)
 \`\`\`
 
+## A page of your own
+
+A page, a home or a view you draw yourself marks each part that shows a
+record, or Nearby (the one face beside its city) draws it no line: in a
+React page, \`data-graview-record="<id>"\`, the mark the built-in pages put
+on their rows (\`data-record="<id>"\` works too), or a link to the record's
+own page; in a worker or frame view, \`data-record="<id>"\`, which its host
+reports. A card that opens on a click handler alone draws none.
+
 ## The rules
 
 ${agentRules(`the ones \`${docs}/agents.md\` lists, generated from the declaration by \`${run} verify\``).join("\n")}

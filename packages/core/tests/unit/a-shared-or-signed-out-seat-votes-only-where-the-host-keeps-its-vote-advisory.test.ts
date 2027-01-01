@@ -1,3 +1,4 @@
+import "@graview/core/serving";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { acceptSuggestion, declineSuggestion, SIGN_IN_TO_VOTE, suggest, suggestions, voteSuggestion } from "../../src/tidying.js";

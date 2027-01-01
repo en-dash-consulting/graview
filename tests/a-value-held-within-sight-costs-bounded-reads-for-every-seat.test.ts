@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { NotUniqueError, Store, type AnySchema, type GraviewApp, type Operation, type Principal } from "@graview/core";
 import { compileDocument } from "@graview/core/check";
 import { memoryPort, openPortStore, type PortStore, type StoragePort } from "@graview/core/storage";
+import { uniqueWithin } from "@graview/core/storage/unique-within";
 
 /*
  * A VALUE HELD WITHIN SIGHT COSTS A BOUNDED NUMBER OF READS FOR A SEAT OF
@@ -110,7 +111,7 @@ function crowded(holders: number) {
   const declared = app();
   const { port, calls } = countedPort();
   let n = 0;
-  const store = openPortStore<AnySchema>({ port, app: declared, now: () => NOW, ids: () => `p${++n}` }) as PortStore<AnySchema>;
+  const store = openPortStore<AnySchema>({ parts: [uniqueWithin], port, app: declared, now: () => NOW, ids: () => `p${++n}` }) as PortStore<AnySchema>;
   const log: Operation[] = [];
   const run = (act: { readonly name: string; readonly args: Record<string, unknown> }, author: Principal): string => {
     const done = store.apply(act, { author });

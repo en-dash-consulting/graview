@@ -115,7 +115,7 @@ export function answerSeenBy<
     out["primitives"] = ops
       ? ops.flatMap((op) => op.primitives)
       : lens.timeline
-        ? servePrimitives(answer.primitives as readonly Primitive[], lens.timeline, { served: (node, writer) => lens.servedWith(node, writer), edgeClean: (edge) => !namesUnseen(edge, lens.sees), sees: lens.sees }, actingAs(principal).id)
+        ? servePrimitives(lens.talk ? lens.talk.primitives(answer.primitives as readonly Primitive[], lens) : (answer.primitives as readonly Primitive[]), lens.timeline, { served: (node, writer) => lens.servedWith(node, writer), edgeClean: (edge) => !namesUnseen(edge, lens.sees), sees: lens.sees }, actingAs(principal).id)
         : redact([{ id: "", seq: 0, batch: "", author: { kind: "system" }, intent: "", mutation: null, primitives: answer.primitives as never, reads: [], writes: [], at: "" }], lens)[0]!.primitives;
   }
   // Nor the seat a person is bound to: the host's alone (Roadmap f-invite-binds-existing-person).

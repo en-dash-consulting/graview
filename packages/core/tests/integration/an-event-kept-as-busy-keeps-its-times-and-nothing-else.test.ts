@@ -1,3 +1,4 @@
+import "@graview/core/serving";
 import { describe, expect, it } from "vitest";
 import { compileDocument } from "../../src/check.js";
 import { Store, type AnySchema, type GraviewApp } from "../../src/index.js";

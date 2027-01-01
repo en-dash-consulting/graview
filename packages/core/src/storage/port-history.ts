@@ -2,7 +2,7 @@ import "../field-sight.js";
 import { fieldsKept, partialKinds } from "../field-sight.js";
 import { CREATED_BY, TOUCHED_FIELDS, UPDATED_BY } from "../graph/touched.js";
 import type { Timeline } from "../ops/served.js";
-import { COPY_EVERY, HISTORY_AT, HISTORY_FROM, type KeptCopy, type KeptMoment } from "./history-kept.js";
+import { COPY_EVERY, historyWholeAt, type KeptCopy, type KeptMoment } from "./history-kept.js";
 import { redact, type PresentNow, type SeatLens } from "../ops/withheld.js";
 import { visitorsApart } from "../visitors-apart.js";
 import { seatsKept } from "../binding-served.js";
@@ -12,7 +12,10 @@ import { actingAs, isBounded, isSharedSeat, isSystem, seatedIn, seatsOf } from "
 import { FIELD_SIGHT, keptOnEveryRecord } from "../permissions/sight.js";
 import { type Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
-import { hidesFrom, presentNow, seesEveryRecord, toldTouches } from "../seen.js";
+import { busyExempt, hidesFrom, seesEveryRecord, toldTouches } from "../seen.js";
+import { presentNow } from "../seat-present.js";
+import { busyOps, type BusyMarks } from "../ops/kept-busy.js";
+import { busyMarksKept } from "./busy-kept.js";
 import { servesPast } from "../seat-past.js";
 import { MESSAGE_KIND } from "../rooms/shape.js";
 import { PORT_SEARCH, touchWeights } from "../search.js";
@@ -23,7 +26,7 @@ import type { ArrangeGraph } from "../arrangement.js";
 import type { Archived } from "../graph/archived.js";
 import { decodeKey, decodeNumber, type KeyRange } from "./key.js";
 import { wroteGoneKey, writerNow, goneKey, parsed, text, type KeptRecord, type Wrote } from "./kept.js";
-import { isUnset, splicedRecord } from "../graph/primitives.js";
+import { takeBackMoment } from "./moment-back.js";
 import { layout } from "./layouts.js";
 import { PortStore, type CountedRows, NO_KINDS } from "./port-store.js";
 
@@ -255,7 +258,8 @@ export class PortHistory<S extends AnySchema = AnySchema> {
      * Whether a message was ever said, or a seat ever bound, is the whole log's to say, which the port does not hold:
      * where the app has talk or people, each change is judged, as a seat from whom something may be kept.
      */
-    if (!hidesFrom(judged, seated) && !this.mayHaveKept()) return done(visitorsApart(seat, opsOf(from, to)));
+    // What is kept as Busy is served as it read once kept so, to every seat but the owner and the host (`busyOp`).
+    if (!hidesFrom(judged, seated) && !this.mayHaveKept()) return done(visitorsApart(seat, [...busyOps(opsOf(from, to), this.busyFor(seat))]));
     const page = from >= deep ? opsOf(from, to) : [];
     // An undo on the page whose change the moments cannot place, from before they began, is judged along the log where the walk reaches it.
     const placed = from < deep || from < Math.max(horizon, head - HISTORY_REACH) || this.undoesPlaced(page, momentsFrom);
@@ -323,10 +327,9 @@ export class PortHistory<S extends AnySchema = AnySchema> {
 
   /** The first seq from which the port keeps every moment of the log (`layout.H`): the head, where it keeps none yet. */
   momentsFrom(): number {
-    const [kept, at] = this.store.port.get([HISTORY_FROM, HISTORY_AT]);
     // Whole only up to the head: where a change was written without them, none may be judged on them until the next change begins them again.
     const head = this.store.head;
-    return kept === undefined || at === undefined || decodeNumber(at) !== head ? head : decodeNumber(kept);
+    return historyWholeAt((keys) => this.store.port.get(keys), head) ?? head;
   }
 
   /** The ops the host's archive answers from `from` to `to`, behind the horizon: each in its place, or the page is refused. */
@@ -408,27 +411,7 @@ export class PortHistory<S extends AnySchema = AnySchema> {
     const changes = until !== undefined ? layout.H.momentsBetween(id, seq, until) : layout.H.momentsFrom(id, seq);
     for (const [, value] of this.store.port.scan({ ...changes, reverse: true, limit: reads.left() })) {
       reads.spend();
-      const moment = parsed<KeptMoment>(value);
-      for (let at = moment.p.length - 1; at >= 0; at--) {
-        const change = moment.p[at]!;
-        if (change[0] === "a") node = undefined;
-        else if (change[0] === "r") node = { ...change[1] };
-        else if (change[0] === "p") {
-          if (node)
-            for (const [field, before] of Object.entries(change[1])) {
-              if (isUnset(before)) delete node[field];
-              else node[field] = before;
-            }
-        } else if (node) node = splicedRecord(node, { op: "splice-text", id, field: change[1], at: change[2], removed: change[3], inserted: change[4] }, true);
-      }
-      if (moment.W) {
-        for (const field of Object.keys(wrote)) delete wrote[field];
-        Object.assign(wrote, moment.W);
-      }
-      for (const [field, entry] of Object.entries(moment.w ?? {})) {
-        if (entry === 0) delete wrote[field];
-        else wrote[field] = entry;
-      }
+      node = takeBackMoment(id, node, wrote, parsed<KeptMoment>(value));
     }
     const rebuilt = { ...(node ? { node: node as AnyGraphNode } : {}), ...(Object.keys(wrote).length > 0 ? { wrote } : {}) };
     known.set(seq, rebuilt);
@@ -516,6 +499,16 @@ export class PortHistory<S extends AnySchema = AnySchema> {
     }
     return false;
   }
+
+  /** What the port keeps as Busy, for a seat served it as it read once kept so: undefined for the owner and the host, or where nothing is. Read once a head. */
+  private busyFor(seat: Principal): BusyMarks | undefined {
+    if (busyExempt(seat)) return undefined;
+    const head = this.store.head;
+    if (this.busyAt?.head !== head) this.busyAt = { head, marks: busyMarksKept(this.store.port) };
+    return this.busyAt.marks.size > 0 ? this.busyAt.marks : undefined;
+  }
+
+  private busyAt?: { readonly head: number; readonly marks: BusyMarks };
 
   /** Whether the app has talk or people: then whether anything was ever kept from a seat is the whole log's to say, which the port does not hold. */
   private mayHaveKept(): boolean {
@@ -623,6 +616,7 @@ export class PortHistory<S extends AnySchema = AnySchema> {
       ...(actor !== undefined ? { actor } : {}),
       timeline,
       hides: () => true,
+      busy: () => this.busyFor(seat),
       toldTouches: () => told,
       reboundTouches: <N extends object>(node: N): N => {
         if (!told) return node;
@@ -637,7 +631,7 @@ export class PortHistory<S extends AnySchema = AnySchema> {
     };
     const lens: SeatLens = { ...base, pin: () => lens };
     // A seat served the app as it is now is served the log by what is there now (`presentOnly`), as the memory store serves it.
-    const present = (one: SeatLens): SeatLens => (servesPast(seated) ? one : { ...one, present: this.presentHere(seated, one) });
+    const present = (one: SeatLens): SeatLens => (servesPast(seated) ? one : { ...one, present: this.presentHere(seated, one), talk: this.store.talkApartFor(seated) });
     if (isSystem(seated) || partialKinds(this.store.policy).size === 0) return present(lens);
     // What a sight keeps of each record's fields, as `served` reads it; bounded by another seat's sight, what either keeps.
     const maker = { creatorOf: (id: string) => this.store.makerOf(id) };

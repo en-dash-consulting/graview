@@ -2,8 +2,10 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { defineMutation, nodeRef, z, type AnySchema, type GraviewApp, type Principal } from "@graview/core";
 import { compileDocument } from "@graview/core/check";
-import { encodeNumber, formatKey, INDEX_FORMATS, KEPT_INDEXES, memoryPort, openPortStore, PortNotReady, sqlitePort, type StoragePort } from "@graview/core/storage";
+import { compareKeys, encodeNumber, formatKey, INDEX_FORMATS, KEPT_INDEXES, memoryPort, openPortStore, PortNotReady, prefixRange, sqlitePort, type KeyRange, type StoragePort } from "@graview/core/storage";
+import { uniqueWithin } from "@graview/core/storage/unique-within";
 import { FORMAT_PATHS, holdIndexesBuilt, indexesToRebuild, STEP_ROWS, STEP_WALL_MS, stepIndexRebuild } from "@graview/core/storage/rebuild";
+import { FORMATS_BEFORE } from "../packages/core/src/storage/format-before.js";
 
 /*
  * EVERY KEPT INDEX FORMAT SAYS HOW THE ONE BEFORE IT IS READ (D10). A port
@@ -16,6 +18,8 @@ import { FORMAT_PATHS, holdIndexesBuilt, indexesToRebuild, STEP_ROWS, STEP_WALL_
  */
 
 const NOW = "2026-06-01T12:00:00.000Z";
+const EVERY_RECORD = prefixRange(["records"]);
+const readsEveryRecord = (range: KeyRange): boolean => compareKeys(range.from, EVERY_RECORD.from) === 0 && compareKeys(range.to, EVERY_RECORD.to) === 0;
 const ADMIN: Principal = { kind: "human", id: "seat-admin", roles: ["admin"] };
 const OWNER: Principal = { kind: "human", id: "seat-owner", roles: ["owner"] };
 
@@ -74,7 +78,7 @@ const PORTS: Readonly<Record<string, () => StoragePort>> = {
 /** A port opened under the app, its ids from its own count, so two ports given the same acts write the same keys. */
 function opener(port: StoragePort) {
   const count = { n: 0, batches: 0 };
-  return () => openPortStore<AnySchema>({ port, app: app(), now: () => NOW, ids: () => `x${++count.n}`, batchIds: (kind) => `${kind}:${++count.batches}`, seatMarks: (me) => `m${me.length}` });
+  return () => openPortStore<AnySchema>({ parts: [uniqueWithin], port, app: app(), now: () => NOW, ids: () => `x${++count.n}`, batchIds: (kind) => `${kind}:${++count.batches}`, seatMarks: (me) => `m${me.length}` });
 }
 
 function run(open: () => ReturnType<ReturnType<typeof opener>>, name: string, args: Record<string, unknown>, author: Principal = ADMIN): string {
@@ -107,6 +111,16 @@ describe("every kept index format says how the one before it is read", () => {
       const from = Object.keys(paths!).map(Number);
       expect(from, `${index} is in format ${current}: FORMAT_PATHS.${index} says how format ${current - 1} is read, and nothing else`).toEqual(current > 1 ? [current - 1] : []);
       for (const path of Object.values(paths!)) expect(path.meanwhile.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("the store a host serves through opens the formats the rebuild's paths read, by what their steps read, and carries none of the steps", () => {
+    // The serving entry reads `FORMATS_BEFORE` alone (`format-before.ts`); `FORMAT_PATHS` is the rebuild's, and the two say one table.
+    for (const index of KEPT_INDEXES) {
+      const paths = FORMAT_PATHS[index] ?? {};
+      const before = FORMATS_BEFORE[index] ?? {};
+      expect(Object.keys(before), index).toEqual(Object.keys(paths));
+      for (const [format, path] of Object.entries(paths)) expect(before[Number(format)], `${index} ${format}`).toBe(path.steps ? (readsEveryRecord(path.steps.over) ? "records" : "other") : "log");
     }
   });
 

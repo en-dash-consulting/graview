@@ -7,13 +7,17 @@ import { search, type SearchResult } from "../search.js";
 import { logSeenBy } from "../seen.js";
 import { Store } from "../store.js";
 import { graphHash } from "../integrity.js";
-import { snapshotHashOf } from "./snapshot-hash.js";
+import { keepsSnapshotOrder, snapshotHashOf, stepSnapshotOrder } from "./snapshot-hash.js";
+import { HISTORY_AT, SNAPSHOT_ORDER_AT } from "./history-kept.js";
+import { momentsFrom } from "./port-history.js";
 import { memoryPort } from "./memory.js";
 import { openPortStore, type PortStore, type PortStoreOptions } from "./port-store.js";
-import type { StoragePort } from "./port.js";
-import { decodeKey, decodeNumber, prefixRange } from "./key.js";
+import { HEAD_KEY, type StoragePort } from "./port.js";
+import { decodeKey, decodeNumber, encodeNumber, prefixRange, type Key } from "./key.js";
+import { layout } from "./layouts.js";
 import { find, historyPage } from "./history.js";
 import { trimLog } from "./trim.js";
+import { stepHistoryRebuild } from "./history-rebuild.js";
 import type { PortHistoryPage } from "./port-find.js";
 
 /**
@@ -118,6 +122,7 @@ function distanceRecords(depth: number): { readonly id: string; readonly kind: s
 export interface DistanceStores {
   readonly memory: Store<AnySchema>;
   readonly port: PortStore<AnySchema>;
+  readonly app: GraviewApp<AnySchema>;
 }
 
 /** The app seeded alike in memory and through `port`, with `depth` steps below each task; `busy` more tasks in each project; the port opened with `options`. */
@@ -137,7 +142,7 @@ export function distanceStores(port: StoragePort = memoryPort(), depth: number =
   );
   const kept = openPortStore<AnySchema>({ port, app, now, ids: ids(), ...options });
   kept.commitOps(ops as readonly Operation[]);
-  return { memory, port: kept };
+  return { memory, port: kept, app };
 }
 
 /** What an act came to in memory: "ok", or the refusal's name and words. */
@@ -420,4 +425,151 @@ export function fingerprintsAsInMemory(makePort: () => StoragePort): string | un
   if (changed === wanted) return "a record renamed left the fingerprint through the port as it was";
   if (changed !== graphHash(stores.memory.graph)) return "once a record was renamed, the fingerprint through the port was not core's of the same graph";
   return undefined;
+}
+
+/** The distance app over `port`, each batch's keys kept, renamed `times` times through it as the store in memory renames them. */
+function renamedThrough(makePort: () => StoragePort, times: number) {
+  const inner = makePort();
+  const batches: Key[][] = [];
+  const port: StoragePort = {
+    get: (keys) => inner.get(keys),
+    scan: (range) => inner.scan(range),
+    formats: () => inner.formats(),
+    batch: (writes, expect) => {
+      batches.push(writes.map((write) => ("put" in write ? write.put : "delete" in write ? write.delete : write.deleteRange.from)));
+      inner.batch(writes, expect);
+    },
+  };
+  const stores = distanceStores(port, DISTANCE_DEPTH, 0, { undoHorizon: { keepOps: 0, keepDays: 0 } });
+  const system: Principal = { kind: "system" };
+  const rename = (n: number) => {
+    const done = stores.memory.apply({ name: n % 3 === 0 ? "rename-task" : "rename-desk", args: { id: n % 3 === 0 ? "task_seen" : n % 2 === 0 ? "desk_hidden" : "desk_seen", title: `Named ${n}` } as never }, { author: system });
+    stores.port.commitOps(done.ops as readonly Operation[]);
+  };
+  for (let n = 0; n < times; n++) rename(n);
+  const afresh = () => openPortStore<AnySchema>({ port, app: stores.app, now: () => "2026-06-01T12:00:00.000Z" });
+  return { memory: stores.memory, store: stores.port, inner, batches, rename, afresh, system };
+}
+
+/** Where a store over the port says the moments begin, each seat's history paged back through it, and its fingerprint, against what they should be: what is wrong, said. */
+function historyAsInMemory(store: PortStore<AnySchema>, memory: Store<AnySchema>, from: number, where: string): string | undefined {
+  if (momentsFrom(store) !== from) return `${where}, the port said its moments begin at seq ${momentsFrom(store)}, not at seq ${from}`;
+  for (const seat of [DISTANCE_GUEST, { kind: "system" } as Principal]) {
+    const pages: (readonly Operation[])[] = [];
+    let before: number | undefined;
+    for (let n = 0; n < 10_000; n++) {
+      const page = historyPage(store, seat, { limit: 7, ...(before !== undefined ? { before } : {}) });
+      pages.unshift(page.ops);
+      if (page.earlier === undefined) break;
+      before = page.earlier;
+    }
+    if (JSON.stringify(pages.flat()) !== JSON.stringify(logSeenBy(memory, seat).slice(store.horizon))) return `${where}, the history paged as ${seat.id ?? seat.kind} through the port was not the log the store in memory serves the seat`;
+  }
+  if (!keepsSnapshotOrder(store.port)) return `${where}, the port asked for the fingerprint's order to be built again`;
+  if (snapshotHashOf(store.port) !== graphHash(memory.graph)) return `${where}, the fingerprint through the port was not core's of the same graph`;
+  return undefined;
+}
+
+const sameKey = (a: Key, b: Key): boolean => a.length === b.length && a.every((byte, at) => byte === b[at]);
+
+/**
+ * A CHANGE MOVES NO MARK OF ITS HISTORY (Graview HQ
+ * feature:f-port-small-writes-keep-fewer-history-rows): where the moments
+ * are whole and where the fingerprint's order is are read from the trail
+ * each change keeps, so a rename writes neither mark, and a store opened
+ * afresh says the moments begin where the one that wrote them does, pages
+ * each seat's history as the store in memory serves it, and takes the
+ * fingerprint without building its order again.
+ */
+export function keepsHistoryWholeWithoutAMark(makePort: () => StoragePort): string | undefined {
+  const made = renamedThrough(makePort, 12);
+  const last = made.batches.at(-1) ?? [];
+  for (const [mark, name] of [[HISTORY_AT, "history-at"], [SNAPSHOT_ORDER_AT, "z-at"]] as const) if (last.some((key) => sameKey(key, mark))) return `a rename through the port wrote the ${name} mark`;
+  return historyAsInMemory(made.store, made.memory, 0, "after twelve renames") ?? historyAsInMemory(made.afresh(), made.memory, 0, "through a store opened afresh after twelve renames");
+}
+
+/**
+ * THE HISTORY STAYS WHOLE ACROSS A TRIM (Graview HQ
+ * feature:f-port-small-writes-keep-fewer-history-rows): right after a trim
+ * as far as the head allows (the last change stays in front of it), and
+ * after the change that follows it, the moments begin where they began,
+ * each seat's history in front of the horizon is the store in memory's,
+ * and the fingerprint is core's without its order built again.
+ */
+export function keepsHistoryWholeAcrossATrim(makePort: () => StoragePort): string | undefined {
+  const made = renamedThrough(makePort, 30);
+  const head = made.store.head;
+  for (let calls = 0, trimmed = trimLog(made.store, { below: head, archived: head, steps: 1_000 }); !trimmed.done && calls < 1_000; calls++) trimmed = trimLog(made.store, { below: head, archived: head, steps: 1_000 });
+  if (made.store.horizon !== head - 1) return `a trim to the head stopped at seq ${made.store.horizon}, not at seq ${head - 1}, the last change`;
+  const trimmed = historyAsInMemory(made.store, made.memory, 0, "right after a trim") ?? historyAsInMemory(made.afresh(), made.memory, 0, "through a store opened afresh right after a trim");
+  if (trimmed) return trimmed;
+  made.rename(30);
+  return historyAsInMemory(made.store, made.memory, 0, "after a change that followed a trim");
+}
+
+/**
+ * A PORT WRITTEN BY 0.4.15 OR BY A BUILD THAT KEPT NO MOMENTS (Graview HQ
+ * feature:f-port-small-writes-keep-fewer-history-rows): with the marks as
+ * 0.4.15 left them, moved on by every change, the moments are whole from
+ * where they began and the fingerprint is core's, before and after this
+ * version writes; with a change written as a build that keeps no history
+ * writes it, the op and the head alone, the moments begin again with the
+ * next change and the fingerprint's order is built again before a
+ * fingerprint is taken, each seat's history paged as the store in memory
+ * serves it throughout.
+ */
+export function readsHistoryAsEarlierVersionsLeftIt(makePort: () => StoragePort): string | undefined {
+  const made = renamedThrough(makePort, 12);
+  const head = made.store.head;
+  made.inner.batch([{ put: HISTORY_AT, value: encodeNumber(head) }, { put: SNAPSHOT_ORDER_AT, value: encodeNumber(head) }], { head });
+  const left = historyAsInMemory(made.afresh(), made.memory, 0, "with the marks as 0.4.15 left them");
+  if (left) return left;
+  made.rename(12);
+  const wrote = historyAsInMemory(made.afresh(), made.memory, 0, "once this version wrote to a port 0.4.15 wrote");
+  if (wrote) return wrote;
+  // A change as a build that keeps no history writes it: the op in the log and the head moved, no row of its history. It renames a record the next change renames again, so the graph is the same either way.
+  const raw = made.memory.apply({ name: "rename-task", args: { id: "task_seen", title: "Written without history" } as never }, { author: made.system }).ops as readonly Operation[];
+  const without = raw[0]!.seq;
+  made.inner.batch([{ put: layout.log.entry(without), value: new TextEncoder().encode(JSON.stringify(raw[0])) }, { put: HEAD_KEY, value: encodeNumber(without + 1) }], { head: without });
+  const store = made.afresh();
+  if (momentsFrom(store) !== store.head) return `after a change written without history, the port said its history begins at seq ${momentsFrom(store)}, not at the head`;
+  if (keepsSnapshotOrder(made.inner)) return "after a change written without keeping the fingerprint's order, the port took a fingerprint without building it again";
+  const done = made.memory.apply({ name: "rename-task", args: { id: "task_seen", title: "After" } as never }, { author: made.system });
+  store.commitOps(done.ops as readonly Operation[]);
+  for (let steps = 0; steps < 1_000 && !stepSnapshotOrder(made.inner, { entries: 16 }).done; ) steps++;
+  return historyAsInMemory(store, made.memory, without + 1, "once a change followed one written without moments");
+}
+
+/**
+ * THE HISTORY BUILT AGAIN BELOW WHERE IT BEGAN AGAIN (Graview HQ
+ * feature:f-port-history-rebuilt-after-rollback): after a change written as
+ * a build that keeps no history writes it, the history begins again with the
+ * next change; its rebuild, in steps of a few rows, writes that change's
+ * moments from the log and reaches back to the first change, each step
+ * moving where the history begins down and never up, and each seat's
+ * history is then paged on the moments as the store in memory serves it,
+ * the fingerprint core's once its order is built again.
+ */
+export function rebuildsHistoryBelowWhereItBeganAgain(makePort: () => StoragePort): string | undefined {
+  const made = renamedThrough(makePort, 12);
+  // A change as a build that keeps no history writes it: the op in the log and the head moved, no row of its history. It renames a record the next change renames again, so the graph is the same either way.
+  const raw = made.memory.apply({ name: "rename-task", args: { id: "task_seen", title: "Written without history" } as never }, { author: made.system }).ops as readonly Operation[];
+  const without = raw[0]!.seq;
+  made.inner.batch([{ put: layout.log.entry(without), value: new TextEncoder().encode(JSON.stringify(raw[0])) }, { put: HEAD_KEY, value: encodeNumber(without + 1) }], { head: without });
+  const store = made.afresh();
+  const done = made.memory.apply({ name: "rename-task", args: { id: "task_seen", title: "After" } as never }, { author: made.system });
+  store.commitOps(done.ops as readonly Operation[]);
+  if (momentsFrom(store) !== without + 1) return `after a change written without history, the port said its history begins at seq ${momentsFrom(store)}, not at seq ${without + 1}`;
+  let from = store.head;
+  for (let steps = 0; ; steps++) {
+    if (steps >= 1_000) return "the history's rebuild took a thousand steps of four rows";
+    const step = stepHistoryRebuild(made.inner, { limit: 4 });
+    if (step.from > from) return `a step of the history's rebuild moved where it begins up, from seq ${from} to seq ${step.from}`;
+    from = step.from;
+    if (!step.done) continue;
+    if (step.from !== 0 || step.stopped !== undefined) return `the history's rebuild stopped at seq ${step.from}${step.stopped ? ` (${step.stopped.words})` : ""}, not at the first change`;
+    break;
+  }
+  for (let steps = 0; steps < 1_000 && !stepSnapshotOrder(made.inner, { entries: 16 }).done; ) steps++;
+  return historyAsInMemory(store, made.memory, 0, "once the history was built again below a change written without moments") ?? historyAsInMemory(made.afresh(), made.memory, 0, "through a store opened afresh once the history was built again");
 }

@@ -1,4 +1,5 @@
 import { type AnySchema, type Author, type Presence, type PresenceCaret, type Principal, type Store, VISITOR_PRESENCE_TTL_MS, boundPeopleFor, deckOf, hidesFrom, hueFor, isSharedSeat, labelOf, nameKey, parseParticipant, participantKey, profileOf, readsPublished, recordsOf, seatLens, seenBy, seesId, sha256Hex, visitorAskerOf } from "@graview/core";
+import { servesPast } from "@graview/core/seat";
 import type { LiveSocketState } from "./shape.js";
 import { keptField } from "./wire.js";
 
@@ -199,8 +200,58 @@ export function whoFor<S extends AnySchema>(store: Store<S>, principal: Principa
   const now = Date.now();
   const standing = who.filter((presence) => presence.until === undefined || now < Date.parse(presence.until));
   const behind = readsPublished(store.publishing, principal);
+  if (!servesPast(principal)) return presentPresence(store, principal, standing, behind);
   if (!hidesFrom(store, principal) && !behind) return standing;
   return seenPresence(store, principal, boundPresence(store, principal, standing), behind);
+}
+
+/** Who is here, to a seat served the app as it is now (`servesPast`). */
+const TOLD_AS = Symbol("told as");
+function presentPresence<S extends AnySchema>(store: Store<S>, principal: Principal, standing: readonly Presence[], behind: boolean): Presence[] {
+  const tagged = standing.map((presence) => ({ ...presence, [TOLD_AS]: presence }));
+  const told = (hidesFrom(store, principal) || behind ? seenPresence(store, principal, boundPresence(store, principal, tagged), behind) : tagged) as (Presence & { [TOLD_AS]?: Presence })[];
+  const someone = seatLens(store, principal).present?.someone;
+  return told.flatMap(({ [TOLD_AS]: was, ...seen }) => {
+    if (!was) return [];
+    if (seatsOwnPresence(principal, was)) return [seen];
+    const key = parseParticipant(was.participant);
+    if (key?.kind === "system" && (was.kind ?? "system") === "system") {
+      const { onBehalfOf: _for, onBehalfOfName: _forName, ...system } = seen;
+      return [system];
+    }
+    if (!someone || !key || key.kind === "system") return [];
+    return [someoneHere(seen, key, someone)];
+  });
+}
+
+/** Whether a presence is exactly this seat's: its kind and its whole id, for whom it acts, and on the seat signed-out visitors share, the same visitor. A seat with no id owns none. */
+function seatsOwnPresence(principal: Principal, presence: Presence): boolean {
+  const key = parseParticipant(presence.participant);
+  if (!key || principal.id === undefined || key.kind !== principal.kind || key.id !== principal.id) return false;
+  if ((presence.onBehalfOf ?? undefined) !== (principal.onBehalfOf?.id ?? undefined)) return false;
+  return ownsParticipant(principal, presence.participant);
+}
+
+/** One presence as `PresentNow.someone` says its author. */
+function someoneHere(seen: Presence, key: NonNullable<ReturnType<typeof parseParticipant>>, someone: (author: Author) => Author): Presence {
+  const kind = key.kind;
+  const figure = someone({ kind, ...(key.id !== undefined ? { id: key.id } : {}) } as Author);
+  const session = someone({ kind: "presence" as Author["kind"], id: participantKey(key) } as Author).id?.replace(/^someone~/, "").slice(0, 16) ?? "s";
+  const id = key.id !== undefined ? figure.id : undefined;
+  return {
+    participant: participantKey({ kind, ...(id !== undefined ? { id } : {}), session }),
+    kind,
+    name: figure.name ?? "Someone",
+    hue: hueFor(id ?? session),
+    stop: seen.stop,
+    ...(seen.over !== undefined ? { over: seen.over } : {}),
+    ...(seen.robot !== undefined ? { robot: seen.robot } : {}),
+    ...(seen.caret !== undefined ? { caret: seen.caret } : {}),
+    ...(seen.deck !== undefined ? { deck: seen.deck } : {}),
+    at: seen.at,
+    ...(seen.until !== undefined ? { until: seen.until } : {}),
+    ...(seen.held !== undefined ? { held: seen.held } : {}),
+  };
 }
 
 /**

@@ -27,7 +27,7 @@ import type { AnySchema } from "./schema/schema.js";
 import type { Store } from "./store.js";
 
 export type { AppPurpose, JobDeclaration, JobSort } from "./job-shape.js";
-export { jobIsFor, MOST_JOBS } from "./job-shape.js";
+export { JOB_BAR_MOST, jobIsFor, MOST_JOBS } from "./job-shape.js";
 
 /** A job in its whole form: its order said with a direction, and what its kind is called. */
 export interface ResolvedJob {

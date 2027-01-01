@@ -13,6 +13,7 @@
  * page also reaches in what that page loads first.
  */
 import { servesPast } from "./seat-past.js";
+import { lendBusyOf } from "./ops/busy-held.js";
 import type { Graph } from "./graph/graph.js";
 import type { GraphSnapshot } from "./graph/types.js";
 import type { ArchivedOps, DeclarationMark, HistoryHost } from "./history.js";
@@ -236,6 +237,8 @@ function made<S extends AnySchema>(
   });
   // Whom a seat was ever bound to is the present's to say: a seat's view of this moment names its authors as the present does.
   markPresent(past, store);
+  // And what the present keeps as Busy: a moment before the change that kept a record so serves it as it read once kept so.
+  lendBusyOf(past, store);
   /*
    * A moment of what a host served one seat is still only what it served
    * (Graview HQ feature:f-via-sight-in-history-and-follows): it shows what

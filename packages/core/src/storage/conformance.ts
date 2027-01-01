@@ -1,6 +1,6 @@
 import { compareKeys, decodeKey, decodeNumber, encodeKey, encodeNumber, EVERY_KEY, type Bytes, type Key, type KeyPart } from "./key.js";
 import { formatKey, HEAD_KEY, type StoragePort, type Write } from "./port.js";
-import { actsDownALongChain, actsOnASeenRecord, actsOnItsOwnWords, DISTANT, distanceStores, findsAndPagesAsInMemory, fingerprintsAsInMemory, holdsASeenRecordToItsSeq, pagesAVisitorsHistoryAsInMemory, pagesHistoryAtAnyDepth, trimsHistoryWithTheLog, refusesAnUnseenRecord } from "./conformance-acts.js";
+import { actsDownALongChain, actsOnASeenRecord, actsOnItsOwnWords, DISTANT, distanceStores, findsAndPagesAsInMemory, fingerprintsAsInMemory, holdsASeenRecordToItsSeq, pagesAVisitorsHistoryAsInMemory, pagesHistoryAtAnyDepth, trimsHistoryWithTheLog, refusesAnUnseenRecord, keepsHistoryWholeWithoutAMark, keepsHistoryWholeAcrossATrim, readsHistoryAsEarlierVersionsLeftIt, rebuildsHistoryBelowWhereItBeganAgain } from "./conformance-acts.js";
 
 /**
  * THE PORT'S CONFORMANCE SUITE (docs/larger-apps.md, D2): the claims a
@@ -424,6 +424,34 @@ export const PORT_CLAIMS: readonly PortClaim[] = [
     claim: "a trim takes the history's moments with the log, keeping nothing of the changes behind the horizon, and the history in front of it is paged as the store in memory serves the seat its log",
     run(make) {
       const differs = trimsHistoryWithTheLog(make);
+      hold(differs === undefined, differs ?? "");
+    },
+  },
+  {
+    claim: "a change through the port writes no marker row for its history, and a store opened afresh pages each seat's history and takes the fingerprint as the store that wrote it does",
+    run(make) {
+      const differs = keepsHistoryWholeWithoutAMark(make);
+      hold(differs === undefined, differs ?? "");
+    },
+  },
+  {
+    claim: "right after a trim and after the change that follows it, the port's history begins where it began, each seat's history is paged as the store in memory serves it, and the fingerprint is taken without rebuilding anything",
+    run(make) {
+      const differs = keepsHistoryWholeAcrossATrim(make);
+      hold(differs === undefined, differs ?? "");
+    },
+  },
+  {
+    claim: "a port 0.4.15 wrote pages each seat's history and takes the fingerprint as before, and after a change a build that keeps no history wrote, the history begins again with the next change and the fingerprint's order is rebuilt first",
+    run(make) {
+      const differs = readsHistoryAsEarlierVersionsLeftIt(make);
+      hold(differs === undefined, differs ?? "");
+    },
+  },
+  {
+    claim: "after a change a build that keeps no history wrote, the history's rebuild in steps of a few rows writes that change's moments from the log and reaches back to the first change, and each seat's history is then paged as the store in memory serves it",
+    run(make) {
+      const differs = rebuildsHistoryBelowWhereItBeganAgain(make);
       hold(differs === undefined, differs ?? "");
     },
   },

@@ -71,7 +71,7 @@ export function PagesEmbed<S extends AnySchema>(props: PagesEmbedProps<S>) {
 
 function PagesDrawing<S extends AnySchema>(props: PagesEmbedProps<S>) {
   const { app, bar = true, standing = "Everything is in order" } = props;
-  const { rootRef, scope, css, scheme, store, presence, brand, auto, height } = useFrame(props);
+  const { rootRef, scope, css, themed, scheme, store, presence, brand, auto, height } = useFrame(props);
   // The registry the whole embed would draw from: the pages' cards, rows and record pages (FR-35), and a draft over them.
   const draft = useDraft(props.draftView);
   const views = useViews<S>(props, pagesViews, draft.over);
@@ -114,7 +114,8 @@ function PagesDrawing<S extends AnySchema>(props: PagesEmbedProps<S>) {
       // Its own stacking context: every layer inside it (the scene's corner control, a panel) is ordered inside it, never over the host's page.
       style={rootStyle(height, auto, oneFace ? (inBox ? "box" : "window") : false, props.hostTop)}
     >
-      <style>{css}</style>
+      {/* No theme sheet over a site's visitor's design, which brings its own (Graview HQ feature:f-embed-mount-takes-site). */}
+      {themed ? <style>{css}</style> : null}
       <ErrorReportContext.Provider value={report}>
         <FrameNotices rootRef={rootRef} board={notices} onReport={props.onReport} where={() => placeOfPath(at)} />
         <FrameFirstLook rootRef={rootRef} firstLook={props.firstLook} app={appKeyOf(brand ?? { name: app.name }, app.schema)} ai={props.ai} />

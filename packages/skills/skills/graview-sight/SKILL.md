@@ -110,6 +110,8 @@ why only the host's own seat binds — is `graview-permissions/examples/people.m
 reads through `seenBy` and forwards a change through `answerSeenBy`, never
 what a listener is handed. The declaration a seat is handed follows the same sight:
 `declarationSeenBy` (`@graview/core/declaration-seen`).
+What of the app's past a seat is served, and `Principal.seesPast`, is
+`examples/the-past-a-seat-is-served.md`.
 
 What a view keeps for that viewer (`graview.mine`, `graview-view-forms/examples/remember.md`) goes
 where the host says, for the viewer it knows, handed to `mount`, `<Embed>` and

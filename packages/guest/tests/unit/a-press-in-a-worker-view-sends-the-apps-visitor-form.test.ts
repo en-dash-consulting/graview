@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import "@graview/core/serving";
 import { describe, expect, it } from "vitest";
 import { createFormPresses, formValues } from "../../src/host/form-press.js";
 import { createPressReader } from "../../src/host/press.js";

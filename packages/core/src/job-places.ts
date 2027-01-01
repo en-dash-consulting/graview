@@ -123,6 +123,8 @@ export interface OfferedJob {
   readonly name: string;
   readonly ask: string;
   readonly kind: string;
+  /** What the bar says of it, where the job says (`JobDeclaration.bar`): a short name, or `false` to stand nowhere on the bar. */
+  readonly bar?: string | false;
 }
 
 /**
@@ -144,7 +146,8 @@ export function jobsOffered(
     if (typeof job !== "object" || job === null || typeof job.name !== "string" || typeof job.ask !== "string" || typeof job.kind !== "string") return [];
     const answering = placeAnsweringJob(app.viewItems, job);
     if (!jobIsFor(job, roles) || (answering && offered(answering.title as string))) return [];
-    return [{ name: job.name, ask: job.ask, kind: job.kind }];
+    const bar = job.bar === false || (typeof job.bar === "string" && job.bar.trim() !== "") ? { bar: job.bar } : {};
+    return [{ name: job.name, ask: job.ask, kind: job.kind, ...bar }];
   });
 }
 

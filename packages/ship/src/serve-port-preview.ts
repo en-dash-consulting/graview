@@ -5,6 +5,8 @@ import { createMemoryAdapter, Store, type AnySchema, type GraviewApp, type Princ
 import { compileDocument } from "@graview/core/check";
 import { sayFindings, serializeCompiled } from "@graview/core/compiled";
 import { openPortStore, sqlitePort, type PortStore } from "@graview/core/storage";
+import { arrangedLists } from "@graview/core/storage/arranged";
+import { uniqueWithin } from "@graview/core/storage/unique-within";
 import { portWindows } from "@graview/core/storage/windows";
 import type { AppLimitsTier } from "@graview/core/limits";
 import { seatFromHeaders, SEAT_HEADERS } from "./handler.js";
@@ -104,7 +106,8 @@ export async function servePortPreview(options: PortPreviewOptions): Promise<Por
   const principal = options.principal ?? previewPrincipal(code ? code.app : options.document);
 
   const database = new DatabaseSync(options.sqlite ?? ":memory:");
-  const open = () => openPortStore<AnySchema>({ port: sqlitePort({ database }), app: app as never, batchIds: serverBatchIds(), ...(options.limits ? { limits: options.limits as never } : {}) });
+  // Every part a store is handed apart: a preview serves whatever the app declares.
+  const open = () => openPortStore<AnySchema>({ port: sqlitePort({ database }), app: app as never, parts: [arrangedLists, uniqueWithin], batchIds: serverBatchIds(), ...(options.limits ? { limits: options.limits as never } : {}) });
   const store = open();
   if (store.head === 0 && options.seed && options.seed.nodes.length > 0) {
     seeded(store, app, options.seed);

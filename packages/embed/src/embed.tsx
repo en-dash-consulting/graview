@@ -416,7 +416,7 @@ export function Embed<S extends AnySchema>(props: EmbedProps<S>) {
 
 function Drawing<S extends AnySchema>(props: EmbedProps<S>) {
   const { app, stop, bar = true, standing = "Everything is in order", principal, heading = 2 } = props;
-  const { rootRef, scope, css, scheme, store, presence, brand, auto, height } = useFrame(props);
+  const { rootRef, scope, css, themed, scheme, store, presence, brand, auto, height } = useFrame(props);
   const draft = useDraft(props.draftView);
   const views = useViews<S>(props, frameworkViewDoors, draft.over) as never;
   /*
@@ -698,7 +698,8 @@ function Drawing<S extends AnySchema>(props: EmbedProps<S>) {
       // Its own stacking context: every layer inside it (the scene's corner control, a panel) is ordered inside it, never over the host's page.
       style={rootStyle(height, auto, oneFace && shown === "pages" ? (inBox ? "box" : "window") : false, props.hostTop)}
     >
-      <style>{css}</style>
+      {/* The theme's sheet on every face but a site's visitor's design, which brings its own (Graview HQ feature:f-embed-mount-takes-site). */}
+      {shown !== "pages" || themed ? <style>{css}</style> : null}
       <ErrorReportContext.Provider value={report}>
       <FrameNotices
         rootRef={rootRef}

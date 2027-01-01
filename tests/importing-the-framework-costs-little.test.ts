@@ -4,7 +4,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 // @ts-expect-error — a plain .mjs module, without types.
-import { bundleEntry, IMPORT_BUDGET, measureAgainst, REFERENCE, RUNNER_SPREAD, WORKER_BUDGET, WORKER_LEAVES_OUT, WORKER_SHAPED } from "../scripts/lib/import-cost.mjs";
+import { bundleEntry, bundleWorker, IMPORT_BUDGET, measureAgainst, REFERENCE, RUNNER_SPREAD, WORKER_BUDGET, WORKER_LEAVES_OUT } from "../scripts/lib/import-cost.mjs";
 // @ts-expect-error — a plain .mjs module, without types.
 import { holdBytes } from "../scripts/lib/budget-mode.mjs";
 
@@ -40,7 +40,7 @@ const bundles = new Map<string, Bundle>();
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "graview-import-cost-"));
   reference = (await bundleEntry(REFERENCE, dir)) as Bundle;
-  worker = (await bundleEntry(WORKER_SHAPED, dir)) as Bundle;
+  worker = (await bundleWorker(dir)) as Bundle;
   for (const entry of Object.keys(budget)) bundles.set(entry, (await bundleEntry(entry, dir)) as Bundle);
 }, 120_000);
 afterAll(() => rmSync(dir, { recursive: true, force: true }));

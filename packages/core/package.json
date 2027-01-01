@@ -1,6 +1,6 @@
 {
   "name": "@graview/core",
-  "version": "0.4.16",
+  "version": "0.4.17",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -197,6 +197,10 @@
       "types": "./dist/field-sight.d.ts",
       "default": "./dist/field-sight.js"
     },
+    "./serving": {
+      "types": "./dist/serving.d.ts",
+      "default": "./dist/serving.js"
+    },
     "./typing": {
       "types": "./dist/typing.d.ts",
       "default": "./dist/typing.js"
@@ -269,6 +273,14 @@
       "types": "./dist/storage/rebuild.d.ts",
       "default": "./dist/storage/rebuild.js"
     },
+    "./storage/arranged": {
+      "types": "./dist/storage/arranged.d.ts",
+      "default": "./dist/storage/arranged.js"
+    },
+    "./storage/unique-within": {
+      "types": "./dist/storage/unique-within.d.ts",
+      "default": "./dist/storage/unique-within.js"
+    },
     "./storage/conformance": {
       "types": "./dist/storage/conformance.d.ts",
       "default": "./dist/storage/conformance.js"
@@ -335,8 +347,10 @@
     "./src/limits.ts",
     "./dist/publishing.js",
     "./dist/rooms/persona.js",
+    "./dist/serving.js",
     "./src/rooms/persona.ts",
     "./src/publishing.ts",
+    "./src/serving.ts",
     "./dist/tidying.js",
     "./src/tidying.ts",
     "./dist/typing.js",

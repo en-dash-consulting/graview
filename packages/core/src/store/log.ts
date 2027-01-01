@@ -1,4 +1,6 @@
 import { everBound } from "../seen.js";
+import { logHoldsBusy } from "../ops/busy-held.js";
+import { servingFor } from "../serving-part.js";
 import { Graph } from "../graph/graph.js";
 import { type VerifyResult, sameSnapshot, verifyFold } from "../integrity.js";
 import type { Epoch } from "../ops/log.js";
@@ -161,7 +163,7 @@ export const LOG_METHODS = {
   epochAt<S extends AnySchema>(this: Store<S>, seq: number, folded: Epoch): Epoch {
     const ops = this.log.all();
     // What the store keeps of who made what and what was removed is written here, from the log, never carried over from an epoch.
-    const { creators: _creators, removed: _removed, writers: _writers, published: _published, declines: _declines, bound: _bound, far: _far, whole: _whole, ...checkpoint } = folded;
+    const { creators: _creators, removed: _removed, writers: _writers, published: _published, declines: _declines, bound: _bound, far: _far, whole: _whole, keptBusy: _busy, ...checkpoint } = folded;
     /*
      * Who made each record behind it, so a store opened on it still knows (an `own` sight reads the log for it);
      * what each record removed behind it was, so a field naming one is still judged as naming it; and who wrote
@@ -178,6 +180,9 @@ export const LOG_METHODS = {
     const linkWriters = LINK_WRITERS.behind?.(this as never, checkpoint.base.nodes);
     if (linkWriters) for (const [id, wrote] of Object.entries(linkWriters)) (writers as Record<string, Record<string, string>>)[id] = { ...(writers as Record<string, Record<string, string>>)[id], ...wrote };
     const kept = (map: object | undefined) => map && Object.keys(map).length > 0;
+    // What is kept as Busy goes behind it with the ops that kept it so, read through `@graview/core/serving` (`servingFor`).
+    const busyPart = logHoldsBusy(this.log) ? servingFor(this) : undefined;
+    const busyBehind = busyPart ? busyPart.busyMarksBehind(busyPart.busyMarksIn(this.log), seq) : [];
     // What people declined, so the undo or unlink that said it can go to the archive and the actor still not make it again.
     const carried = this.log.horizonEpoch()?.declines;
     const declines = DECLINES.kept ? DECLINES.kept(ops, this.actMeanings(), carried) : carried;
@@ -199,6 +204,8 @@ export const LOG_METHODS = {
       ...(kept(far) && { far }),
       ...given("enabledModules", ops.slice(0, seq - this.log.horizon).reverse().find((op) => op.enabledModules)?.enabledModules ?? this.log.horizonEpoch()?.enabledModules),
       ...given("publishedThrough", PUBLISHING.seq?.(this, seq)),
+      // Each record kept as Busy by a change behind it, so what the archive holds of it is still served as it read once kept so.
+      ...(busyBehind.length > 0 && { keptBusy: busyBehind }),
       // Every part above written where there was something to keep: one absent kept nothing. Not where what was removed behind it is not known (a store opened on a checkpoint that did not keep it).
       ...(removed && { whole: true as const }),
     };

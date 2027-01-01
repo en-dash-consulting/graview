@@ -36,10 +36,23 @@ function world(onHistoryReset?: (said: HistoryReset) => void) {
   let n = 0;
   const memory = new Store<AnySchema>({ schema, mutations: app.mutations as never, policy, now: () => NOW, ids: () => `op${++n}` });
   const port = memoryPort();
-  const store: PortStore<AnySchema> = openPortStore<AnySchema>({ port, app: app as never, now: () => NOW, ...(onHistoryReset ? { onHistoryReset } : {}) });
+  const open = (): PortStore<AnySchema> => openPortStore<AnySchema>({ port, app: app as never, now: () => NOW, ...(onHistoryReset ? { onHistoryReset } : {}) });
+  let store = open();
   const add = (label: string) => store.commitOps(memory.apply({ name: "add-task", args: { label } } as never, { author: keeper }).ops as Operation[]);
-  // As a build that keeps no moments leaves the port: the head moved on, the moments not with it.
-  const leftBehind = () => port.batch([{ put: encodeKey(["meta", "history-at"]), value: encodeNumber(store.head - 1) }]);
+  // As a build that keeps no moments leaves the port: a change written as that build writes it, the op in the log and the head moved, no row of its
+  // history; then the port opened again, as the next build to write it opens it. `marker` is what that build left of the moments' mark: none, for one that never wrote it.
+  const leftBehind = (marker: "kept" | "none" = "kept"): PortStore<AnySchema> => {
+    const [raw] = memory.apply({ name: "add-task", args: { label: "Written without history" } } as never, { author: keeper }).ops as readonly Operation[];
+    port.batch(
+      [
+        { put: encodeKey(["log", raw!.seq]), value: new TextEncoder().encode(JSON.stringify(raw)) },
+        { put: encodeKey(["meta", "head"]), value: encodeNumber(raw!.seq + 1) },
+        ...(marker === "none" ? [{ delete: encodeKey(["meta", "history-at"]) }] : []),
+      ],
+      { head: raw!.seq },
+    );
+    return (store = open());
+  };
   return { memory, port, store, add, leftBehind };
 }
 
@@ -48,10 +61,9 @@ afterEach(() => vi.restoreAllMocks());
 describe("a port tells its host when it begins its history afresh", () => {
   it("says where history began and where it begins now when a change finds the head written by a build that keeps no moments", () => {
     const said: HistoryReset[] = [];
-    const { store, add, leftBehind } = world((one) => said.push(one));
+    const { add, leftBehind } = world((one) => said.push(one));
     for (const label of ["One", "Two", "Three"]) add(label);
-    leftBehind();
-    const restart = store.head;
+    const restart = leftBehind().head;
     add("Four");
     expect(said).toEqual([{ fromSeq: 0, toSeq: restart, reason: "not-whole-at-head" }]);
     add("Five");
@@ -60,10 +72,10 @@ describe("a port tells its host when it begins its history afresh", () => {
 
   it("says it of a head whose marker an older build never wrote", () => {
     const said: HistoryReset[] = [];
-    const { port, store, add } = world((one) => said.push(one));
+    const { add, leftBehind } = world((one) => said.push(one));
     add("One");
     add("Two");
-    port.batch([{ delete: encodeKey(["meta", "history-at"]) }]);
+    const store = leftBehind("none");
     const restart = store.head;
     store.apply({ name: "add-task", args: { label: "Three" } }, { author: keeper });
     expect(said).toEqual([{ fromSeq: 0, toSeq: restart, reason: "not-whole-at-head" }]);
@@ -96,11 +108,11 @@ describe("a port tells its host when it begins its history afresh", () => {
 
   it("writes the change whatever the host's callback throws", () => {
     const failed = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const { store, add, leftBehind } = world(() => {
+    const { add, leftBehind } = world(() => {
       throw new Error("the host's own fault");
     });
     add("One");
-    leftBehind();
+    const store = leftBehind();
     const head = store.head;
     expect(() => add("Two")).not.toThrow();
     expect(store.head).toBe(head + 1);
@@ -109,11 +121,10 @@ describe("a port tells its host when it begins its history afresh", () => {
 
   it("warns where the host gave no callback", () => {
     const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    const { store, add, leftBehind } = world();
+    const { add, leftBehind } = world();
     add("One");
     add("Two");
-    leftBehind();
-    const restart = store.head;
+    const restart = leftBehind().head;
     add("Three");
     expect(warned).toHaveBeenCalledTimes(1);
     expect(warned).toHaveBeenCalledWith("history depth reset by an older Graview", { fromSeq: 0, toSeq: restart });

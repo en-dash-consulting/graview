@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.4.17`](https://graview.dev/docs/releases.html#v0-4-17)
 - [`0.4.16`](https://graview.dev/docs/releases.html#v0-4-16)
 - [`0.4.15`](https://graview.dev/docs/releases.html#v0-4-15)
 - [`0.4.14`](https://graview.dev/docs/releases.html#v0-4-14)
@@ -156,9 +157,28 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.4.17
+
+Published January 1, 2027 · the current version
+
+About 14 KB that only a server needs leaves the pages, and a storage port writes less, loads only the parts its apps declare and can build its history back after a rollback.
+
+- **About 14 KB that only a server needs leaves the pages.** Against 0.4.16 a page loads about 4 KB less, since this version's other changes take back the rest. What a server serves a seat through moved to a side-effect entry of its own, `@graview/core/serving`, which `@graview/ship`, the hub, static pages and a view's headless check load for you. A host that opens its own store adds one import, and without it such a store refuses to serve rather than serve otherwise.
+- **A storage port does less.** A small change writes two fewer rows of history, and a host loads only the parts its apps declare: lists in their declared arrangement (`arrangedLists`) and values unique within a sight or a relation (`uniqueWithin`).
+- **A port's history can be built back.** After an older Graview began a port's history again, `stepHistoryRebuild` builds it back in steps from the log, as far as the log reaches. A migration that begins a port's history afresh now tells the host, as a change does.
+- **Hosts get a few small hooks.** An embed's mount takes the site it serves, a public page with no menu carries the host's "Report this app" link, a job can say a short name on the bar or stay off it, and the studio judges a change with the host's own fonts and views.
+- A frame in Nearby's side panel holds still once it fits, never told half a window as the panel comes to rest.
+- The pages skills say Nearby draws lines only from parts marked with their record, and the n8n node's help opens Graview Cloud's own page.
+- Calendar connections keep holding what they keep as Busy after they stop.
+- Security and reliability fixes. Take this version promptly.
+
+**Before you upgrade:** Breaks, for a host that opens its own `Store` rather than through `@graview/ship`: add `import "@graview/core/serving";` where the store is opened, or it throws `ServingPartNotLoaded` when asked to serve a seat that is served the app only as it is now, or a log holding records kept as Busy; a page `openRemote` made needs nothing. Breaks, for a host of the storage port whose apps declare a list arrangement or a `unique` field held `within` a sight or a relation: open with `openPortStore({ port, app, parts: [arrangedLists, uniqueWithin] })`, from `@graview/core/storage/arranged` and `@graview/core/storage/unique-within`; without them those acts are refused with `PortPartNotLoaded`. Changed on the port: `PortStore.namedBatch(name, seat)` takes the seat that asks, and a gesture given a batch lands in the batch its result's ops carry (`NamedBatch.batch`), undone by that batch; a gesture named before this version and sent again after it is made again, and a page open across this version may read a list again once. A port 0.4.15 or 0.4.16 wrote opens and reads as before; going back to one of them after this version wrote begins the port's history again at its next change (0.4.16 says so through `onHistoryReset`), and `stepHistoryRebuild` builds it back. Additive: `@graview/core/serving` and `ServingPartNotLoaded`; `stepHistoryRebuild`, `HistoryRebuildStep`, `HistoryGap` and `HistoryGapReason` on `@graview/core/storage/rebuild`; `PortStoreOptions.parts`, `PortPartNotLoaded`, `PortPart`, `ArrangedListsPart` and `UniqueWithinPart` on `@graview/core/storage`; `PortMigrationHooks.onHistoryReset`; `JobDeclaration.bar`, `JOB_BAR_MOST` on `@graview/core/jobs`, the finding code `job-bar`, and `edit-job` takes `bar` (a document that says `purpose.jobs[].bar` is refused by an older Graview); `FrameOptions.site`, which leaves a site's visitors' face without the embed's theme sheet unless it says `theme: true`; `PageContext.reportLink`, `FrameOptions.reportLink`, `RenderPlaceOptions.reportLink`, `StaticDocument.reportLink` and the type `ReportLink`; `StudioOptions.fonts` and `.views`, and `documentAfter` takes them; `StoreOptions.authorsApartKey`, which `openStore` sets; `SEAT_HEADERS.past` and `SEAT_HEADERS.forPast`; `busyServedTo` on `@graview/core/seat`; `Epoch.keptBusy` and `SeatLens.busy`. The AGENTS.md `graview create` writes gains "A page of your own". Some of what an app serves changes; details follow in the release notes.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.4.17) · [The full changelog for 0.4.17](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0417)
+
 ## 0.4.16
 
-Published December 31, 2026 · the current version
+Published December 31, 2026
 
 Security and reliability fixes across what a seat is served, workflows, suggestions and the Google Calendar sync; a server judges a view's manifest from an entry of its own.
 

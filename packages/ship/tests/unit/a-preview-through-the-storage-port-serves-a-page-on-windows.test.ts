@@ -81,7 +81,7 @@ describe("a preview through the storage port", () => {
       expect(seenFirst).toBe(true);
       told();
       expect(acked.made).toHaveLength(1);
-      expect(acked.batch).toMatch(/^batch:/);
+      expect(acked.batch).toMatch(/^served:named:/);
       expect(page.record(acked.made[0]!)).toMatchObject({ name: "Ada Lovelace" });
       // And what the page held stays in no store but the port's.
       expect(preview.store.countSeen(preview.principal, "person").count).toBe(PEOPLE + 1);

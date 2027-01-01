@@ -61,7 +61,21 @@ export const SEAT_HEADERS = {
    */
   credential: "x-graview-credential",
   forCredential: "x-graview-for-credential",
+  /**
+   * Whether the seat is served the app's past (`Principal.seesPast`), and
+   * the person an agent acts for: `1` or `0`. Absent, the seat is judged as
+   * one that said nothing; anything else is `0`. Believed exactly when the
+   * seat is.
+   */
+  past: "x-graview-past",
+  forPast: "x-graview-for-past",
 } as const;
+
+/** `Principal.seesPast` as `SEAT_HEADERS.past` says it. */
+export const pastSaid = (seesPast: boolean): string => (seesPast ? "1" : "0");
+
+/** `SEAT_HEADERS.past` read back: absent says nothing, and anything but `1` is the present alone. */
+export const pastRead = (said: string | null): { seesPast?: boolean } => (said === null ? {} : { seesPast: said === "1" });
 
 /** A seat's parts as a bound is said in `SEAT_HEADERS.within`: what its sight reads, nothing else. */
 interface SaidSeat {
@@ -73,6 +87,7 @@ interface SaidSeat {
   readonly linkVisitor?: true;
   readonly visitorKey?: string;
   readonly credential?: string;
+  readonly seesPast?: boolean;
   readonly onBehalfOf?: SaidSeat;
   readonly boundBy?: SaidSeat;
 }
@@ -86,6 +101,7 @@ interface SeatParts {
   readonly linkVisitor?: boolean | undefined;
   readonly visitorKey?: string | undefined;
   readonly credential?: string | undefined;
+  readonly seesPast?: boolean | undefined;
   readonly onBehalfOf?: SeatParts | undefined;
   readonly boundBy?: SeatParts | undefined;
 }
@@ -113,6 +129,7 @@ function oneSaid(seat: SeatParts, depth: number, below: SaidSeat | undefined): S
     ...(seat.linkVisitor ? { linkVisitor: true as const } : {}),
     ...(seat.visitorKey !== undefined ? { visitorKey: seat.visitorKey } : {}),
     ...(seat.credential !== undefined ? { credential: seat.credential } : {}),
+    ...(typeof seat.seesPast === "boolean" ? { seesPast: seat.seesPast } : {}),
     ...(below ? { onBehalfOf: below } : {}),
     ...(seat.boundBy ? { boundBy: partsOf(seat.boundBy, depth + 1) } : {}),
   };
@@ -149,6 +166,8 @@ function seatRead(said: unknown, kinds: ReadonlySet<string>, depth: number): Sai
     ...(one["linkVisitor"] === true ? { linkVisitor: true as const } : {}),
     ...(one["visitorKey"] !== undefined ? { visitorKey: one["visitorKey"] as string } : {}),
     ...(one["credential"] !== undefined ? { credential: one["credential"] as string } : {}),
+    // Said as anything but `true`, the present alone.
+    ...(one["seesPast"] !== undefined ? { seesPast: one["seesPast"] === true } : {}),
     ...acting,
     ...within,
   };

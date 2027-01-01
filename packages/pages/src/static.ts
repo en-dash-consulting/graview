@@ -24,6 +24,8 @@
  * on the hosted page imports it, so its weight is nobody's but the caller's.
  */
 // A reader of an app that publishes is printed the last publish (Roadmap f-publishing-lifecycle).
+// What only a server serves a seat through (`@graview/core/serving`): every store this opens or serves can serve every seat.
+import "@graview/core/serving";
 import "@graview/core/publishing";
 import {
   fileSrc,
@@ -63,6 +65,8 @@ import type { DescribedItem, DescribedPart, PlaceDescription } from "@graview/co
 import { markdownHtml } from "@graview/core/markdown";
 import { placesOf } from "@graview/core/seat";
 import { esc, glanced, readPlace, relationsOf, sightOf, slugOf } from "./static-read.js";
+import { readsTheReportLink, reportLinkHtml, type ReportLink } from "./report-link.js";
+export type { ReportLink } from "./report-link.js";
 
 /** How the page looks: the app's brand (its own, unsaid) in one of its two schemes. */
 export interface StaticLook {
@@ -103,6 +107,16 @@ export interface RenderPlaceOptions {
    * face writes them, from its root.
    */
   readonly base?: string;
+  /**
+   * THE HOST'S "REPORT THIS APP" (Graview HQ feature:f-report-this-app-hook):
+   * a static page has no menu, so the one link the host hands is drawn
+   * small at the page's foot (`<footer data-graview-report>`), to the
+   * page's address, for a reader who is no member of the app — nobody
+   * signed in, a shared seat, a visitor. A member is drawn none. A
+   * design's own document is handed it as `reportLink`, to put where it
+   * likes. Unsaid, nothing is drawn.
+   */
+  readonly reportLink?: ReportLink;
   /**
    * A PRODUCT'S OWN DESIGN, for the page as the routed face's registry
    * gives one (`.register(kind, "record", …)`, `.surface("shell", …)`) —
@@ -164,6 +178,8 @@ export interface StaticDocument {
   readonly masthead: string;
   /** What the page says: the design's own record page, or the derived one. */
   readonly main: string;
+  /** The host's "Report this app" as the page's foot (`RenderPlaceOptions.reportLink`), where this reader is drawn it. */
+  readonly reportLink?: string;
   readonly found: boolean;
   /** The record the page is about, when it is one. */
   readonly record?: StaticRecord;
@@ -216,10 +232,12 @@ export function renderPlace<S extends AnySchema>(
   return sayingIn({ readerTimeZone: options.timeZone, appTimeZone: timeZone }, () => {
     const base = baseOf(options.base);
     const page = pageOf(store, declaration, place, options, (path) => `${base}${path}`);
-    const { head, lang, scheme, css, masthead, main, found, record, site } = page;
+    const { head, lang, scheme, css, masthead, main, found, record, site, address } = page;
+    // The host's link, where this reader is no member (Graview HQ feature:f-report-this-app-hook).
+    const foot = options.reportLink && readsTheReportLink(declaration.pages, options.viewer) ? reportLinkHtml(options.reportLink, address) : undefined;
     const html = options.design?.document
-      ? options.design.document({ title: head, lang, scheme, css, masthead, main, found, ...(record ? { record } : {}), site })
-      : documentOf({ title: options.head?.title ?? head, lang, scheme, css, body: `${masthead}\n<main>\n${main}\n</main>`, ...(options.head?.html ? { head: options.head.html } : {}) });
+      ? options.design.document({ title: head, lang, scheme, css, masthead, main, found, ...(record ? { record } : {}), site, ...(foot ? { reportLink: foot } : {}) })
+      : documentOf({ title: options.head?.title ?? head, lang, scheme, css, body: `${masthead}\n<main>\n${main}\n</main>${foot ? `\n${foot}` : ""}`, ...(options.head?.html ? { head: options.head.html } : {}) });
     return { html, css, title: options.head?.title ?? head, found };
   });
 }
@@ -310,7 +328,9 @@ function siteRendered<S extends AnySchema>(store: Store<S>, declaration: Graview
   const contents = pages.filter((page) => written.get(page.address)!.place);
   const nav = contents.length > 1 ? `<nav class="gv-contents" aria-label="Pages"><ul class="gv-names">${contents.map((page) => `<li><a href="#${esc(page.anchor)}">${esc(page.title)}</a></li>`).join("")}</ul></nav>\n` : "";
   const articles = pages.map((page) => `<article class="gv-site-page" id="${esc(page.anchor)}">\n${written.get(page.address)!.main}\n</article>`).join("\n");
-  const said = documentOf({ title: frame.appName, lang: frame.lang, scheme: frame.scheme, css: frame.css, body: `${frame.masthead}\n${nav}<main>\n${articles}\n</main>`, site: true });
+  // The host's link, once at the file's foot, to its home (Graview HQ feature:f-report-this-app-hook).
+  const foot = options.reportLink && readsTheReportLink(declaration.pages, viewer) ? `\n${reportLinkHtml(options.reportLink, "/")}` : "";
+  const said = documentOf({ title: frame.appName, lang: frame.lang, scheme: frame.scheme, css: frame.css, body: `${frame.masthead}\n${nav}<main>\n${articles}\n</main>${foot}`, site: true });
   /*
    * Each link as the file's own: to a page it holds; to one it does not, no
    * link at all — or, where a design wrote the address anywhere but a plain
@@ -391,7 +411,9 @@ function pageOf<S extends AnySchema>(store: Store<S>, declaration: GraviewApp<S>
   }
   const head = title === appName ? title : `${title} — ${appName}`;
   const masthead = writeMasthead(brand, appName, base, link);
-  return { title, head, appName, lang: locale, scheme, css, masthead, main: write.out(), found: there, record, site };
+  // Where the page is on the routed face, for the host's link to name: the place's address, else what was asked where it is one.
+  const address = described.ok && there ? described.description.place.address : typeof place === "string" && place.startsWith("/") ? place : "/";
+  return { title, head, appName, lang: locale, scheme, css, masthead, main: write.out(), found: there, record, site, address };
 }
 
 /**
@@ -761,6 +783,8 @@ ${variables}
 html, body { margin: 0; background: var(--graview-ground-deep); color: var(--graview-ink); }
 body { font: var(--graview-weight-body) 1rem/1.5 var(--graview-font-body); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .gv-page { max-width: 60rem; margin: 0 auto; padding: 24px 16px 48px; }
+.gv-report { margin-top: 3rem; text-align: center; font-size: 0.75rem; }
+.gv-report a { color: var(--graview-ink-muted); }
 .gv-masthead a { display: inline-flex; align-items: center; gap: 10px; color: var(--graview-ink-muted); text-decoration: none; font-weight: 600; }
 .gv-mark { height: 28px; width: auto; }
 span.gv-mark { font-size: 1.5rem; line-height: 28px; }

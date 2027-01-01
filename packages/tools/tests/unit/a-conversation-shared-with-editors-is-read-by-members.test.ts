@@ -1,3 +1,4 @@
+import "@graview/core/serving";
 import { describe, expect, it } from "vitest";
 import { createSchema, defineApp, defineNode, Store, z, type AnySchema, type Principal } from "@graview/core";
 import { interactionTurn, type AiInteraction } from "@graview/core/catalog";

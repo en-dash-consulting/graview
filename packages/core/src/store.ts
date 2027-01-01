@@ -4,7 +4,7 @@ import { refuseKeptTalkTaken } from "./rooms/held.js";
 import { talkedParts, talkOptionsOf } from "./rooms/talk.js";
 import { talkOfSchema } from "./rooms/kind.js";
 import type { TalkOptions, TalkSwitch } from "./rooms/talk-shape.js";
-import { everBound, seenBy, seesId, toldTouches, type SeenOptions } from "./seen.js";
+import { everBound, keepAuthorsApartKey, seenBy, seesId, toldTouches, type SeenOptions } from "./seen.js";
 import { servedHeld, servedStore, servedTold, TOLD_TO, UNSEATED } from "./served-touches.js";
 import { frozenDeclaration } from "./frozen-declaration.js";
 import { isoToday } from "./days.js";
@@ -219,6 +219,14 @@ export interface StoreOptions<S extends AnySchema> {
    * `visitorKey`, counted apart, never toward `autoAcceptAt`.
    */
   readonly votes?: VotesOptions;
+  /**
+   * THE HOST'S OWN KEY FOR THIS APP, kept with it across restarts and served
+   * to nobody: what the author of a change is named apart by to a seat told
+   * no account (a waiting suggestion's, a vote's), so the same author keeps
+   * the same name after the host opens the app again. Unsaid, the store
+   * names authors apart by a key of its own, drawn as it opens.
+   */
+  readonly authorsApartKey?: string;
   /**
    * The app's declared modules, and which are on for THIS installation.
    *
@@ -819,6 +827,7 @@ export class Store<S extends AnySchema> {
     this.workflows = options.workflows;
     this.seatNow = options.seatNow;
     this.votes = options.votes;
+    if (options.authorsApartKey !== undefined) keepAuthorsApartKey(this, options.authorsApartKey);
     this.by = options.principal ?? UNSEATED;
     this.intelligence = options.intelligence ?? [];
     for (const provider of options.intelligence ?? []) {
