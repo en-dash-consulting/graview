@@ -5,7 +5,9 @@
  * whether its code asks for acts (`actsFromCode`), whether every member sees
  * every record whole (`everyKindSeenWhole`, where a view's act from its own
  * code may run), and who made each record, as the view is told it
- * (`madeByFor`). The guest host, the checker and a headless run read them,
+ * (`madeByFor`), and the roles a place's list of roles may name and what
+ * the checker says of one that names another (`declaredRolesOf`,
+ * `rolesListFindings`). The guest host, the checker and a headless run read them,
  * each fetched after the page has drawn; on `@graview/core` they rode in
  * every hosted page's first chunk.
  */

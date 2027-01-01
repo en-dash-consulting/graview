@@ -345,8 +345,8 @@ export {
 } from "./temporal/effectivity.js";
 export type { Checkpoint, Effectivity } from "./temporal/effectivity.js";
 export { excerpt } from "./excerpt.js";
-// A grid lens's order, judged as a page's places read it (2026-10-15); its items put in that order are `@graview/core/arrange`'s.
-export { gridSortOf, gridSortProblem, type GridSort } from "./grid-sort.js";
+// A grid lens's order, said once for the lens and describePlace (2026-10-15).
+export { gridSortOf, gridSortProblem, sortForGrid, type GridSort } from "./grid-sort.js";
 export { nameInPassing } from "./capital.js";
 export { actTitle, allLabel, article, counted, pluralLabel, pluralOf, fieldInPassing, fieldWords, humanizeField, humanizeValue, nounOf, summarize, withArticle } from "./schema/define-node.js";
 // What each option of a kind's choices is called, for a view handed records as they are kept (Roadmap f-option-labels).

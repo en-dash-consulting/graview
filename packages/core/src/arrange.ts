@@ -12,8 +12,6 @@
  */
 export { arrangeable, asksForThePast, conditionHolds, edgesOf, NO_ARRANGEMENT, throughEdges, withWorkedOut, listFieldsOf } from "./arrangement.js";
 export { parseArrangement } from "./arrangement-words.js";
-// A grid lens's items in the order its `sort` says, as the picture and `describePlace` put them.
-export { sortForGrid } from "./grid-sort-order.js";
 // A kind's list as its declaration opens it (`pages.lists.<kind>.sort` and `.group`).
 export { kindListFindings, listGroup, listOpening, listSort, orderListGroups } from "./kind-list.js";
 export type { ListFields } from "./arrangement.js";

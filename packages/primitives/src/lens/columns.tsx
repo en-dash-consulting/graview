@@ -1,5 +1,4 @@
-import { pluralLabel, counted, isCurrent, labelOf, LOCAL_LAYERS, numberAsRead, SEARCH_UNASKED, type AnyGraphNode, type AnySchema, type GridSort, type NodeOfSchema, type Principal } from "@graview/core";
-import { sortForGrid } from "@graview/core/arrange";
+import { pluralLabel, counted, isCurrent, labelOf, LOCAL_LAYERS, numberAsRead, SEARCH_UNASKED, sortForGrid, type AnyGraphNode, type AnySchema, type GridSort, type NodeOfSchema, type Principal } from "@graview/core";
 import { columnChoices, columnMoves, columnOf, statusColumns, type ColumnMove, type StatusColumn } from "@graview/core/describe";
 import { useGraph, useGraview, ViewModeProvider, type ViewComponent, type ViewProps } from "@graview/react/provider";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactElement, type ReactNode } from "react";

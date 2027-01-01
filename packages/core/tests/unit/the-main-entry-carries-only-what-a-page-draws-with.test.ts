@@ -72,7 +72,7 @@ import * as storageUniqueWithin from "../../src/storage/unique-within.js";
  * that drifts back to a barrel is a name every hosted page pays for again.
  */
 const OFF_THE_PAGE = {
-  "@graview/core/arrange": { from: arrange, names: ["admitArrangement", "arrange", "arrangeable", "arrangeAllows", "asksForThePast", "bucketStart", "conditionHolds", "edgesOf", "formatArrangement", "matches", "NO_ARRANGEMENT", "parseArrangement", "throughEdges", "kindListFindings", "listFieldsOf", "listGroup", "listOpening", "listSort", "orderListGroups", "withWorkedOut", "sortForGrid"] },
+  "@graview/core/arrange": { from: arrange, names: ["admitArrangement", "arrange", "arrangeable", "arrangeAllows", "asksForThePast", "bucketStart", "conditionHolds", "edgesOf", "formatArrangement", "matches", "NO_ARRANGEMENT", "parseArrangement", "throughEdges", "kindListFindings", "listFieldsOf", "listGroup", "listOpening", "listSort", "orderListGroups", "withWorkedOut"] },
   // Roadmap f-view-export-csv: a kind's list as its page shows it, which "Export CSV" writes — the list page's alone.
   "@graview/core/shown": { from: shown, names: ["shownList"] },
   // Graview HQ feature:f-page-opens-on-windows: a kind read a page at a time as the seat sees it — `useKind`'s and a worker view's host's, fetched with them.
