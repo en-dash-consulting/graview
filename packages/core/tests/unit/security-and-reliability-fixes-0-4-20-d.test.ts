@@ -8,6 +8,7 @@ import { logSeenBy } from "../../src/seen.js";
 import { memoryPort } from "../../src/storage/memory.js";
 import { openPortStore } from "../../src/storage/port-store.js";
 import { find, historyPage } from "../../src/storage/port-history.js";
+import { encodeKey, prefixRange } from "../../src/storage/key.js";
 
 /*
  * Security and reliability fixes (0.4.20).
@@ -87,20 +88,34 @@ describe("security and reliability fixes", () => {
     expect(node(store, pat, "task:call")).toMatchObject({ label: "Call acct_olive9", note: "Ask user:acct_olive9 first, then acct_olive9 again", made: OLIVE });
   });
 
-  for (const [world, policy] of Object.entries(POLICIES)) {
-    it(`in ${world}, serves every visitor seat through the storage port as the store in memory serves it`, () => {
+  const PORTS = {
+    "a port": (ops: readonly never[], policy: Policy) => {
+      const port = memoryPort();
+      openPortStore<AnySchema>({ port, app: { schema, mutations: [], policy }, authorsApartKey: "app-secret" } as never).commitOps(ops);
+      return port;
+    },
+    "a port written by an earlier version": (ops: readonly never[], policy: Policy) => {
+      const port = memoryPort();
+      openPortStore<AnySchema>({ port, app: { schema, mutations: [], policy }, authorsApartKey: "app-secret" } as never).commitOps(ops);
+      // What it keeps of the seats its changes name is what an earlier version never wrote.
+      port.batch([...[...port.scan({ ...prefixRange(["meta", "named"]), limit: 1000 })].map(([key]) => ({ delete: key })), { delete: encodeKey(["meta", "named-kept"]) }]);
+      return port;
+    },
+  };
+  for (const [world, policy] of Object.entries(POLICIES)) for (const [kept, portOf] of Object.entries(PORTS)) {
+    it(`in ${world}, serves every visitor seat through ${kept} as the store in memory serves it`, () => {
       const store = opened(policy);
-      const port = openPortStore<AnySchema>({ port: memoryPort(), app: { schema, mutations: [], policy }, authorsApartKey: "app-secret" } as never);
-      port.commitOps(store.log.all());
+      const port = openPortStore<AnySchema>({ port: portOf(store.log.all() as never, policy), app: { schema, mutations: [], policy }, authorsApartKey: "app-secret" } as never);
       for (const [name, seat] of Object.entries(VISITORS)) {
         for (const id of ["person:pat", "task:call", "task:see", "task:mop"]) {
           const inMemory = node(store, seat, id);
           const through = port.shownTo(seat, id) as unknown as Record<string, unknown> | undefined;
           expect(through, `${name}: ${id}`).toEqual(inMemory);
         }
-        const page = JSON.stringify(historyPage(port, seat, { limit: 100 }).ops);
+        // Who made each change is told a seat served the past as a member is told it: what each change wrote is read here.
+        const page = JSON.stringify(historyPage(port, seat, { limit: 100 }).ops.map((op) => (seat.seesPast ? [op.primitives, op.inverse] : op)));
         expect(page, name).not.toContain("acct_olive9");
-        expect(find(port, seat, "Call").hits.map((hit) => (hit as { id?: string }).id), name).toEqual(search(store, "Call", { principal: seat }).hits.flatMap((hit) => ((hit as { about?: string }).about === "record" ? [(hit as { id?: string }).id] : [])));
+        expect(find(port, seat, "Call").hits.map((hit) => (hit as { id?: string }).id), name).toEqual(search(store, "Call", { principal: seat }).hits.flatMap((hit) => ((hit as { about?: string }).about === "node" ? [(hit as { id?: string }).id] : [])));
       }
     });
   }

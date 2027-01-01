@@ -27,7 +27,7 @@ const kindSaid = (id: string): boolean => id.indexOf(":") > 0 && id.length > 3;
 
 type Records = { ids(): readonly string[]; kindOf(id: string): string | undefined; creatorOf?(id: string): string | undefined };
 type Store = Pick<Judged, "graph" | "log" | "schema">;
-interface Held {
+export interface Held {
   read: number;
   ops: number;
   longest: number;
@@ -37,13 +37,15 @@ interface Held {
   readonly seats: Map<unknown, readonly [string, number]>;
   /** Each of them as words of a text, made again once another is met. */
   words?: RegExp | undefined;
+  /** Whether an id is a record's, where the records are asked one by one (a port's) rather than held in `ids`: each id then says its kind and holds no space (`idShaped`). */
+  readonly has?: (id: string) => boolean;
 }
 
 /** The ids to find in texts, kept with a log's records: each read once, as the records read it, and the graph's own once. */
 const HELD = new WeakMap<object, Held>();
 
 /** What follows an id's kind, where it reads as no word of prose: long, with a digit or `_` in it. */
-const bare = (id: string): string | undefined => {
+export const bare = (id: string): string | undefined => {
   const rest = id.slice(id.indexOf(":") + 1);
   return rest.length > 5 && /[\d_]/.test(rest) ? rest : undefined;
 };
@@ -66,7 +68,7 @@ function heldOf(store: Store, records: Records): Held {
     held!.longest = Math.max(held!.longest, id.length);
     if (seat) add(bare(id), -1, id);
   };
-  const add = (id: unknown, seq: number, as = id) => void (typeof id === "string" && typeof as === "string" && kindSaid(as) && !held!.seats.has(id) && (held!.seats.set(id, [as, seq]), (held!.words = undefined), as === id && add(bare(id), seq, id)));
+  const add = (id: unknown, seq: number, as = id) => noteSeat(held!, id, seq, as);
   if (!held) {
     HELD.set(records, (held = { read: 0, ops: 0, longest: 0, ids: new Set(), firsts: new Set(), seats: new Map() }));
     // The graph's own records, read as they are held (`Graph.nodes`), once: any it takes later comes by the log. Asked for as a judgment would say it read the whole graph (`readsOf`).
@@ -76,11 +78,7 @@ function heldOf(store: Store, records: Records): Held {
   }
   if (grown) {
     // A log cut back from its end is read again from its horizon.
-    for (const op of log.opsFrom!(log.length! < held.ops ? 0 : held.ops)) {
-      add(op.author.id, op.seq);
-      add(op.author.onBehalfOf?.id, op.seq);
-      for (const { node, after } of op.primitives) add(node?.["author"], op.seq), add((node ?? after)?.[PERSON_SEAT], op.seq);
-    }
+    for (const op of log.opsFrom!(log.length! < held.ops ? 0 : held.ops)) for (const id of seatsOfOp(op)) add(id, op.seq);
     held.ops = log.length!;
   }
   while (held.read < order.length) {
@@ -91,12 +89,27 @@ function heldOf(store: Store, records: Records): Held {
   return held;
 }
 
+/** A seat the log names, by its id and, where it is its own, by what follows its kind: the first time it is met. */
+export const noteSeat = (held: Held, id: unknown, seq = -1, as = id): void => {
+  for (const [said, one] of seatWords(id, as)) if (!held.seats.has(said)) held.seats.set(said, [one, seq]), (held.words = undefined);
+};
+
+/** What a seat is looked for by in texts, each with the id it says: its id, and what follows its kind where the id is its own (`bare`); none where the id says no kind. */
+export const seatWords = (id: unknown, as: unknown = id): (readonly [string, string])[] => {
+  if (typeof id !== "string" || typeof as !== "string" || !kindSaid(as)) return [];
+  const rest = as === id ? bare(id) : undefined;
+  return rest === undefined ? [[id, as]] : [[id, as], [rest, id]];
+};
+
+/** The seats a change names: who made it, for whom, and whom each record it writes says made it or is bound to (`PERSON_SEAT`). */
+export const seatsOfOp = (op: { readonly author: Author; readonly primitives: readonly object[] }): unknown[] => [op.author.id, op.author.onBehalfOf?.id, ...(op.primitives as readonly { readonly node?: Record<string, unknown>; readonly after?: Record<string, unknown> }[]).flatMap(({ node, after }) => [node?.["author"], (node ?? after)?.[PERSON_SEAT]])];
+
 /** Whether a record of the log or the graph holds an id. */
 const recordIn = (store: Store, records: Records) => (id: string): boolean => !!store.graph.getNode(id) || records.kindOf(id) !== undefined;
 
 /** A seat the log names that is no record's id: said apart to a seat kept apart (`talkApart`). */
 export const seatNamed = (store: Store, records: Records, value: unknown): boolean => namedSeat(heldOf(store, records), recordIn(store, records), value);
-const namedSeat = (held: Held, record: (id: string) => boolean, value: unknown): boolean => held.seats.get(value)?.[0] === value && !record(value as string);
+export const namedSeat = (held: Held, record: (id: string) => boolean, value: unknown): boolean => held.seats.get(value)?.[0] === value && !record(value as string);
 
 /** Whether a seat is the one reading, or the one it acts for. */
 const ownSeat = (seat: Principal, account: string): boolean => seatsOf(seat).some((one) => one.id === account || one.onBehalfOf?.id === account);
@@ -152,15 +165,25 @@ export const namedIn = (store: Store, records: Records, text: string): string[] 
 /** The ids held that a text names as words of it. */
 function scan(held: Held, text: string): string[] {
   const found: string[] = [];
-  for (let from = 0; from < text.length; from++)
-    if (held.firsts.has(text[from]!) && !wordy(text, from - 1))
-      for (let to = Math.min(text.length, from + held.longest); to > from + 3; to--)
-        if (!wordy(text, to) && held.ids.has(text.slice(from, to))) {
+  const has = held.has;
+  let colon = -1;
+  for (let from = 0; from < text.length; from++) {
+    let most = Math.min(text.length, from + held.longest);
+    if (has) {
+      // Asked one by one: only where a kind is said after it, and no further than a space.
+      if (colon <= from && (colon = text.indexOf(":", from + 1)) < 0) break;
+      const space = text.slice(from, (most = Math.min(text.length, from + 200))).search(/\s/);
+      if (space >= 0) most = from + space;
+    }
+    if ((has ? most > colon : held.firsts.has(text[from]!)) && !wordy(text, from - 1))
+      for (let to = most; to > from + 3; to--)
+        if (!wordy(text, to) && (has ? to > colon && has(text.slice(from, to)) : held.ids.has(text.slice(from, to)))) {
           if (to - from < text.length) found.push(text.slice(from, to));
           // What follows is read after it: no id is found inside another.
           from = to - 1;
           break;
         }
+  }
   return found;
 }
 
