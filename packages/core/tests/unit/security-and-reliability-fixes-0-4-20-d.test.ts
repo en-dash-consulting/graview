@@ -119,4 +119,63 @@ describe("security and reliability fixes", () => {
       }
     });
   }
+
+  describe("as the app grows", () => {
+    const NONE = POLICIES["an app that keeps nothing"]!;
+    const link = VISITORS["a link visitor"]!;
+    const both = (build: (store: Store<AnySchema>) => void) => {
+      const store = new Store<AnySchema>({ schema, mutations: [] as never, policy: NONE, authorsApartKey: "app-secret" } as never);
+      const port = openPortStore<AnySchema>({ port: memoryPort(), app: { schema, mutations: [], policy: NONE }, authorsApartKey: "app-secret" } as never);
+      const commit = () => port.commitOps(store.log.all().slice(port.head) as never);
+      build(store);
+      commit();
+      return { store, port, commit };
+    };
+    const add = (store: Store<AnySchema>, node: object, author: Principal) => store.applyPrimitives([{ op: "add-node", node }] as never, { author } as never);
+    const label = (store: Store<AnySchema>, port: ReturnType<typeof both>["port"], id: string, seat: Principal = link) => [(node(store, seat, id) as { label?: string } | undefined)?.label, (port.shownTo(seat, id) as unknown as { label?: string } | undefined)?.label];
+
+    it("says a seat apart in a text served before the seat first acted", () => {
+      const { store, port, commit } = both((one) => add(one, { id: "task:c", kind: "task", label: "Call acct_olive9" }, pat));
+      expect(label(store, port, "task:c")).toEqual(["Call acct_olive9", "Call acct_olive9"]);
+      add(store, { id: "task:a", kind: "task", label: "Plan" }, olive);
+      commit();
+      for (const said of label(store, port, "task:c")) expect(said).toMatch(/^Call someone~[0-9a-f]{24}$/);
+    });
+
+    it("says apart a seat whose id another seat's begins", () => {
+      const other: Principal = { ...olive, id: "user:acct_olive99" };
+      const { store, port } = both((one) => {
+        add(one, { id: "task:a", kind: "task", label: "Plan" }, olive);
+        add(one, { id: "task:b", kind: "task", label: "Mop" }, other);
+        add(one, { id: "task:c", kind: "task", label: "Call acct_olive99 and user:acct_olive99" }, pat);
+      });
+      for (const said of label(store, port, "task:c")) expect(said).not.toMatch(/acct_/);
+    });
+
+    it("says a seat apart whole, beside a person whose id ends as the seat's does", () => {
+      for (const first of ["the seat", "the person"]) {
+        const { store, port } = both((one) => {
+          const person = () => add(one, { id: "person:acct_olive9", kind: "person", label: "Olive" }, pat);
+          if (first === "the person") person();
+          add(one, { id: "task:a", kind: "task", label: "Plan" }, olive);
+          if (first === "the seat") person();
+          add(one, { id: "task:c", kind: "task", label: "Call user:acct_olive9" }, pat);
+        });
+        const again = new Store<AnySchema>({ schema, mutations: [] as never, policy: NONE, authorsApartKey: "app-secret" } as never);
+        for (const op of store.log.all()) again.applyPrimitives(op.primitives as never, { author: op.author } as never);
+        for (const said of [...label(store, port, "task:c"), (node(again, link, "task:c") as { label?: string } | undefined)?.label]) expect(said, first).toMatch(/^Call someone~[0-9a-f]{24}$/);
+      }
+    });
+
+    it("reads a text dense with kinds said through the port at about the cost of the store in memory", () => {
+      const note = Array.from({ length: 10_000 }, (_, at) => `q${at.toString(36)}:`).join("");
+      const { store, port } = both((one) => add(one, { id: "task:c", kind: "task", label: "Dense", note }, olive));
+      for (const seat of [pat, link]) {
+        const began = performance.now();
+        port.shownTo(seat, "task:c");
+        expect(performance.now() - began, seat.id).toBeLessThan(250);
+        expect(port.shownTo(seat, "task:c")?.["label" as never]).toBe(node(store, seat, "task:c")?.["label"]);
+      }
+    });
+  });
 });

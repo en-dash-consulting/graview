@@ -168,7 +168,7 @@ const ASKERS_OWN: ReadonlySet<string> = new Set(["batches", "entry"]);
  * message are served it the same way, in what they wrote and what was there
  * before.
  */
-export function talkApart(principal: Principal, someone: (author: Author) => Author, person: (id: string) => boolean, schema?: { tryDefinition(kind: string): unknown }, seat?: (value: unknown) => boolean, quoted?: (text: string, said: (account: string) => string) => string): TalkApart {
+export function talkApart(principal: Principal, someone: (author: Author) => Author, person: (id: string) => boolean, schema?: { tryDefinition(kind: string): unknown }, seat?: (value: unknown) => boolean, quoted?: (text: string, said: (account: string) => string) => string, met: () => unknown = () => 0): TalkApart {
   // A kind declared a persona (`personaKind`): who holds it is a seat.
   const persona = (kind: string): boolean => (schema?.tryDefinition(kind) as { readonly persona?: boolean } | undefined)?.persona === true;
   const linked = cameByLink(principal);
@@ -224,22 +224,24 @@ export function talkApart(principal: Principal, someone: (author: Author) => Aut
         if (said !== fields[field]) (out ??= { ...fields })[field] = said;
       } else if (ASKERS_OWN.has(field) && !(typeof asker === "string" && own.has(asker))) delete (out ??= { ...fields })[field];
       else {
-        const said = seatsIn(fields[field]);
+        const said = textApart(fields[field]);
         if (said !== fields[field]) (out ??= { ...fields })[field] = said;
       }
     }
     return (out ?? fields) as F;
   };
-  const made = new WeakMap<object, { readonly served: object; readonly people: readonly string[] }>();
+  const made = new WeakMap<object, { readonly served: object; readonly people: readonly string[]; readonly met: unknown }>();
   const node = <N extends { readonly id: string; readonly kind: string }>(message: N): N => {
     const held = made.get(message);
-    if (held?.people.every(person)) return held.served as N;
+    // Served again once a seat a text may quote is met.
+    const now = met();
+    if (held && held.met === now && held.people.every(person)) return held.served as N;
     const fields = message as unknown as Record<string, unknown>;
     const kept: string[] = (people = []);
     const served = (message.kind === MESSAGE_KIND ? fieldsApart(fields, fields["authorKind"], fields["asker"]) : fieldsApart(fields, SEAT_HELD, undefined, persona(message.kind))) as unknown as N;
     people = undefined;
     // A record of another kind is told apart only once its seat is one the log names: kept only once it is.
-    if (served !== message || message.kind === MESSAGE_KIND) made.set(message, { served, people: kept });
+    if (served !== message || message.kind === MESSAGE_KIND) made.set(message, { served, people: kept, met: now });
     return served;
   };
   const primitiveApart = (primitive: Primitive, lens: SeatLens): Primitive => {

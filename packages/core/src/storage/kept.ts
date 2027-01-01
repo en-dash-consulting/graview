@@ -75,13 +75,13 @@ export type Wrote = Readonly<Record<string, { readonly e: readonly (readonly [op
 const WRITES_KEPT = 4;
 
 /** Each seat the log names, by each word a text may quote it by, and a record of the app's people by what follows its kind: the id that word says (`seatWords`), kept once. */
-export const namedKey = (said: string): Key => encodeKey(["meta", "named", said]);
+export const namedKey = (said: string, person?: boolean): Key => encodeKey(["meta", "named", said, person ? "p" : ""]);
 export const EVERY_NAMED: KeyRange = prefixRange(["meta", "named"]);
 /** Kept where `namedKey` holds every seat the port's changes and records name, from its first. */
 export const NAMED_KEPT: Key = encodeKey(["meta", "named-kept"]);
 /** A seat, or a record of the people by what follows its kind, kept under each word a text may quote it by. */
-export function keepNamed(pending: Pending, id: unknown, as: unknown = id): void {
-  for (const [said, one] of seatWords(id, as)) if (pending.get(namedKey(said)) === undefined) pending.put(namedKey(said), bytesOf(one));
+export function keepNamed(pending: Pending, id: unknown, as: unknown = id, person?: boolean): void {
+  for (const [said, one] of seatWords(id, as)) if (pending.get(namedKey(said, person)) === undefined) pending.put(namedKey(said, person), bytesOf(one));
 }
 
 /** Who made a record, kept once and never taken back (as the log's own index keeps it). */
@@ -642,7 +642,7 @@ function writePrimitive(pending: Pending, op: Operation, primitive: Primitive, t
       if (arriving?.length === 0) pending.fresh.add(node.id);
       // A people kind's record where none stood keeps no far end yet: whatever a record of its id left behind goes.
       // No step builds the far ends of a record that is not there, so what it left is taken out unfenced.
-      if (!was && pending.shape?.people(node.kind)) dropFarEnds(pending, node.id, false), keepNamed(pending, bare(node.id), node.id);
+      if (!was && pending.shape?.people(node.kind)) dropFarEnds(pending, node.id, false), keepNamed(pending, bare(node.id), node.id, true);
       if (pending.keepsTotals) moveTotals(pending, was ? 0 : 1, recordBytes(node) - (was ? recordBytes(was.node) : 0), 0);
       const rankAt = pending.number(RANK_KEY);
       pending.put(RANK_KEY, encodeNumber(rankAt + 1));
@@ -802,7 +802,7 @@ export function writeCheckpointRecord(pending: Pending, folded: AnyGraphNode, sa
   pending.put(layout.records.entry(node.id), encodeRecord(record));
   if (said.maker !== undefined && pending.get(makerKey(node.id)) === undefined) pending.put(makerKey(node.id), bytesOf(said.maker));
   for (const id of [said.maker, node["author"], personSeatOf(node)]) keepNamed(pending, id);
-  if (pending.shape?.people(node.kind)) keepNamed(pending, bare(node.id), node.id);
+  if (pending.shape?.people(node.kind)) keepNamed(pending, bare(node.id), node.id, true);
   listed(pending, record, makerKept(pending, node.id), true);
   bind(pending, undefined, node);
   keepRecordOrder(pending, node.id, true);
