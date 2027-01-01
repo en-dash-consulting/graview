@@ -1,0 +1,6 @@
+{
+  "budget": "the guest host, drawing a worker view on the open kit",
+  "minified": 3600,
+  "gzipped": 1300,
+  "note": "Raised by the 0.4.18 batch, which carries security and reliability fixes. Measured at 476_263 / 183_346 against 472_730 / 182_081."
+}

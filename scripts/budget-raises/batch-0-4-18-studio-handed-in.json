@@ -1,0 +1,6 @@
+{
+  "budget": "embed with the studio handed in",
+  "minified": 6200,
+  "gzipped": 2400,
+  "note": "Raised by the 0.4.18 batch, which carries security and reliability fixes. Measured at 2_624_843 / 921_914 against 2_618_761 / 919_594."
+}
