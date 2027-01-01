@@ -17,7 +17,7 @@ import { historyPage } from "../../src/storage/port-history.js";
 const person = defineNode("person", { people: true, fields: z.object({ label: z.string() }), plural: "People" } as never);
 const task = defineNode("task", { fields: z.object({ label: z.string(), archived: z.boolean().optional() }), plural: "Tasks" });
 const helper = personaKind({ people: "person" as never });
-const schema = createSchema([person, task, helper as never]);
+const schema = createSchema([person, task, helper] as never) as ReturnType<typeof createSchema>;
 const { defineMutation } = bindSchema(schema);
 const edit = defineMutation("edit", {
   title: "Edit a task",

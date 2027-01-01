@@ -373,8 +373,8 @@ function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens
   const optional = optionalIn(store.schema);
   const presentAlone = !servesPast(principal);
   // A message as a seat served the app as it is now is served it: nobody's account but its own (`talkApart`).
-  // And who acts as a persona (`PERSONA_HELD_FIELDS`): a seat, said as the changes' authors are.
-  const apart = presentAlone ? servingFor(store)?.talkApart(principal, (author) => servingPart().someoneIn(store, author), (id) => peopleRecord(store, id), (kind) => (store.schema?.tryDefinition(kind) as { readonly persona?: boolean } | undefined)?.persona === true) : undefined;
+  // And who acts as a persona: a seat, said as the changes' authors are.
+  const apart = presentAlone ? servingFor(store)?.talkApart(principal, (author) => servingPart().someoneIn(store, author), (id) => peopleRecord(store, id), store.schema) : undefined;
   /*
    * A SEAT IS SERVED ITS OWN WORDS (FR-55). A field whose value this seat
    * wrote — or the person an agent acts for — is served as written, though
@@ -696,14 +696,14 @@ export function logSeenBy(store: Judged, principal: Principal): readonly Operati
 /** The log as one seat is served it, read only for what is new as it grows: a list this module keeps, and grows, so read here and never handed on as it is. */
 function servedLog(store: Judged, principal: Principal): readonly Operation[] {
   const busy = busyFor(store, principal);
-  const served = servedLogOf(store, principal, busy);
-  // What is kept as Busy, under no session's batch but the seat's own (`busyApart`).
-  return busy ? servingPart().busyApart(store, principal, store.log.all(), served, busy) : served;
-}
-
-function servedLogOf(store: Judged, principal: Principal, busy: BusyMarks | undefined): readonly Operation[] {
   // Which visitor did what is the host's and that visitor's (`visitorsApart`), whatever else is kept from the seat.
   const all = store.log.all();
+  const served = servedLogOf(store, principal, busy, all);
+  // What is kept as Busy, under no session's batch but the seat's own (`busyApart`).
+  return busy ? servingPart().busyApart(store, principal, all, served, busy) : served;
+}
+
+function servedLogOf(store: Judged, principal: Principal, busy: BusyMarks | undefined, all: readonly Operation[]): readonly Operation[] {
   // What is kept as Busy as it read once kept so, to every seat but the owner and the host (`busyOp`), whatever else is kept from it.
   if (!hidesFrom(store, principal)) return visitorsApart(principal, busy ? servingPart().busyAll(store.log, busy, all) : all);
   const length = (store.log as { readonly length?: number }).length ?? all.length;

@@ -38,7 +38,7 @@ export interface ServingPart {
   busyAt(seq: number, marks: BusyMarks | undefined): boolean;
   busyMarksBehind(marks: BusyMarks, seq: number): BusyMark[];
   takesBackBusy(ops: readonly Operation[], marks: BusyMarks): boolean;
-  talkApart(principal: Principal, someone: (author: Author) => Author, person: (id: string) => boolean, persona?: (kind: string) => boolean): TalkApart;
+  talkApart(principal: Principal, someone: (author: Author) => Author, person: (id: string) => boolean, schema?: { tryDefinition(kind: string): unknown }): TalkApart;
   someoneIn(store: object, author: Author): Author;
 }
 

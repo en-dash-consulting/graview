@@ -151,7 +151,9 @@ const ASKERS_OWN: ReadonlySet<string> = new Set(["batches", "entry"]);
  * message are served it the same way, in what they wrote and what was there
  * before.
  */
-export function talkApart(principal: Principal, someone: (author: Author) => Author, person: (id: string) => boolean, persona: (kind: string) => boolean = () => false): TalkApart {
+export function talkApart(principal: Principal, someone: (author: Author) => Author, person: (id: string) => boolean, schema?: { tryDefinition(kind: string): unknown }): TalkApart {
+  // A kind declared a persona (`personaKind`): who holds it is a seat.
+  const persona = (kind: string): boolean => (schema?.tryDefinition(kind) as { readonly persona?: boolean } | undefined)?.persona === true;
   const own = new Set<string>();
   for (const id of [principal.id, actingAs(principal).id, visitorAskerOf(principal)]) if (typeof id === "string") own.add(id);
   /** A seat field's value as the seat is served it. */
@@ -331,9 +333,12 @@ export function presentServed(store: Judged, principal: Principal, ops: readonly
   }
   // A room's messages written by it as the seat is served them, before it is served the present (`talkApart`).
   // Each withheld op judged by the op as the store keeps it, one for one with the served log (`batchApart`).
-  const kept = store.log.all();
-  const given = kept.length === ops.length ? kept : undefined;
-  const serve = (at: number): Operation => presentOnly(lens.talk ? lens.talk.ops([ops[at]!], lens) : [ops[at]!], lens, shifted(held!.latest, at), given ? [given[at]!] : undefined)[0]!;
+  const kept = (id: string): Operation | undefined => (store.log as { get?(id: string): Operation | undefined }).get?.(id);
+  const serve = (at: number): Operation => {
+    const op = ops[at]!;
+    const was = kept(op.id);
+    return presentOnly(lens.talk ? lens.talk.ops([op], lens) : [op], lens, shifted(held!.latest, at), was ? [was] : undefined)[0]!;
+  };
   // Served anew where an op before moves, so what reads it after (`visitorsApart`, `copyOf`) reads it again.
   if (again.size > 0) {
     held.out = [...held.out];

@@ -1251,8 +1251,7 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         const kind = this.recordOf(id)?.node.kind;
         return kind !== undefined && this.shape.people(kind);
       };
-      const persona = (kind: string): boolean => (this.options.app.schema.tryDefinition(kind) as { readonly persona?: boolean } | undefined)?.persona === true;
-      this.talkApartOf.set(seat, (apart = talkApart(seat, (author) => someoneIn(this.apart, author), person, persona)));
+      this.talkApartOf.set(seat, (apart = talkApart(seat, (author) => someoneIn(this.apart, author), person, this.options.app.schema)));
     }
     return apart;
   }
