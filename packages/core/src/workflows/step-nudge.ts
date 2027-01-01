@@ -1,5 +1,5 @@
 import * as z from "../schema/zod.js";
-import { conditionProblems } from "../job-findings.js";
+import { conditionProblems, quotedList as quoted, whereFix } from "../job-findings.js";
 import { MOST_NUDGE_SAYS, type NudgeStep } from "../workflow-shape.js";
 import type { KindNoun, StepCheck, StepKind, StepShapes, WorkflowFinding } from "./steps.js";
 import type { WorkflowWorld } from "./world.js";
@@ -16,8 +16,6 @@ import type { WorkflowWorld } from "./world.js";
  * text the owner wrote, held to `MOST_NUDGE_SAYS` characters and never read
  * as markup; it is not said in the step's line.
  */
-
-const quoted = (names: Iterable<string>): string => [...names].map((name) => `"${name}"`).join(", ") || "none";
 
 /** Why `to` reaches no person of the kind, in a sentence, or undefined when it does. */
 function toProblem(step: NudgeStep, world: WorkflowWorld): { message: string; fix: string } | undefined {
@@ -64,7 +62,7 @@ export const nudgeStep: StepKind<NudgeStep> = {
     } else {
       if (step.where !== undefined) {
         for (const problem of conditionProblems(step.where, step.nudge, kind, world)) {
-          out.push({ code: "workflow-where-invalid", severity: "error", path: `${at}.where`, message: `${said} cannot pick its records: ${problem}.`, fix: `Write it in the rule language over the fields of "${step.nudge}" (${quoted(Object.keys(kind.fields))}) and its relations.` });
+          out.push({ code: "workflow-where-invalid", severity: "error", path: `${at}.where`, message: `${said} cannot pick its records: ${problem}.`, fix: whereFix(step.nudge, Object.keys(kind.fields)) });
         }
       }
       const problem = toProblem(step, world);

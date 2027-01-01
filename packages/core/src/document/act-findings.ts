@@ -2,6 +2,7 @@ import { derivedActOf, givenWhenNeverArchived, givenWhenNeverTidied } from "../m
 import { withArticle } from "../schema/define-node.js";
 import { farEnd } from "./far-end.js";
 import { error, warning, type Finding } from "./findings.js";
+import { undeclaredRelation } from "./undeclared.js";
 import { lossesOf } from "./loses.js";
 import { outsideRange } from "./range.js";
 import { effectsOf } from "./compile.js";
@@ -67,7 +68,7 @@ function otherEndFindings(name: string, act: ActSpec, document: GraviewDocument)
       const toward = end.kinds;
       for (const other of act.replaces) {
         const there = farEnd(document.kinds, other, subject);
-        if (!there) out.push(error("act-edge", `${at}.replaces`, `"${other}" is not a relation any kind declares`));
+        if (!there) out.push(error("act-edge", `${at}.replaces`, undeclaredRelation(other)));
         else if (there.kinds !== "*" && !there.kinds.some((kind) => toward.includes(kind))) out.push(error("act-replaces", `${at}.replaces`, `"${other}" does not join ${subject.join(" or ")} to ${withArticle(toward[0] ?? "record")}, so "${name}" has no such links to replace`));
       }
     }

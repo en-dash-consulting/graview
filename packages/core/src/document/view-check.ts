@@ -3,6 +3,7 @@ import { analyzeExpr } from "./expr/analyze.js";
 import { SUBJECT_NAME } from "./expr/subject.js";
 import { ExprSyntaxError, parseExpr, type Expr } from "./expr/parse.js";
 import { error, warning, type Finding } from "./findings.js";
+import { undeclaredKind, undeclaredRelation } from "./undeclared.js";
 import { hostedKindsOf, linkedEdges, localEdges } from "../schema/linked.js";
 import type { TemplatePart } from "./template.js";
 import { parseTemplate, TemplateError } from "./template-parse.js";
@@ -95,8 +96,8 @@ function names(expr: Expr, path: string, scope: Scope) {
     if (n === "id" || isTouchedField(n) || scope.spec.field(n) || scope.spec.relation(n)) continue;
     scope.findings.push(error("view-name", path, `${scope.kind} has no field or relation called "${n}"`));
   }
-  for (const e of shape.edges) if (!scope.edges.has(e)) scope.findings.push(error("view-edge", path, `"${e}" is not a relation any kind declares`));
-  for (const k of shape.sweeps) if (!scope.kinds.has(k)) scope.findings.push(error("view-kind", path, `"${k}" is not a kind this document declares`));
+  for (const e of shape.edges) if (!scope.edges.has(e)) scope.findings.push(error("view-edge", path, undeclaredRelation(e)));
+  for (const k of shape.sweeps) if (!scope.kinds.has(k)) scope.findings.push(error("view-kind", path, undeclaredKind(k)));
 }
 
 function expression(source: unknown, path: string, scope: Scope): void {
@@ -371,7 +372,7 @@ function memberExpression(source: string, path: string, kinds: readonly string[]
   }
   const shape = analyzeExpr(parsed, linkedIn(scope, kinds ?? [...scope.kinds]));
   for (const fn of shape.unknownFunctions) scope.findings.push(error("unknown-function", path, `"${fn}" is not a function the rule language knows`, "see docs/declaration-document.md#expression-language"));
-  for (const e of shape.edges) if (!scope.edges.has(e)) scope.findings.push(error("view-edge", path, `"${e}" is not a relation any kind declares`));
+  for (const e of shape.edges) if (!scope.edges.has(e)) scope.findings.push(error("view-edge", path, undeclaredRelation(e)));
   if (!kinds) return;
   for (const n of shape.names) {
     if (n === "id" || kinds.some((kind) => scope.vocabulary.namesOf(kind)?.field(n) || scope.vocabulary.namesOf(kind)?.relation(n))) continue;

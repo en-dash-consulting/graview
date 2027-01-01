@@ -4,7 +4,8 @@ import { forgetSeatView } from "@graview/core/seat";
 import type { GuestUnseen } from "../protocol.js";
 import { readsOnlyUnseen, unseenOf, viewKinds } from "../host/unseen.js";
 import type { HeadlessFailureReason } from "./protocol.js";
-import type { HeadlessResult, RunWorkerViewHeadlessOptions } from "./index.js";
+// Imported, not fetched: `./index.js` re-exports this module, so a fetch bought nothing, and in a Worker, one file, a fetched module wraps everything it reaches in a lazy initializer.
+import { runWorkerViewHeadless, type HeadlessResult, type RunWorkerViewHeadlessOptions } from "./index.js";
 
 /*
  * A VIEW'S CHECK DRAWS IT AS EACH SEAT (Roadmap
@@ -121,7 +122,6 @@ const listed = (words: readonly string[]) => (words.length <= 1 ? words.join("")
  * handed in `seats` keeps what is kept for it.
  */
 export async function runWorkerViewForEachSeat<S extends AnySchema>(options: RunForEachSeatOptions<S>): Promise<SeatsChecked> {
-  const { runWorkerViewHeadless } = await import("./index.js");
   const { store, manifest, source } = options;
   const owner = options.owner ?? { kind: "system", id: "graview-view-check" };
   const seats = options.seats ?? seatsOfPolicy(store.policy, owner);

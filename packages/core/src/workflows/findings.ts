@@ -1,7 +1,7 @@
 import { error, warning, type Finding } from "../document/findings.js";
 import type { GraviewDocument } from "../document/schema.js";
 import { WorkflowSpec } from "../document/workflow-spec.js";
-import { conditionProblems } from "../job-findings.js";
+import { conditionProblems, quotedList as quoted } from "../job-findings.js";
 import { MOST_WORKFLOWS, type WorkflowDeclaration, type WorkflowStep, type WorkflowTrigger } from "../workflow-shape.js";
 import { followsFindings } from "./policies.js";
 import { scheduleOf } from "./schedule.js";
@@ -52,7 +52,6 @@ export interface WorkflowCheckOptions {
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
-const quoted = (names: Iterable<string>): string => [...names].map((name) => `"${name}"`).join(", ") || "none";
 
 /** The key each trigger is known by (`WorkflowTriggerSpec`), and each shape as an example. */
 const TRIGGER_KEYS = ["every", "cron", "made", "changed", "synced", "hostChanged", "byHand"] as const;
