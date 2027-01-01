@@ -11,9 +11,11 @@ import { bindSchema, createSchema, defineNode, logSeenBy, nodeRef, Store, z, typ
  * ops and 5.2 ms at 100,000 on Graview Cloud, against 0.07 and 0.24 ms
  * for the change alone, paid by every sighted seat on every change. The
  * ids judged are kept by kind, so a change reads the kinds it can move.
- * Measured against the change itself in the same process, so a slower
- * machine moves both: serving the grown log costs at most twice the
- * change, where reading every id judged cost thirty times it and more.
+ * Measured in the same process, so a slower machine moves both: against
+ * the change itself, at most twice it, where reading every id judged cost
+ * twelve times it and more; and against a seat whose sight moves only by
+ * a touch, which never read them, at most three times it, where reading
+ * them cost fifty times it and more.
  */
 const note = defineNode("note", { fields: z.object({ title: z.string() }) });
 const topic = defineNode("topic", { fields: z.object({ title: z.string() }) });
@@ -42,8 +44,8 @@ const reader: Principal = { kind: "human", id: "person:pat", roles: ["reader"] }
 const grants: Policy["grants"] = [{ roles: "*", mutations: "*" }];
 const SIGHTS: Record<string, Policy> = {
   // A comment is shown while the topic it is about is seen: an op on any record may move it.
-  "a seat whose sight moves without a touch": { grants, sees: [{ roles: ["reader"], kinds: ["note", "topic"] }, { roles: ["reader"], kinds: ["comment"], follows: "about" }] },
-  "a seat whose sight moves only by a touch": { grants, sees: [{ roles: ["reader"], kinds: ["note", "topic"] }] },
+  moving: { grants, sees: [{ roles: ["reader"], kinds: ["note", "topic"] }, { roles: ["reader"], kinds: ["comment"], follows: "about" }] },
+  touched: { grants, sees: [{ roles: ["reader"], kinds: ["note", "topic"] }] },
 };
 
 /** The app as it stood at each count of ops: one note added an op. */
@@ -64,22 +66,29 @@ const timed = (run: () => unknown): number => {
 };
 const median = (times: readonly number[]): number => [...times].sort((a, b) => a - b)[times.length >> 1]!;
 
+/** The median change and the median serve after it, for a seat under this policy over this app. */
+function measured(policy: Policy, { snapshot, log }: { readonly snapshot: GraphSnapshot; readonly log: readonly Operation[] }): { readonly changed: number; readonly served: number } {
+  const store = new Store<AnySchema>({ schema: schema as unknown as AnySchema, mutations, policy, snapshot, log, validate: false });
+  const ids = snapshot.nodes.map((node) => node.id);
+  // Served whole once, as a seat is when it first reads.
+  logSeenBy(store, reader);
+  const change: number[] = [];
+  const serve: number[] = [];
+  for (let round = 0; round < 41; round++) {
+    change.push(timed(() => store.applyAll([{ name: "retitle", args: { id: ids[(round * 7919) % ids.length]!, title: `Again ${round}` } }], { author: reader })));
+    serve.push(timed(() => logSeenBy(store, reader)));
+  }
+  return { changed: median(change), served: median(serve) };
+}
+
 describe("a sighted seat's log grows at the cost of the change", () => {
   const apps = grown([20_000, 100_000]);
-  for (const [said, policy] of Object.entries(SIGHTS))
-    for (const [count, { snapshot, log }] of apps)
-      it(`serves ${said} its grown log at ${count.toLocaleString("en-US")} ops for at most twice the change`, { retry: 2, timeout: 120_000 }, () => {
-        const store = new Store<AnySchema>({ schema: schema as unknown as AnySchema, mutations, policy, snapshot, log, validate: false });
-        const ids = snapshot.nodes.map((node) => node.id);
-        // Served whole once, as a seat is when it first reads.
-        logSeenBy(store, reader);
-        const change: number[] = [];
-        const serve: number[] = [];
-        for (let round = 0; round < 41; round++) {
-          change.push(timed(() => store.applyAll([{ name: "retitle", args: { id: ids[(round * 7919) % ids.length]!, title: `Again ${round}` } }], { author: reader })));
-          serve.push(timed(() => logSeenBy(store, reader)));
-        }
-        const [changed, served] = [median(change), median(serve)];
-        expect(served / changed, `the change ${changed.toFixed(3)} ms, serving the grown log ${served.toFixed(3)} ms`).toBeLessThan(2);
-      });
+  for (const [count, app] of apps)
+    it(`serves a seat whose sight moves without a touch its grown log at ${count.toLocaleString("en-US")} ops for at most twice the change, and three times a seat's whose sight moves only by one`, { retry: 2, timeout: 120_000 }, () => {
+      const moving = measured(SIGHTS.moving!, app);
+      const touched = measured(SIGHTS.touched!, app);
+      const said = `the change ${moving.changed.toFixed(3)} ms, serving the grown log ${moving.served.toFixed(3)} ms; where a sight moves only by a touch, ${touched.changed.toFixed(3)} and ${touched.served.toFixed(3)} ms`;
+      expect(moving.served / moving.changed, said).toBeLessThan(2);
+      expect(moving.served / touched.served, said).toBeLessThan(3);
+    });
 });

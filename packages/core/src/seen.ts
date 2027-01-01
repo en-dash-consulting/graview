@@ -778,16 +778,17 @@ function servedLogOf(store: Judged, principal: Principal, busy: BusyMarks | unde
       if (kinds) for (const id of touched) if (held.judgments.judged.has(id)) fileKind(kinds, id, store.graph.getNode(id)?.kind ?? records.kindOf(id));
       const moved = elsewhereKinds(store, touched);
       if (moved.size > 0) {
-        // The ids of the kinds moved, kept by kind where a sight moved without a touch when the log was served whole; else every id judged. An id filed twice is asked twice, and answered the same.
-        for (const id of kinds ? [...moved].flatMap((kind) => [...(kinds.get(kind) ?? NOTHING)]) : held.judgments.judged.keys()) {
-          const kind = store.graph.getNode(id)?.kind ?? records.kindOf(id);
-          if (kind === undefined || !moved.has(kind)) continue;
-          const served = held.judgments.shown.get(id);
-          if (now.sees(id) !== held.judgments.judged.get(id) || (served !== undefined && now.shows(id) !== served)) {
-            still = false;
-            break;
+        // The ids of the kinds moved. Every id judged only where none are kept by kind, which a store's fixed policy never leaves to a change that moves anything: a guard. An id filed twice is asked twice, and answered the same.
+        walk: for (const ids of kinds ? [...moved].map((kind) => kinds.get(kind) ?? NOTHING) : [held.judgments.judged.keys()])
+          for (const id of ids) {
+            const kind = store.graph.getNode(id)?.kind ?? records.kindOf(id);
+            if (kind === undefined || !moved.has(kind)) continue;
+            const served = held.judgments.shown.get(id);
+            if (now.sees(id) !== held.judgments.judged.get(id) || (served !== undefined && now.shows(id) !== served)) {
+              still = false;
+              break walk;
+            }
           }
-        }
       }
     }
     if (still) {
