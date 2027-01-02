@@ -55,7 +55,16 @@ describe("a large app's compaction", () => {
     expect(best.ms, `${best.ms.toFixed(0)} ms on a machine ${best.factor.toFixed(2)}x the reference (${best.said})`).toBeLessThan(1000 * best.factor);
   }, 300_000);
 
-  it("compacts in twenty steps folding each op once, inside a second over 20,000 records on the reference machine", () => {
+  /*
+   * The folds are counted, exactly: each op behind the horizon once. The time is the backstop — a
+   * step that paid the whole fold again took seconds each (a checkpoint alone took 10.6 s on 0.3.7).
+   * Twenty steps take about 0.37 s on a laptop that is the reference's pace, but the reference does
+   * not keep pace with this work on a runner: at a factor of 1.13 they took 1,177 ms (CI 53323068449),
+   * about three times the laptop's, and three CI runs in a week went over a second that way. So they
+   * are held to two seconds at the reference's pace, five times what a laptop takes and a fifth of
+   * what the old fold cost.
+   */
+  it("compacts in twenty steps folding each op once, inside two seconds over 20,000 records at the reference's pace", () => {
     const first = (store: Store<typeof largeSchema>) => store.compact(store.checkpoint({ seq: store.log.length - 2000 })!);
     const once = opened(20_000, 3000);
     const stepped = opened(20_000, 3000);
@@ -88,6 +97,6 @@ describe("a large app's compaction", () => {
     // Nothing was written since each store last verified, so neither folds past its checkpoint: each op behind it once.
     expect(folded).toEqual({ once: 1000, stepped: 1000 });
     // What is left of a step is reading the records behind the horizon once (who made, wrote and removed what): a few milliseconds over 20,000.
-    expect(total, `twenty steps took ${total.toFixed(0)} ms (${steps.map((ms) => ms.toFixed(0)).join(", ")}) on a machine ${factor.toFixed(2)}x the reference; one compaction of the same ops ${whole.toFixed(0)} ms`).toBeLessThan(1000 * factor);
+    expect(total, `twenty steps took ${total.toFixed(0)} ms (${steps.map((ms) => ms.toFixed(0)).join(", ")}) on a machine ${factor.toFixed(2)}x the reference; one compaction of the same ops ${whole.toFixed(0)} ms`).toBeLessThan(2000 * factor);
   }, 300_000);
 });
