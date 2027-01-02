@@ -2,14 +2,16 @@
   "about": "The windowed socket in a real browser, three seats: graview preview --port-store memory --trust-seat-headers serves the large-app suite's app through its storage port, and a page bundling openWindowed alone is opened as a keeper, a reader and the visitor, each held to what windowAskOf answers the same seat in Node (scripts/verify-port-page.mjs).",
   "records": 3000,
   "engines": [
-    "chromium"
+    "chromium",
+    "webkit",
+    "firefox"
   ],
-  "quick": true,
+  "quick": false,
   "checks": {
     "the preview that believes seat headers listens on loopback alone": {
       "ok": true,
       "measured": {
-        "said": "graview preview: Large app on http://127.0.0.1:5855, through its storage port, on windows",
+        "said": "graview preview: Large app on http://127.0.0.1:5245, through its storage port, on windows",
         "reachedElsewhere": 0,
         "triedElsewhere": 1
       }
@@ -215,6 +217,426 @@
     },
     "chromium: no page errors": {
       "ok": true
+    },
+    "webkit: each seat's first page and count match what windowAskOf answers for that seat": {
+      "ok": true,
+      "measured": {
+        "keeper task": {
+          "drawn": 50,
+          "count": {
+            "count": 1991,
+            "exact": true
+          },
+          "wanted": {
+            "count": 1991,
+            "exact": true
+          }
+        },
+        "keeper comment": {
+          "drawn": 50,
+          "count": {
+            "count": 750,
+            "exact": true
+          },
+          "wanted": {
+            "count": 750,
+            "exact": true
+          }
+        },
+        "reader task": {
+          "drawn": 50,
+          "count": {
+            "count": 1303,
+            "exact": true
+          },
+          "wanted": {
+            "count": 1303,
+            "exact": true
+          }
+        },
+        "reader comment": {
+          "drawn": 0,
+          "count": {
+            "count": 0,
+            "exact": true
+          },
+          "wanted": {
+            "count": 0,
+            "exact": true
+          }
+        },
+        "visitor task": {
+          "drawn": 50,
+          "count": {
+            "count": 1303,
+            "exact": true
+          },
+          "wanted": {
+            "count": 1303,
+            "exact": true
+          }
+        },
+        "visitor comment": {
+          "drawn": 0,
+          "count": {
+            "count": 0,
+            "exact": true
+          },
+          "wanted": {
+            "count": 0,
+            "exact": true
+          }
+        }
+      }
+    },
+    "webkit: the next page follows its cursor": {
+      "ok": true,
+      "measured": {
+        "keeper": {
+          "drawn": 100,
+          "wanted": 100
+        },
+        "reader": {
+          "drawn": 100,
+          "wanted": 100
+        },
+        "visitor": {
+          "drawn": 100,
+          "wanted": 100
+        }
+      }
+    },
+    "webkit: another seat's act reaches the open window": {
+      "ok": true,
+      "measured": {
+        "acked": true,
+        "reached": {
+          "keeper": true,
+          "reader": true,
+          "visitor": true
+        }
+      }
+    },
+    "webkit: a task the keeper closes leaves the reader's and the visitor's caches": {
+      "ok": true,
+      "measured": {
+        "acked": true,
+        "reader": {
+          "left": true,
+          "purged": true,
+          "count": 1302,
+          "was": 1303
+        },
+        "visitor": {
+          "left": true,
+          "purged": true,
+          "count": 1302,
+          "was": 1303
+        },
+        "keeper": {
+          "holdsItDone": true
+        }
+      }
+    },
+    "webkit: a hidden id is answered exactly like a missing one": {
+      "ok": true,
+      "measured": {
+        "reader": {
+          "wire": true,
+          "cached": true,
+          "said": [
+            "window"
+          ]
+        },
+        "visitor": {
+          "wire": true,
+          "cached": true,
+          "said": [
+            "window"
+          ]
+        }
+      }
+    },
+    "webkit: a dropped socket and a resubscribe catch up only what changed": {
+      "ok": true,
+      "measured": {
+        "dropped": {
+          "entersAndLeaves": "only what changed; every record still held is sent again as it is served now, by design",
+          "heardAway": 0,
+          "frames": 1,
+          "entered": 1,
+          "enteredWanted": 1,
+          "left": [
+            "t_b"
+          ],
+          "resent": 39,
+          "purged": 1,
+          "renamed": true
+        },
+        "resubscribed": {
+          "told": "by the page's own socket while the server still held its windows: a preview never sleeps, so the server's wake is held by the unit tests",
+          "frames": 1,
+          "entered": 0,
+          "left": 0,
+          "resent": 40,
+          "purged": 0,
+          "cacheKept": true
+        }
+      }
+    },
+    "webkit: the cache holds at most what its windows hold": {
+      "ok": true,
+      "measured": {
+        "keeper": {
+          "records": 150,
+          "windowsHold": 150,
+          "afterRelease": 50,
+          "windowsHoldAfter": 50
+        },
+        "reader": {
+          "records": 98,
+          "windowsHold": 98,
+          "afterRelease": 40,
+          "windowsHoldAfter": 40
+        },
+        "visitor": {
+          "records": 98,
+          "windowsHold": 98,
+          "afterRelease": 0,
+          "windowsHoldAfter": 0
+        }
+      }
+    },
+    "webkit: no request for /graview/state, /since or a poll is ever made": {
+      "ok": true,
+      "measured": {
+        "requests": 6,
+        "whole": [],
+        "other": [],
+        "sockets": 4,
+        "socketsOff": []
+      }
+    },
+    "webkit: no page errors": {
+      "ok": true
+    },
+    "firefox: each seat's first page and count match what windowAskOf answers for that seat": {
+      "ok": true,
+      "measured": {
+        "keeper task": {
+          "drawn": 50,
+          "count": {
+            "count": 1991,
+            "exact": true
+          },
+          "wanted": {
+            "count": 1991,
+            "exact": true
+          }
+        },
+        "keeper comment": {
+          "drawn": 50,
+          "count": {
+            "count": 750,
+            "exact": true
+          },
+          "wanted": {
+            "count": 750,
+            "exact": true
+          }
+        },
+        "reader task": {
+          "drawn": 50,
+          "count": {
+            "count": 1303,
+            "exact": true
+          },
+          "wanted": {
+            "count": 1303,
+            "exact": true
+          }
+        },
+        "reader comment": {
+          "drawn": 0,
+          "count": {
+            "count": 0,
+            "exact": true
+          },
+          "wanted": {
+            "count": 0,
+            "exact": true
+          }
+        },
+        "visitor task": {
+          "drawn": 50,
+          "count": {
+            "count": 1303,
+            "exact": true
+          },
+          "wanted": {
+            "count": 1303,
+            "exact": true
+          }
+        },
+        "visitor comment": {
+          "drawn": 0,
+          "count": {
+            "count": 0,
+            "exact": true
+          },
+          "wanted": {
+            "count": 0,
+            "exact": true
+          }
+        }
+      }
+    },
+    "firefox: the next page follows its cursor": {
+      "ok": true,
+      "measured": {
+        "keeper": {
+          "drawn": 100,
+          "wanted": 100
+        },
+        "reader": {
+          "drawn": 100,
+          "wanted": 100
+        },
+        "visitor": {
+          "drawn": 100,
+          "wanted": 100
+        }
+      }
+    },
+    "firefox: another seat's act reaches the open window": {
+      "ok": true,
+      "measured": {
+        "acked": true,
+        "reached": {
+          "keeper": true,
+          "reader": true,
+          "visitor": true
+        }
+      }
+    },
+    "firefox: a task the keeper closes leaves the reader's and the visitor's caches": {
+      "ok": true,
+      "measured": {
+        "acked": true,
+        "reader": {
+          "left": true,
+          "purged": true,
+          "count": 1302,
+          "was": 1303
+        },
+        "visitor": {
+          "left": true,
+          "purged": true,
+          "count": 1302,
+          "was": 1303
+        },
+        "keeper": {
+          "holdsItDone": true
+        }
+      }
+    },
+    "firefox: a hidden id is answered exactly like a missing one": {
+      "ok": true,
+      "measured": {
+        "reader": {
+          "wire": true,
+          "cached": true,
+          "said": [
+            "window"
+          ]
+        },
+        "visitor": {
+          "wire": true,
+          "cached": true,
+          "said": [
+            "window"
+          ]
+        }
+      }
+    },
+    "firefox: a dropped socket and a resubscribe catch up only what changed": {
+      "ok": true,
+      "measured": {
+        "dropped": {
+          "entersAndLeaves": "only what changed; every record still held is sent again as it is served now, by design",
+          "heardAway": 0,
+          "frames": 1,
+          "entered": 1,
+          "enteredWanted": 1,
+          "left": [
+            "t_b"
+          ],
+          "resent": 39,
+          "purged": 1,
+          "renamed": true
+        },
+        "resubscribed": {
+          "told": "by the page's own socket while the server still held its windows: a preview never sleeps, so the server's wake is held by the unit tests",
+          "frames": 1,
+          "entered": 0,
+          "left": 0,
+          "resent": 40,
+          "purged": 0,
+          "cacheKept": true
+        }
+      }
+    },
+    "firefox: the cache holds at most what its windows hold": {
+      "ok": true,
+      "measured": {
+        "keeper": {
+          "records": 150,
+          "windowsHold": 150,
+          "afterRelease": 50,
+          "windowsHoldAfter": 50
+        },
+        "reader": {
+          "records": 98,
+          "windowsHold": 98,
+          "afterRelease": 40,
+          "windowsHoldAfter": 40
+        },
+        "visitor": {
+          "records": 98,
+          "windowsHold": 98,
+          "afterRelease": 0,
+          "windowsHoldAfter": 0
+        }
+      }
+    },
+    "firefox: no request for /graview/state, /since or a poll is ever made": {
+      "ok": true,
+      "measured": {
+        "requests": 6,
+        "whole": [],
+        "other": [],
+        "sockets": 4,
+        "socketsOff": []
+      }
+    },
+    "firefox: no page errors": {
+      "ok": true
     }
+  },
+  "timing": {
+    "wall": 23,
+    "cpu": 25.4,
+    "serverStartup": 0,
+    "servers": [],
+    "beforeFirstBrowser": 5021,
+    "browsers": 3,
+    "browserLaunch": 892,
+    "fixedWaits": 0,
+    "fixedWaitCount": 0,
+    "fixedWaitSites": [],
+    "settledWaits": 0,
+    "settledWaitCount": 0,
+    "settledWaitSites": [],
+    "worker": 0
   }
 }
