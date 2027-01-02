@@ -33,7 +33,7 @@ import { nodeRefKinds } from "./mutations/node-ref.js";
 import { PUBLISHING, readsPublished, type Publishing } from "./publish.js";
 import { servedTold } from "./served-touches.js";
 import { sha256Hex } from "./sha256.js";
-import { markSeat } from "./seat-of.js";
+import { markSeat, presentOf } from "./seat-of.js";
 import { own } from "./own.js";
 import { anyBound, everBound, SOMEONE, touchesRebound, touchesSaid } from "./touches-said.js";
 import { holdsVisitorKeys, keepsAskersOtherwise, keepsVisitorMakers, visitorsApart } from "./visitors-apart.js";
@@ -750,6 +750,7 @@ function servedLogOf(store: Judged, principal: Principal, busy: BusyMarks | unde
   const clock = sightClock === undefined ? "" : store.policy?.sees?.some(partialSight) && readsSightClock(store.policy) ? `${sightClock.epoch}@${sightClock.now}` : String(sightClock.epoch);
   // A seat bound to a person, or no longer, is another seat's log: what it read before judged other records its own.
   const key = seatKey(seatedIn(store.graph, principal));
+  heldAsSaid(store);
   let seats = SERVED_LOGS.get(store.log);
   if (!seats) SERVED_LOGS.set(store.log, (seats = new Map()));
   const held = seats.get(key);
@@ -999,6 +1000,23 @@ export function viewsOf(store: object): Map<string, unknown> {
  * view as each role), so nothing kept for it outlives the run. The next
  * `seenBy` for that seat makes its view anew.
  */
+/** @internal Every seat's view and served log of a store forgotten: read again, as the store stands now, the next time each is asked for (`Store.knowSeats`). */
+export function forgetServedTo(store: Judged): void {
+  VIEWS.delete(store);
+  SERVED_LOGS.delete(store.log);
+}
+
+/** The host's list of members each moment of the past was last served under, as its present holds it (`Store.knowSeats`). */
+const SAID = new WeakMap<object, unknown>();
+
+/** A moment of the past served again once its present's host says its members again: what it served before is forgotten (`forgetServedTo`). */
+function heldAsSaid(store: object): void {
+  const present = presentOf(store) as { readonly knownSeats?: readonly string[] } | undefined;
+  if (!present) return;
+  if (SAID.has(store) && SAID.get(store) !== present.knownSeats) forgetServedTo(store as Judged);
+  SAID.set(store, present.knownSeats);
+}
+
 export function forgetSeatView(store: object, principal: Principal): void {
   const views = VIEWS.get(store);
   views?.delete(viewKey(principal, "head"));
@@ -1247,6 +1265,7 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
   // Nor while the only sights are the framework's over its talk (`sightsKeep`): a view held before the first message would serve it after.
   // Nor once the log names a visitor by the host's key, which another seat is not served (`visitorsApart`), its checkpoints keep what one visitor made, or a message's asker is kept otherwise than it is served.
   if (isSystem(principal) && keepsNothing(store, principal)) return store;
+  heldAsSaid(store);
   const views = viewsOf(store);
   const asItIs = views.get(openKey(principal));
   if (asItIs) return asItIs as T;

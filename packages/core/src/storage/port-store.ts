@@ -14,7 +14,8 @@ import { isArchived, type ArchivedOption } from "../graph/archived.js";
 import { CREATED_BY, isTouchedField, untouched, UPDATED_BY } from "../graph/touched.js";
 import { PERSON_SEAT } from "../graph/archived.js";
 import { namesUnseen } from "../ops/withheld.js";
-import { bare, namedSeat, noteSeat, quotesIn, seatsApartIn, seatsOfOp, type Held } from "../ops/ids-in-text.js";
+import { sameSeats } from "../ops/same-seats.js";
+import { bare, namedSeat, noteSeat, quotesIn, seatsApartIn, seatsOfOp, seatWords, type Held } from "../ops/ids-in-text.js";
 import { seatsKept, unseated } from "../binding-served.js";
 import { type AnyGraphNode, type GraphEdge, type GraphSnapshot } from "../graph/types.js";
 import type { Operation, Via } from "../ops/types.js";
@@ -47,13 +48,13 @@ import { bytesWords, DEFAULT_LIMITS, jsonBytes, LimitError, limitsOf, type AppLi
 import { PORT_SEARCH } from "../search.js";
 import { WORDS_SAID } from "../words-said.js";
 import { describeArg } from "../mutations/arg-shape.js";
-import { declarationPrint, holdMigration, holdOpening, MIGRATED_KEY, MIGRATION_KEY, migratedOf } from "./migration-hold.js";
+import { declarationPrint, holdMigration, holdMigrationWritesOver, holdOpening, MIGRATED_KEY, MIGRATION_KEY, migratedOf } from "./migration-hold.js";
 import { historyResetOf, type HistoryReset } from "./history-kept.js";
 import { passedStoreOptions, refusedStoreOption, talkedApp, type PortStoreOptionsPassed } from "./port-store-options.js";
 import { relationWithin, uniqueKeyOf, type UniqueAsk } from "../unique.js";
 import { compareKeys, decodeKey, decodeNumber, encodeKey, prefixRange, stringPrefixRange, type Bytes, type Key, type KeyRange } from "./key.js";
 import { historyKnownWhole, historyWholeAfter } from "./history-kept.js";
-import { json, namedBatchKey, WORDS_KEY, boundBeforeKey, decodeRecord, decodeTotals, writerBefore, writerNow, totalsIn, hexOf, MODULES_KEY, SHAPE_KEY, EVERY_NAMED, EVERY_SEAT, EVERY_UNKEPT, NAMED_KEPT, formatWrites, goneKey, idShaped, lastGoneKey, type LastGone, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming, seatBatchKey } from "./kept.js";
+import { bytesOf, json, namedBatchKey, namedKey, WORDS_KEY, boundBeforeKey, decodeRecord, decodeTotals, writerBefore, writerNow, totalsIn, hexOf, MODULES_KEY, SHAPE_KEY, EVERY_NAMED, EVERY_SEAT, EVERY_UNKEPT, NAMED_KEPT, formatWrites, goneKey, idShaped, lastGoneKey, type LastGone, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming, seatBatchKey } from "./kept.js";
 import { isUnset } from "../graph/primitives.js";
 import { indexedFields, indexedPart, leadingTest, onlyWhere, scopedOf } from "./field-index.js";
 import { formatBefore, notReady } from "./format-before.js";
@@ -512,6 +513,9 @@ export interface CountedRows {
   written: number;
 }
 
+/** How many batches any store has written: a head read before the last is read again. */
+let WRITTEN = 0;
+
 function counting(port: StoragePort, rows: CountedRows): StoragePort {
   return {
     get(keys) {
@@ -526,7 +530,12 @@ function counting(port: StoragePort, rows: CountedRows): StoragePort {
       }
     },
     batch(writes: readonly Write[], expect) {
-      port.batch(writes, expect);
+      WRITTEN++;
+      try {
+        port.batch(writes, expect);
+      } finally {
+        WRITTEN++;
+      }
       rows.written += writes.length;
     },
     formats: () => port.formats(),
@@ -1155,41 +1164,132 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
   private readonly isRecord = (id: string): boolean => this.recordOf(id) !== undefined || this.goneOf(id) !== undefined;
 
   private namedHeld?: Held;
-  /** What each id a text may hold was found to be, as of `namedHeld.ops`, kept apart from the working set. */
+  /** What each id a text may hold was found to be, and which words some record's id begins with, as of `namedHeld.ops`, kept apart from the working set. */
   private readonly askedIds = new Map<string, boolean>();
+  private readonly askedBegins = new Map<string, boolean>();
+  /** The seats the host says are its members: `StoreOptions.knownSeats` as the store opened, or as `knowSeats` said since. */
+  private seatsKnown?: readonly string[];
+
+  /**
+   * THE SEATS THE HOST KNOWS ARE ITS MEMBERS, said again: each is said apart
+   * where a text quotes it to a seat kept apart from the others, as a seat
+   * the port names is, from the next text judged on, before it has made any
+   * change. A host calls it as members join, with the whole list; a seat
+   * left off it is still said apart once the port names it. A host keeps a
+   * former member on the list: one left off, who never acted, is told to a
+   * visitor again once the store opens again. The memory store's
+   * `Store.knowSeats` is the same.
+   */
+  knowSeats(seats: readonly string[]): void {
+    if (sameSeats(this.seatsKnown ?? this.options.knownSeats, seats)) return;
+    this.seatsKnown = [...seats];
+    if (this.namedHeld) for (const id of this.seatsKnown) noteSeat(this.namedHeld, id);
+  }
+
   /**
    * THE SEATS A TEXT IS JUDGED BY, as the memory store's log names them
    * (`quotesIn`): what the port keeps of them (`namedKey`), read once, then
-   * what each change after names. A port that kept them from no first
-   * change is read for them once: who made each record, whom a binding
-   * bound, its people by what follows their kind, and its log.
+   * what each change after names, up to the head the port keeps now
+   * (`headNow`), whichever store on it wrote it. A port that kept them
+   * from no first change is read for them once: who made each record, who
+   * wrote each field, whom a binding bound, its people by what follows their
+   * kind, and its log; and what was read is kept, so it is read so once.
+   * Beside them, each record's id a text may hold that is not asked one by
+   * one (`idShaped`, `EVERY_UNKEPT`).
    */
+  /** The head the port keeps as last read, asked again once a turn of the host's ends (everything one call serves) or any store writes, outside what a reading counts. */
+  private headRead?: { readonly head: number; readonly written: number };
+  private headNow(): number {
+    if (this.headRead?.written === WRITTEN) return this.headRead.head;
+    this.headRead = { head: keptHead(this.options.port), written: WRITTEN };
+    queueMicrotask(() => (this.headRead = undefined));
+    return this.headRead.head;
+  }
+
   private named(): Held {
-    const head = this.head;
+    const head = this.headNow();
     let held = this.namedHeld;
     if (held?.ops === head) return held;
     this.askedIds.clear();
+    this.askedBegins.clear();
+    const record = (id: string): void => {
+      if (idShaped(id) || id.indexOf(":") <= 0 || id.length <= 3) return;
+      held!.ids.add(id);
+      held!.firsts.add(id[0]!);
+      held!.longest = Math.max(held!.longest, id.length);
+    };
+    let kept: [id: unknown, as: unknown, person: boolean][] | undefined;
     if (!held || held.ops > head) {
       const behind = this.port.get([NAMED_KEPT])[0] === undefined;
       const all = (range: KeyRange) => this.port.scan({ ...range, limit: Number.MAX_SAFE_INTEGER });
-      held = this.namedHeld = { read: 0, ops: behind ? this.horizon : head, longest: 0, ids: new Set(), firsts: new Set(), seats: new Map(), people: new Set(), has: (id) => this.askedId(id) };
+      held = this.namedHeld = { read: 0, ops: behind ? this.horizon : head, longest: 0, ids: new Set(), firsts: new Set(), seats: new Map(), people: new Set(), has: (id) => this.askedId(id), begins: (prefix) => this.askedBegin(prefix) };
       if (!behind) for (const [key, value] of all(EVERY_NAMED)) noteSeat(held, decodeKey(key)[2], -1, text(value), decodeKey(key)[3] === "p");
       else {
-        for (const [, value] of all(prefixRange(["meta", "maker"]))) noteSeat(held, text(value));
-        for (const [key] of all(EVERY_SEAT)) noteSeat(held, decodeKey(key)[2]);
-        for (const kind of this.options.app.schema.kinds as readonly string[]) if (this.shape.people(kind)) for (const [key] of all(layout.K.ofKind(kind))) noteSeat(held, bare(decodeKey(key)[3] as string), -1, decodeKey(key)[3], true);
-        for (const [key] of all(prefixRange(["meta", "bound-before"]))) noteSeat(held, decodeKey(key)[2]);
+        kept = [];
+        const note = (id: unknown, as: unknown = id, person = false) => kept!.push([id, as, person]);
+        for (const [, value] of all(prefixRange(["meta", "maker"]))) note(text(value));
+        for (const [key] of all(EVERY_SEAT)) note(decodeKey(key)[2]);
+        for (const kind of this.options.app.schema.kinds as readonly string[]) if (this.shape.people(kind)) for (const [key] of all(layout.K.ofKind(kind))) note(bare(decodeKey(key)[3] as string), decodeKey(key)[3], true);
+        for (const [key] of all(prefixRange(["meta", "bound-before"]))) note(decodeKey(key)[2]);
+        // Who wrote each field, whom a record says made it, and whom it is bound to, where the log the port holds may not say it: behind where it begins, or the checkpoint it was filled from.
+        if (this.horizon > 0 || this.checkpointKept !== undefined)
+          for (const [, value] of all(prefixRange(["records"]))) {
+            const record = decodeRecord(value);
+            note(record.node["author"]), note(record.node[PERSON_SEAT]);
+            for (const wrote of Object.values(record.wrote ?? {})) for (const [, by] of wrote.e) if (by !== null) note(by);
+          }
+        for (const [id, as, person] of kept) noteSeat(held, id, -1, as, person);
       }
-      // Those the host says are its members (`StoreOptions.knownSeats`), none of whom need have acted.
-      for (const id of this.options.knownSeats ?? []) noteSeat(held, id);
+      for (const [key, value] of all(EVERY_UNKEPT)) if (parsed<readonly string[]>(value).includes("*")) record(decodeKey(key)[2] as string);
+      // Those the host says are its members (`StoreOptions.knownSeats`, `knowSeats`), none of whom need have acted.
+      for (const id of this.seatsKnown ?? this.options.knownSeats ?? []) noteSeat(held, id);
     }
     for (const [, value] of this.port.scan({ ...layout.log.between(held.ops, head), limit: Number.MAX_SAFE_INTEGER })) {
       const op = parsed<Operation>(value);
-      for (const id of seatsOfOp(op)) noteSeat(held, id);
-      for (const one of op.primitives) if (one.op === "add-node" && this.shape.people(one.node.kind)) noteSeat(held, bare(one.node.id), -1, one.node.id, true);
+      for (const id of seatsOfOp(op)) noteSeat(held, id), kept?.push([id, id, false]);
+      for (const one of op.primitives)
+        if (one.op === "add-node") {
+          record(one.node.id);
+          if (this.shape.people(one.node.kind)) noteSeat(held, bare(one.node.id), -1, one.node.id, true), kept?.push([bare(one.node.id), one.node.id, true]);
+        }
     }
     held.ops = head;
+    if (kept) this.keepNamedOnce(kept, head);
     return held;
+  }
+
+  /**
+   * What a port that kept no seats by name was read for, kept (`namedKey`),
+   * once: the next store opened on it reads them, not the port. Written as
+   * a step is, moving no head and held to the head that was read; where it
+   * cannot be written now (another writer, a change to the app, a fill, a
+   * read-only store), the next store opened on it reads it again.
+   */
+  private keepNamedOnce(kept: readonly (readonly [id: unknown, as: unknown, person: boolean])[], head: number): void {
+    if (this.options.readOnly === true || this.filling || fillingOf(this.options.port) !== undefined) return;
+    const writes = new Map<string, Write>();
+    for (const [id, as, person] of kept)
+      for (const [said, one] of seatWords(id, as)) {
+        const key = namedKey(said, person);
+        writes.set(hexOf(key), { put: key, value: bytesOf(one) });
+      }
+    try {
+      holdMigrationWritesOver(this.port);
+      this.port.batch([...writes.values(), { put: NAMED_KEPT, value: new Uint8Array(0) }], { head });
+    } catch {
+      // Read again the next time.
+    }
+  }
+
+  /** Whether any record's id, or one taken out, begins with a text: read apart from the working set. */
+  private askedBegin(prefix: string): boolean {
+    let is = this.askedBegins.get(prefix);
+    if (is === undefined) {
+      if (this.askedBegins.size > 50_000) this.askedBegins.clear();
+      const any = (range: KeyRange) => [...this.port.scan({ ...range, limit: 1 })].length > 0;
+      this.askedBegins.set(prefix, (is = any(stringPrefixRange(["records"], prefix)) || any(stringPrefixRange(["meta", "gone"], prefix))));
+    }
+    return is;
   }
 
   /** Whether an id a text may hold is a record's: read apart from the working set, so a text read leaves it as it was. */
