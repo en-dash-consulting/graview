@@ -57,35 +57,44 @@ describe("the large-app suite", () => {
     expect(reads.slice(reads.indexOf("const fresh = timedBestOf("))).not.toContain("sample()");
   });
 
-  it("budgets each count at both sizes from what runners took, with room for their measured spread and no more", () => {
-    const table = suite.slice(suite.indexOf("const RUNNER_COUNTS = {"), suite.indexOf("const COUNT_ROOM"));
-    for (const size of ['"100k"', '"1m"']) expect(table).toMatch(new RegExp(`${size}: \\{ countFirst: [\\d_]+, countAgain: [\\d_]+, countAfterAct: [\\d_]+ \\}`));
-    const room = Number(/const COUNT_ROOM = ([\d.]+);/.exec(suite)?.[1]);
+  it("budgets each count and the find at both sizes from what runners took, with room for their measured spread and no more", () => {
+    const table = suite.slice(suite.indexOf("const RUNNER_TIMES = {"), suite.indexOf("const RUNNER_ROOM"));
+    for (const size of ['"100k"', '"1m"']) expect(table).toMatch(new RegExp(`${size}: \\{ find: [\\d_]+, countFirst: [\\d_]+, countAgain: [\\d_]+, countAfterAct: [\\d_]+ \\}`));
+    const room = Number(/const RUNNER_ROOM = ([\d.]+);/.exec(suite)?.[1]);
     expect(room).toBeGreaterThan(1);
     expect(room).toBeLessThan(1.2);
-    expect(suite).toContain("onARunner !== undefined ? onARunner * COUNT_ROOM * factor : measured[step] * MARGIN * factor");
+    expect(suite).toContain("onARunner !== undefined ? onARunner * RUNNER_ROOM * factor : measured[step] * MARGIN * factor");
   });
 
-  it("judges each count by the runners' budget at both sizes and every other step by main's, stretched by the machine's pace", () => {
+  it("judges each count and the find by the runners' budget at both sizes and every other step by main's, stretched by the machine's pace", () => {
     const factor = 1.2;
-    const checks = claimsOf({ "100k": { countFirst: 400, countAgain: 9, countAfterAct: 430, open: 900, heap: 200 }, "1m": { countFirst: 6_000, countAgain: 130, countAfterAct: 6_500 } }, factor);
+    const checks = claimsOf({ "100k": { find: 700, countFirst: 400, countAgain: 9, countAfterAct: 430, open: 900, heap: 200 }, "1m": { find: 9_000, countFirst: 6_000, countAgain: 130, countAfterAct: 6_500 } }, factor);
     const budget = (size: string, step: string) => checks[`at${size}TheAppNoSlowerThanMainWas.${step}`]!.budget;
-    expect(budget("100k", "countFirst")).toBe(Math.round(330 * 1.15 * factor));
-    expect(budget("100k", "countAfterAct")).toBe(Math.round(354 * 1.15 * factor));
+    expect(budget("100k", "find")).toBe(Math.round(630 * 1.1 * factor));
+    expect(budget("100k", "countFirst")).toBe(Math.round(380 * 1.1 * factor));
+    expect(budget("100k", "countAfterAct")).toBe(Math.round(363 * 1.1 * factor));
     expect(budget("100k", "countAgain")).toBe(50);
-    expect(budget("1m", "countFirst")).toBe(Math.round(4_696 * 1.15 * factor));
-    expect(budget("1m", "countAgain")).toBe(Math.round(100 * 1.15 * factor));
-    expect(budget("1m", "countAfterAct")).toBe(Math.round(4_964 * 1.15 * factor));
+    expect(budget("1m", "find")).toBe(Math.round(8_791 * 1.1 * factor));
+    expect(budget("1m", "countFirst")).toBe(Math.round(4_982 * 1.1 * factor));
+    expect(budget("1m", "countAgain")).toBe(Math.round(100 * 1.1 * factor));
+    expect(budget("1m", "countAfterAct")).toBe(Math.round(5_136 * 1.1 * factor));
     expect(budget("100k", "open")).toBe(Math.round(633 * 2 * factor));
     expect(budget("100k", "heap")).toBe(Math.round(205 * 1.3));
+    expect(checks["at100kTheAppNoSlowerThanMainWas.find"]!.ok).toBe(true);
     expect(checks["at100kTheAppNoSlowerThanMainWas.countFirst"]!.ok).toBe(true);
     expect(checks["at1mTheAppNoSlowerThanMainWas.countAgain"]!.ok).toBe(true);
   });
 
-  it("fails a count 20 per cent slower than the slowest runner took, and one its run never said", () => {
+  it("passes the find and the first count of the night they went over, 2 January 2027, and no run of the slowest runner's pace 20 per cent slower", () => {
+    // Nightly 53311108659: the reference at 75.1 ms (factor 1), the find 630 over 594, the first count 380 over 379.
+    const night = claimsOf({ "100k": { find: 630, countFirst: 380 } }, 1);
+    expect(night["at100kTheAppNoSlowerThanMainWas.find"]!.ok).toBe(true);
+    expect(night["at100kTheAppNoSlowerThanMainWas.countFirst"]!.ok).toBe(true);
     const factor = 1.2;
-    const slower = claimsOf({ "100k": { countFirst: Math.round(330 * factor * 1.2) }, "1m": { countFirst: Math.round(4_696 * factor * 1.2), countAfterAct: { over: 600_000 } } }, factor);
+    const slower = claimsOf({ "100k": { find: Math.round(630 * factor * 1.2), countFirst: Math.round(380 * factor * 1.2) }, "1m": { find: Math.round(8_791 * factor * 1.2), countFirst: Math.round(4_982 * factor * 1.2), countAfterAct: { over: 600_000 } } }, factor);
+    expect(slower["at100kTheAppNoSlowerThanMainWas.find"]!.ok).toBe(false);
     expect(slower["at100kTheAppNoSlowerThanMainWas.countFirst"]!.ok).toBe(false);
+    expect(slower["at1mTheAppNoSlowerThanMainWas.find"]!.ok).toBe(false);
     expect(slower["at1mTheAppNoSlowerThanMainWas.countFirst"]!.ok).toBe(false);
     expect(slower["at1mTheAppNoSlowerThanMainWas.countAfterAct"]).toMatchObject({ ok: false, said: expect.stringContaining("not done in 600000 ms") });
   });

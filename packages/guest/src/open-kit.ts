@@ -343,6 +343,18 @@ export function svgElementName(name: string): string | undefined {
   return SVG_NAMES.get(name.toLowerCase());
 }
 
+/* Each table's attributes by their lower-cased name, made once: a view's every attribute is looked up here, refused ones twice. */
+const lowerNames = new WeakMap<object, ReadonlyMap<string, { readonly name: string; readonly kind: OpenAttribute }>>();
+function byLowerName(table: Readonly<Record<string, OpenAttribute>>): ReadonlyMap<string, { readonly name: string; readonly kind: OpenAttribute }> {
+  let made = lowerNames.get(table);
+  if (!made) {
+    const map = new Map<string, { readonly name: string; readonly kind: OpenAttribute }>();
+    for (const [canonical, kind] of Object.entries(table)) if (!map.has(canonical.toLowerCase())) map.set(canonical.toLowerCase(), { name: canonical, kind });
+    lowerNames.set(table, (made = map));
+  }
+  return made;
+}
+
 /** The canonical name of an attribute an element takes, from any casing (`viewbox` → `viewBox`), with what it may hold; or undefined. */
 export function openAttribute(namespace: "html" | "svg", element: string, name: string): { readonly name: string; readonly kind: OpenAttribute } | undefined {
   const lower = name.toLowerCase();
@@ -351,7 +363,8 @@ export function openAttribute(namespace: "html" | "svg", element: string, name: 
   const asked = namespace === "svg" && lower === "xlink:href" ? "href" : lower;
   for (const table of tables) {
     if (!table) continue;
-    for (const [canonical, kind] of Object.entries(table)) if (canonical.toLowerCase() === asked) return { name: canonical, kind };
+    const found = byLowerName(table).get(asked);
+    if (found) return found;
   }
   if (isAriaAttribute(lower) || isDataAttribute(lower)) return { name: lower, kind: "text" };
   return undefined;

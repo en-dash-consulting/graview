@@ -1081,8 +1081,11 @@ try {
   else if (TRANSPORT === "record") await recordSuite({ repoRoot, build, browser, claim, report, HOST, HOST_PORT, engine: ENGINE });
   else if (TRANSPORT === "open") await openSuite({ repoRoot, build, browser, claim, report, POLICY, ENGINE, HOST, GUEST, HOST_PORT, GUEST_PORT, ATTACKER_PORT: portFor("guest-attacker"), SHOWROOM });
   else await workerSuite();
+} catch (error) {
+  // A suite that throws is a failing claim with what it threw, and the verdict is written, not a crash that leaves the last one standing.
+  claim(`the ${TRANSPORT} run in ${ENGINE} reached its end`, false, { error: String(error?.stack ?? error).split("\n").slice(0, 6).join("\n") });
 } finally {
-  await browser.close();
+  await browser.close().catch(() => {});
   for (const server of servers) server.close();
 }
 report.passed = Object.values(report.claims).every((one) => one.ok);

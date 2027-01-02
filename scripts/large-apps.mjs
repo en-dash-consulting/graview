@@ -29,7 +29,7 @@
  *     measured when this suite was written plus a margin, stretched by how
  *     much slower this machine runs a reference than the machine it was
  *     measured on (`factor`, as the several bar's test does); the counts'
- *     time is the runners' own (RUNNER_COUNTS). One over fails the job;
+ *     and the find's time is the runners' own (RUNNER_TIMES). One over fails the job;
  *   - D6's targets for 0.4 (an act ≤ 20 ms, a page of find or a list
  *     ≤ 100 ms, a checkpoint step ≤ 50 ms, a working set ≤ 64 MB at
  *     1,000,000 records): main does not meet them yet, so each that it
@@ -45,6 +45,7 @@
  */
 import { spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
+import { cpus } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { bestOf, timedBestOf } from "./lib/best-of.mjs";
@@ -97,37 +98,48 @@ const MEASURED = {
 const MARGIN = 2;
 
 /*
- * THE COUNTS, MEASURED ON RUNNERS. A count does not keep pace with the
- * reference: on GitHub's runners a seat's count of tasks took about 1.9
- * times longer, against the reference, than on the machine above, so the
- * laptop's number times MARGIN sat inside a runner's noise (a night's
- * first count over by 2 to 8 per cent: 657 against 645, 589 against 579).
- * Each count is now the best of COUNTS, and its budget is the slowest best
- * of five that sixteen runners took (2026-12-27, two runs of eight,
- * ubuntu-24.04), at the reference machine's pace (each divided by its
- * run's factor), plus COUNT_ROOM, times this machine's factor.
+ * THE COUNTS AND THE FIND, MEASURED ON RUNNERS. Neither keeps pace with the
+ * reference: on GitHub's runners a seat's count of tasks, and a find as a
+ * seat, took about 1.7 to 1.9 times longer, against the reference, than on
+ * the machine above, so the laptop's number times MARGIN sat inside a
+ * runner's noise (a night's first count over by 2 to 8 per cent: 657
+ * against 645, 589 against 579; a find at 100,000 records 630 against
+ * 594, on 2027-01-02, the reference at 75.1 ms). Each count is the best of
+ * COUNTS, the find the middle of three words, and each budget is the
+ * slowest that runners took at the reference machine's pace (each number
+ * divided by its run's factor), plus RUNNER_ROOM, times this machine's
+ * factor.
  *
- * What that buys, by arithmetic over those sixteen: the warm samples
- * within a run are within 3 to 9 per cent of each other (1,000,000
- * records, the first count), so the best of five takes the run's own
- * noise out; but the runners differ among themselves by 1.4 to 1.6 times
- * even at the reference's pace, so no limit both passes every healthy
- * runner and fails every run 20 per cent slower. With 15 per cent of
- * room, a count 20 per cent slower fails on the slowest runners (one to
- * four of the sixteen), 30 per cent slower on a quarter to a third, 50 per
- * cent slower on most; before, a first count 50 per cent slower at
- * 1,000,000 records passed on every one of them. Two budgets are wider
- * than they were, because the old ones failed healthy runners even as the
- * best of five: the count after an act at 100,000 records (3 of the 16)
- * and the count again at 1,000,000 (1 of the 16). The sixteen runs'
- * verdicts are the artifacts of the throwaway workflow runs 52203061289
- * and 52204087861 on this repository.
+ * The runners: forty-five runs on ubuntu-24.04. Sixteen on 2026-12-27
+ * (two throwaway workflow runs of eight, 52203061289 and 52204087861), and
+ * the twenty-nine Nightly runs of this repository from 52601619446
+ * (2026-12-29) to 53311108659 (2027-01-02), their `verdicts-large-apps`
+ * artifacts. At 100,000 records, at the reference's pace, the find's
+ * median was 516 and its slowest 630, the first count's 306 and 380; the
+ * slowest runner took 1.5 times what the fastest did, at 1,000,000 records
+ * 1.3 times. The find moved with the count (0.98 across the runs) far more
+ * than with the reference (0.77), so what differs is a runner's pace at a
+ * store's kind of work, which the reference reads only in part
+ * (`machine.cpu` names each night's processor).
+ *
+ * What that buys, by arithmetic over the twenty-nine: no limit both passes
+ * every healthy runner and fails every run 10 per cent slower. With 10 per
+ * cent of room over the slowest of forty-five, at 100,000 records a find
+ * or a count 20 per cent slower fails on one runner in seven to ten, 30
+ * per cent slower on about a third, 50 per cent slower on most; at
+ * 1,000,000 records, 20 per cent slower on a quarter to two fifths and 30
+ * per cent slower on two thirds or more. Some budgets are tighter than they
+ * were: the find at 1,000,000 records (8,791 × 1.1 against 5,467 × 2), the
+ * count after an act at both sizes and the count again at 1,000,000 (100 ×
+ * 1.1, where the slowest of the twenty-nine took 83). A number that
+ * creeps by less, night by night, is read in the verdicts' `numbers`,
+ * each with its `machine`, never from one night's limit.
  */
-const RUNNER_COUNTS = {
-  "100k": { countFirst: 330, countAgain: 6, countAfterAct: 354 },
-  "1m": { countFirst: 4_696, countAgain: 100, countAfterAct: 4_964 },
+const RUNNER_TIMES = {
+  "100k": { find: 630, countFirst: 380, countAgain: 6, countAfterAct: 363 },
+  "1m": { find: 8_791, countFirst: 4_982, countAgain: 100, countAfterAct: 5_136 },
 };
-const COUNT_ROOM = 1.15;
+const RUNNER_ROOM = 1.1;
 /** No time's budget is under this: a number of a few milliseconds is mostly the machine's noise. */
 const FLOOR_MS = 50;
 const HEAP_MARGIN = 1.3;
@@ -208,7 +220,8 @@ async function parent() {
   const verdict = {
     at: new Date().toISOString(),
     about: "The large-app suite (scripts/large-apps.mjs): the made-up app of scripts/lib/large-app.mjs, kept as a host keeps it, timed at each size. A claim not ok and known is a D6 target main does not meet yet; one not ok and not known is a regression.",
-    machine: { referenceMs: Math.round(ms * 10) / 10, referenceRounds: rounds, referenceMsWhereMeasured: REFERENCE_MS, factor },
+    // The processor too: a runner slow at a store's work while the reference says it is not is read back by its model.
+    machine: { referenceMs: Math.round(ms * 10) / 10, referenceRounds: rounds, referenceMsWhereMeasured: REFERENCE_MS, factor, cpu: cpus()[0]?.model ?? null },
     tail: TAIL,
     step: STEP,
     minutes: Math.round(((Date.now() - began) / 60_000) * 10) / 10,
@@ -269,8 +282,8 @@ export function claimsOf(numbers, factor) {
       const stopped = typeof value === "object" && value?.stopped;
       if (measured?.[step] !== undefined) {
         const megabytes = step === "heap" || step === "heapMost";
-        const onARunner = RUNNER_COUNTS[size]?.[step];
-        const budget = megabytes ? Math.round(measured[step] * HEAP_MARGIN) : Math.max(FLOOR_MS, Math.round(onARunner !== undefined ? onARunner * COUNT_ROOM * factor : measured[step] * MARGIN * factor));
+        const onARunner = RUNNER_TIMES[size]?.[step];
+        const budget = megabytes ? Math.round(measured[step] * HEAP_MARGIN) : Math.max(FLOOR_MS, Math.round(onARunner !== undefined ? onARunner * RUNNER_ROOM * factor : measured[step] * MARGIN * factor));
         const ok = number !== undefined && number <= budget;
         checks[`at${size}TheAppNoSlowerThanMainWas.${step}`] = { ok, measured: number ?? null, budget, unit: megabytes ? "MB" : "ms", said: ok ? `${words} in ${number}` : over ? `${words}: not done in ${over} ms` : stopped ? `${words}: its process stopped (${stopped}) before it` : `${words} in ${number}, over ${budget}` };
       }

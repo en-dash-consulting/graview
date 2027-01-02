@@ -19,6 +19,16 @@ describe.each([
     return { into, renderer: drawn(into) };
   };
 
+  /*
+   * Stopped at the most a batch may visit (four hundred thousand children and names at the
+   * default node cap), having drawn a few dozen of the six hundred elements it brings; unstopped
+   * it would visit twelve million and draw every one. Reaching the cap is real work in jsdom — a
+   * comment kept for each refused child, a judgment for each refused name. Each refused name was
+   * looked up by walking both attribute tables, twice; now by one lookup, the open kit's four shapes
+   * take 0.7 to 2.5 seconds on a laptop (most of it the comments), and on a loaded runner they went
+   * past vitest's five (CI 53316269809). So the test has a minute, what it drew says it stopped,
+   * and each shape keeps to 5 seconds: a batch left unstopped would take minutes.
+   */
   it("is stopped where one batch brings more than a view may", () => {
     const children = Array.from({ length: 20_000 }, () => null);
     const names = Object.fromEntries(Array.from({ length: 20_000 }, (_, at) => [`x${at}`, "1"]));
@@ -26,9 +36,10 @@ describe.each([
       const { renderer } = render();
       const began = performance.now();
       expect(renderer.apply([insert(element("all", name, { children: Array.from({ length: 600 }, (_, at) => element(`n${at}`, name, shared)) }))])).toBe(false);
-      expect(performance.now() - began).toBeLessThan(3_000);
+      expect(renderer.size).toBeLessThan(60);
+      expect(performance.now() - began).toBeLessThan(5_000);
     }
-  });
+  }, 60_000);
 
   it("asks within one node whether its time is spent", () => {
     const { renderer } = render();
