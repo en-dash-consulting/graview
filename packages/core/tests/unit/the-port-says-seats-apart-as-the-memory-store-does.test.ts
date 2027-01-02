@@ -128,6 +128,28 @@ describe("the port says seats apart as the memory store does", () => {
       });
   });
 
+  describe("a store on a port another writes to directly", () => {
+    it("reads the seats the change written names, in the same turn, through the port as in memory", () => {
+      const store = memory(NONE);
+      add(store, { id: "task:c", kind: "task", label: "Call acct_123abc" }, olive);
+      const port = memoryPort();
+      const elsewhere = memoryPort();
+      for (const one of [port, elsewhere]) portOver(one, NONE).commitOps(store.log.all() as never);
+      const reader = portOver(port, NONE);
+      // What a store elsewhere writes for the member's change, written on this port by hand.
+      const batches: [Parameters<StoragePort["batch"]>[0], Parameters<StoragePort["batch"]>[1]][] = [];
+      const recorded: StoragePort = { get: (keys) => elsewhere.get(keys), scan: (range) => elsewhere.scan(range), batch: (writes, expect) => (batches.push([writes, expect]), elsewhere.batch(writes, expect)), formats: () => elsewhere.formats() };
+      const writer = portOver(recorded, NONE);
+      add(store, { id: "task:a", kind: "task", label: "Plan" }, pat);
+      writer.commitOps(store.log.all().slice(writer.head) as never);
+      expect(batches.length).toBeGreaterThan(0);
+      expect(shown(reader, link, "task:c")?.["label"]).toBe("Call acct_123abc");
+      for (const [writes, expect] of batches) port.batch(writes, expect);
+      for (const [name, seat] of Object.entries(VISITORS)) expect(shown(reader, seat, "task:c"), name).toEqual(node(store, seat, "task:c"));
+      expect(shown(reader, link, "task:c")?.["label"]).toMatch(/^Call someone~[0-9a-f]{24}$/);
+    });
+  });
+
   describe("ids inside text", () => {
     const IDS = ["secret:two words", `secret:${"x".repeat(240)}`, "secret:a\tb", "a-b-c:d", "_x:kept1"];
     const built = (policy: Policy) => {

@@ -60,7 +60,7 @@ import { indexedFields, indexedPart, leadingTest, onlyWhere, scopedOf } from "./
 import { formatBefore, notReady } from "./format-before.js";
 import { compareShapes, type PortShapeCompared } from "./shape-compare.js";
 import { INDEX_FORMATS as layoutFormats, layout, type IndexedValue, type IndexName, type LinkDirection } from "./layouts.js";
-import { formatsOf, HEAD_KEY, keptHead, type ScanRange, type StoragePort, type Write } from "./port.js";
+import { batchBegun, batchesBegun, formatsOf, HEAD_KEY, keptHead, type ScanRange, type StoragePort, type Write } from "./port.js";
 import { logStartOf } from "./log-start.js";
 import { keptDeclinesOf } from "./declines-kept.js";
 import { CHECKPOINT_KEY, FILLING_KEY, fillingOf, keptCheckpointOf, type KeptCheckpoint } from "./fill-kept.js";
@@ -513,8 +513,6 @@ export interface CountedRows {
   written: number;
 }
 
-/** How many batches any store has written: a head read before the last is read again. */
-let WRITTEN = 0;
 
 function counting(port: StoragePort, rows: CountedRows): StoragePort {
   return {
@@ -530,11 +528,11 @@ function counting(port: StoragePort, rows: CountedRows): StoragePort {
       }
     },
     batch(writes: readonly Write[], expect) {
-      WRITTEN++;
+      batchBegun();
       try {
         port.batch(writes, expect);
       } finally {
-        WRITTEN++;
+        batchBegun();
       }
       rows.written += writes.length;
     },
@@ -1197,11 +1195,11 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
    * Beside them, each record's id a text may hold that is not asked one by
    * one (`idShaped`, `EVERY_UNKEPT`).
    */
-  /** The head the port keeps as last read, asked again once a turn of the host's ends (everything one call serves) or any store writes, outside what a reading counts. */
+  /** The head the port keeps as last read, asked again once a turn of the host's ends (everything one call serves) or a batch begins on any port, outside what a reading counts. */
   private headRead?: { readonly head: number; readonly written: number };
   private headNow(): number {
-    if (this.headRead?.written === WRITTEN) return this.headRead.head;
-    this.headRead = { head: keptHead(this.options.port), written: WRITTEN };
+    if (this.headRead?.written === batchesBegun()) return this.headRead.head;
+    this.headRead = { head: keptHead(this.options.port), written: batchesBegun() };
     queueMicrotask(() => (this.headRead = undefined));
     return this.headRead.head;
   }

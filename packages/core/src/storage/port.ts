@@ -90,8 +90,16 @@ export function keptHead(port: Pick<StoragePort, "get">): number {
   return kept === undefined ? 0 : decodeNumber(kept);
 }
 
+/** How many batches this process has begun on any port: what a head read earlier in a turn is read again after (`PortStore`). */
+let BATCHES = 0;
+/** @internal A batch begun on a port, by a store or by a port's own `batch` (`holdExpect`). */
+export const batchBegun = (): void => void BATCHES++;
+/** @internal How many batches this process has begun on any port. */
+export const batchesBegun = (): number => BATCHES;
+
 /** Refuses a batch whose expected head is not the port's: call it inside the batch's transaction, before any write. */
 export function holdExpect(port: Pick<StoragePort, "get">, expect: BatchExpect | undefined): void {
+  BATCHES++;
   if (expect === undefined) return;
   const found = keptHead(port);
   if (found !== expect.head) throw new StorageHeadMovedError(expect.head, found);
