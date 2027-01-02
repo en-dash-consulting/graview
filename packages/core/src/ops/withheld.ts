@@ -292,7 +292,7 @@ export function presentOnly(ops: readonly Operation[], lens: SeatLens, latest?: 
 export interface Latest {
   readonly fields: Map<string, number>;
   readonly adds: Map<string, number>;
-  /** And each link's: an op that made a link is served again once a later one takes it away or makes it again. */
+  /** And each link's: only the op that made it last serves it, and one before is served again once a later one takes it away or makes it again. */
   readonly edges?: Map<string, number>;
 }
 

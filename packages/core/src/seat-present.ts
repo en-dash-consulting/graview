@@ -319,9 +319,10 @@ export function presentBase(base: GraphSnapshot, lens: SeatLens): GraphSnapshot 
  * WHAT A SEAT'S SERVED LOG HOLDS OF THE PRESENT ALONE (`presentOnly`), for
  * a seat served nothing of the past. What is now moves only by an op: as
  * the served log grows, an op before is served again only where a new op
- * takes from it the last write of a field or a record (`noteLatest`), or
- * touches a record it touched, and a suggestion it is or votes on stops or
- * starts waiting; the new ones are served, and nothing else.
+ * takes from it the last write of a field, a record or a link
+ * (`noteLatest`), or touches a record it touched, and a suggestion it is
+ * or votes on stops or starts waiting; the new ones are served, and
+ * nothing else.
  */
 interface PresentHeld {
   readonly from: readonly Operation[];
@@ -402,6 +403,6 @@ export function presentServed(store: Judged, principal: Principal, ops: readonly
 /** The latest writes of a whole list, read for one op of it served alone: its place in the list is its place in the one-op list handed with it. */
 function shifted(latest: Latest, at: number): Latest {
   const only = (map: Map<string, number>) => ({ get: (key: string) => (map.get(key) === at ? 0 : map.has(key) ? -1 : undefined) }) as unknown as Map<string, number>;
-  return { fields: only(latest.fields), adds: only(latest.adds) };
+  return { fields: only(latest.fields), adds: only(latest.adds), ...(latest.edges ? { edges: only(latest.edges) } : {}) };
 }
 

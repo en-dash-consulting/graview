@@ -46,7 +46,7 @@ const APART = "withheld:";
 
 /** The ops' latest writes, read from the start. */
 export function latestIn(ops: readonly Operation[]): Latest {
-  const latest: Latest = { fields: new Map(), adds: new Map() };
+  const latest: Latest = { fields: new Map(), adds: new Map(), edges: new Map() };
   ops.forEach((op, at) => noteLatest(latest, op, at));
   return latest;
 }
@@ -178,6 +178,8 @@ function presentPrimitive(primitive: Primitive, now: PresentNow, placed: Placed 
       return { op: "patch-node", id: primitive.id, before: {}, after: { [primitive.field]: Object.hasOwn(node, primitive.field) ? node[primitive.field] : UNSET } };
     }
     case "add-edge":
+      // Placed among ops that run to the head, a link is served only on the op that made it last.
+      if (placed?.latest.edges && placed.latest.edges.get(edgeId(primitive.edge)) !== placed.at) return undefined;
       return now.linked(primitive.edge) && now.node(primitive.edge.from) && now.node(primitive.edge.to) ? primitive : undefined;
     case "remove-node":
     case "remove-edge":
