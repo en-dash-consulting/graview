@@ -10,7 +10,7 @@ function peerOf(host: Host, key: string) {
 }
 
 describe.each(PORTS)("a page on windows, through %s", (_, makePort) => {
-  it("resets a page for another seat before it opens a window, and makes nothing it sent before", async () => {
+  it("holds case 1", async () => {
     const store = ledger(makePort());
     const host = new Host(store);
     host.seats.set("tab", keeper);
@@ -25,7 +25,7 @@ describe.each(PORTS)("a page on windows, through %s", (_, makePort) => {
     expect(store.head).toBe(head);
   });
 
-  it("resets a page welcomed as one seat that acts as another, and makes nothing it sent before", async () => {
+  it("holds case 2", async () => {
     const store = ledger(makePort());
     const host = new Host(store);
     host.seats.set("tab", keeper);
@@ -44,7 +44,7 @@ describe.each(PORTS)("a page on windows, through %s", (_, makePort) => {
     expect(peer.said.at(-1)).toMatchObject({ t: "ack", cid: "b" });
   });
 
-  it("resets a page whose seat changed without waiting on it", async () => {
+  it("holds case 3", async () => {
     const store = ledger(makePort());
     const host = new Host(store);
     host.seats.set("tab", keeper);
@@ -66,7 +66,7 @@ describe.each(PORTS)("a page on windows, through %s", (_, makePort) => {
     expect(gone.closedWith).toBe(4000);
   });
 
-  it("answers a page whose own act changes its seat, and then resets it", async () => {
+  it("holds case 4", async () => {
     const store = ledger(makePort());
     const host = new Host(store);
     host.seats.set("tab", keeper);
