@@ -389,6 +389,13 @@ describe("an archive read a chunk at a time", () => {
     const checkpoint = behind.checkpoint({ seq: 1 })!;
     expect(checkpoint.keptBusyWhole).toBe(true);
     expect(checkpoint.keptBusy?.map((mark) => mark.id)).toEqual(["meeting:one"]);
+    // Lent behind it, and kept again by the store's own log after it: carried as lent.
+    const again = made();
+    lendBusyMarks(again, new Map([["meeting:one", { id: "meeting:one", fields: ["where"], through: 0, values: {} }]]));
+    again.applyPrimitives([], { author: { kind: "system", id: "google-calendar" }, intent: "google-calendar: kept as Busy", keptBusy: { id: "meeting:one", fields: ["name"] } });
+    const carried = again.checkpoint({ seq: 1 })!;
+    expect(carried.keptBusy?.find((mark) => mark.id === "meeting:one")?.fields).toEqual(["where"]);
+    expect(carried.keptBusyWhole).toBe(true);
   });
 
   it.each([["an app without people", false], ["an app with people", true]] as const)("history paged through the port behind the horizon serves each record as the archive's ops keep it, in %s", async (_name, people) => {

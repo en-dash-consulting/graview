@@ -28,7 +28,7 @@
  * view's modules — it makes the whole store with the store's own class.
  */
 import { servesPast } from "./seat-past.js";
-import { holdsBusy, keepsBusy, lendBusyOf, type BusyMarks } from "./ops/busy-held.js";
+import { holdsBusy, keepsBusy, LENT, lendBusyOf, type BusyMarks } from "./ops/busy-held.js";
 import { redactSighted } from "./ops/withheld.js";
 import { busyPiece } from "./serving-part.js";
 import type { GraphSnapshot } from "./graph/types.js";
@@ -166,8 +166,9 @@ function wholeOf<S extends AnySchema>(store: Store<S>, archive: ArchivedOps, val
     // The present's sight clock: what a seat may see is judged as of now, at every moment (Graview HQ feature:f-sights-say-a-control-plane).
     sightClock: () => store.wallClock(),
   });
-  // The marks the store was lent, over the whole history's own.
-  lendBusyOf(whole, store);
+  // The marks the store was lent, as lent, over the whole history's own: its own log and epochs are the whole history's already.
+  const lent = LENT.get(store);
+  if (lent) LENT.set(whole, lent);
   kept.set(store, { length: log.length, horizon, last: tail.at(-1), validate, store: whole as unknown as Store<AnySchema> });
   return whole;
 }

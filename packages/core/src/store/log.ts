@@ -1,5 +1,5 @@
 import { everBound } from "../seen.js";
-import { holdsBusy } from "../ops/busy-held.js";
+import { holdsBusy, LENT } from "../ops/busy-held.js";
 import { busyPieceFor, type BusyPiece } from "../serving-part.js";
 import type { BusyMark } from "../ops/busy-held.js";
 import { Graph } from "../graph/graph.js";
@@ -187,7 +187,7 @@ export const LOG_METHODS = {
     const busyPart = holds ? busyPieceFor(this) : undefined;
     const busyBehind = busyPart ? busyMarksBehindOf(busyPart, this as unknown as Store<AnySchema>, seq) : [];
     // Whether those are every record kept so behind it: read, over a checkpoint that said its own were (`keptBusyWhole`).
-    // Not where the store was lent a mark through it or later that its own log does not read: what that mark stands for behind it is not read from any op.
+    // Not where the store was lent a mark through it or later: what that mark stands for behind it is read from no op.
     const busyWhole = (!holds || (busyPart !== undefined && !lentPast(busyPart, this as unknown as Store<AnySchema>, seq))) && (this.log.horizon === 0 || this.log.horizonEpoch()?.keptBusyWhole === true);
     // What people declined, so the undo or unlink that said it can go to the archive and the actor still not make it again.
     const carried = this.log.horizonEpoch()?.declines;
@@ -227,14 +227,35 @@ export const LOG_METHODS = {
  */
 function busyMarksBehindOf(part: BusyPiece, store: Store<AnySchema>, seq: number): BusyMark[] {
   const log = store.log;
-  const behind = part.busyMarksBehind(part.busyMarksIn({ all: () => log.all().slice(0, Math.max(0, seq - log.horizon)), epochs: () => log.epochs().filter((epoch) => epoch.seq <= seq) }), seq);
-  const held = new Set(behind.map((mark) => mark.id));
-  return [...behind, ...part.busyMarksBehind(part.busyMarksOf(store), seq).filter((mark) => !held.has(mark.id))];
+  const behind = new Map(part.busyMarksBehind(part.busyMarksIn({ all: () => log.all().slice(0, Math.max(0, seq - log.horizon)), epochs: () => log.epochs().filter((epoch) => epoch.seq <= seq) }), seq).map((mark) => [mark.id, mark]));
+  for (const mark of lentMarks(part, store).values()) if (mark.through < seq) behind.set(mark.id, joined(behind.get(mark.id), mark));
+  return [...behind.values()];
 }
 
-/** Whether a store was lent a mark through `seq` or later that its own log does not read as far. */
+/** The marks a store was lent, as lent (`lendBusyMarks`, `lendBusyOf`). */
+function lentMarks(part: BusyPiece, store: Store<AnySchema>): ReadonlyMap<string, BusyMark> {
+  const given = LENT.get(store);
+  if (!given) return new Map();
+  return given instanceof Map ? (given as ReadonlyMap<string, BusyMark>) : part.busyMarksOf((given as { readonly from: object }).from);
+}
+
+/** Two marks of one record as one: what either keeps, as the later reads it. */
+function joined(was: BusyMark | undefined, next: BusyMark): BusyMark {
+  if (!was) return next;
+  const [early, late] = was.through > next.through ? [next, was] : [was, next];
+  const fields = [...new Set([...early.fields, ...late.fields])];
+  const edges = [...new Set([...(early.edges ?? []), ...(late.edges ?? [])])];
+  const values: Record<string, unknown> = {};
+  for (const field of fields) {
+    const from = late.fields.includes(field) ? late.values : early.values;
+    if (Object.hasOwn(from, field)) values[field] = from[field];
+  }
+  const links = [...new Set([...(late.links ?? []), ...(early.links ?? [])])];
+  return { id: late.id, fields, ...(edges.length > 0 ? { edges } : {}), through: late.through, values, ...(links.length > 0 ? { links } : {}) };
+}
+
+/** Whether a store was lent a mark through `seq` or later: what it stands for behind `seq` is read from no op there. */
 function lentPast(part: BusyPiece, store: Store<AnySchema>, seq: number): boolean {
-  const own = part.busyMarksIn(store.log);
-  for (const mark of part.busyMarksOf(store).values()) if (mark.through >= seq && (own.get(mark.id)?.through ?? -1) < mark.through) return true;
+  for (const mark of lentMarks(part, store).values()) if (mark.through >= seq) return true;
   return false;
 }
