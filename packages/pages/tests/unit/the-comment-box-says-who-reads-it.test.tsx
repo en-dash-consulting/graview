@@ -141,7 +141,7 @@ describe("the comment box says who reads it", () => {
     expect(notice(page)).toBe(READ);
   });
 
-  it("the framework's own grant to post, copied as a served page hands it on, keeps nobody out and lets nobody in", async () => {
+  it("the framework's own grant to post, copied as a served page hands it on, is no word on the link: the host's is", async () => {
     const copied = { grants: (app.policy!.grants as unknown as readonly Record<string, unknown>[]).map((grant) => (grant.roles === "*" ? { ...grant, mutations: [...(grant.mutations as string[]), "graview:act-as"] } : grant)) };
     const served = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations as never, policy: copied as never, snapshot: { nodes: [], edges: [] } as never });
     expect(notice(await draw({ store: served, principal: sam }, "/~rooms/household"))).toBe(READ);

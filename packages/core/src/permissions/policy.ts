@@ -871,6 +871,8 @@ function whoCould(
   }
   if (signInFirst(policy, principal, names, kind)) return isSharedSeat(principal) ? SIGN_IN_FIRST : MEMBERS_ONLY;
   if (wouldNeed.length === 0) return none;
+  // A role's name is the members' own: who came by the link is told only that members may.
+  if (isSharedSeat(principal) || isLinkVisitor(principal)) return MEMBERS_ONLY;
   const others = othersWhoCould(holds, wouldNeed);
   return others.length > 0 ? `${rolesSaid(others)} can` : none;
 }

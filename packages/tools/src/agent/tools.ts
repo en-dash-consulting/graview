@@ -1561,13 +1561,13 @@ function withoutSeats<T>(value: T, said?: <N extends object>(node: N) => N): T {
   return (out ?? value) as T;
 }
 
-/** The channel a runtime's change came through right now, as `ApplyOptions` spells it. */
 /** Whether a message posted with these arguments goes into a room people who came by the app's link read (`readByLink`). */
 function postedWhereTheLinkReads<S extends AnySchema>(store: Store<S>, args: Record<string, unknown>, linkSeat: LinkSeat | undefined): boolean {
   const room = typeof args["room"] === "string" ? roomsOfSchema(store.schema)?.[args["room"]] : undefined;
   return room !== undefined && readByLink(store.policy, room, linkSeat);
 }
 
+/** The channel a runtime's change came through right now, as `ApplyOptions` spells it. */
 function viaNow(via: ToolRuntimeOptions<AnySchema>["via"]): { readonly via?: string } {
   const now = typeof via === "function" ? via() : via;
   return now ? { via: now } : {};

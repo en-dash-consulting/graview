@@ -1535,10 +1535,10 @@ try {
     await shot(page, "talk-says-who-reads");
     await page.click('[data-testid="talk-way-owners"]');
     await page.waitForTimeout(300);
-    const toTheOwners = await noticeOf(page, '[data-testid="talk-composer"]');
+    const toTheOwners = { ...(await noticeOf(page, '[data-testid="talk-composer"]')), drawn: (await page.$('[data-testid="talk-composer"] [data-testid="talk-field"]')) !== null, way: await page.getAttribute('[data-testid="talk-ways"]', "data-way").catch(() => null) };
     await page.close();
     const holds = (one) => one.says === READ && one.described && one.above && one.shown;
-    report.checks.theComposerSaysWhoReadsIt = { inTheRoom, inTalk, toTheOwners, ok: holds(inTheRoom) && holds(inTalk) && toTheOwners.says === null };
+    report.checks.theComposerSaysWhoReadsIt = { inTheRoom, inTalk, toTheOwners, ok: holds(inTheRoom) && holds(inTalk) && toTheOwners.drawn && toTheOwners.way === "owners" && toTheOwners.says === null };
   }
 
   reach("aRecordListsTheThreadsThatTouchedIt");

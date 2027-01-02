@@ -1399,7 +1399,7 @@ function TalkComposer({
       <AttachedPictures attaching={attaching} field={field} />
       {/* Above the box, as a room's composer says it. */}
       {readers ? (
-        <p id={readersId} data-testid="composer-readers" className="gv-readers" style={{ margin: "0 2px 4px" }}>
+        <p id={readersId} data-testid="composer-readers" className="gv-readers">
           {READ_BY_LINK}
         </p>
       ) : null}

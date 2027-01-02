@@ -107,7 +107,9 @@ describe("a builder's note reaches only who may change the app", () => {
     const kept = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations as never, policy: { grants: [{ roles: ["planner"], mutations: "*" }] }, snapshot: { nodes: [{ id: "v-florist", kind: "vendor", label: "The florist" }], edges: [] } as never });
     await act(async () => root!.render(<Repairs store={kept} repairs={[repair]} principal={visitor} />));
     expect(host.querySelector('[data-testid="withheld"]')?.getAttribute("data-withheld")).toBe("members");
+    expect(host.textContent).not.toMatch(/planner/);
     await act(async () => root!.render(<Repairs store={kept} repairs={[repair]} principal={{ kind: "human", id: "p-bo", roles: [] }} />));
     expect(host.querySelector('[data-testid="withheld"]')?.getAttribute("data-withheld")).toBe("planner");
+    expect(host.textContent).toMatch(/planner can/);
   });
 });

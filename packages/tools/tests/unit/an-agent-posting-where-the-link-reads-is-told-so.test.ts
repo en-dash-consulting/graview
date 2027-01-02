@@ -39,6 +39,7 @@ describe("an agent posting where the link reads", () => {
     expect(staff.ok).toBe(true);
     if (staff.ok) expect((staff.data as { readers?: string }).readers).toBeUndefined();
     const shut = await posted("household", null);
+    expect(shut.ok).toBe(true);
     if (shut.ok) expect((shut.data as { readers?: string }).readers).toBeUndefined();
   });
 });

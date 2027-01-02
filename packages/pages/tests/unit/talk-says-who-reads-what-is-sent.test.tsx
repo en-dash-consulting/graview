@@ -92,11 +92,13 @@ describe("Talk says who reads what is sent", () => {
   it("says nothing where the room goes only to members, or the link lets nobody in", async () => {
     const closed = await openTalk({ store: open(["member"]), principal: sam, linkSeat: visitor });
     await press(closed.querySelector('[data-testid="talk-way-people"]'));
+    expect(closed.querySelector('[data-testid="talk-ways"]')?.getAttribute("data-way")).toBe("people");
     expect(notice(closed)).toBeNull();
     await act(async () => root?.unmount());
     host?.remove();
     const shut = await openTalk({ store: open(), principal: sam, linkSeat: null });
     await press(shut.querySelector('[data-testid="talk-way-people"]'));
+    expect(shut.querySelector('[data-testid="talk-ways"]')?.getAttribute("data-way")).toBe("people");
     expect(notice(shut)).toBeNull();
   });
 });

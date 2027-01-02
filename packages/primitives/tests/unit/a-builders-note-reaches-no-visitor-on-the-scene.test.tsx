@@ -65,11 +65,17 @@ describe("a builder's note on the scene", () => {
     expect(html).not.toMatch(/no role can/);
   });
 
-  it("the Inspector names a visitor no role that could take a struck act, and names it to a member", () => {
+  it("the Inspector names a visitor no role that could take a struck act, in its mark or its words, and names it to a member", () => {
     const html = inspect(kept(), visitor);
     expect(html).not.toContain('data-withheld="keeper"');
     expect(html).toContain('data-withheld="members"');
-    expect(inspect(kept(), { kind: "human", id: "m", roles: [] })).toContain('data-withheld="keeper"');
+    // Nor in the words beside it.
+    expect(html).not.toMatch(/keeper/);
+    expect(html).toContain("only the app&#x27;s members may");
+    expect(inspect(kept(), { kind: "human", id: "lee", roles: [], linkVisitor: true })).not.toMatch(/keeper/);
+    const member = inspect(kept(), { kind: "human", id: "m", roles: [] });
+    expect(member).toContain('data-withheld="keeper"');
+    expect(member).toContain("a keeper can");
   });
 
   it("the first screen's way in says no visitor an act no role can take", async () => {
