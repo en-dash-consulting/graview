@@ -93,6 +93,7 @@
       "@graview/render/gpu": ["./packages/render/src/gpu.ts"],
       "@graview/render": ["./packages/render/src/index.ts"],
       "@graview/react": ["./packages/react/src/index.ts"],
+      "@graview/react/windowed": ["./packages/react/src/windowed.ts"],
       "@graview/primitives/host-bar": ["./packages/primitives/src/host-bar.tsx"],
       "@graview/primitives": ["./packages/primitives/src/index.ts"],
       "@graview/pages": ["./packages/pages/src/index.ts"],

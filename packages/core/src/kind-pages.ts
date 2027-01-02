@@ -54,6 +54,53 @@ export interface KindAsk {
   readonly page?: number;
 }
 
+/*
+ * THE READS' SOURCE, AS TYPES (Graview HQ feature:f-page-opens-on-windows,
+ * piece 8): what `useKind`, `useRecord` and `useCount`
+ * (`@graview/react/windowed`) read. Said here, beside the asks, so the two
+ * sources share one shape without either importing the other: the
+ * provider's store (`storeWindows`, in React) and a page's window cache
+ * (`cacheWindows`, on `@graview/ship/browser`, which React never imports).
+ */
+
+/** A window a view asks for: a page of a kind, narrowed and put in order, or one record. */
+export type WindowAsk =
+  | { readonly window: "list"; readonly kind: string; readonly where?: KindWhere; readonly order?: KindOrder; readonly limit: number }
+  | { readonly window: "record"; readonly id: string };
+
+/** What a window holds now. */
+export interface WindowState {
+  /** Every record of the pages asked so far, as the seat is served them. */
+  readonly items: readonly AnyGraphNode[];
+  /** How many records the ask reaches, as the seat sees them. */
+  readonly count: KindCount;
+  /** Whether more are left past `items` (`more()` asks the next page). */
+  readonly more: boolean;
+  /** Whether what is held is waiting on an answer: never, over the store. */
+  readonly loading: boolean;
+  /** The seq it is as of. */
+  readonly asOf: number;
+  /** Why the ask cannot be answered, in a sentence: it named a field or relation the kind does not have, or one the source cannot ask yet. Nothing is held. */
+  readonly refused?: string;
+}
+
+/** One window, held open while something reads it. */
+export interface WindowHandle {
+  /** What it holds now: the same object until it changes. */
+  state(): WindowState;
+  /** Told each time `state()` changes. */
+  subscribe(listener: () => void): () => void;
+  /** Asks for the next page; nothing where none is left. */
+  more(): void;
+  /** Lets it go: nothing reads it now. A source keeps a handle it closed answerable: React may subscribe it again (StrictMode replays effects). */
+  close(): void;
+}
+
+/** What the reads read: the page's store, or a window cache on a page that opens on windows. */
+export interface WindowSource {
+  open(ask: WindowAsk): WindowHandle;
+}
+
 /** How many records the seat sees: `exact` false says "at least `count`". `asOf` is the seq it was read at. */
 export interface KindCount {
   readonly count: number;

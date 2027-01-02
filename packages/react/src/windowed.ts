@@ -1,16 +1,17 @@
 import type { AnyGraphNode, AnySchema, Principal, Store } from "@graview/core";
-import { countKind, judgeKindAsk, kindsKeptFromSeat, readKind, WINDOW_PAGE_MOST, type KindAsk, type KindAskJudged, type KindCount, type KindOrder, type KindWhere } from "@graview/core/kind-pages";
+import { countKind, judgeKindAsk, kindsKeptFromSeat, readKind, WINDOW_PAGE_MOST, type KindAsk, type KindAskJudged, type KindCount, type WindowAsk, type WindowHandle, type WindowSource, type WindowState } from "@graview/core/kind-pages";
 import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
-import { useGraview } from "./context.js";
+import { useGraviewIfAny } from "./context.js";
 
 /*
  * THE READS A VIEW WRITES ONCE FOR BOTH PAGES (Graview HQ
  * feature:f-page-opens-on-windows, piece 8): `useKind`, `useRecord` and
  * `useCount`, each answering as the seat sees the app, a page at a time.
- * They read a `WindowSource`. Today the one the provider's store makes
+ * They read a `WindowSource`: the one the provider's store makes
  * (`storeWindows`: the seat's view, read whole, held to the windows' page),
- * so a view that reads through these instead of `useGraph` draws the same
- * on a page that opens on windows, whose window cache is another source.
+ * or a page's window cache handed in `WindowSourceContext` (`cacheWindows`
+ * on `@graview/ship/browser`), so a view that reads through these instead
+ * of `useGraph` draws the same on a page that opens on windows.
  *
  * `@graview/react/windowed`, an entry of its own. Its readers are
  * `@graview/core/kind-pages`, which a worker view's host fetched with the
@@ -19,44 +20,6 @@ import { useGraview } from "./context.js";
  * draws first re-exports these: not `./provider`, not `./drawing`, and
  * not `@graview/react`, which the studio and the scene carry.
  */
-
-/** A window a view asks for: a page of a kind, narrowed and put in order, or one record. */
-export type WindowAsk =
-  | { readonly window: "list"; readonly kind: string; readonly where?: KindWhere; readonly order?: KindOrder; readonly limit: number }
-  | { readonly window: "record"; readonly id: string };
-
-/** What a window holds now. */
-export interface WindowState {
-  /** Every record of the pages asked so far, as the seat is served them. */
-  readonly items: readonly AnyGraphNode[];
-  /** How many records the ask reaches, as the seat sees them. */
-  readonly count: KindCount;
-  /** Whether more are left past `items` (`more()` asks the next page). */
-  readonly more: boolean;
-  /** Whether what is held is waiting on an answer: never, over the store. */
-  readonly loading: boolean;
-  /** The seq it is as of. */
-  readonly asOf: number;
-  /** Why the ask cannot be answered, in a sentence: it named a field or relation the kind does not have. Nothing is held. */
-  readonly refused?: string;
-}
-
-/** One window, held open while something reads it. */
-export interface WindowHandle {
-  /** What it holds now: the same object until it changes. */
-  state(): WindowState;
-  /** Told each time `state()` changes. */
-  subscribe(listener: () => void): () => void;
-  /** Asks for the next page; nothing where none is left. */
-  more(): void;
-  /** Lets it go: nothing reads it now. A source keeps a handle it closed answerable: React may subscribe it again (StrictMode replays effects). */
-  close(): void;
-}
-
-/** What the reads read: the page's store today, a window cache on a page that opens on windows. */
-export interface WindowSource {
-  open(ask: WindowAsk): WindowHandle;
-}
 
 /** Whether two states hold the same: the same records, by object, and the same count and words. */
 const sameState = (a: WindowState, b: WindowState): boolean =>
@@ -146,11 +109,18 @@ export const WindowSourceContext = /* @__PURE__ */ createContext<WindowSource | 
 
 function useWindowSource(): WindowSource {
   const given = useContext(WindowSourceContext);
-  const { store, principal } = useGraview();
+  /* A source handed in needs no provider: a page on windows holds no store to provide. */
+  const provided = useGraviewIfAny();
+  const store = provided?.store;
+  const principal = provided?.principal;
   /* The same seat in a new object reads the same windows: the pages asked stay asked. */
   const seat = JSON.stringify(principal);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- the seat is read by what it says.
-  return useMemo(() => given ?? storeWindows(store as unknown as Store<AnySchema>, principal), [given, store, seat]);
+  return useMemo(() => {
+    if (given) return given;
+    if (!store) throw new Error("useKind, useRecord and useCount read inside a GraviewProvider, or under a WindowSourceContext a page on windows hands them.");
+    return storeWindows(store as unknown as Store<AnySchema>, principal);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the seat is read by what it says.
+  }, [given, store, seat]);
 }
 
 /** Holds a window open for as long as the component reads it, and the same one while the ask says the same. */
@@ -224,4 +194,4 @@ export function useCount(kind: string, ask: Pick<KindAsk, "where"> = {}): CountR
 }
 
 export { WINDOW_PAGE_MOST } from "@graview/core/kind-pages";
-export type { KindAsk, KindCount, KindOrder, KindWhere, WhereValue } from "@graview/core/kind-pages";
+export type { KindAsk, KindCount, KindOrder, KindWhere, WhereValue, WindowAsk, WindowHandle, WindowSource, WindowState } from "@graview/core/kind-pages";
