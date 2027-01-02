@@ -14,7 +14,7 @@ import { type Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
 import { busyExempt, hidesFrom, seesEveryRecord, toldTouches } from "../seen.js";
 import { batchApartIn, busyBatchesApart, presentNow, someoneIn } from "../seat-present.js";
-import { busyOps, type BusyMarks } from "../ops/kept-busy.js";
+import { busyMarksSaidNow, busyOps, keepsBusy, type BusyMarks } from "../ops/kept-busy.js";
 import { busyMarksKept } from "./busy-kept.js";
 import { keepsRemoved, servesPast } from "../seat-past.js";
 import { MESSAGE_KIND } from "../rooms/shape.js";
@@ -250,7 +250,8 @@ export class PortHistory<S extends AnySchema = AnySchema> {
     }
     const done = (ops: readonly Operation[]): PortHistoryPage => ({ ops, asOf: head, horizon, reached: floor, ...(from > floor ? { earlier: from } : {}), ...(to < head ? { later: to } : {}) });
     // What is kept as Busy, under no session's batch but the seat's own, as the memory store serves it (`busyBatchesApart`).
-    const marks = this.busyFor(seat);
+    // The records kept as Busy: the port's marks, and the archive's ops from the page to the horizon.
+    const marks = this.busyFor(seat, from < to && from < horizon && archive ? () => this.keepingBehind(archive, from, horizon) : undefined);
     const apart = (given: readonly Operation[], served: readonly Operation[]): readonly Operation[] => (marks && !servesPast(seat) ? busyBatchesApart(this.store.apart, seat, given, served, busyOps(given, marks)) : served);
     if (from >= to) return done([]);
     const opsOf = (start: number, end: number): Operation[] => (start >= horizon ? this.opsBetween(start, end) : [...this.archivedBetween(archive!, start, Math.min(end, horizon)), ...this.opsBetween(horizon, end)]);
@@ -308,7 +309,7 @@ export class PortHistory<S extends AnySchema = AnySchema> {
       walked = [...opsOf(back, walkFrom), ...walked];
       walkFrom = back;
     }
-    const lens = this.historyLens(seat, seated, walked, head);
+    const lens = this.historyLens(seat, seated, walked, head, () => marks);
     // The page's changes judged, the walk read along the timeline behind them.
     const given = walked.slice(from - walkFrom, to - walkFrom);
     return done(apart(given, visitorsApart(seat, redact(given, lens))));
@@ -507,13 +508,35 @@ export class PortHistory<S extends AnySchema = AnySchema> {
     return false;
   }
 
-  /** What the port keeps as Busy, for a seat served it as it read once kept so: undefined for the owner and the host, or where nothing is. Read once a head. */
-  private busyFor(seat: Principal): BusyMarks | undefined {
+  /**
+   * What the port keeps as Busy, for a seat served it as it read once kept so: undefined for the owner and the host, or where nothing is. Read once a head.
+   * With `behind`, the archive's ops from a page to the horizon that keep a record as Busy: those too, each record as the seat is served it now (one made open again since reads as it is now, up to the change that kept it so).
+   */
+  private busyFor(seat: Principal, behind?: () => readonly Operation[]): BusyMarks | undefined {
     if (busyExempt(seat)) return undefined;
     const head = this.store.head;
     if (this.busyAt?.head !== head) this.busyAt = { head, marks: busyMarksKept(this.store.port) };
-    return this.busyAt.marks.size > 0 ? this.busyAt.marks : undefined;
+    const kept = this.busyAt.marks;
+    const said = behind?.() ?? [];
+    const now = (id: string) => {
+      const node = this.store.recordOf(id)?.node;
+      return { node: (node ? this.store.served(seat, node) : undefined) as Readonly<Record<string, unknown>> | undefined, links: this.store.edges(id, "out") };
+    };
+    const marks = said.length > 0 ? busyMarksSaidNow(said, now, kept) : kept;
+    return marks.size > 0 ? marks : undefined;
   }
+
+  /** The archive's ops from `from` to the horizon that keep a record as Busy: read once for each archive and horizon, and only further back as a page asks. */
+  private keepingBehind(archive: PortHistoryArchive, from: number, horizon: number): readonly Operation[] {
+    const held = this.keeping.get(archive);
+    if (held && held.horizon === horizon && held.from <= from) return held.ops.filter((op) => op.seq >= from);
+    const reach = held && held.horizon === horizon ? held.from : horizon;
+    const ops = [...this.archivedBetween(archive, from, reach).filter(keepsBusy), ...(held && held.horizon === horizon ? held.ops : [])];
+    this.keeping.set(archive, { horizon, from, ops });
+    return ops;
+  }
+
+  private readonly keeping = new WeakMap<object, { readonly horizon: number; readonly from: number; readonly ops: readonly Operation[] }>();
 
   private busyAt?: { readonly head: number; readonly marks: BusyMarks };
 
@@ -544,8 +567,8 @@ export class PortHistory<S extends AnySchema = AnySchema> {
    * changes the walk holds; what its sight keeps of a record's fields is
    * taken off as the memory store's field sight takes it (`lensKeeping`).
    */
-  private historyLens(seat: Principal, seated: Principal, walked: readonly Operation[], head: number): SeatLens {
-    return this.lensAlong(seat, seated, this.walkedTimeline(walked, head), head);
+  private historyLens(seat: Principal, seated: Principal, walked: readonly Operation[], head: number, busy?: () => BusyMarks | undefined): SeatLens {
+    return this.lensAlong(seat, seated, this.walkedTimeline(walked, head), head, busy);
   }
 
   /** The graph now and the log read back from it to a page (`historyPage`'s walk): who wrote a field's value at a change is read from what each record keeps of its writers, by the changes the walk holds. */
@@ -587,7 +610,7 @@ export class PortHistory<S extends AnySchema = AnySchema> {
   }
 
   /** A seat's lens for one reading of the log along `timeline`: what `historyLens` says of it, on any timeline. */
-  private lensAlong(seat: Principal, seated: Principal, timeline: Timeline, head: number): SeatLens {
+  private lensAlong(seat: Principal, seated: Principal, timeline: Timeline, head: number, busy?: () => BusyMarks | undefined): SeatLens {
     const sight = new Map<string, boolean>();
     const sees = (id: string): boolean => {
       let seen = sight.get(id);
@@ -623,7 +646,7 @@ export class PortHistory<S extends AnySchema = AnySchema> {
       ...(actor !== undefined ? { actor } : {}),
       timeline,
       hides: () => true,
-      busy: () => this.busyFor(seat),
+      busy: busy ?? (() => this.busyFor(seat)),
       toldTouches: () => told,
       reboundTouches: <N extends object>(node: N): N => {
         if (!told) return node;
