@@ -1,5 +1,5 @@
 import { isUnset, UNSET, type Primitive } from "../graph/primitives.js";
-import type { AnyGraphNode } from "../graph/types.js";
+import { edgeId, type AnyGraphNode } from "../graph/types.js";
 import { actingAs } from "../permissions/policy.js";
 import type { Principal } from "../permissions/types.js";
 import type { Lineage } from "./lineage.js";
@@ -46,7 +46,7 @@ const APART = "withheld:";
 
 /** The ops' latest writes, read from the start. */
 export function latestIn(ops: readonly Operation[]): Latest {
-  const latest: Latest = { fields: new Map(), adds: new Map() };
+  const latest: Latest = { fields: new Map(), adds: new Map(), edges: new Map() };
   ops.forEach((op, at) => noteLatest(latest, op, at));
   return latest;
 }
@@ -63,6 +63,7 @@ export function noteLatest(latest: Latest, op: Operation, at: number): Set<numbe
     if (primitive.op === "add-node") take(latest.adds, primitive.node.id);
     else if (primitive.op === "patch-node") for (const field of Object.keys(primitive.after)) take(latest.fields, `${primitive.id}\u0000${field}`);
     else if (primitive.op === "splice-text") take(latest.fields, `${primitive.id}\u0000${primitive.field}`);
+    else if ((primitive.op === "add-edge" || primitive.op === "remove-edge") && latest.edges) take(latest.edges, edgeId(primitive.edge));
   }
   return was;
 }
@@ -177,6 +178,8 @@ function presentPrimitive(primitive: Primitive, now: PresentNow, placed: Placed 
       return { op: "patch-node", id: primitive.id, before: {}, after: { [primitive.field]: Object.hasOwn(node, primitive.field) ? node[primitive.field] : UNSET } };
     }
     case "add-edge":
+      // Placed among ops that run to the head, a link is served only on the op that made it last.
+      if (placed?.latest.edges && placed.latest.edges.get(edgeId(primitive.edge)) !== placed.at) return undefined;
       return now.linked(primitive.edge) && now.node(primitive.edge.from) && now.node(primitive.edge.to) ? primitive : undefined;
     case "remove-node":
     case "remove-edge":

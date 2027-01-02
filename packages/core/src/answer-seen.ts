@@ -14,6 +14,7 @@ import type { AnySchema } from "./schema/schema.js";
 import type { Judged } from "./permissions/sight.js";
 import { hidesFrom, namedAuthors, seatLens, seenBy } from "./seen.js";
 import { unseatedPrimitive } from "./binding-served.js";
+import { untouchedPrimitive } from "./graph/touched.js";
 import type { Store } from "./store.js";
 
 /*
@@ -115,7 +116,7 @@ export function answerSeenBy<
     out["primitives"] = ops
       ? ops.flatMap((op) => op.primitives)
       : lens.timeline
-        ? servePrimitives(lens.talk ? lens.talk.primitives(answer.primitives as readonly Primitive[], lens) : (answer.primitives as readonly Primitive[]), lens.timeline, { served: (node, writer) => lens.servedWith(node, writer), edgeClean: (edge) => !namesUnseen(edge, lens.sees), sees: lens.sees }, actingAs(principal).id)
+        ? toldAsOps(servePrimitives(lens.talk ? lens.talk.primitives(answer.primitives as readonly Primitive[], lens) : (answer.primitives as readonly Primitive[]), lens.timeline, { served: (node, writer) => lens.servedWith(node, writer), edgeClean: (edge) => !namesUnseen(edge, lens.sees), sees: lens.sees }, actingAs(principal).id), lens)
         : redact([{ id: "", seq: 0, batch: "", author: { kind: "system" }, intent: "", mutation: null, primitives: answer.primitives as never, reads: [], writes: [], at: "" }], lens)[0]!.primitives;
   }
   // Nor the seat a person is bound to: the host's alone (Roadmap f-invite-binds-existing-person).
@@ -166,6 +167,14 @@ export function answerSeenBy<
 /** A change's problems as a seat judges them over its own world: `@graview/core/lines` hands it over as it loads. */
 type SeatJudged = (store: Store<AnySchema>, seat: Store<AnySchema>, made: boolean, served: readonly Primitive[]) => Record<"introduces" | "resolves" | "violationsAfter", Violation[]>;
 let judgedForASeat: SeatJudged | undefined;
+
+/** When and by whom each record was made and touched, in what a preview would do, as the seat's log tells them (`redact`, `namedAuthors`): none to a seat told none, a seat since bound as its person to any other. */
+function toldAsOps(primitives: readonly Primitive[], lens: ReturnType<typeof seatLens>): Primitive[] {
+  if (lens.toldTouches?.() === false) return primitives.map(untouchedPrimitive);
+  const rebind = lens.reboundTouches;
+  if (!rebind) return [...primitives];
+  return primitives.map((one) => ((one.op === "add-node" || one.op === "remove-node") && rebind(one.node) !== one.node ? { ...one, node: rebind(one.node) } : one));
+}
 
 /** Hands `answerSeenBy` what judges a change's problems over a seat's world. */
 export const answersJudgedWith = (judge: SeatJudged): void => void (judgedForASeat = judge);

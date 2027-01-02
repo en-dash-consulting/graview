@@ -286,7 +286,8 @@ function serveOne(primitive: Primitive, moment: Moment, judge: ServedJudge, by: 
       .incident(id)
       .filter((edge) => judge.edgeClean(edge) && endServed(edge.from === id ? edge.to : edge.from))
       .map((edge) => ({ op: "add-edge", edge }));
-    const faithful = primitive.op === "add-node" && after === now && links.length === 0;
+    // The record as the log adds it, judged as it is: the same whichever op the walk began at.
+    const faithful = primitive.op === "add-node" && links.length === 0 && judge.served(primitive.node, moment.writerOf(id)) === primitive.node;
     return { primitives: faithful ? [primitive] : [{ op: "add-node", node: after }, ...links], faithful };
   }
   if (before && !after) {

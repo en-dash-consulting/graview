@@ -1,7 +1,14 @@
 import "@graview/core/serving";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import { answerSeenBy } from "../../src/answer-seen.js";
+import { bindPerson, hostSeat } from "../../src/binding.js";
 import { compileDocument } from "../../src/check.js";
 import {
+  BIND_PERSON,
+  bindSchema,
+  createSchema,
+  defineNode,
   logSeenBy,
   Store,
   type AnySchema,
@@ -959,4 +966,47 @@ describe("security and reliability fixes", () => {
       }
     },
   );
+});
+
+describe("security and reliability fixes, in a preview", () => {
+  const STAMP = /"(createdAt|createdBy|updatedAt|updatedBy)"/;
+  const clock = (start = Date.UTC(2026, 10, 20, 12, 0)) => {
+    let at = start;
+    return () => new Date((at += 60_000)).toISOString();
+  };
+
+  it("serves a guest the removal it would make as a store opened afresh serves its log", () => {
+    const task = defineNode("task", { fields: z.object({ label: z.string().min(1), note: z.string().optional() }).strict() });
+    const list = defineNode("list", { fields: z.object({ label: z.string().min(1) }).strict() });
+    const schema = createSchema([list, task]);
+    const { defineMutation } = bindSchema(schema);
+    const addTask = defineMutation("add-task", { title: "Add a task", creates: ["task"], input: z.object({ label: z.string().min(1) }), apply(ctx, args) { ctx.addNode({ id: ctx.freshId(args.label, "task"), kind: "task", label: args.label }); } });
+    const ann: Principal = { kind: "human", id: "ann", roles: ["member"] };
+    const gus: Principal = { kind: "human", id: "gus", roles: ["guest"] };
+    const policy: Policy = { grants: [{ roles: "*", mutations: "*" }], sees: [{ roles: ["member"], kinds: ["list", "task"] }, { roles: ["guest"], kinds: ["task"], hide: ["note"] }] };
+    const store = new Store<AnySchema>({ schema, mutations: [addTask], policy, now: clock(), snapshot: { nodes: [{ id: "list:a", kind: "list", label: "A" }], edges: [] } } as never);
+    const id = store.apply({ name: "add-task", args: { label: "Book the van" } }, { author: ann }).minted![0]!;
+    const answer = answerSeenBy(store as never, gus, store.preview({ name: "remove-task", args: { id } }, undefined, { author: gus }));
+    expect(answer.primitives).toContainEqual(expect.objectContaining({ op: "remove-node" }));
+    expect(JSON.stringify(answer.primitives)).not.toMatch(STAMP);
+  });
+
+  it("serves a member the removal it would make as a store opened afresh serves its log, a person since bound said as that person", () => {
+    const participant = defineNode("participant", { people: true, label: (n: { name: string }) => n.name, fields: z.object({ name: z.string() }) } as never);
+    const gift = defineNode("gift", { label: (n: { title: string }) => n.title, fields: z.object({ title: z.string() }) } as never);
+    const rules: Policy = {
+      grants: [{ roles: ["owner"], mutations: "*" }, { roles: ["owner"], mutations: [BIND_PERSON] }, { roles: ["member"], mutations: ["edit-gift", "add-gift", "remove-gift"] }],
+      sees: [{ roles: ["owner"], kinds: ["participant", "gift"] }, { roles: ["member"], kinds: ["participant", "gift"] }],
+    };
+    const host = hostSeat({ id: "host" });
+    const cal: Principal = { kind: "human", id: "acct-cal", roles: ["member"] };
+    const amy: Principal = { kind: "human", id: "acct-amy", roles: ["member"] };
+    const store = new Store<AnySchema>({ schema: createSchema([participant, gift]), policy: rules, now: clock(), snapshot: { nodes: [{ id: "participant:cal", kind: "participant", name: "Cal" }, { id: "participant:amy", kind: "participant", name: "Amy" }, { id: "gift:kite", kind: "gift", title: "A kite" }], edges: [] } } as never);
+    store.apply({ name: "edit-gift", args: { id: "gift:kite", title: "A red kite" } }, { author: cal });
+    bindPerson(store, cal, "participant:cal", { author: host });
+    bindPerson(store, amy, "participant:amy", { author: host });
+    const answer = answerSeenBy(store as never, amy, store.preview({ name: "remove-gift", args: { id: "gift:kite" } }, undefined, { author: amy }));
+    expect(answer.primitives).toContainEqual(expect.objectContaining({ op: "remove-node" }));
+    expect(JSON.stringify(answer.primitives)).not.toContain("acct-cal");
+  });
 });
