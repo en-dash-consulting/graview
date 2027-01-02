@@ -202,6 +202,8 @@ const CHAIN = [
   ["large-app", "verify-large-app.mjs"],
   // 0.4.0's tracer bullet: the large app's tasks through a node:sqlite storage port, a seat's list window paged, reached by another seat's act, quiet for a record it is not shown, and caught up after a reload (HQ feature:f-tracer-bullet-one-kind-at-a-million).
   ["tracer", "verify-tracer.mjs"],
+  // The windowed socket in a real browser, three seats: graview preview --port-store serves the large app through its port, and a page bundling openWindowed alone is held to what windowAskOf answers each seat — a first page and its count, the next page, another seat's act, a closed task leaving the others' caches, a hidden id said as a missing one, a dropped socket and a resubscribe caught up, nothing asked whole (HQ feature:f-page-opens-on-windows).
+  ["port-page", "verify-port-page.mjs"],
   // A real catalog, built for production: what a person can read, at sixty frames a second.
   ["scale", "verify-scale.mjs"],
   // A thousand records under a hand: no React state while a drag moves, the grid moving with the picture, and what letting go costs, held to a reference.

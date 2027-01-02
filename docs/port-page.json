@@ -1,0 +1,234 @@
+{
+  "about": "The windowed socket in a real browser, three seats: graview preview --port-store memory --trust-seat-headers serves the large-app suite's app through its storage port, and a page bundling openWindowed alone is opened as a keeper, a reader and the visitor, each held to what windowAskOf answers the same seat in Node (scripts/verify-port-page.mjs).",
+  "records": 3000,
+  "engines": [
+    "chromium"
+  ],
+  "quick": true,
+  "checks": {
+    "the preview that believes seat headers listens on loopback alone": {
+      "ok": true,
+      "measured": {
+        "said": "graview preview: Large app on http://127.0.0.1:5855, through its storage port, on windows",
+        "reachedElsewhere": 0,
+        "triedElsewhere": 1
+      }
+    },
+    "chromium: each seat's first page and count match what windowAskOf answers for that seat": {
+      "ok": true,
+      "measured": {
+        "keeper task": {
+          "drawn": 50,
+          "count": {
+            "count": 1991,
+            "exact": true
+          },
+          "wanted": {
+            "count": 1991,
+            "exact": true
+          }
+        },
+        "keeper comment": {
+          "drawn": 50,
+          "count": {
+            "count": 750,
+            "exact": true
+          },
+          "wanted": {
+            "count": 750,
+            "exact": true
+          }
+        },
+        "reader task": {
+          "drawn": 50,
+          "count": {
+            "count": 1303,
+            "exact": true
+          },
+          "wanted": {
+            "count": 1303,
+            "exact": true
+          }
+        },
+        "reader comment": {
+          "drawn": 0,
+          "count": {
+            "count": 0,
+            "exact": true
+          },
+          "wanted": {
+            "count": 0,
+            "exact": true
+          }
+        },
+        "visitor task": {
+          "drawn": 50,
+          "count": {
+            "count": 1303,
+            "exact": true
+          },
+          "wanted": {
+            "count": 1303,
+            "exact": true
+          }
+        },
+        "visitor comment": {
+          "drawn": 0,
+          "count": {
+            "count": 0,
+            "exact": true
+          },
+          "wanted": {
+            "count": 0,
+            "exact": true
+          }
+        }
+      }
+    },
+    "chromium: the next page follows its cursor": {
+      "ok": true,
+      "measured": {
+        "keeper": {
+          "drawn": 100,
+          "wanted": 100
+        },
+        "reader": {
+          "drawn": 100,
+          "wanted": 100
+        },
+        "visitor": {
+          "drawn": 100,
+          "wanted": 100
+        }
+      }
+    },
+    "chromium: another seat's act reaches the open window": {
+      "ok": true,
+      "measured": {
+        "acked": true,
+        "reached": {
+          "keeper": true,
+          "reader": true,
+          "visitor": true
+        }
+      }
+    },
+    "chromium: a task the keeper closes leaves the reader's and the visitor's caches": {
+      "ok": true,
+      "measured": {
+        "acked": true,
+        "reader": {
+          "left": true,
+          "purged": true,
+          "count": 1302,
+          "was": 1303
+        },
+        "visitor": {
+          "left": true,
+          "purged": true,
+          "count": 1302,
+          "was": 1303
+        },
+        "keeper": {
+          "holdsItDone": true
+        }
+      }
+    },
+    "chromium: a hidden id is answered exactly like a missing one": {
+      "ok": true,
+      "measured": {
+        "reader": {
+          "wire": true,
+          "cached": true,
+          "said": [
+            "window"
+          ]
+        },
+        "visitor": {
+          "wire": true,
+          "cached": true,
+          "said": [
+            "window"
+          ]
+        }
+      }
+    },
+    "chromium: a dropped socket and a resubscribe catch up only what changed": {
+      "ok": true,
+      "measured": {
+        "dropped": {
+          "heardAway": 0,
+          "frames": 1,
+          "entered": 1,
+          "enteredWanted": 1,
+          "left": [
+            "t_b"
+          ],
+          "resent": 39,
+          "purged": 1,
+          "renamed": true
+        },
+        "resubscribed": {
+          "frames": 1,
+          "entered": 0,
+          "left": 0,
+          "resent": 40,
+          "purged": 0,
+          "cacheKept": true
+        }
+      }
+    },
+    "chromium: the cache holds at most what its windows hold": {
+      "ok": true,
+      "measured": {
+        "keeper": {
+          "records": 150,
+          "windowsHold": 150,
+          "afterRelease": 50,
+          "windowsHoldAfter": 50
+        },
+        "reader": {
+          "records": 98,
+          "windowsHold": 98,
+          "afterRelease": 40,
+          "windowsHoldAfter": 40
+        },
+        "visitor": {
+          "records": 98,
+          "windowsHold": 98,
+          "afterRelease": 0,
+          "windowsHoldAfter": 0
+        }
+      }
+    },
+    "chromium: no request for /graview/state, /since or a poll is ever made": {
+      "ok": true,
+      "measured": {
+        "requests": 6,
+        "whole": [],
+        "other": [],
+        "sockets": 4,
+        "socketsOff": []
+      }
+    },
+    "chromium: no page errors": {
+      "ok": true
+    }
+  },
+  "timing": {
+    "wall": 4,
+    "cpu": 6.3,
+    "serverStartup": 0,
+    "servers": [],
+    "beforeFirstBrowser": 3234,
+    "browsers": 1,
+    "browserLaunch": 108,
+    "fixedWaits": 0,
+    "fixedWaitCount": 0,
+    "fixedWaitSites": [],
+    "settledWaits": 0,
+    "settledWaitCount": 0,
+    "settledWaitSites": [],
+    "worker": 0
+  }
+}
