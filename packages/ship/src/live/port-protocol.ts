@@ -61,7 +61,7 @@ export interface PortSocketState {
    * for the socket's life.
    */
   readonly socket?: string;
-  /** Who the socket's windows were last opened for, as a short digest: set by the protocol and kept by the host, so a seat that changed while the host slept is said `reset`. */
+  /** Who the socket was welcomed as, as a short digest: set by the protocol at hello and kept by the host, so a seat that changed since, or while the host slept, is said `reset`. */
   seatKey?: string;
   /** Told `reset` and not yet said hello again: set by the protocol and kept by the host, so a change sent before the page heard it is not made after a wake. */
   resetOwed?: true;
@@ -172,6 +172,10 @@ interface Connection {
   readonly stops: (() => void)[];
   pastLimits: number;
   ended: boolean;
+  /** The socket's own change is committing: a seat change it makes is said after its answer. */
+  committing?: true;
+  /** Its seat changed, or is gone, as its own change committed: said once that change is answered. */
+  owed?: "reset" | "lost";
 }
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -377,10 +381,17 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
     if (connection.ended || connections.get(peer) !== connection) return;
     const now = principalOf(peer);
     if (now === null) return;
+    const changed = !now || keyOf(now, heldKindsOf(now)) !== connection.key;
+    // The socket's own change moved its seat: nothing more of its windows is sent, and the page is told after that change's answer.
+    if (changed && connection.committing) {
+      connection.owed = now ? "reset" : "lost";
+      end(peer, connection);
+      return;
+    }
     // The seat is gone: the socket is closed, and the page opens a new one.
     if (!now) return lost(peer);
     // The seat changed: its windows are closed and the page is reset.
-    if (keyOf(now, heldKindsOf(now)) !== connection.key) return reset(peer, connection);
+    if (changed) return reset(peer, connection);
     const at = connection.byDoor.get(update.window);
     if (!at) return;
     const said: WindowSaid = {
@@ -676,12 +687,27 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
     if (answeredBefore()) return {};
     const by = { author: seat, via: peer.via, ...(batch !== undefined ? { batch } : {}) };
     let result;
+    connection.committing = true;
     try {
       // Every window the change reaches is told as it commits, down each socket, before this answers.
       result = undo ? store.undo(batches as string[], by) : store.applyAll(acts, by);
     } catch (error) {
       result = { ok: false as const, error: error as Error };
+    } finally {
+      delete connection.committing;
     }
+    try {
+      return answerChange(peer, seat, held, cid, result);
+    } finally {
+      // A seat its own change moved is told after the change is answered.
+      const owed = connection.owed;
+      delete connection.owed;
+      if (owed === "lost") lost(peer);
+      else if (owed === "reset") reset(peer, connection);
+    }
+  };
+
+  const answerChange = (peer: PortPeer, seat: Principal, held: readonly string[], cid: string, result: { readonly ok: true; readonly ops: readonly Operation[] } | { readonly ok: false; readonly error: unknown }): PortReceived => {
     if (!result.ok) {
       const error = result.error;
       if (error instanceof ChangedSince) say(peer, { t: "conflict", cid, sentence: error.message, ids: [error.id] });

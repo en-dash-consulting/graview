@@ -9,8 +9,8 @@ function peerOf(host: Host, key: string) {
   return { ...host.protocol.open(key, "page"), said: [] as Record<string, unknown>[], closedWith: undefined as number | undefined, send(text: string) { this.said.push(JSON.parse(text)); }, close(code?: number) { this.closedWith = code; } };
 }
 
-describe.each(PORTS)("holds the 0.4.22 cases on windows, through %s", (_, makePort) => {
-  it("holds case 1", async () => {
+describe.each(PORTS)("a page on windows, through %s", (_, makePort) => {
+  it("resets a page for another seat before it opens a window, and makes nothing it sent before", async () => {
     const store = ledger(makePort());
     const host = new Host(store);
     host.seats.set("tab", keeper);
@@ -25,7 +25,7 @@ describe.each(PORTS)("holds the 0.4.22 cases on windows, through %s", (_, makePo
     expect(store.head).toBe(head);
   });
 
-  it("holds case 2", async () => {
+  it("resets a page welcomed as one seat that acts as another, and makes nothing it sent before", async () => {
     const store = ledger(makePort());
     const host = new Host(store);
     host.seats.set("tab", keeper);
@@ -44,7 +44,7 @@ describe.each(PORTS)("holds the 0.4.22 cases on windows, through %s", (_, makePo
     expect(peer.said.at(-1)).toMatchObject({ t: "ack", cid: "b" });
   });
 
-  it("holds case 3", async () => {
+  it("resets a page whose seat changed without waiting on it", async () => {
     const store = ledger(makePort());
     const host = new Host(store);
     host.seats.set("tab", keeper);
@@ -64,5 +64,24 @@ describe.each(PORTS)("holds the 0.4.22 cases on windows, through %s", (_, makePo
     store.applyAll([{ name: "relabel", args: { id: "secret-payroll", label: "Changed" } }], { author: keeper });
     expect(gone.said.at(-1)).toMatchObject({ t: "error", reopen: true });
     expect(gone.closedWith).toBe(4000);
+  });
+
+  it("answers a page whose own act changes its seat, and then resets it", async () => {
+    const store = ledger(makePort());
+    const host = new Host(store);
+    host.seats.set("tab", keeper);
+    const peer = peerOf(host, "tab");
+    await host.protocol.receive(peer, JSON.stringify({ t: "hello", windows: 1 }));
+    await host.protocol.receive(peer, JSON.stringify({ t: "open", wid: "t", window: { window: "list", kind: "task", limit: 5 } }));
+    const head = store.head;
+    const get = host.seats.get.bind(host.seats);
+    host.seats.get = (key) => (key === "tab" && store.head !== head ? reader : get(key));
+    const before = peer.said.length;
+    await host.protocol.receive(peer, JSON.stringify({ t: "call", cid: "a", batch: "batch:tab:1", calls: [{ name: "relabel", args: { id: "task-0000", label: "Mine" } }] }));
+    expect(peer.said.slice(before).map((one) => [one["t"], one["cid"]])).toEqual([
+      ["ack", "a"],
+      ["reset", undefined],
+    ]);
+    expect(store.recordOf("task-0000")?.node).toMatchObject({ label: "Mine" });
   });
 });
