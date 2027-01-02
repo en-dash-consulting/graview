@@ -1,0 +1,8 @@
+schema: "rex/v2"
+items:
+  "dea0f934-a21b-426d-9cf0-fa4094e023db":
+    status: "completed"
+    startedAt: "2027-01-01T22:10:00Z"
+    lastModified: "2027-01-02T04:50:00Z"
+    completedAt: "2027-01-02T04:50:00Z"
+    resolutionDetail: "Published to npm 2027-01-02 by batch #1286."
