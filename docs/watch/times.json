@@ -140,6 +140,16 @@
   "playback": {
     "whole": 89
   },
+  "playback.chromium": {
+    "whole": 40,
+    "quick": 34
+  },
+  "playback.firefox": {
+    "whole": 65
+  },
+  "playback.webkit": {
+    "whole": 49
+  },
   "preview": {
     "whole": 48
   },

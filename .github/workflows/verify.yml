@@ -88,7 +88,11 @@ jobs:
       # keeps only files changed after this moment, and a shard that stops
       # before its harnesses reports none of the checkout's own verdicts.
       - name: The moment the shard begins
-        run: echo "VERIFY_SINCE=$(date +%s%3N)" >> "$GITHUB_ENV"
+        run: |
+          echo "VERIFY_SINCE=$(date +%s%3N)" >> "$GITHUB_ENV"
+          # The job's end (timeout-minutes, 120), less five minutes: a stopped
+          # browser is started again only when that can end before it (lib/stopped-browser.mjs).
+          echo "GRAVIEW_CHAIN_DEADLINE=$(( $(date +%s%3N) + 115 * 60000 ))" >> "$GITHUB_ENV"
 
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
