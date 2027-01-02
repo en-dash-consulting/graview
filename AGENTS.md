@@ -236,10 +236,16 @@ worker Cloud's own 3,000 KiB gzipped, with a warning from 2,800. A limit
 stays put: no build and no batch raises one to the size of the day, and
 there are no raise files. The release step (`pnpm release:prepare`, or the Version
 packages step, through `scripts/write-sizes.mjs`) writes each budget's measured size and keeps the
-last release's beside it; a limit moves only when a person edits it there
-with its reason, and a raise of a hosted page's limit carries a changeset
-that says the kilobytes it adds up front (`scripts/require-changeset.mjs`).
-A new budget gets its entry with `node scripts/write-sizes.mjs --add`. On a
+last release's beside it, and never writes a limit. A pull request that
+moves an entry's base, limit or raise, or takes an entry away, carries a
+changeset that names the entry and says the bytes
+(`scripts/require-changeset.mjs`; a batch is held to it for the hosted
+pages). A new budget gets its entry with `node scripts/write-sizes.mjs
+--add`, which refuses a name main's file had. When a batch is over a limit,
+cut the bytes, or ask the owner on HQ and, with his approval, write
+`raised: { limit, why, by }` beside the rule's limit (at least the rule's;
+`by` names who approved it): the owner is the one asked when something
+would pass these limits, and a base is never written higher instead. On a
 pull request into main or into a `batch/*` branch whose head is not
 `batch/*`, CI sets `GRAVIEW_BUDGET=warn`, so a limit it is over is a warning
 in the job's summary and an annotation, not a failure; on a push to main

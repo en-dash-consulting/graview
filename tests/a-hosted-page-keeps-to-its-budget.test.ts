@@ -19,7 +19,7 @@ import { hostedPageMarkdown } from "../scripts/lib/hosted-page-notes.mjs";
 // @ts-expect-error — a plain .mjs module, without types.
 import { holdBytes } from "../scripts/lib/budget-mode.mjs";
 // @ts-expect-error — a plain .mjs module, without types.
-import { FIRST_LOAD_RULE, hostedLimitsRaised, limitFrom, readSizes } from "../scripts/lib/sizes.mjs";
+import { FIRST_LOAD_RULE, limitFrom, readSizes } from "../scripts/lib/sizes.mjs";
 
 /**
  * A HOSTED PAGE KEEPS TO ITS BUDGET (FR-57). Graview Cloud's shell —
@@ -357,34 +357,20 @@ describe("a hosted page's faces", () => {
 });
 
 /**
- * A RAISE OF A HOSTED PAGE'S LIMIT SAYS ITSELF (FR-179): a pull request that
- * raises either page's limit in scripts/sizes.json adds a changeset that
- * says the kilobytes it adds up front (`scripts/require-changeset.mjs`).
+ * A RAISE OF A HOSTED PAGE'S LIMIT SAYS ITSELF (FR-179): a pull request,
+ * a batch's too, that moves either page's limit in scripts/sizes.json adds
+ * a changeset that names the page and says the kilobytes
+ * (`scripts/require-changeset.mjs`, `limitChanges`).
  */
 describe("a raise of a hosted page's limit", () => {
-  const file = (page: number, handed: number) => ({ sizes: { "a hosted page": { limit: { minified: page, gzipped: 40_000 } }, "a hosted page handed a compiled app": { limit: { minified: handed, gzipped: 38_000 } }, "every face": { limit: { minified: 1, gzipped: 1 } } } });
-
-  it("is found from the file before a change to the file after it, with the bytes it adds, and only for a hosted page", () => {
-    const raised = hostedLimitsRaised(file(100_000, 90_000), { sizes: { ...file(101_229, 90_000).sizes, "every face": { limit: { minified: 5, gzipped: 5 } } } });
-    expect(raised).toEqual([{ budget: "a hosted page", minified: 1_229, gzipped: 0 }]);
-    expect(raiseSaid(raised[0])).toBe("1.2 KB");
+  it("says the kilobytes it adds up front, minified and gzipped where both rise, gzipped alone where only that does", () => {
+    expect(raiseSaid({ minified: 1_229, gzipped: 0 })).toBe("1.2 KB");
+    expect(raiseSaid({ minified: 1_229, gzipped: 410 })).toBe("1.2 KB and 0.4 KB gzipped");
+    expect(raiseSaid({ minified: -1_024, gzipped: 410 })).toBe("0.4 KB gzipped");
   });
 
-  it("says a raise of the gzipped limit alone in gzipped kilobytes", () => {
-    const gzipOnly = { sizes: { ...file(100_000, 90_000).sizes, "a hosted page": { limit: { minified: 100_000, gzipped: 40_410 } } } };
-    const raised = hostedLimitsRaised(file(100_000, 90_000), gzipOnly);
-    expect(raised).toEqual([{ budget: "a hosted page", minified: 0, gzipped: 410 }]);
-    expect(raiseSaid(raised[0])).toBe("0.4 KB gzipped");
-  });
-
-  it("is not found where a limit stays or comes down, or where the file before had none", () => {
-    expect(hostedLimitsRaised(file(100_000, 90_000), file(100_000, 89_000))).toEqual([]);
-    expect(hostedLimitsRaised(null, file(100_000, 90_000))).toEqual([]);
-  });
-
-  it("is asked for by the changeset check on a pull request", () => {
+  it("is held on a batch too, where the other entries are the batch's own", () => {
     const check = readFileSync(resolve(repo, "scripts/require-changeset.mjs"), "utf8");
-    expect(check).toContain("hostedLimitsRaised(");
-    expect(check).toContain("raiseSaid(");
+    expect(check).toMatch(/head\.startsWith\("batch\/"\) \? \(change\) => HOSTED_BUDGET_NAMES\.includes\(change\.budget\)/);
   });
 });

@@ -43,7 +43,14 @@ in is [`docs/process.md`](../../docs/process.md); the project itself is
    in `scripts/sizes.json`, counted from 0.4.18 (5%, or 8 KB if more; a
    hosted page's first load 2%), and stays put; the release step writes
    the measured sizes, never a limit. A new budget gets its entry with
-   `node scripts/write-sizes.mjs --add`. On a PR
+   `node scripts/write-sizes.mjs --add`, in a reviewed PR; a PR that moves
+   an entry's base, limit or raise, or removes one, carries a changeset
+   that names the entry and says the bytes (`scripts/require-changeset.mjs`).
+   **A batch over a limit** cuts the bytes, or asks the owner on HQ (the
+   owner is the only one asked when something would pass these limits)
+   and, with his approval, writes `raised: { limit, why, by }` beside the
+   rule's limit, with a changeset that says it; never a base written
+   higher. On a PR
    into main whose head is not `batch/*`, CI sets `GRAVIEW_BUDGET=warn`: a
    byte budget that is over is a warning in the job's summary and an
    annotation (on a push to main too), and the `batch/*` branch, Nightly

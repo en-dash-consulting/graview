@@ -22,10 +22,11 @@
  * The release step (`pnpm release:prepare`, `scripts/write-sizes.mjs`)
  * writes each budget's `measured` and moves the last one to `previous`, so
  * a release record can say each size beside the last release's. It never
- * moves a limit or a base: a limit moves only when a person edits it here,
- * with its reason, and a change to a hosted page's limit names the
- * changeset that says the kilobytes it adds up front
- * (`hostedLimitsRaised`, `scripts/require-changeset.mjs`).
+ * moves a limit or a base. A limit past the rule's is written as
+ * `raised: { limit, why, by }`, approved by the owner (`judgeRaised`), and
+ * any change to an entry's base, limit or raise — or an entry taken away —
+ * carries a changeset that names the entry and says the bytes
+ * (`limitChanges`, `scripts/require-changeset.mjs`).
  *
  * Only the bytes are here. What guards a mistake — a package or a module a
  * bundle must not carry (`lacks`, `NO_PAGE_CARRIES`, `OFFLINE_LEAVES_OUT`),
@@ -101,7 +102,33 @@ function judgeEntry(name, entry) {
     if (!SIZES.includes(size) || !Number.isInteger(bytes) || bytes <= 0) throw new Error(`${where} must say its limit ${size} as a whole number of bytes above 0`);
   }
   if (typeof entry.reason !== "string" || entry.reason.trim().length < 8) throw new Error(`${where} says no reason for its limit`);
+  if (entry.raised !== undefined) judgeRaised(where, entry);
 }
+
+/**
+ * A RAISE IS SAID, NOT HIDDEN IN A BASE. A limit past the rule's is
+ * `raised: { limit, why, by }` beside the rule's own `limit`: at least the
+ * rule's limit in every size it holds, why in a sentence, and who approved
+ * it (`by`: the owner is the one asked when something would pass a limit).
+ * The rule's `limit` and the `base` stay as counted.
+ */
+function judgeRaised(where, entry) {
+  const { raised } = entry;
+  if (!raised || typeof raised !== "object") throw new Error(`${where} has a raise that is not { limit, why, by }`);
+  const sizes = Object.entries(raised.limit ?? {});
+  if (sizes.length === 0) throw new Error(`${where} has a raise with no limit`);
+  for (const [size, bytes] of sizes) {
+    if (!SIZES.includes(size) || !Number.isInteger(bytes) || bytes <= 0) throw new Error(`${where} must say its raised limit ${size} as a whole number of bytes above 0`);
+  }
+  for (const size of Object.keys(entry.limit)) {
+    if (!(raised.limit[size] >= entry.limit[size])) throw new Error(`${where} is raised to ${raised.limit[size]} B ${size}, under the rule's ${entry.limit[size]}: a raise is never a lowering`);
+  }
+  if (typeof raised.why !== "string" || raised.why.trim().length < 20) throw new Error(`${where} is raised with no reason: say why in a sentence (\`why\`)`);
+  if (typeof raised.by !== "string" || raised.by.trim().length < 2) throw new Error(`${where} is raised without saying who approved it (\`by\`)`);
+}
+
+/** The limit an entry holds to: its raise where it has one, the rule's otherwise. */
+export const heldLimit = (entry) => ({ ...(entry.raised?.limit ?? entry.limit) });
 
 let cached;
 /** The sizes in the tree, read once. */
@@ -111,7 +138,7 @@ export const sizesInTree = () => (cached ??= readSizes());
 export function limitOf(name, sizes = sizesInTree()) {
   const entry = sizes.sizes?.[name];
   if (!entry) throw new Error(`"${name}" has no limit in scripts/sizes.json: add its entry (\`node scripts/write-sizes.mjs --add\` counts one from its size now)`);
-  return { ...entry.limit };
+  return heldLimit(entry);
 }
 
 /** Where a budget's warning starts, when it has one apart from its limit (Cloud's worker). */
@@ -120,21 +147,30 @@ export const warnAtOf = (name, sizes = sizesInTree()) => (sizes.sizes?.[name]?.w
 /**
  * The file with a release's measures: each entry's `measured` moves to
  * `previous` and the new one takes its place; limits, bases and reasons
- * stay as they are. A budget measured with no entry is counted from its
- * size now; an entry nothing measured is kept as it was.
+ * stay as they are. A budget measured with no entry is refused: the
+ * release never writes a limit, and a new entry is a reviewed pull
+ * request's (`--add`). An entry nothing measured is kept as it was.
  */
 export function withMeasured(sizes, measures, version) {
+  const unknown = Object.keys(measures).filter((name) => !sizes.sizes?.[name]);
+  if (unknown.length > 0) throw new Error(`${unknown.map((name) => `"${name}"`).join(", ")} ${unknown.length === 1 ? "has" : "have"} no entry in scripts/sizes.json: the release writes no limit; add it in a pull request (\`node scripts/write-sizes.mjs --add\`)`);
   const next = { ...sizes, previous: sizes.measured ?? sizes.base, measured: version, sizes: {} };
   for (const [name, entry] of Object.entries(sizes.sizes ?? {})) {
     const now = measures[name];
     next.sizes[name] = now ? { ...entry, measured: pick(now), previous: entry.measured ?? entry.base } : entry;
   }
-  for (const [name, now] of Object.entries(measures)) if (!next.sizes[name]) next.sizes[name] = entryFrom(name, now, version);
   return next;
 }
 
-/** The file with an entry for each measured budget it lacks, and nothing else changed. */
-export function withAdded(sizes, measures, version) {
+/**
+ * The file with an entry for each measured budget it lacks, and nothing
+ * else changed. A name the file had at the merge base (`before`) is
+ * refused: its limit was counted once, and counting it again from today's
+ * size would reset it unseen. Put its entry back instead.
+ */
+export function withAdded(sizes, measures, version, { before } = {}) {
+  const back = Object.keys(measures).filter((name) => !sizes.sizes?.[name] && before?.sizes?.[name]);
+  if (back.length > 0) throw new Error(`${back.map((name) => `"${name}"`).join(", ")} had an entry at the merge base: put it back as it was; --add counts only a budget that never had one`);
   const next = { ...sizes, sizes: { ...sizes.sizes } };
   for (const [name, now] of Object.entries(measures)) if (!next.sizes[name]) next.sizes[name] = entryFrom(name, now, version);
   return next;
@@ -152,25 +188,45 @@ export function sizesTable(sizes) {
     `| Budget | ${sizes.previous ?? "Before"} | ${sizes.measured ?? "Now"} | Limit | Why |`,
     "|---|---:|---:|---:|---|",
   ];
-  for (const [name, entry] of Object.entries(sizes.sizes)) lines.push(`| ${name} | ${pair(entry.previous)} | ${pair(entry.measured)} | ${pair(entry.limit)} | ${entry.reason} |`);
+  for (const [name, entry] of Object.entries(sizes.sizes)) lines.push(`| ${name} | ${pair(entry.previous)} | ${pair(entry.measured)} | ${pair(heldLimit(entry))} | ${entry.raised ? `raised: ${entry.raised.why} (${entry.raised.by})` : entry.reason} |`);
   return `${lines.join("\n")}\n`;
 }
 
+/** A number of bytes as a changeset says it: "1.2 KB". */
+const kbOf = (bytes) => `${(Math.abs(bytes) / 1024).toFixed(1)} KB`;
+
+/** What a change to a limit must be said with: the bytes it moves, minified and gzipped, as "1.2 KB" and "0.4 KB gzipped". */
+export function limitChangeSaid(change) {
+  return [change.minified ? kbOf(change.minified) : null, change.gzipped ? `${kbOf(change.gzipped)} gzipped` : null].filter(Boolean);
+}
+
+const sameJson = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
 /**
- * What a change does to a hosted page's limits, from the file before it to
- * the file after: each first-load limit it raises, with the bytes it adds.
- * A pull request that raises one carries a changeset that says the
- * kilobytes (`raiseSaid` in `hosted-page.mjs`).
+ * What a change does to the limits, from the file at the merge base to the
+ * file after it: every entry there whose `base`, `limit` or `raised` moved,
+ * or that is gone, with the bytes its held limit moves. A new entry is not
+ * one (`--add` counts it, in review); a measure the release writes is not
+ * one. A pull request that makes one carries a changeset that names the
+ * entry and says its bytes (`scripts/require-changeset.mjs`).
  */
-export function hostedLimitsRaised(before, after) {
-  const raised = [];
-  for (const name of FIRST_LOAD) {
-    const was = before?.sizes?.[name]?.limit;
-    const now = after?.sizes?.[name]?.limit;
-    if (!was || !now) continue;
-    const minified = (now.minified ?? 0) - (was.minified ?? 0);
-    const gzipped = (now.gzipped ?? 0) - (was.gzipped ?? 0);
-    if (minified > 0 || gzipped > 0) raised.push({ budget: name, minified, gzipped });
+export function limitChanges(before, after) {
+  const changes = [];
+  for (const [name, was] of Object.entries(before?.sizes ?? {})) {
+    const now = after?.sizes?.[name];
+    if (!now) {
+      changes.push({ budget: name, removed: true, minified: 0, gzipped: 0 });
+      continue;
+    }
+    if (sameJson(was.base, now.base) && sameJson(was.limit, now.limit) && sameJson(was.raised, now.raised)) continue;
+    const held = { was: heldLimit(was), now: heldLimit(now) };
+    changes.push({ budget: name, removed: false, minified: (held.now.minified ?? 0) - (held.was.minified ?? 0), gzipped: (held.now.gzipped ?? 0) - (held.was.gzipped ?? 0) });
   }
-  return raised;
+  return changes;
+}
+
+/** The changes a changeset's words leave unsaid: each must name its entry and, where bytes moved, say them. */
+export function unsaidLimitChanges(changes, texts) {
+  // The name as a sentence may start with it: "Every face carries…".
+  return changes.filter((change) => !texts.some((text) => text.toLowerCase().includes(change.budget.toLowerCase()) && limitChangeSaid(change).every((said) => text.includes(said))));
 }

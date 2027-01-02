@@ -11,11 +11,14 @@ import {
   BASE_VERSION,
   FIRST_LOAD,
   FIRST_LOAD_RULE,
+  limitChanges,
+  limitChangeSaid,
   limitFrom,
   limitOf,
   readSizes,
   RULE,
   sizesTable,
+  unsaidLimitChanges,
   withAdded,
   withMeasured,
   WORKER_LIMIT,
@@ -33,7 +36,7 @@ import {
  */
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 type Size = { minified?: number; gzipped?: number };
-type Entry = { limit: Size; warnAt?: Size; reason: string; base: Size; measured: Size; previous: Size };
+type Entry = { limit: Size; warnAt?: Size; reason: string; base: Size; measured: Size; previous: Size; raised?: { limit: Size; why: string; by: string } };
 type Sizes = { base: string; measured: string; previous: string; sizes: Record<string, Entry> };
 const sizes = readSizes() as Sizes;
 
@@ -47,6 +50,8 @@ describe("the sizes file", () => {
     for (const [name, entry] of Object.entries(sizes.sizes)) {
       if (name === WORKER_NAME) continue;
       expect(entry.limit, name).toEqual(limitFrom(entry.base, FIRST_LOAD.includes(name) ? FIRST_LOAD_RULE : RULE));
+      // A limit past the rule's is its raise, said beside it, never a base written higher.
+      if (entry.raised) for (const size of Object.keys(entry.limit) as (keyof Size)[]) expect(entry.raised.limit[size]!, name).toBeGreaterThanOrEqual(entry.limit[size]!);
       // A budget added later is counted from its size when it was added (`write-sizes.mjs --add`).
       expect(entry.reason, name).toMatch(/over its size at \d+\.\d+\.\d+/);
     }
@@ -100,19 +105,27 @@ describe("a release's measures", () => {
     expect(next.sizes["a guest view in a frame"]).toEqual(before.sizes["a guest view in a frame"]);
   });
 
-  it("counts a budget it measured with no entry from its size now, and `--add` adds only that", () => {
-    const next = withMeasured(before, { "a new face": { minified: 200_000, gzipped: 50_000 } }, "0.4.21") as Sizes;
-    expect(next.sizes["a new face"]).toEqual({
+  it("refuses a budget it measured with no entry: the release writes no limit", () => {
+    expect(() => withMeasured(before, { "a new face": { minified: 200_000, gzipped: 50_000 } }, "0.4.21")).toThrow(/"a new face" has no entry in scripts\/sizes\.json: the release writes no limit/);
+  });
+
+  it("`--add` counts a budget that never had an entry from its size now, and adds only that", () => {
+    const added = withAdded(before, { "every face": { minified: 9, gzipped: 9 }, "a new face": { minified: 200_000, gzipped: 50_000 } }, "0.4.21") as Sizes;
+    expect(added.sizes["every face"]).toEqual(before.sizes["every face"]);
+    expect([added.measured, added.previous]).toEqual(["0.4.20", "0.4.19"]);
+    expect(added.sizes["a new face"]).toEqual({
       limit: { minified: 210_000, gzipped: 50_000 + 8 * 1024 },
       reason: "5% over its size at 0.4.21 minified, 8 KB over gzipped",
       base: { minified: 200_000, gzipped: 50_000 },
       measured: { minified: 200_000, gzipped: 50_000 },
       previous: { minified: 200_000, gzipped: 50_000 },
     });
-    const added = withAdded(before, { "every face": { minified: 9, gzipped: 9 }, "a new face": { minified: 200_000, gzipped: 50_000 } }, "0.4.21") as Sizes;
-    expect(added.sizes["every face"]).toEqual(before.sizes["every face"]);
-    expect([added.measured, added.previous]).toEqual(["0.4.20", "0.4.19"]);
-    expect(Object.keys(added.sizes)).toContain("a new face");
+  });
+
+  it("`--add` refuses a name the file had at the merge base, so a limit deleted and added again is never reset unseen", () => {
+    const deleted = { ...before, sizes: { "a guest view in a frame": before.sizes["a guest view in a frame"]! } };
+    expect(() => withAdded(deleted, { "every face": { minified: 2_000, gzipped: 2_000 } }, "0.4.21", { before })).toThrow(/"every face" had an entry at the merge base: put it back/);
+    expect(readFileSync(join(repo, "scripts/write-sizes.mjs"), "utf8")).toMatch(/withAdded\(sizes, measures, version, \{ before: atMergeBase\(\) \}\)/);
   });
 
   it("is written by the release step, after the version is taken", () => {
@@ -168,5 +181,69 @@ describe("Cloud's worker, held gzipped alone", () => {
     expect(summary).toContain("2,867,200 gzipped");
     const row = { name: WORKER_NAME, holds: "one bundle, gzipped", minified: 9_000_000, gzipped: 3_200_000, upFront: null, later: null, budget: { minified: null, gzipped: 3_072_000 } };
     expect(deltaMarkdown(budgetDeltas([row], [row])) as string).toContain("3,200,000 / 3,072,000 gzipped **over**");
+  });
+});
+
+describe("a limit raised, or moved", () => {
+  const entry = { limit: { minified: 10_000, gzipped: 5_000 }, reason: "8 KB over its size at 0.4.18", base: { minified: 1_808, gzipped: 0 }, measured: { minified: 1, gzipped: 1 }, previous: { minified: 1, gzipped: 1 } };
+  const why = "The 0.4.22 batch carries the new lists, and there is nothing left to cut.";
+
+  it("holds a budget to its raise where it has one, said beside the rule's limit with why and who approved it", () => {
+    const raised = { ...entry, raised: { limit: { minified: 12_000, gzipped: 5_500 }, why, by: "the owner" } };
+    expect(limitOf("every face", { sizes: { "every face": raised } })).toEqual({ minified: 12_000, gzipped: 5_500 });
+    expect(limitOf("every face", { sizes: { "every face": entry } })).toEqual(entry.limit);
+  });
+
+  it("refuses a raise under the rule's limit, or without why, or without who approved it", () => {
+    const dir = mkdtempSync(join(tmpdir(), "graview-raised-"));
+    const read = (raised: unknown) => {
+      const path = join(dir, `${Math.random()}.json`);
+      writeFileSync(path, JSON.stringify({ sizes: { "every face": { ...entry, raised } } }));
+      return () => readSizes(path);
+    };
+    try {
+      expect(read({ limit: { minified: 9_000, gzipped: 5_500 }, why, by: "the owner" })).toThrow(/under the rule's 10000: a raise is never a lowering/);
+      expect(read({ limit: { minified: 12_000, gzipped: 5_500 }, by: "the owner" })).toThrow(/raised with no reason/);
+      expect(read({ limit: { minified: 12_000, gzipped: 5_500 }, why })).toThrow(/without saying who approved it/);
+      expect(read({ limit: { minified: 12_000, gzipped: 5_500 }, why, by: "the owner" })).not.toThrow();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("finds every entry whose base, limit or raise moved, or that is gone, and no measure the release writes", () => {
+    const file = (sizes: Record<string, unknown>) => ({ sizes });
+    const was = file({ "every face": entry, "a guest view in a frame": entry, "a host's bar alone": entry });
+    const now = file({
+      "every face": { ...entry, raised: { limit: { minified: 11_229, gzipped: 5_410 }, why, by: "the owner" } },
+      "a guest view in a frame": { ...entry, measured: { minified: 7, gzipped: 7 } },
+      "a new face": entry,
+    });
+    expect(limitChanges(was, now)).toEqual([
+      { budget: "every face", removed: false, minified: 1_229, gzipped: 410 },
+      { budget: "a host's bar alone", removed: true, minified: 0, gzipped: 0 },
+    ]);
+    // A base counted again from a smaller size moves nothing held, and is still a change to say.
+    expect(limitChanges(was, file({ ...now.sizes, "a host's bar alone": { ...entry, base: { minified: 1, gzipped: 1 } } })).map((one: { budget: string }) => one.budget)).toEqual(["every face", "a host's bar alone"]);
+    expect(limitChanges(null, now)).toEqual([]);
+  });
+
+  it("is said only by a changeset that names the entry and says its bytes", () => {
+    const change = { budget: "every face", removed: false, minified: 1_229, gzipped: 410 };
+    expect(limitChangeSaid(change)).toEqual(["1.2 KB", "0.4 KB gzipped"]);
+    expect(unsaidLimitChanges([change], ["Every face carries 1.2 KB more (0.4 KB gzipped)."])).toEqual([]);
+    expect(unsaidLimitChanges([change], ["Something carries 1.2 KB more (0.4 KB gzipped)."])).toEqual([change]);
+    expect(unsaidLimitChanges([change], ["every face carries 1.2 KB more."])).toEqual([change]);
+    const gone = { budget: "a host's bar alone", removed: true, minified: 0, gzipped: 0 };
+    expect(unsaidLimitChanges([gone], ["a host's bar alone is measured as a host's bar now."])).toEqual([]);
+  });
+
+  it("is asked for by the changeset check on a pull request", () => {
+    const check = readFileSync(join(repo, "scripts/require-changeset.mjs"), "utf8");
+    expect(check).toContain("limitChanges(sizesAt(mergeBase), sizesHere)");
+    expect(check).toContain("unsaidLimitChanges(");
+    // Only a base that predates the file reads as no file; any other git failure fails.
+    expect(check).toMatch(/does not exist in\|exists on disk, but not in/);
+    expect(check).toContain("throw error;");
   });
 });

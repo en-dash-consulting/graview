@@ -412,10 +412,11 @@ export const HOSTED_PAGE_COMPILED_BUDGET = limitOf(HOSTED_BUDGET_NAMES[1]);
  * A RAISE OF A HOSTED PAGE'S LIMIT SAYS ITSELF (FR-179): a pull request that
  * raises either page's limit in `scripts/sizes.json` adds a changeset that
  * says the kilobytes it adds up front, as this writes them (`raiseSaid`:
- * "1.2 KB", or "0.4 KB gzipped" for a raise of the gzipped limit alone),
+ * "1.2 KB and 0.4 KB gzipped" when both rise, "0.4 KB gzipped" for the
+ * gzipped limit alone),
  * or `scripts/require-changeset.mjs` fails it.
  */
-export const raiseSaid = (raise) => (raise.minified > 0 || !(raise.gzipped > 0) ? `${(raise.minified / 1024).toFixed(1)} KB` : `${(raise.gzipped / 1024).toFixed(1)} KB gzipped`);
+export const raiseSaid = (raise) => [raise.minified > 0 ? `${(raise.minified / 1024).toFixed(1)} KB` : null, raise.gzipped > 0 ? `${(raise.gzipped / 1024).toFixed(1)} KB gzipped` : null].filter(Boolean).join(" and ") || "0.0 KB";
 
 /** What the page loads before a face draws may come to (`a-hosted-page-keeps-to-its-budget.test.ts`): its limit in `scripts/sizes.json`. */
 export const beforeDrawnLimit = (face) => limitOf(`a hosted page before its ${face} face draws`);

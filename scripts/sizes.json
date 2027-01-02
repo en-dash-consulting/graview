@@ -1,5 +1,5 @@
 {
-  "about": "Every byte budget: its limit and why, the size it is counted from (base: measured at the commit npm published as 0.4.18), and what the last two releases measured (measured, previous). The release step writes measured and previous (scripts/write-sizes.mjs); a limit moves only by a person editing it here, with its reason.",
+  "about": "Every byte budget: its limit and why, the size it is counted from (base: measured at the commit npm published as 0.4.18), and what the last two releases measured (measured, previous). The release step writes measured and previous (scripts/write-sizes.mjs) and never a limit. A limit past the rule is written as raised: { limit, why, by }, approved by the owner, with a changeset that names the entry and says the bytes.",
   "base": "0.4.18",
   "measured": "0.4.20",
   "previous": "0.4.18",

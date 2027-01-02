@@ -18,8 +18,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { saysCompatibility, surfacesTouched } from "./lib/surfaces.mjs";
-import { raiseSaid } from "./lib/hosted-page.mjs";
-import { hostedLimitsRaised } from "./lib/sizes.mjs";
+import { HOSTED_BUDGET_NAMES } from "./lib/bundle-budget.mjs";
+import { limitChanges, limitChangeSaid, unsaidLimitChanges } from "./lib/sizes.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -178,28 +178,31 @@ if (foldedVersion) {
 }
 
 /*
- * A HOSTED PAGE SPENT ON PURPOSE, AND SAID (FR-179). A hosted page's limit
- * is its entry in scripts/sizes.json, and stays put; a pull request that
- * raises it adds a changeset that says the kilobytes the raise adds up
- * front, so no change spends more of Cloud's first load than its own words
- * say.
+ * A LIMIT MOVED ON PURPOSE, AND SAID. Every byte limit is an entry in
+ * scripts/sizes.json, counted once from 0.4.18. A pull request that moves
+ * an entry's base, limit or raise, or takes an entry away (a budget renamed
+ * is one taken away and one added), adds a changeset that names the entry
+ * and says the bytes, so no limit is reset or raised unseen. A `batch/*`
+ * head is held to it for the hosted pages, what every visitor loads first
+ * (FR-179); a build's pull request for every entry.
  */
 const sizesAt = (ref) => {
   try {
-    // Quietly: a base that predates the file has none, and that is no failure.
-    return JSON.parse(execFileSync("git", ["show", `${ref}:scripts/sizes.json`], { cwd: repoRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));
-  } catch {
-    return null;
+    return JSON.parse(execFileSync("git", ["show", `${ref}:scripts/sizes.json`], { cwd: repoRoot, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
+  } catch (error) {
+    // A base that predates the file has none, and that is no failure; any other error is one.
+    if (/does not exist in|exists on disk, but not in/.test(String(error.stderr ?? ""))) return null;
+    throw error;
   }
 };
 const sizesHere = existsSync(resolve(repoRoot, "scripts/sizes.json")) ? JSON.parse(readFileSync(resolve(repoRoot, "scripts/sizes.json"), "utf8")) : null;
-const hostedRaised = hostedLimitsRaised(sizesAt(mergeBase), sizesHere);
-const unsaid = hostedRaised.filter((raise) => ![...addedChangesetText.values()].some((text) => text.includes(raiseSaid(raise))));
-if (unsaid.length > 0) {
+const heldHere = head.startsWith("batch/") ? (change) => HOSTED_BUDGET_NAMES.includes(change.budget) : () => true;
+const unsaidLimits = unsaidLimitChanges(limitChanges(sizesAt(mergeBase), sizesHere).filter(heldHere), [...addedChangesetText.values()]);
+if (unsaidLimits.length > 0) {
   process.stderr.write(
-    `This pull request raises a hosted page's limit in scripts/sizes.json, and no changeset it adds says what that spends up front:\n` +
-      unsaid.map((raise) => `  "${raise.budget}": ${raiseSaid(raise)} more up front\n`).join("") +
-      `\nSay the kilobytes ("${raiseSaid(unsaid[0])} more up front") in a changeset this pull request adds.\n`,
+    `This pull request moves a byte limit in scripts/sizes.json, and no changeset it adds names the entry and says the bytes:\n` +
+      unsaidLimits.map((change) => `  "${change.budget}": ${change.removed ? "taken away" : limitChangeSaid(change).join(" and ") || "its base moved"}\n`).join("") +
+      `\nAdd a changeset that names each entry and says its bytes ("1.2 KB", "0.4 KB gzipped"), or put the entry back as it was.\n`,
   );
   process.exit(1);
 }
