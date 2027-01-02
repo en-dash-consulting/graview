@@ -107,6 +107,33 @@ describe("a fresh checkout can run its own setup", () => {
     expect(Object.fromEntries(unreachable)).toEqual({});
   });
 
+  /*
+   * A package's own imports (`#graview-tools/tool-parts`) too: left to the
+   * package's `imports`, a source file a test runs would reach the module's
+   * build and every module the build imports, a second copy beside the
+   * sources. Each one is aliased to its source, for vitest and for the
+   * tests' typecheck alike.
+   */
+  it("resolves every package's own imports to their sources, in vitest and in the tests' typecheck", () => {
+    const paths = (JSON.parse(readFileSync(resolve(root, "tsconfig.tests.json"), "utf8")) as { compilerOptions: { paths: Record<string, string[]> } }).compilerOptions.paths;
+    const wrong: string[] = [];
+    for (const dir of readdirSync(resolve(root, "packages"))) {
+      let own: Record<string, { default?: string }>;
+      try {
+        own = (JSON.parse(readFileSync(resolve(root, "packages", dir, "package.json"), "utf8")) as { imports?: Record<string, { default?: string }> }).imports ?? {};
+      } catch {
+        continue;
+      }
+      for (const [specifier, targets] of Object.entries(own)) {
+        const source = `packages/${dir}/${(targets.default ?? "").replace(/^\.\/dist\//, "src/").replace(/\.js$/, ".ts")}`;
+        const aliased = new RegExp(`"${specifier.replace(/[/-]/g, "\\$&")}":\\s*fileURLToPath\\(\\s*new URL\\("\\./([^"]+)"`).exec(config)?.[1];
+        if (aliased !== source) wrong.push(`${specifier}: vitest ${aliased ?? "none"}, not ${source}`);
+        if (paths[specifier]?.[0] !== `./${source}`) wrong.push(`${specifier}: tsconfig.tests.json ${paths[specifier]?.[0] ?? "none"}, not ./${source}`);
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
   it("points every alias at a file that is there", () => {
     const missing = [...aliases].filter(([, target]) => {
       try {

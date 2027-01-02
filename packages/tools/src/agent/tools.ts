@@ -80,71 +80,13 @@ import { authorship, markHits } from "./untrusted.js";
 import { SUBSCRIPTION_TOOLS } from "./subscription-tools.js";
 import { runWorkflowToolCall, WORKFLOW_TOOL_NAMES, workflowToolsOf, type WorkflowTools } from "./workflow-tools.js";
 import { READ_HITS } from "./bounds.js";
+// Each fetched where a page or Node runs this, imported up front in a Worker (`./fetched-parts.ts`).
+import { describer, drafter, judgingWithLines, reads, several, subscribing } from "#graview-tools/tool-parts";
 import {
   deriveAffordances,
   applyAffordance,
   type DeriveOptions,
 } from "../derive.js";
-
-/** A part fetched once when first asked for, and asked for again on the next ask when it did not arrive (FR-139). */
-const lazily =
-  <T>(load: () => Promise<T>): (() => Promise<T>) => {
-    let held: Promise<T> | undefined;
-    return () =>
-      (held ??= load().catch((error: unknown) => {
-        held = undefined;
-        throw error;
-      }));
-  };
-
-/*
- * The describer, fetched when a place is first asked about. A literal
- * specifier and nothing more: tools runs in workerd, which refuses an
- * `import()` whose specifier is computed at run time.
- */
-const describer = lazily(() => import("@graview/core/describe"));
-
-/*
- * The words a broken rule's line is said in (FR-159), fetched and waited
- * for by the calls that answer problems (get_violations, get_node): once
- * they are here every judgment carries its line, and a rule that wrote no
- * sentence of its own says its values in its message — what a model, and
- * a connector's chat, reads. A literal
- * specifier, as above; a call answers without them when they did not
- * arrive, and the next asks again.
- */
-const lines = () => import("@graview/core/lines").catch(() => undefined);
-
-/*
- * THE WORDS BEFORE ANY ANSWER (FR-159). Fetched before every call, not only
- * a problems call: an act's `introduces` and `resolves` are judged by the
- * engine as it applies, so a seat's first act answered without values when
- * nothing had asked for the problems yet. Handed to the engine by name, so
- * a bundler that drops an import nothing names, or a judge set aside since,
- * cannot leave them out. Fetched once; every call after waits on nothing.
- */
-const judgingWithLines = async (): Promise<void> => {
-  (await lines())?.judgeWithLines();
-};
-
-/*
- * The bounded reads (FR-167), fetched with the first read: a seat that is
- * never asked carries none of them. A literal specifier, as above.
- */
-const reads = lazily(() => import("./reads.js"));
-
-/*
- * The drafting engine, fetched when a view is first asked for (draft_view,
- * keep_lens): a seat that never asks carries none of it. A literal
- * specifier, as above.
- */
-const drafter = lazily(() => import("../draft.js"));
-
-/* One act on several records, fetched when a seat first does one. A literal specifier, as above. */
-const several = lazily(() => import("../several.js"));
-
-/* Notify me (Roadmap f-notify-subscriptions), fetched with a seat's first subscribe, unsubscribe or list. A literal specifier, as above. */
-const subscribing = lazily(() => import("./subscribe-run.js"));
 
 /** What a name given for a node argument was taken to mean (FR-33). */
 export interface Resolved {

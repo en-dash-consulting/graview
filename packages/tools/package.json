@@ -74,6 +74,23 @@
       "default": "./dist/workflows.js"
     }
   },
+  "imports": {
+    "#graview-tools/tool-parts": {
+      "types": "./dist/agent/fetched-parts.d.ts",
+      "workerd": "./dist/agent/bundled-parts.js",
+      "default": "./dist/agent/fetched-parts.js"
+    },
+    "#graview-tools/conversation-parts": {
+      "types": "./dist/fetched-conversation-parts.d.ts",
+      "workerd": "./dist/bundled-conversation-parts.js",
+      "default": "./dist/fetched-conversation-parts.js"
+    },
+    "#graview-tools/model-parts": {
+      "types": "./dist/fetched-model-parts.d.ts",
+      "workerd": "./dist/bundled-model-parts.js",
+      "default": "./dist/fetched-model-parts.js"
+    }
+  },
   "scripts": {
     "build": "tsc -b"
   },

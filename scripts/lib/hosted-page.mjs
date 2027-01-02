@@ -21,6 +21,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { gzipSync } from "node:zlib";
 import { HOSTED_BUDGET_NAMES, readRaises } from "./bundle-budget.mjs";
 import { hasSideEffects } from "./side-effects.mjs";
+import { ownImports } from "./graview-sources.mjs";
 
 /** What each face fetches as it is first drawn (`@graview/embed`'s doors). */
 export const FACE_DOORS = {
@@ -531,6 +532,12 @@ export function workspaceSources(repo) {
   return {
     name: "workspace-sources",
     setup(b) {
+      // A package's own imports (`#graview-core/compiler`), to their sources, as `graviewSources` resolves them.
+      const own = ownImports(repo);
+      b.onResolve({ filter: /^#graview-/ }, (args) => {
+        const found = own.get(args.path);
+        return found && existsSync(found) ? { path: found } : { errors: [{ text: `${args.path} has no source in packages/*/src` }] };
+      });
       b.onResolve({ filter: /^@graview\/[^/]+(\/.*)?$/ }, (args) => {
         const [, pkg, sub] = args.path.match(/^@graview\/([^/]+)(?:\/(.*))?$/);
         const root = join(repo, "packages", pkg);

@@ -193,8 +193,8 @@ const workspace = {
 /**
  * The entry (a name, or a file that imports names) as one esbuild bundle in
  * `dir`, the way wrangler ships a Worker. Returns its path, its bytes, how
- * many of them are zod's and how many classic zod's, and the workspace
- * modules it carries.
+ * many of them are zod's and how many classic zod's, the workspace
+ * modules it carries, and the `import()`s its modules make.
  */
 export async function bundleEntry(entry, dir, { minify = false } = {}) {
   const { build } = await import("esbuild");
@@ -231,7 +231,17 @@ export async function bundleEntry(entry, dir, { minify = false } = {}) {
     .filter(([, input]) => input.bytesInOutput > 0)
     .map(([path]) => relative(join(ROOT, "packages"), resolve(ROOT, path)).split("\\").join("/"))
     .filter((path) => !path.startsWith(".."));
-  return { file: outfile, bytes: output.bytes, zod, classicZod, modules };
+  /*
+   * Every `import()` the bundle's modules make, as `importer -> fetched`,
+   * each from the checkout's root. In one file a fetch buys nothing, and
+   * esbuild wraps the fetched module and every module it reaches in a lazy
+   * initializer; a module tree-shaken to nothing still counts, since the
+   * wrapping is decided before what is kept.
+   */
+  const fetched = Object.entries(result.metafile.inputs)
+    .flatMap(([path, input]) => input.imports.filter((one) => one.kind === "dynamic-import").map((one) => `${path} -> ${one.path}`))
+    .sort();
+  return { file: outfile, bytes: output.bytes, zod, classicZod, modules, fetched: [...new Set(fetched)] };
 }
 
 /** The names Cloud's worker imports as one bundle, minified as wrangler minifies it: what its bytes are held to. */

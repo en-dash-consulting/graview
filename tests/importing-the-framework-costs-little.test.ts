@@ -37,7 +37,7 @@ import { holdBytes } from "../scripts/lib/budget-mode.mjs";
  */
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const budget = IMPORT_BUDGET as Record<string, number>;
-type Bundle = { file: string; bytes: number; zod: number; classicZod: number; modules: string[] };
+type Bundle = { file: string; bytes: number; zod: number; classicZod: number; modules: string[]; fetched: string[] };
 type Measured = { scaled: number; cpu: number; factor: number; samples: { cpu: number; ref: number }[] };
 
 let dir: string;
@@ -79,6 +79,49 @@ describe("importing the framework", () => {
     expect(carried).toEqual([]);
     // And the measure sees modules at all: the store is in it.
     expect(worker.modules).toContain("core/dist/store.js");
+  });
+
+  /*
+   * A Worker ships as one file, so an `import()` in it fetches nothing, and
+   * esbuild wraps the fetched module and every module it reaches in a lazy
+   * initializer whose bytes the Worker carries: about 8 KB before the seat's
+   * parts and the compiler came to be imported up front under `workerd`
+   * (`#graview-tools/tool-parts`, `#graview-tools/conversation-parts`,
+   * `#graview-tools/model-parts`, `#graview-core/compiler`). A page still fetches
+   * them. A site here that is not named below fails by name; one named that
+   * is gone fails too, so the list stays what the worker makes.
+   */
+  it("the names Cloud's worker imports fetch with import() only at the sites named here: none in the seat's tools or the compiled app, where workerd imports each part up front", () => {
+    expect(worker.fetched).toEqual([
+      "packages/guest/dist/headless/index.js -> packages/core/dist/describe.js",
+      "packages/guest/dist/headless/index.js -> packages/guest/dist/audit/index.js",
+      "packages/guest/dist/headless/index.js -> packages/guest/dist/host/computed.js",
+      "packages/guest/dist/host/session.js -> packages/guest/dist/host/links.js",
+      "packages/ship/dist/remote.js -> packages/ship/dist/remote-typing.js",
+      // Cloud's own (the fixture's `lazily`), of entries it also imports up front.
+      "scripts/fixtures/cloud-worker-imports.mjs -> packages/core/dist/describe.js",
+      "scripts/fixtures/cloud-worker-imports.mjs -> packages/core/dist/revisions.js",
+    ]);
+  });
+
+  // That a page still fetches them is held by the pages' budgets (`a-hosted-page-keeps-to-its-budget.test.ts`, `the-embed-keeps-to-its-budget.test.ts`).
+  it("each package's own imports fetch their parts by default and import the same parts up front only under workerd", () => {
+    const own = ["core", "tools"].flatMap((dir) => {
+      const manifest = JSON.parse(readFileSync(join(repo, "packages", dir, "package.json"), "utf8")) as { imports?: Record<string, Record<string, string>> };
+      return Object.entries(manifest.imports ?? {}).map(([specifier, targets]) => ({ dir, specifier, targets }));
+    });
+    expect(own.map((one) => one.specifier).sort()).toEqual(["#graview-core/compiler", "#graview-tools/conversation-parts", "#graview-tools/model-parts", "#graview-tools/tool-parts"]);
+    const source = (dir: string, target: string) => readFileSync(join(repo, "packages", dir, target.replace(/^\.\/dist\//, "src/").replace(/\.js$/, ".ts")), "utf8");
+    const named = (text: string, pattern: RegExp) => [...text.matchAll(pattern)].map((match) => match[1]).sort();
+    for (const { dir, specifier, targets } of own) {
+      // A page and Node take `default`, which fetches; only workerd takes the half that imports.
+      expect(Object.keys(targets), specifier).toEqual(["types", "workerd", "default"]);
+      const lazy = source(dir, targets["default"]!);
+      const eager = source(dir, targets["workerd"]!);
+      expect(named(eager, /^export const (\w+)/gm), specifier).toEqual(named(lazy, /^export const (\w+)/gm));
+      expect(named(eager, /^import \* as \w+ from "([^"]+)"/gm), specifier).toEqual([...new Set(named(lazy, /(?<!typeof )\bimport\("([^"]+)"\)/g))]);
+      expect(eager, specifier).not.toMatch(/\bimport\(/);
+    }
   });
 
   it("a view's manifest is judged on a server with none of the React or the view host a page registers views with: @graview/guest/host/manifest, which Cloud's worker imports lazily and a bundler then keeps whole", () => {

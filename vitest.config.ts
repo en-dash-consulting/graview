@@ -115,6 +115,11 @@ export default defineConfig({
       "@graview/tools/reshape": fileURLToPath(new URL("./packages/tools/src/reshape.ts", import.meta.url)),
       "@graview/tools/section": fileURLToPath(new URL("./packages/tools/src/section.ts", import.meta.url)),
       "@graview/tools": src("tools"),
+      // A package's own imports, to their sources: left to the package's `imports`, a source file would reach their build.
+      "#graview-tools/tool-parts": fileURLToPath(new URL("./packages/tools/src/agent/fetched-parts.ts", import.meta.url)),
+      "#graview-tools/conversation-parts": fileURLToPath(new URL("./packages/tools/src/fetched-conversation-parts.ts", import.meta.url)),
+      "#graview-tools/model-parts": fileURLToPath(new URL("./packages/tools/src/fetched-model-parts.ts", import.meta.url)),
+      "#graview-core/compiler": fileURLToPath(new URL("./packages/core/src/fetched-compiler.ts", import.meta.url)),
       // The subpath first, or the bare-name alias swallows it.
       "@graview/render/gpu": fileURLToPath(
         new URL("./packages/render/src/gpu.ts", import.meta.url),

@@ -5742,7 +5742,7 @@ export default defineConfig({
 });
 ```
 
-Each export of `./dist/<path>.js` is aliased to `src/<path>.ts` (or `.tsx`), and a file shipped as it is (`@graview/guest/client.js`, the primitives' fonts) to that file. Each alias matches its specifier exactly, so `@graview/core` never swallows `@graview/core/words`; a built file with no source (`@graview/core/document.schema.json`) is left to ordinary resolution. It is an array, so an app's own aliases follow it: `[...sourceAliases(), { find, replacement }]`. `sourceEntries(root?)` lists the same exports with the file each runs from. It is for development only: an installed `@graview/ship` carries no `src`, and `sourceAliases` throws there rather than answer an empty list.
+Each export of `./dist/<path>.js` is aliased to `src/<path>.ts` (or `.tsx`), and a file shipped as it is (`@graview/guest/client.js`, the primitives' fonts) to that file. Each alias matches its specifier exactly, so `@graview/core` never swallows `@graview/core/words`; a built file with no source (`@graview/core/document.schema.json`) is left to ordinary resolution. A package's own `imports` (`#graview-core/compiler`) are aliased the same way, so a source file never reaches a built copy of the module one names. It is an array, so an app's own aliases follow it: `[...sourceAliases(), { find, replacement }]`. `sourceEntries(root?)` lists the same exports with the file each runs from. It is for development only: an installed `@graview/ship` carries no `src`, and `sourceAliases` throws there rather than answer an empty list.
 
 ### The hosted-store contract
 
