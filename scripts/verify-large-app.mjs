@@ -31,7 +31,12 @@
  *   reads no lease, hands its view nothing and costs the page next to no
  *   main-thread time; and while the home is open, which does read leases,
  *   it hands the home's view what changed and costs the page less than its
- *   budget, however many records the view reads.
+ *   budget, however many records the view reads;
+ *   and the home put away, as a phone puts a page away, and three hundred
+ *   changes made by another session meanwhile, then shown again (Graview
+ *   HQ feature:f-view-stopped-after-phone-wakes): its view is drawn, not
+ *   stopped and the plain page drawn in its place, and it is handed those
+ *   changes in a few pushes, not one a change.
  *
  * Chromium only: the CPU throttle is DevTools'. The watch is not attached;
  * its observers would run inside what is timed. Each number is the median
@@ -83,6 +88,7 @@ import { registerWorkerView } from "@graview/guest/host/views";
 import { openRemote, remoteViews } from "@graview/ship/browser";
 const VIEWS = __VIEWS__;
 const root = document.getElementById("graview-app");
+window.__failures = [];
 const facing = preload("pages");
 const handed = await (await fetch("/graview/document")).json();
 const compiled = await appFromOrCompile(handed);
@@ -94,7 +100,7 @@ const keptViews = remoteViews({ url: location.origin, principal, ...(handed.view
 await Promise.all([facing, keptViews.ready]);
 const handle = mount(root, {
   app,
-  views: (_schema, registry) => VIEWS.reduce((views, { manifest, source }) => registerWorkerView(views, { manifest, worker: { source } }), registry),
+  views: (_schema, registry) => VIEWS.reduce((views, { manifest, source }) => registerWorkerView(views, { manifest, worker: { source }, onFailure: (reason, said, facts) => window.__failures.push({ view: manifest.name, reason, said, facts }) }), registry),
   remote,
   principal,
   studio: false,
@@ -171,6 +177,14 @@ function timers() {
       if (value === true && w.__useful === undefined) requestAnimationFrame(() => setTimeout(() => (w.__useful ??= performance.now()), 0));
     },
   });
+  // The page put away and shown again, as a phone does it: said by `visibilityState` and `visibilitychange`, no `freeze`.
+  let shownAs = "visible";
+  Object.defineProperty(document, "visibilityState", { configurable: true, get: () => shownAs });
+  Object.defineProperty(document, "hidden", { configurable: true, get: () => shownAs === "hidden" });
+  w.__shown = (shown) => {
+    shownAs = shown ? "visible" : "hidden";
+    document.dispatchEvent(new Event("visibilitychange"));
+  };
   // Frames, while asked: each frame's start, for the longest gap between two.
   w.__frames = null;
   const tick = (at) => {
@@ -400,6 +414,48 @@ async function renewed(page, cdp, served, times = 3) {
   };
 }
 
+/*
+ * PUT AWAY WITH CHANGES WAITING (Graview HQ feature:f-view-stopped-after-phone-wakes).
+ * The page is hidden, then held still as a phone holds a page in the
+ * background (the debugger paused: nothing of it runs, and no `freeze` is
+ * said), while another session renews a lease three hundred times; then it
+ * runs again, takes in what came meanwhile, and is shown. What its home's
+ * view was handed from then, whether it was stopped, and whether it is drawn.
+ */
+const WAITING = 300;
+async function woken(page, cdp, served) {
+  await settledAfter(page, await page.evaluate(() => performance.now()), { quiet: 800 });
+  const pushedBefore = await page.evaluate(() => window.__pushes.length);
+  await page.evaluate(() => window.__shown(false));
+  await page.waitForTimeout(300);
+  await cdp.send("Debugger.enable");
+  await cdp.send("Debugger.pause");
+  const heldAt = Date.now();
+  for (let at = 0; at < WAITING; at++) {
+    const live = LIVE_LEASES[at % LIVE_LEASES.length];
+    served.store.apply({ name: "renew-lease", args: { id: live.id, by: live.holder, until: new Date(Date.now() + 5 * 3_600_000).toISOString(), doing: `woken ${at + 1}` } }, { author: WORKER });
+  }
+  const want = served.store.servedSeq;
+  await page.waitForTimeout(Math.max(0, 5_000 - (Date.now() - heldAt)));
+  await cdp.send("Debugger.resume");
+  await cdp.send("Debugger.disable");
+  await page.evaluate(() => window.__shown(true));
+  const shownAt = await page.evaluate(() => performance.now());
+  // Caught up, and its home drawn what stands now (or stopped).
+  await page.waitForFunction((want) => (window.__graview.store.servedSeq >= want && document.querySelector('[data-worker-view="factory-floor"][data-worker-view-drawn]')) || window.__failures.length > 0, want, { timeout: 90_000, polling: 100 }).catch(() => undefined);
+  await settledAfter(page, shownAt, { quiet: 1_500, limit: 60_000 });
+  return page.evaluate(
+    ({ pushedBefore, want, shownAt }) => ({
+      caughtUp: window.__graview.store.servedSeq >= want,
+      drawn: document.querySelector('[data-worker-view="factory-floor"][data-worker-view-drawn]') !== null,
+      failures: window.__failures.map((one) => ({ ...one })),
+      pushes: window.__pushes.slice(pushedBefore).filter((push) => push.view === "factory-floor").length,
+      settledMs: Math.round(performance.now() - shownAt),
+    }),
+    { pushedBefore, want, shownAt },
+  );
+}
+
 async function measure(browser, base, served, profile) {
   const runs = [];
   for (let run = 0; run < RUNS; run++) {
@@ -428,6 +484,8 @@ async function measure(browser, base, served, profile) {
     result.roadmapScroll = await besideTheMachine(page, cdp, profile, () => traced(cdp, `${profile.name}-${run}-roadmap-scroll`, () => scrolled(page, cdp)));
     result.roadmapRenewed = await besideTheMachine(page, cdp, profile, () => traced(cdp, `${profile.name}-${run}-roadmap-renewed`, () => renewed(page, cdp, served)));
     result.toHome = await besideTheMachine(page, cdp, profile, () => traced(cdp, `${profile.name}-${run}-to-home`, () => go(page, cdp, "/")));
+    // Put away with changes waiting, once a profile: last, since its changes stay in the served app.
+    if (run === 0) result.woken = await woken(page, cdp, served);
     runs.push(result);
     await context.close();
   }
@@ -440,6 +498,7 @@ async function measure(browser, base, served, profile) {
     roadmapScroll: { longest: of("roadmapScroll", "longest"), p95: of("roadmapScroll", "p95"), over50: of("roadmapScroll", "over50"), longTasks: of("roadmapScroll", "longTasks"), height: of("roadmapScroll", "height") },
     homeRenewed: { longTasks: of("homeRenewed", "longTasks"), longest: of("homeRenewed", "longest"), task: of("homeRenewed", "task"), script: of("homeRenewed", "script"), pushes: runs.flatMap((one) => one.homeRenewed.pushes) },
     roadmapRenewed: { longTasks: of("roadmapRenewed", "longTasks"), longest: of("roadmapRenewed", "longest"), task: of("roadmapRenewed", "task"), script: of("roadmapRenewed", "script"), pushes: runs.flatMap((one) => one.roadmapRenewed.pushes) },
+    woken: runs[0]?.woken,
     errors: runs.flatMap((one) => one.errors),
     // The fixed work's time before each step, by run: what each step's factor is worked out from.
     reference: Object.fromEntries(["open", "homeScroll", "homeRenewed", "toRoadmap", "roadmapScroll", "roadmapRenewed", "toHome"].map((step) => [step, runs.map((one) => one[step]?.reference)])),
@@ -524,6 +583,8 @@ function claimsOf(profile, measured) {
     [`${profile}: a lease renewed elsewhere costs the page under the Roadmap no task past its budget`]: timed("roadmapRenewed", "longest", budget.roadmapRenewed),
     [`${profile}: a lease renewed elsewhere hands the home's view, which reads leases, what changed once`]: claim(homePushes.every((count) => count === 1), homePushes.join(",")),
     [`${profile}: a lease renewed elsewhere costs the page under the home no task past its budget`]: timed("homeRenewed", "longest", budget.homeRenewed),
+    [`${profile}: the home, put away with ${WAITING} changes waiting and shown again, is drawn, not stopped`]: claim(measured.woken?.caughtUp === true && measured.woken.drawn && measured.woken.failures.length === 0, measured.woken ? (measured.woken.failures[0] ? `stopped: ${JSON.stringify(measured.woken.failures[0])}` : `drawn ${measured.woken.drawn}, caught up ${measured.woken.caughtUp}`) : "not measured"),
+    [`${profile}: the home's view is handed those ${WAITING} changes in a few pushes, not one a change`]: claim(measured.woken !== undefined && measured.woken.pushes >= 1 && measured.woken.pushes <= 10, measured.woken?.pushes ?? "not measured"),
     [`${profile}: no page error`]: claim(measured.errors.length === 0, measured.errors.length),
   };
 }

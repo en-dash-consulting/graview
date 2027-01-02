@@ -1279,6 +1279,7 @@ pages.surface("home", workerHome({ manifest: front, worker: { source: frontSourc
 <li><strong>5 s silent.</strong> The host's heartbeat is answered by the runtime, not your code; a worker that blocks its own event loop that long is stopped (<code>silent</code>). Timers go untimed, but a worker busy under the heartbeat spends the person's CPU and battery: never spin, never poll.</li>
 </ul>
 <p>The two times are fitted to the device once the worker has started, up to fourfold on a slow one; the counts and the bytes never. A host may give its own numbers (<code>limits</code> on the view's definition).</p>
+<p>A view has one push in its hands at a time: what changes while it draws one comes as one push once it has answered, as it stands then, so never count pushes to count changes. A view stopped as <code>slow</code> or <code>silent</code> soon after its page is shown again (a phone waking the app) is started once more before the plain face is drawn; once only.</p>
 <p>Past <strong>25 000 nodes</strong> drawn at once, what fits stays drawn with a "too large" notice; the view is not stopped, but what is past it is not seen.</p>
 <h4>Parts that fail alone</h4>
 <div class="code" data-scroller><pre><code class="language-js">graview.render(graview.html`&lt;main&gt;

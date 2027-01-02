@@ -19,7 +19,7 @@ export { checkSharedViewSource, checkViewSource, SHARED_VIEW_SCRIPT, withSharedS
 export { DeckContext, Presenting } from "./present.js";
 export type { DeckHears, DeckLink, RemoteDeck } from "./present.js";
 export { viewScript } from "./view-script.js";
-export type { MountWorkerViewOptions, SharedViewCode, SharedViewLoad, WorkerView, WorkerViewCode, WorkerViewFailure, WorkerViewFailureFacts, WorkerViewLimits, WorkerViewLoad } from "./view.js";
+export type { MountWorkerViewOptions, SharedViewCode, SharedViewLoad, WorkerView, WorkerViewCode, WorkerViewFailure, WorkerViewFailureFacts, WorkerViewLimits, WorkerViewLoad, WorkerViewRetried } from "./view.js";
 export type { GuestDroppedFile, GuestFile, GuestPlace, GuestTheme } from "../protocol.js";
 export type { GuestPictureLimits, GuestPictures } from "./pictures.js";
 export type { ThumbShape } from "./picture-thumb.js";

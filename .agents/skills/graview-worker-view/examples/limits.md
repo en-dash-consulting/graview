@@ -24,6 +24,12 @@ The two times are fitted to the device once the worker has started, up to
 fourfold on a slow one; the counts and the bytes never. A host may give
 its own numbers (`limits` on the view's definition).
 
+A view has one push in its hands at a time: what changes while it draws
+one comes as one push once it has answered, as it stands then, so never
+count pushes to count changes. A view stopped as `slow` or `silent`
+soon after its page is shown again (a phone waking the app) is started
+once more before the plain face is drawn; once only.
+
 Past **25 000 nodes** drawn at once, what fits stays drawn with a "too
 large" notice; the view is not stopped, but what is past it is not seen.
 
