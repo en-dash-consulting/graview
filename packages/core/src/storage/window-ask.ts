@@ -1293,7 +1293,7 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
         ask,
         visitor: socket.visitor,
         told: new Map(),
-        said: shown ? countKey(shown.count) + (placed(ask) ? JSON.stringify(shown.items.map((node) => node.id)) : "") : countKey(opened!.page.count) + (opened!.page.arranged || opened!.page.ordered ? groupsKey(opened!.page.groups, opened!.page.items.map((node) => node.id)) : ""),
+        said: shown ? countKey(shown.count) + (placed(ask) ? JSON.stringify(shown.items.map((node) => node.id)) : "") : countKey(opened!.page.count) + (opened!.page.arranged || opened!.page.narrowed ? groupsKey(opened!.page.groups, opened!.page.items.map((node) => node.id)) : ""),
         ...(shown ? { shown: { page: shown, json: jsonOf(shown), instant: heldList(socket.seat, ask.kind).instant } } : {}),
       };
       shared.set(key, one);

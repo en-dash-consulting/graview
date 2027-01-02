@@ -258,14 +258,14 @@ function sameNames(a: readonly string[] | undefined, b: readonly string[]): bool
 
 /** An update of an arranged list carries its page's order and its groups: a change may move a record within the page, or between groups off it. */
 function arrangedUpdate<U extends Omit<WindowUpdate, "window">>(update: U, page: SeatPage): U {
-  if (page.arranged === undefined && page.ordered === undefined) return update;
+  if (page.arranged === undefined && page.narrowed === undefined) return update;
   return { ...update, order: page.items.map((node) => node.id), ...(page.groups ? { groups: page.groups } : {}), ...(page.lost ? { lost: true as const } : {}) };
 }
 
 
 /** Whether an arranged list's order or groups moved, where nothing entered or left. */
 function arrangedMoved(before: SeatPage, now: SeatPage): boolean {
-  if (now.arranged === undefined && now.ordered === undefined) return false;
+  if (now.arranged === undefined && now.narrowed === undefined) return false;
   if (before.lost !== now.lost) return true;
   if (before.items.length !== now.items.length || before.items.some((node, at) => node.id !== now.items[at]!.id)) return true;
   // A group's count as of a seq moves with every change anywhere: compared by how many and whether exact.

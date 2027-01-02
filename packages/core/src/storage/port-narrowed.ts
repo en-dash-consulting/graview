@@ -166,7 +166,7 @@ export interface Linked {
 /**
  * THE LINKS A NARROWED LIST'S RELATION TERMS READ: for each id a term
  * names that the seat sees, the records the relation joins it to the
- * other way, under the budget. An id the seat may not see and one no
+ * other way, every id together under one budget. An id the seat may not see and one no
  * record has are alike: nothing is joined to either.
  */
 export function linkedOf<S extends AnySchema>(store: PortStore<S>, seat: Principal, where: readonly WhereTerm[], sees: (id: string) => boolean = (id) => {
@@ -176,6 +176,8 @@ export function linkedOf<S extends AnySchema>(store: PortStore<S>, seat: Princip
   const joined = new Map<string, ReadonlySet<string>>();
   const ranges: KeyRange[] = [];
   let cut = false;
+  // One budget for every id every term names: an ask of many ids reads no more than an ask of one.
+  let read = 0;
   for (const term of where) {
     if (!("relation" in term)) continue;
     const back = term.direction === "out" ? "in" : "out";
@@ -185,9 +187,8 @@ export function linkedOf<S extends AnySchema>(store: PortStore<S>, seat: Princip
       const range = layout.E.of(id, term.relation, back);
       ranges.push(range);
       const ids = new Set<string>();
-      if (sees(id)) {
-        let read = 0;
-        for (const [key] of store.port.scan({ ...range, limit: store.budget + 1 })) {
+      if (sees(id) && !cut) {
+        for (const [key] of store.port.scan({ ...range, limit: store.budget - read + 1 })) {
           if (++read > store.budget) {
             cut = true;
             break;
