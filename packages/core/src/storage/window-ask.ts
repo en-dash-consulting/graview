@@ -23,6 +23,9 @@ import type { PortFindAsk, PortFound, PortHistoryAsk, PortHistoryPage } from "./
 import type { SearchResult } from "../search.js";
 import type { Operation } from "../ops/types.js";
 import type { SeatPageGroup } from "./arranged-page.js";
+import { judgeKindAsk, type KindAskJudged } from "../kind-pages.js";
+import type { OrderTerm, WhereTerm, WhereValue } from "../kind-where.js";
+import { linkedOf, narrowedPage } from "./port-narrowed.js";
 
 /*
  * `windowAskOf` — WHAT A PAGE MAY ASK OF AN APP SERVED THROUGH ITS PORT
@@ -106,6 +109,11 @@ import type { SeatPageGroup } from "./arranged-page.js";
  *   limits as list windows, and record windows one seat asks alike are one.
  *   A count that is "at least" says a relation's links were read no further
  *   under the budget, which turns on how many links it judged.
+ *
+ * - A list narrowed by a relation reads the links of each record its terms
+ *   name that the seat sees, each under a budget of its own: past it, that
+ *   record is matched by nothing and the list is `partly` read, which turns
+ *   on how many links the record has, as a record window's count does.
  *
  * One door a store: a second door on the same store holds its own limits.
  * On no page: a page holds windows, never a port.
@@ -246,14 +254,14 @@ export interface WindowConnectOptions {
 
 /** One socket's door: every ask answered for the seat it was connected as. */
 export interface WindowSocket {
-  /** Opens a list window on `{ kind, limit, after? }`, `after` a cursor a page of the same list was handed: its first page, and what changes reach it from now on (`onUpdate`). */
+  /** Opens a list window on `{ kind, limit, after?, arrangement?, where?, order? }`, `after` a cursor a page of the same ask was handed, `where` and `order` as `useKind` asks them (`judgeKindAsk`): its first page, and what changes reach it from now on (`onUpdate`). */
   open(asked: unknown): WindowOpened | WindowRefused;
   /** One page of `{ kind, limit, after? }`, read once and held open by nothing. */
   page(asked: unknown): ({ readonly ok: true } & WindowPage) | WindowRefused;
   /** Opens a window again after a reconnect: what the page held (`held`, the ids it drew, as of `from`, the `asOf` it last had) against the page now. */
   catchUp(asked: unknown, since: unknown): WindowCaughtUp | WindowRefused;
-  /** How many records of a kind the seat sees (`countSeen`). */
-  count(kind: unknown): { readonly ok: true; readonly count: Count } | WindowRefused;
+  /** How many records of a kind the seat sees (`countSeen`), narrowed by `where` as a list's is where one is said. */
+  count(kind: unknown, where?: unknown): { readonly ok: true; readonly count: Count } | WindowRefused;
   /** Opens a record window on `{ id, neighbors }`: the record and at most `neighbors` of each relation's links each way, and what changes reach it from now on (`onRecordUpdate`). */
   openRecord(asked: unknown): RecordWindowOpened | WindowRefused;
   /** Opens a record window again after a reconnect: what the page held (`held`, the ids it drew, as of `from`) against the window now. */
@@ -379,13 +387,22 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
 const isCount = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER;
 const isName = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length <= MOST_NAME;
 
+/** How an ask is narrowed and put in order, held to the kind for the seat (`judgeKindAsk`), or the sentence it is refused in. */
+type Narrowing = { readonly where?: readonly WhereTerm[]; readonly order?: readonly OrderTerm[] } | { readonly says: string };
+
 /**
  * An ask read from what a page sent: the kind, the page size held to
- * `windowPage`, and a cursor held to the kind's own range. Each field is
- * read once and nothing else of it is read, so no field it carries reaches
- * the store.
+ * `windowPage`, how it is narrowed and put in order as the seat reads the
+ * kind's declaration (`narrowing`), and a cursor sealed for that ask alone.
+ * Each field is read once and nothing else of it is read, so no field it
+ * carries reaches the store.
  */
-function askOf(raw: unknown, page: number, opened: (kind: string, arrangement: SeatPageAsk["arrangement"], cursor: unknown) => CursorPosition | undefined): { readonly ask: SeatPageAsk; readonly cut: boolean } | undefined {
+function askOf(
+  raw: unknown,
+  page: number,
+  narrowing: (kind: string, raw: Readonly<Record<string, unknown>>) => Narrowing | undefined,
+  opened: (kind: string, arrangement: SeatPageAsk["arrangement"], narrowed: Pick<SeatPageAsk, "where" | "order">, cursor: unknown) => CursorPosition | undefined,
+): { readonly ask: SeatPageAsk; readonly cut: boolean } | { readonly says: string } | undefined {
   if (!isRecord(raw)) return undefined;
   const kind = raw["kind"];
   const limit = raw["limit"];
@@ -395,11 +412,16 @@ function askOf(raw: unknown, page: number, opened: (kind: string, arrangement: S
   if (typeof limit !== "number" || !Number.isFinite(limit) || limit < 0) return undefined;
   // The order and groups the app declares, or rank order: a page names no sort or group of its own.
   if (arrangement !== undefined && arrangement !== "declared") return undefined;
-  const ask: { kind: string; limit: number; after?: Cursor; arrangement?: "declared" } = { kind, limit: Math.min(Math.floor(limit), page), ...(arrangement ? { arrangement } : {}) };
+  const narrowed = narrowing(kind, raw);
+  if (!narrowed) return undefined;
+  if ("says" in narrowed) return narrowed;
+  // A list in its declared arrangement is arranged as its app declares it, never narrowed or put in another order.
+  if (arrangement !== undefined && (narrowed.where || narrowed.order)) return undefined;
+  const ask: { kind: string; limit: number; after?: Cursor; arrangement?: "declared"; where?: readonly WhereTerm[]; order?: readonly OrderTerm[] } = { kind, limit: Math.min(Math.floor(limit), page), ...(arrangement ? { arrangement } : {}), ...narrowed };
   let cut = false;
   if (after !== undefined) {
-    // Only a cursor the host sealed for this seat and list is one: anything else is refused as a malformed ask is.
-    const position = opened(kind, ask.arrangement, after);
+    // Only a cursor the host sealed for this seat and this very ask is one: anything else is refused as a malformed ask is.
+    const position = opened(kind, ask.arrangement, narrowed, after);
     if (!position) return undefined;
     const cursor = rawCursor(position);
     try {
@@ -412,6 +434,60 @@ function askOf(raw: unknown, page: number, opened: (kind: string, arrangement: S
   }
   return { ask, cut };
 }
+
+/** The most characters `where` and `order` may take together, as JSON. */
+const MOST_NARROWING = 16 * 1024;
+/** The most fields a list is put in order by. */
+const MOST_ORDER_TERMS = 8;
+/** The most records a list's relation terms name together: each reads its links under a budget of its own. */
+const MOST_RELATION_IDS = 16;
+
+const isWhereValue = (value: unknown): value is WhereValue => typeof value === "string" || typeof value === "boolean" || (typeof value === "number" && Number.isFinite(value));
+
+/**
+ * How a list of a kind the seat reads nothing of is narrowed and put in
+ * order, read from its shape alone, as its declaration is never judged:
+ * each key a field, each order a field. A kind the seat sees none of and
+ * one the app does not declare are answered alike.
+ */
+function shapedNarrowing(where: unknown, order: unknown): { readonly where?: readonly WhereTerm[]; readonly order?: readonly OrderTerm[] } {
+  const terms: WhereTerm[] = [];
+  if (isRecord(where))
+    for (const [field, wanted] of Object.entries(where)) {
+      const values = Array.isArray(wanted) ? [...(wanted as unknown[])] : [wanted];
+      if (values.length === 0 || values.length > 200 || !values.every(isWhereValue)) continue;
+      terms.push({ field, values: values as WhereValue[] });
+    }
+  const named = typeof order === "string" ? [order] : Array.isArray(order) ? [...(order as unknown[])] : [];
+  const orders = named.flatMap((one): OrderTerm[] => (typeof one === "string" && one.length > 0 ? [{ field: one.startsWith("-") ? one.slice(1) : one, down: one.startsWith("-") }] : []));
+  return canonical(terms, orders);
+}
+
+/** Terms as a window keeps them: each key once, in the order of its name, its values each once in one order, so asks alike are one ask; the order as asked. */
+function canonical(where: readonly WhereTerm[], order: readonly OrderTerm[]): { readonly where?: readonly WhereTerm[]; readonly order?: readonly OrderTerm[] } {
+  const byValue = (a: WhereValue, b: WhereValue): number => {
+    const x = JSON.stringify(a);
+    const y = JSON.stringify(b);
+    return x < y ? -1 : x > y ? 1 : 0;
+  };
+  const values = <V extends WhereValue>(one: readonly V[]): V[] => [...new Map(one.map((value) => [JSON.stringify(value), value])).values()].sort(byValue);
+  const terms = where
+    .map((term): WhereTerm => ("field" in term ? { field: term.field, values: values(term.values) } : { relation: term.relation, direction: term.direction, values: values(term.values) }))
+    .sort((a, b) => {
+      const x = "field" in a ? a.field : a.relation;
+      const y = "field" in b ? b.field : b.relation;
+      return x < y ? -1 : x > y ? 1 : 0;
+    });
+  // A field ordered by again never changes the order: each once, where it first is.
+  const orders = order.filter((term, at) => order.findIndex((one) => one.field === term.field) === at).map((term) => ({ field: term.field, down: term.down }));
+  return { ...(terms.length > 0 ? { where: terms } : {}), ...(orders.length > 0 ? { order: orders } : {}) };
+}
+
+/** What narrows an ask and puts it in order, as text: what its cursors are sealed for and its windows are shared by. */
+const narrowingKey = (ask: Pick<SeatPageAsk, "where" | "order">): string => (ask.where === undefined && ask.order === undefined ? "" : JSON.stringify([ask.where ?? [], ask.order ?? []]));
+
+/** Whether a list's cursor names a place rather than a record: one arranged as its app declares it, or put in an order of its own. */
+const placed = (ask: SeatPageAsk): boolean => ask.arrangement !== undefined || ask.order !== undefined;
 
 /** A record window's ask read from what a page sent: the id, and its neighbors held to `recordNeighbors`; nothing else of it is read. */
 function recordAskOf(raw: unknown, most: number): RecordWindowAsk | undefined {
@@ -605,9 +681,9 @@ function heldAt(entries: readonly { readonly after: string }[], kind: string, af
 }
 
 /** A page as a window says it: never which index led, nor whether records the seat may not see changed. */
-function pageSaid(page: Pick<SeatPage, "kind" | "items" | "cursor" | "count" | "asOf" | "partly" | "arranged" | "groups" | "unsorted" | "ungrouped" | "lost">): PageRead {
+function pageSaid(page: Pick<SeatPage, "kind" | "items" | "cursor" | "count" | "asOf" | "partly" | "arranged" | "ordered" | "groups" | "unsorted" | "ungrouped" | "lost">): PageRead {
   // A cursor ending elsewhere than on the page's last record ends where the read stopped under its budget; an arranged list's names a place on it, whole.
-  const cursor = page.cursor ? (page.arranged ? { after: page.cursor.after, cut: false } : fitted(page.cursor, page.kind, !endsOn(page.cursor, page.kind, page.items.at(-1)?.id))) : undefined;
+  const cursor = page.cursor ? (page.arranged || page.ordered ? { after: page.cursor.after, cut: false } : fitted(page.cursor, page.kind, !endsOn(page.cursor, page.kind, page.items.at(-1)?.id))) : undefined;
   return {
     items: page.items,
     ...(cursor ? { cursor } : {}),
@@ -698,7 +774,7 @@ const whoOf = (seat: Principal): string => JSON.stringify([seat.kind, seat.id ??
 
 const monotonic = (): number => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
-const stateOf = (ask: SeatPageAsk): string => JSON.stringify([ask.kind, ask.limit, ask.after?.after ?? null, ask.after?.asOf ?? null, ask.arrangement ?? null]);
+const stateOf = (ask: SeatPageAsk): string => JSON.stringify([ask.kind, ask.limit, ask.after?.after ?? null, ask.after?.asOf ?? null, ask.arrangement ?? null, narrowingKey(ask)]);
 
 /** A group as a window compares it, as `countKey` a count: never the seq its count was read at. */
 const groupsKey = (groups: readonly SeatPageGroup[] | undefined, order: readonly string[] | undefined): string =>
@@ -852,6 +928,7 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
    * record's; the count every record it is served.
    */
   const heldPage = (seat: Principal, ask: SeatPageAsk, exact: boolean): PageRead | undefined => {
+    if (ask.where !== undefined || ask.order !== undefined) return heldNarrowed(seat, ask, exact);
     const { entries, cut, asOf } = heldList(seat, ask.kind);
     let start = 0;
     if (ask.after) {
@@ -876,6 +953,40 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
       count: { count: entries.length, exact: !cut, asOf },
       asOf,
       ...(cut && !more ? { partly: true as const } : {}),
+    };
+  };
+
+  /**
+   * A page of a kind a host shows the seat whole, narrowed and put in
+   * order (`narrowedPage`) from every record of it the seat is served. In
+   * rank order a cursor must end on one of them (`exact`), as `heldPage`
+   * holds it; in an order of its own it names a place in that order.
+   */
+  const heldNarrowed = (seat: Principal, ask: SeatPageAsk, exact: boolean): PageRead | undefined => {
+    const { entries, cut, asOf } = heldList(seat, ask.kind);
+    let after: Key | undefined;
+    if (ask.after) {
+      if (!placed(ask) && exact) {
+        const at = heldAt(entries, ask.kind, ask.after.after);
+        if (at < 0) return undefined;
+        after = entries[at]!.key;
+      } else
+        try {
+          after = cursorKey(ask.after, layout.K.ofKind(ask.kind));
+        } catch {
+          return undefined;
+        }
+    }
+    const linked = linkedOf(store, seat, ask.where ?? []);
+    const page = narrowedPage(entries, { where: ask.where ?? [], order: ask.order ?? [], limit: ask.limit, ...(after ? { after } : {}) }, linked.of);
+    const whole = !cut && !linked.cut;
+    return {
+      items: page.items.map((entry) => entry.node),
+      ...(page.cursor ? { cursor: placed(ask) ? { after: cursorAfter(page.cursor, 0).after, cut: false } : fitted({ after: cursorAfter(page.cursor, 0).after, asOf: 0 }, ask.kind, false) } : {}),
+      count: { count: page.count, exact: whole, asOf },
+      asOf,
+      ...(!whole && !page.cursor ? { partly: true as const } : {}),
+      ...(page.lost ? { lost: true as const } : {}),
     };
   };
 
@@ -998,7 +1109,9 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
         const entered = page.items.filter((node) => !shown.json.has(node.id));
         const changed = page.items.filter((node) => shown.json.has(node.id) && shown.json.get(node.id) !== json.get(node.id));
         const left = [...shown.json.keys()].filter((id) => !json.has(id));
-        const said = countKey(page.count);
+        // A list put in an order of its own is told its order, since a change may move a record within it.
+        const order = placed(one.ask) ? page.items.map((node) => node.id) : undefined;
+        const said = countKey(page.count) + (order ? JSON.stringify(order) : "");
         shown.page = page;
         shown.instant = heldList(one.seat, one.ask.kind).instant;
         shown.stale = false;
@@ -1006,7 +1119,7 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
         for (const [id, text] of json) shown.json.set(id, text);
         if (entered.length === 0 && changed.length === 0 && left.length === 0 && said === one.said) return;
         one.said = said;
-        tell(one, { asOf: page.asOf, entered, changed, left, count: countSaid(page.count) });
+        tell(one, { asOf: page.asOf, entered, changed, left, count: countSaid(page.count), ...(order ? { order } : {}) });
       } catch (error) {
         shown.stale = true;
         reported(error);
@@ -1171,7 +1284,8 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
     }
     // A cursor ending on a record must end on one the seat is shown now; one ending where a read stopped under its budget names a place, not a record.
     // An arranged list's cursor names a place on it, sealed for it: it is taken whether or not a record stands there now.
-    if (!held && ask.after && !cut && ask.arrangement === undefined && !endsOnShown(socket.seat, ask)) return refused("invalid", INVALID);
+    // A list put in an order of its own names a place in that order, as an arranged one does.
+    if (!held && ask.after && !cut && !placed(ask) && !endsOnShown(socket.seat, ask)) return refused("invalid", INVALID);
     let one = shared.get(key);
     // Over a limit, nothing is read.
     const over = room(socket, key);
@@ -1179,7 +1293,7 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
     // A held kind's cursor must end on a record the seat is served now, whether or not a window of it is open.
     const shown = held && !one ? heldPage(socket.seat, ask, true) : undefined;
     if (held && !one && !shown) return refused("invalid", INVALID);
-    if (held && one && ask.after && heldAt(heldList(socket.seat, ask.kind).entries, ask.kind, ask.after.after) < 0) return refused("invalid", INVALID);
+    if (held && one && ask.after && !placed(ask) && heldAt(heldList(socket.seat, ask.kind).entries, ask.kind, ask.after.after) < 0) return refused("invalid", INVALID);
     if (!one) {
       const opened = held ? undefined : windows.openWindow(socket.seat, ask);
       one = {
@@ -1189,7 +1303,7 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
         ask,
         visitor: socket.visitor,
         told: new Map(),
-        said: shown ? countKey(shown.count) : countKey(opened!.page.count) + (opened!.page.arranged ? groupsKey(opened!.page.groups, opened!.page.items.map((node) => node.id)) : ""),
+        said: shown ? countKey(shown.count) + (placed(ask) ? JSON.stringify(shown.items.map((node) => node.id)) : "") : countKey(opened!.page.count) + (opened!.page.arranged || opened!.page.narrowed ? groupsKey(opened!.page.groups, opened!.page.items.map((node) => node.id)) : ""),
         ...(shown ? { shown: { page: shown, json: jsonOf(shown), instant: heldList(socket.seat, ask.kind).instant } } : {}),
       };
       shared.set(key, one);
@@ -1261,17 +1375,47 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
       const sealSince = (head: number): string => seal.seal(sinceBound, { after: cursorAfter(encodeKey(["since", String(head)]), 0).after, cut: false });
       // A cursor is sealed for the app's store, who the seat is served as, whether its host shows it the kind whole, and the kind.
       // A list in its declared arrangement is a list of its own: a cursor of one is no cursor of the other.
-      const boundOf = (kind: string, arrangement?: SeatPageAsk["arrangement"]): string => JSON.stringify([scope, seatKeyOf(socket.seat), holds(socket, kind), kind, ...(arrangement ? [arrangement] : [])]);
-      const asked = (raw: unknown) => askOf(raw, limits.windowPage, (kind, arrangement, cursor) => seal.open(boundOf(kind, arrangement), cursor));
-      // A kind a host shows the seat whole is read in rank order alone.
+      // A list narrowed or put in order is a list of its own too: a cursor of one ask is no cursor of another.
+      const boundOf = (kind: string, arrangement: SeatPageAsk["arrangement"], narrowed: Pick<SeatPageAsk, "where" | "order">): string => JSON.stringify([scope, seatKeyOf(socket.seat), holds(socket, kind), kind, ...(arrangement ? [arrangement] : []), ...(narrowed.where || narrowed.order ? [narrowingKey(narrowed)] : [])]);
+      // The kinds this seat reads nothing of: no sight shows it any of them, and its host shows it none of them whole.
+      const keptFromSeat = { has: (kind: string): boolean => !holds(socket, kind) && store.leadFor(socket.seat, kind).by === "nothing" };
+      /**
+       * How an ask is narrowed and put in order, held to the kind's
+       * declaration as this seat reads it (`judgeKindAsk`): a field or
+       * relation kept from it is one the kind does not have, refused in the
+       * same sentence before anything is read. A kind it reads nothing of is
+       * answered as a kind the app does not declare, its ask judged by its
+       * shape alone.
+       */
+      const narrowing = (kind: string, raw: Readonly<Record<string, unknown>>): Narrowing | undefined => {
+        const where = raw["where"];
+        const order = raw["order"];
+        if (where === undefined && order === undefined) return {};
+        let size: number;
+        try {
+          size = JSON.stringify([where ?? null, order ?? null]).length;
+        } catch {
+          return undefined;
+        }
+        if (size > MOST_NARROWING || (Array.isArray(order) && order.length > MOST_ORDER_TERMS)) return undefined;
+        const judged: KindAskJudged = judgeKindAsk(store.options.app.schema, kind, { ...(where !== undefined ? { where } : {}), ...(order !== undefined ? { order } : {}) }, keptFromSeat, { ...(store.policy ? { policy: store.policy } : {}), principal: socket.seat });
+        if (!judged.ok) return { says: judged.says };
+        if (judged.hidden) return shapedNarrowing(where, order);
+        if (judged.where.reduce((ids, term) => ids + ("relation" in term ? term.values.length : 0), 0) > MOST_RELATION_IDS) return undefined;
+        return canonical(judged.where, judged.order);
+      };
+      const asked = (raw: unknown) => askOf(raw, limits.windowPage, narrowing, (kind, arrangement, narrowed, cursor) => seal.open(boundOf(kind, arrangement, narrowed), cursor));
+      // A kind a host shows the seat whole is read in rank order alone, or narrowed and put in order; never in its declared arrangement.
       const read = (raw: unknown) => {
         const one = asked(raw);
-        return one && one.ask.arrangement !== undefined && holds(socket, one.ask.kind) ? undefined : one;
+        return one && !("says" in one) && one.ask.arrangement !== undefined && holds(socket, one.ask.kind) ? undefined : one;
       };
+      /** An ask refused: not one a window can answer, or, in the judge's sentence, one that names what the kind does not have for this seat. */
+      const refusedAsk = (one: { readonly says: string } | undefined): WindowRefused => refused("invalid", one ? one.says : INVALID);
       /** A page as this socket is handed it: its cursor sealed for it, as of what it was told. */
       const handed = (ask: SeatPageAsk, page: PageRead): WindowPage => ({
         items: page.items,
-        ...(page.cursor ? { cursor: seal.seal(boundOf(ask.kind, ask.arrangement), page.cursor) } : {}),
+        ...(page.cursor ? { cursor: seal.seal(boundOf(ask.kind, ask.arrangement, ask), page.cursor) } : {}),
         count: { ...page.count, asOf: socket.seq },
         asOf: socket.seq,
         ...(page.partly ? { partly: true as const } : {}),
@@ -1303,7 +1447,7 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
             const spent = spend(socket);
             if (spent) return spent;
             const asking = read(asked);
-            if (!asking) return refused("invalid", INVALID);
+            if (!asking || "says" in asking) return refusedAsk(asking);
             const done = openFor(socket, asking.ask, asking.cut);
             if ("ok" in done) return done;
             return { ok: true, window: done.window, ...handed(asking.ask, done.page) };
@@ -1315,9 +1459,9 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
             const spent = spend(socket);
             if (spent) return spent;
             const asking = read(asked);
-            if (!asking) return refused("invalid", INVALID);
+            if (!asking || "says" in asking) return refusedAsk(asking);
             const { ask, cut } = asking;
-            if (!holds(socket, ask.kind)) return ask.after && !cut && ask.arrangement === undefined && !endsOnShown(socket.seat, ask) ? refused("invalid", INVALID) : { ok: true, ...handed(ask, pageSaid(store.listPage(socket.seat, ask))) };
+            if (!holds(socket, ask.kind)) return ask.after && !cut && !placed(ask) && !endsOnShown(socket.seat, ask) ? refused("invalid", INVALID) : { ok: true, ...handed(ask, pageSaid(store.listPage(socket.seat, ask))) };
             const page = heldPage(socket.seat, ask, true);
             return page ? { ok: true, ...handed(ask, page) } : refused("invalid", INVALID);
           });
@@ -1328,7 +1472,7 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
             const spent = spend(socket);
             if (spent) return spent;
             const asking = read(asked);
-            if (!asking) return refused("invalid", INVALID);
+            if (!asking || "says" in asking) return refusedAsk(asking);
             const was = sinceOf(since, asking.ask.limit);
             if (!was) return refused("invalid", INVALID_CATCH_UP);
             const done = openFor(socket, asking.ask, asking.cut);
@@ -1372,13 +1516,18 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
             return { ok: true, window: done.window, ...page, entered: drawn.filter((node) => !holding.has(node.id)), changed: drawn.filter((node) => holding.has(node.id)), left: was.held.filter((id) => !onPage.has(id)) };
           });
         },
-        count(kind) {
+        count(kind, where) {
           return atOneInstant(() => {
             if (socket.ended) return ended();
             const spent = spend(socket);
             if (spent) return spent;
             if (!isName(kind)) return refused("invalid", INVALID_KIND);
-            const counted = holds(socket, kind) ? heldPage(socket.seat, { kind, limit: 0 }, false)!.count : countSaid(store.countSeen(socket.seat, kind));
+            // Narrowed, as a list's `where` is: held to the kind as the seat reads it, refused alike for what it lacks and what is kept from the seat.
+            const narrowed = where === undefined ? {} : narrowing(kind, { where });
+            if (!narrowed) return refused("invalid", INVALID_KIND);
+            if ("says" in narrowed) return refused("invalid", narrowed.says);
+            const ask: SeatPageAsk = { kind, limit: 0, ...(narrowed.where ? { where: narrowed.where } : {}) };
+            const counted = holds(socket, kind) ? heldPage(socket.seat, ask, false)!.count : countSaid(narrowed.where ? store.listPage(socket.seat, ask).count : store.countSeen(socket.seat, kind));
             return { ok: true, count: { ...counted, asOf: socket.seq } };
           });
         },

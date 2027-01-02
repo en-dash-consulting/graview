@@ -4,6 +4,9 @@ import { keptOnEveryRecord } from "./permissions/sight.js";
 import type { Policy, Principal } from "./permissions/types.js";
 import type { AnySchema } from "./schema/schema.js";
 import type { Store } from "./store.js";
+import { compareByOrder, meetsWhere, orderValuesOf, type OrderTerm, type WhereTerm, type WhereValue } from "./kind-where.js";
+
+export type { OrderTerm, WhereTerm, WhereValue } from "./kind-where.js";
 
 /*
  * `@graview/core/kind-pages` — A KIND READ A PAGE AT A TIME, AS THE SEAT SEES IT (Graview HQ
@@ -29,9 +32,6 @@ import type { Store } from "./store.js";
 
 /** The most records one page holds: a window's page (`windowPage`), the same on a page that opens on windows. */
 export const WINDOW_PAGE_MOST = 200;
-
-/** One value `where` matches: a field's value, or for a relation the id of the record it links to. */
-export type WhereValue = string | number | boolean;
 
 /**
  * WHICH RECORDS, by field or relation: `{ stage: "building" }` the records
@@ -64,16 +64,6 @@ export interface KindCount {
 /** An ask held to the kind: the page it is read a page of, or why it cannot be. */
 export type KindAskJudged = { readonly ok: true; readonly page: number; readonly where: readonly WhereTerm[]; readonly order: readonly OrderTerm[]; readonly hidden: boolean } | { readonly ok: false; readonly says: string };
 
-/** One key of `where`, read against the kind. */
-export type WhereTerm =
-  | { readonly field: string; readonly values: readonly WhereValue[] }
-  | { readonly relation: string; readonly direction: "out" | "in"; readonly values: readonly string[] };
-
-interface OrderTerm {
-  readonly field: string;
-  readonly down: boolean;
-}
-
 /** The fields every record keeps beside its kind's: what an order may name. */
 const KEPT_BY_EVERY_RECORD = ["id", "label", "createdAt", "updatedAt"];
 
@@ -87,7 +77,7 @@ export function pageOf(asked: unknown): number {
 }
 
 /** The relations a kind reads: those it declares (out), and those another kind declares to it (in). */
-function relationsOf(schema: AnySchema, kind: string, kept?: ReadonlySet<string>): Map<string, "out" | "in"> {
+function relationsOf(schema: AnySchema, kind: string, kept?: KeptKinds): Map<string, "out" | "in"> {
   const ways = new Map<string, "out" | "in">();
   const definition = schema.tryDefinition(kind);
   for (const [edge, declared] of Object.entries(definition?.edges ?? {})) {
@@ -108,6 +98,9 @@ function relationsOf(schema: AnySchema, kind: string, kept?: ReadonlySet<string>
   return ways;
 }
 
+/** The kinds kept from a seat, as a judge asks of them: a set, or anything that says whether it holds a kind. */
+export type KeptKinds = { has(kind: string): boolean };
+
 /** The seat an ask is held for: the app's policy and who asks. Without it, the kind's declared fields. */
 export interface KindAskSeat {
   readonly policy?: Policy;
@@ -122,7 +115,7 @@ const listed = (names: readonly string[]): string => (names.length <= 1 ? (names
  * `kept`, is `hidden`: answered as none, its ask not judged further, so the
  * two are told apart by nothing.
  */
-export function judgeKindAsk(schema: AnySchema, kind: string, ask: unknown, kept?: ReadonlySet<string>, seat?: KindAskSeat): KindAskJudged {
+export function judgeKindAsk(schema: AnySchema, kind: string, ask: unknown, kept?: KeptKinds, seat?: KindAskSeat): KindAskJudged {
   const given = (ask ?? {}) as Record<string, unknown>;
   if (typeof given !== "object" || Array.isArray(given)) return { ok: false, says: "A kind is asked for with an object: { where, order, page }." };
   const page = pageOf(given.page);
@@ -169,39 +162,7 @@ type Record_ = AnyGraphNode & Readonly<Record<string, unknown>>;
 
 /** Whether a record holds every term of `where`, as the seat is served it. */
 function holds(graph: Seen["graph"], node: Record_, where: readonly WhereTerm[]): boolean {
-  for (const term of where) {
-    if ("field" in term) {
-      if (!Object.hasOwn(node, term.field)) return false;
-      const value = node[term.field];
-      const values = Array.isArray(value) ? value : [value];
-      if (!values.some((one) => term.values.includes(one as WhereValue))) return false;
-      continue;
-    }
-    const linked = term.direction === "out" ? graph.outEdges(node.id, term.relation).map((edge) => edge.to) : graph.inEdges(node.id, term.relation).map((edge) => edge.from);
-    if (!linked.some((id) => term.values.includes(id) && graph.has(id))) return false;
-  }
-  return true;
-}
-
-/* Made at the first order asked for: nothing is made where this module is only carried. */
-let collator: Intl.Collator | null | undefined;
-const collate = (x: string, y: string): number => {
-  collator ??= typeof Intl !== "undefined" ? new Intl.Collator("en", { numeric: true, sensitivity: "base" }) : null;
-  return collator ? collator.compare(x, y) : x < y ? -1 : x > y ? 1 : 0;
-};
-
-/** Two values in order: numbers by number, true after false, words as a person reads them, and a missing value last either way. */
-const missing = (value: unknown): boolean => value === undefined || value === null || value === "";
-
-function compare(a: unknown, b: unknown): number {
-  const missingA = missing(a);
-  const missingB = missing(b);
-  if (missingA || missingB) return missingA === missingB ? 0 : missingA ? 1 : -1;
-  if (typeof a === "number" && typeof b === "number") return a - b;
-  if (typeof a === "boolean" && typeof b === "boolean") return a === b ? 0 : a ? 1 : -1;
-  const x = String(a);
-  const y = String(b);
-  return collate(x, y);
+  return meetsWhere(node, where, (id, term) => (term.direction === "out" ? graph.outEdges(id, term.relation).map((edge) => edge.to) : graph.inEdges(id, term.relation).map((edge) => edge.from)).filter((one) => graph.has(one)));
 }
 
 /** Whether a kind's records are a host's window that was cut: the graph holds only the first of them. */
@@ -232,16 +193,8 @@ export function orderedKind(seen: Seen, kind: string, judged: Extract<KindAskJud
   let records = (graph.nodesOfKind(kind as never) as readonly Record_[]).filter((node) => holds(graph, node, judged.where));
   if (judged.order.length > 0) {
     const at = new Map(records.map((node, index) => [node.id, index]));
-    records = [...records].sort((a, b) => {
-      for (const term of judged.order) {
-        const x = a[term.field];
-        const y = b[term.field];
-        const by = compare(x, y);
-        /* A missing value is last whichever way: only two held values turn. */
-        if (by !== 0) return term.down && !missing(x) && !missing(y) ? -by : by;
-      }
-      return at.get(a.id)! - at.get(b.id)!;
-    });
+    const values = new Map(records.map((node) => [node.id, orderValuesOf(node, judged.order)]));
+    records = [...records].sort((a, b) => compareByOrder(values.get(a.id)!, values.get(b.id)!, judged.order) || at.get(a.id)! - at.get(b.id)!);
   }
   return { records, count: { count: records.length, exact: !cutByItsHost(graph, kind), asOf } };
 }

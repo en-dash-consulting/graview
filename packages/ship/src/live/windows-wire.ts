@@ -1,4 +1,5 @@
 import type { AnyGraphNode, RefusalReason } from "@graview/core";
+import type { KindOrder, KindWhere } from "@graview/core/kind-pages";
 import type { Count, SeatPageGroup } from "@graview/core/storage";
 import type { RecordLinks, WindowFound, WindowHistory, WindowMayRun, WindowPreview } from "@graview/core/storage/windows";
 
@@ -41,8 +42,12 @@ export type WindowAsked =
       readonly limit: number;
       /** A cursor a window of this list was handed, as it was handed (`cursor`): the page opens past it. */
       readonly after?: string;
-      /** The order and groups the app declares for the list, else rank order. */
+      /** The order and groups the app declares for the list, else rank order. Never with `where` or `order`. */
       readonly arrangement?: "declared";
+      /** Which records, as `useKind` asks (`judgeKindAsk`): a field's values, or a relation's far ends by id. A field or relation the kind does not have for the seat is refused in a sentence, alike whether it lacks it or it is kept from the seat. */
+      readonly where?: KindWhere;
+      /** The order, as `useKind` asks: a field, `-field` the other way, several breaking each other's ties; then the order the records were added in. Its cursor names a place in that order. */
+      readonly order?: KindOrder;
     }
   | {
       readonly window: "record";
@@ -61,8 +66,8 @@ export interface WindowHeld {
 
 /** One of the questions a page asks the server, answered for its seat and nothing kept. */
 export type WindowQuestion =
-  /** How many records of a kind the seat sees. */
-  | { readonly q: "count"; readonly kind: string }
+  /** How many records of a kind the seat sees, narrowed by `where` as a list is. */
+  | { readonly q: "count"; readonly kind: string; readonly where?: KindWhere }
   /** One page of a list, read once and held open by nothing. */
   | { readonly q: "page"; readonly window: Extract<WindowAsked, { window: "list" }> }
   /** Which acts the seat may run, on which records, nothing run. */
@@ -123,7 +128,7 @@ export interface WindowSaid {
   readonly left: readonly string[];
   /** How many records of the kind the seat sees, or, on a record window, one or none: exact, or at least `count`. */
   readonly count: Count;
-  /** Every record on the window now, in order: said with a page, and where a change may move one within it. */
+  /** Every record on the window now, in order: said with a page, and where a change may move one within it (a list in its declared arrangement, or put in an `order`). */
   readonly order?: readonly string[];
   /** Where the page ended, when more may follow, sealed: handed back as it is to `more`. */
   readonly cursor?: string;

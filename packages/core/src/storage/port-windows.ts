@@ -258,14 +258,14 @@ function sameNames(a: readonly string[] | undefined, b: readonly string[]): bool
 
 /** An update of an arranged list carries its page's order and its groups: a change may move a record within the page, or between groups off it. */
 function arrangedUpdate<U extends Omit<WindowUpdate, "window">>(update: U, page: SeatPage): U {
-  if (page.arranged === undefined) return update;
+  if (page.arranged === undefined && page.narrowed === undefined) return update;
   return { ...update, order: page.items.map((node) => node.id), ...(page.groups ? { groups: page.groups } : {}), ...(page.lost ? { lost: true as const } : {}) };
 }
 
 
 /** Whether an arranged list's order or groups moved, where nothing entered or left. */
 function arrangedMoved(before: SeatPage, now: SeatPage): boolean {
-  if (now.arranged === undefined) return false;
+  if (now.arranged === undefined && now.narrowed === undefined) return false;
   if (before.lost !== now.lost) return true;
   if (before.items.length !== now.items.length || before.items.some((node, at) => node.id !== now.items[at]!.id)) return true;
   // A group's count as of a seq moves with every change anywhere: compared by how many and whether exact.
@@ -301,6 +301,19 @@ const clockPassed = (held: Held, clock: number | undefined): boolean => held.clo
 
 /** Whether a page brought to a commit can lend its first records to a shorter window's (`PortStore.derived`): read from its entries, whole, counted exactly. */
 const derivable = (held: Held): boolean => held.entries !== undefined && held.page.partly !== true && held.page.count.exact;
+
+/** What narrows a list ask and puts it in order, as text: windows of one seat and kind asked otherwise are other lists. */
+const narrowingOf = (ask: SeatPageAsk): string => (ask.where === undefined && ask.order === undefined ? "" : JSON.stringify([ask.where ?? [], ask.order ?? []]));
+
+/** What narrows a list ask and puts it in order, to read its count or its next records by. */
+const narrowed = (ask: SeatPageAsk): Pick<SeatPageAsk, "where" | "order"> => ({ ...(ask.where ? { where: ask.where } : {}), ...(ask.order ? { order: ask.order } : {}) });
+
+/** The ids a list ask's relation terms name, once an ask. */
+const termIds = new WeakMap<SeatPageAsk, ReadonlySet<string>>();
+const namedByTerms = (ask: SeatPageAsk): ReadonlySet<string> => memoOf(termIds, ask, () => new Set((ask.where ?? []).flatMap((term) => ("relation" in term ? term.values : []))));
+
+/** A lead's streams as text: two windows of one seat and kind read by other streams judge what a commit wrote apart. */
+const leadKey = (lead: Entries["lead"]): string => (lead.by === "K" ? "K" : JSON.stringify(lead.field.map(({ field, value }) => [field, value])));
 
 /** A list ask's limit, as a read takes it. */
 const limitOf = (ask: SeatPageAsk): number => Math.max(0, Math.floor(ask.limit));
@@ -737,7 +750,7 @@ export class PortWindows<S extends AnySchema = AnySchema> {
     const listOf = new Map<Held, string>();
     for (const held of only ?? this.held.values()) {
       if (listOf.has(held)) continue;
-      const list = `${ctx.seatKey(held.seat)}\u0000${held.ask.kind}\u0000${held.ask.after?.after ?? ""}\u0000${held.ask.after?.asOf ?? ""}\u0000${held.ask.arrangement ?? ""}`;
+      const list = `${ctx.seatKey(held.seat)}\u0000${held.ask.kind}\u0000${held.ask.after?.after ?? ""}\u0000${held.ask.after?.asOf ?? ""}\u0000${held.ask.arrangement ?? ""}\u0000${narrowingOf(held.ask)}`;
       listOf.set(held, list);
       const was = longest.get(list);
       if (!was || limitOf(held.ask) > limitOf(was.ask)) longest.set(list, held);
@@ -819,7 +832,9 @@ export class PortWindows<S extends AnySchema = AnySchema> {
     };
     // An arranged list is placed by what its records hold: any change to the kind may move one within it, into it or out of it, so it is read again.
     const arrangedMoves = held.ask.arrangement !== undefined && (ctx.changedKinds.has(held.ask.kind) || held.day !== isoToday(dayZoneOf(this.store.options), this.store.wallNow()) || [...records].some((id) => held.drawn.has(id)) || rest.some((key) => held.ranges.some((range) => within(key, range))));
-    if (arrangedMoves || ctx.rebound || clockMoved(held, ctx) || held.selves.some((id) => records.has(id)) || [...records].some((id) => held.named.has(id)) || turned()) {
+    // A list narrowed or put in order in memory is placed by what its records hold, and what its relation terms name: any change to the kind, or to a record a term names, may move one into it, out of it or within it.
+    const narrowedMoves = held.page.narrowed === true && (ctx.changedKinds.has(held.ask.kind) || [...records].some((id) => held.drawn.has(id) || namedByTerms(held.ask).has(id)) || rest.some((key) => held.ranges.some((range) => within(key, range))));
+    if (arrangedMoves || narrowedMoves || ctx.rebound || clockMoved(held, ctx) || held.selves.some((id) => records.has(id)) || [...records].some((id) => held.named.has(id)) || turned()) {
       // What it holds may have moved: read the page again.
       return reread();
     }
@@ -853,7 +868,7 @@ export class PortWindows<S extends AnySchema = AnySchema> {
     // Its count alone moved: counted again, not read.
     let recount = false;
     if (rest.some((key) => held.counted.some((range) => within(key, range)))) {
-      const again = memoOf(ctx.recounted, `${held.ask.kind}\u0000${ctx.seatKey(held.seat)}`, () => this.store.read(held.seat, { kind: held.ask.kind, limit: 0 }));
+      const again = memoOf(ctx.recounted, `${held.ask.kind}\u0000${ctx.seatKey(held.seat)}\u0000${narrowingOf(held.ask)}`, () => this.store.read(held.seat, { kind: held.ask.kind, limit: 0, ...narrowed(held.ask) }));
       next = { ...next, counted: again.counted ?? held.counted };
       recount = again.page.count.count !== before.count.count || again.page.count.exact !== before.count.exact;
       page = { ...page, count: again.page.count, asOf: this.store.head };
@@ -861,7 +876,7 @@ export class PortWindows<S extends AnySchema = AnySchema> {
     // A record past its end that came or went may leave nothing after it: where the commit wrote past the end of a page read from its entries, whether anything is still there is asked.
     if (endKept && page.cursor && next.entries && this.pastEnd(held, next.entries, ctx) === "ask") {
       const end = next.entries.keys.at(-1);
-      const last = !held.ask.after && page.count.exact ? undefined : memoOf(ctx.beyond, `${ctx.seatKey(held.seat)}\u0000${held.ask.kind}`, () => this.lastShown(held.seat, next.entries!.lead, held.ask.kind));
+      const last = !held.ask.after && page.count.exact ? undefined : memoOf(ctx.beyond, `${ctx.seatKey(held.seat)}\u0000${held.ask.kind}\u0000${leadKey(next.entries.lead)}`, () => this.lastShown(held.seat, next.entries!.lead, held.ask.kind));
       const still = !held.ask.after && page.count.exact ? page.count.count > page.items.length : end !== undefined && last !== undefined && last !== null && compareKeys(last, end) > 0;
       if (!still) return reread();
     }
@@ -1036,7 +1051,7 @@ export class PortWindows<S extends AnySchema = AnySchema> {
     } else if (more && items.length < limit) {
       // Records left it: those past its end come in, read on from there.
       endKept = false;
-      const fill = this.store.read(seat, { kind, limit: limit - items.length, after: before.cursor! }, true);
+      const fill = this.store.read(seat, { kind, limit: limit - items.length, after: before.cursor!, ...narrowed(ask) }, true);
       if (fill.page.partly || !fill.entries) return undefined;
       spent += fill.entries.spent;
       if (!room(spent)) return undefined;
@@ -1088,7 +1103,7 @@ export class PortWindows<S extends AnySchema = AnySchema> {
   /** Everything a commit wrote in the whole of a lead's streams, once for each seat and kind: the keys, and each written record's entry there now and whether the seat is shown it, judged as `placed` judges it. */
   private wroteIn(seat: Principal, lead: Entries["lead"], kind: string, ctx: MatchContext): { readonly keys: readonly { readonly key: Key; readonly at: number }[]; readonly records: readonly { readonly key: Key; readonly at: number; readonly shown: boolean }[] } {
     const asked = ctx.seatKey(seat);
-    return memoOf(ctx.wrote, `${asked}\u0000${kind}`, () => {
+    return memoOf(ctx.wrote, `${asked}\u0000${kind}\u0000${leadKey(lead)}`, () => {
       const whole = this.wholeOf(lead, kind);
       const at = (key: Key) => whole.findIndex((range) => within(key, range));
       const keys = ctx.rest.flatMap((key) => (at(key) >= 0 ? [{ key, at: at(key) }] : []));

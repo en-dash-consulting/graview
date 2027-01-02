@@ -301,10 +301,50 @@ async function measure() {
   };
   for (const one of diverseWindows) storage.portWindows(store).closeWindow(one.id);
 
+  // Windows narrowed by a field the index keeps: a hundred, the admin's and the reader's, each a status or two and its own page size; the same acts, timed without them and with them.
+  const NARROWINGS = [["todo"], ["doing"], ["done"], ["todo", "doing"], ["doing", "done"]];
+  const narrowedWindows = [];
+  const narrowedOpen = [];
+  for (let i = 0; i < 100; i++) {
+    const seat = i % 2 === 0 ? admin : reader;
+    const one = cpu(() => storage.portWindows(store).openWindow(seat, { kind: "task", limit: 10 + i, where: [{ field: "status", values: NARROWINGS[i % NARROWINGS.length] }] }));
+    narrowedOpen.push(one.wall);
+    narrowedWindows.push(one.result);
+  }
+  let narrowedTold = 0;
+  const stopNarrowed = storage.portWindows(store).onWindow(() => narrowedTold++);
+  const narrowedWithout = Array.from({ length: DIVERSE_ACTS }, (_, i) => diverseAct(i + DIVERSE_ACTS));
+  // Opened after the acts without them, so both runs move the same tasks between the same states.
+  stopNarrowed();
+  for (const one of narrowedWindows) storage.portWindows(store).closeWindow(one.id);
+  narrowedWindows.length = 0;
+  for (let i = 0; i < 100; i++) {
+    const seat = i % 2 === 0 ? admin : reader;
+    narrowedWindows.push(storage.portWindows(store).openWindow(seat, { kind: "task", limit: 10 + i, where: [{ field: "status", values: NARROWINGS[i % NARROWINGS.length] }] }));
+  }
+  const stopNarrowedAgain = storage.portWindows(store).onWindow(() => narrowedTold++);
+  const narrowedWith = Array.from({ length: DIVERSE_ACTS }, (_, i) => diverseAct(i + DIVERSE_ACTS));
+  stopNarrowedAgain();
+  const narrowed = {
+    open: narrowedWindows.length,
+    ledByF: narrowedWindows.filter((one) => one.page.led === "F").length,
+    openP95Ms: ms(percentile(narrowedOpen, 95)),
+    actWithoutP95Ms: ms(percentile(narrowedWithout, 95)),
+    actWithP95Ms: ms(percentile(narrowedWith, 95)),
+    told: narrowedTold,
+  };
+  for (const one of narrowedWindows) storage.portWindows(store).closeWindow(one.id);
+
+  // A window put in an order of its own, judged in memory: one, the admin's, by estimate; an act's match against it, said beside the rows above, not held to them.
+  const ordered = cpu(() => storage.portWindows(store).openWindow(admin, { kind: "task", limit: 50, order: [{ field: "estimate", down: true }] }));
+  const orderedActs = Array.from({ length: 10 }, (_, i) => diverseAct(i));
+  storage.portWindows(store).closeWindow(ordered.result.id);
+  const orderedWindow = { openMs: ms(ordered.wall), actWithP95Ms: ms(percentile(orderedActs, 95)), count: ordered.result.page.count };
+
   const end = { heapMb: mb(heap()), workingSet: { records: store.workingSet.records, mb: mb(store.workingSet.bytes) } };
   database.close();
   const bytes = statSync(FILE).size;
-  return { records, open, list, act, window, diverse, end, storage: { fileMb: mb(bytes), bytesPerRecord: Math.round(bytes / records), census: Object.fromEntries(store.census) } };
+  return { records, open, list, act, window, diverse, narrowed, orderedWindow, end, storage: { fileMb: mb(bytes), bytesPerRecord: Math.round(bytes / records), census: Object.fromEntries(store.census) } };
 }
 
 function verdict(built, measured) {
@@ -324,6 +364,12 @@ function verdict(built, measured) {
       ms(Math.max(0, measured.diverse.actWithP95Ms - measured.diverse.actWithoutP95Ms)),
       TARGETS.matchPerActMsAt100DiverseWindows,
       `${measured.diverse.asks} asks, ${measured.diverse.ledByF} led by F; the same acts' latency p95 with the windows open less without them (medians ${measured.diverse.actWithMedianMs} and ${measured.diverse.actWithoutMedianMs} ms)`,
+    ),
+    "matching an act against 100 windows narrowed by a field the index keeps costs within 1 ms at p95": claim(
+      Math.max(0, measured.narrowed.actWithP95Ms - measured.narrowed.actWithoutP95Ms) <= TARGETS.matchPerActMsAt100DiverseWindows,
+      ms(Math.max(0, measured.narrowed.actWithP95Ms - measured.narrowed.actWithoutP95Ms)),
+      TARGETS.matchPerActMsAt100DiverseWindows,
+      `${measured.narrowed.ledByF} of ${measured.narrowed.open} led by F, the admin's and the reader's; the same acts' latency p95 with the windows open less without them. One window in an order of its own, judged in memory, opened in ${measured.orderedWindow.openMs} ms and an act with it open took ${measured.orderedWindow.actWithP95Ms} ms at p95`,
     ),
     "every act was committed": claim(measured.act.refused + (measured.diverse?.refused ?? 0) === 0, measured.act.refused + (measured.diverse?.refused ?? 0), 0),
     "the `where` seat's list page is led by F and reads rows in proportion to the page": claim(measured.list.reader?.led === "F" && measured.list.reader.rowsReadP95 <= 4 * 50, `${measured.list.reader?.led}, ${measured.list.reader?.rowsReadP95} rows`, "F, ≤ 200 rows for a page of 50"),

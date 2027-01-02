@@ -57,6 +57,8 @@ import { historyKnownWhole, historyWholeAfter } from "./history-kept.js";
 import { bytesOf, json, namedBatchKey, namedKey, WORDS_KEY, boundBeforeKey, decodeRecord, decodeTotals, writerBefore, writerNow, totalsIn, hexOf, MODULES_KEY, SHAPE_KEY, EVERY_NAMED, EVERY_SEAT, EVERY_UNKEPT, NAMED_KEPT, formatWrites, goneKey, idShaped, lastGoneKey, type LastGone, KEPT_INDEXES, makerKey, namesCountKey, namesRange, parsed, Pending, seatRange, text, writeOp, type KeptRecord, type KeptShape, type Naming, seatBatchKey } from "./kept.js";
 import { isUnset } from "../graph/primitives.js";
 import { indexedFields, indexedPart, leadingTest, onlyWhere, scopedOf } from "./field-index.js";
+import { indexedLead, isNarrowed, readNarrowed } from "./port-narrowed.js";
+import type { OrderTerm, WhereTerm } from "../kind-where.js";
 import { formatBefore, notReady } from "./format-before.js";
 import { compareShapes, type PortShapeCompared } from "./shape-compare.js";
 import { INDEX_FORMATS as layoutFormats, layout, type IndexedValue, type IndexName, type LinkDirection } from "./layouts.js";
@@ -217,6 +219,10 @@ export interface SeatPage {
   readonly unsorted?: true;
   /** An arranged list whose declared grouping reads a value the port cannot work out for the seat: its records are not grouped by it. */
   readonly ungrouped?: true;
+  /** A list narrowed or put in order (`SeatPageAsk.where`, `order`) judged in memory, over every record of the kind the seat is served: a commit that changes the kind reads it again. */
+  readonly narrowed?: true;
+  /** A list put in order (`SeatPageAsk.order`): its cursor names a place in that order, and a change may move a record within it. */
+  readonly ordered?: true;
 }
 
 /** A list page asked for. */
@@ -232,6 +238,15 @@ export interface SeatPageAsk {
    * kind, when unsaid.
    */
   readonly arrangement?: "declared";
+  /**
+   * Which records: each term held at once, as `@graview/core/kind-pages`
+   * judges it (`judgeKindAsk`) and matched as the seat is served each
+   * record, so a field kept from it matches nothing. Led by the field index
+   * where the declaration and the seat let it be (`port-narrowed.ts`).
+   */
+  readonly where?: readonly WhereTerm[];
+  /** The order, each term breaking the ties of the one before, then the order the records were added in; a missing value last either way. */
+  readonly order?: readonly OrderTerm[];
 }
 
 
@@ -1577,13 +1592,23 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
       if (!this.parts.arranged) throw new PortPartNotLoaded("arranged lists", `asks for its ${JSON.stringify(ask.kind)} list in its declared arrangement`);
       return this.parts.arranged.read(this, seat, ask);
     }
+    // Narrowed or in order: led by the field index where the declaration and the seat let it be, else judged in memory; a kind the seat sees none of is answered as any other.
+    let narrowedBy: Extract<Lead, { by: "F" }> | undefined;
+    if (isNarrowed(ask)) {
+      if (ask.arrangement !== undefined) throw new TypeError("A list is narrowed and put in order, or arranged as its app declares it; not both.");
+      const seats = this.leadFor(seat, ask.kind);
+      if (seats.by !== "nothing") {
+        narrowedBy = indexedLead(this, seat, ask, seats);
+        if (!narrowedBy) return readNarrowed(this, seat, ask);
+      }
+    }
     const { kind } = ask;
     const limit = Math.max(0, Math.floor(ask.limit));
     const asOf = this.head;
     const kindRange = layout.K.ofKind(kind);
     const afterKey = ask.after ? cursorKey(ask.after, kindRange) : undefined;
     const moved = ask.after && this.movedSince(kind, ask.after.asOf) ? { moved: true } : {};
-    const lead = this.leadFor(seat, kind);
+    const lead = narrowedBy ?? this.leadFor(seat, kind);
     const done = (items: readonly Shown[], more: boolean, count: Count, ranges: KeyRange[], partly = false, cursorAt?: Key): { page: SeatPage; ranges: readonly KeyRange[] } => {
       const last = cursorAt ?? (items.at(-1) ? this.kindKey(kind, items.at(-1)!.record) : undefined);
       return {
