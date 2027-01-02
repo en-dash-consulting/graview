@@ -263,8 +263,8 @@ export function archivedSeenBy<S extends AnySchema>(store: Store<S>, archive: Ar
   const past = servesPast(principal);
   const epochs = past ? view.log.epochs().filter((epoch) => epoch.seq >= from && epoch.seq < to && reaches(epoch)) : [];
   if (from >= begins || !past) return { ops: ops.slice(at(from), at(to)), epochs, ...(from < begins ? { keptFrom: begins } : {}) };
-  // Behind where the archive begins, what was kept as Busy is known only from the epoch it begins at: one that does not say (`Epoch.keptBusy` absent) serves a seat but the owner's and the host's nothing there.
-  if (!busyExempt(principal) && whole.log.horizonEpoch()?.keptBusy === undefined) return { ops: ops.slice(at(from), at(to)), epochs, keptFrom: begins };
+  // Behind where the archive begins, what was kept as Busy is known only from the epoch it begins at: one that does not say it holds every record kept so (`Epoch.keptBusyWhole`) serves a seat but the owner's and the host's nothing there.
+  if (!busyExempt(principal) && whole.log.horizonEpoch()?.keptBusyWhole !== true) return { ops: ops.slice(at(from), at(to)), epochs, keptFrom: begins };
   // A reader served behind where the archive begins is served the epoch its beginning kept of the last publish (`Epoch.published`) once.
   const held = new Set(epochs.map((epoch) => epoch.seq));
   const earlier = (archive.epochs ?? [])

@@ -134,12 +134,17 @@ export interface Epoch {
    * said it goes to the archive with the ops before it, and without this a
    * store opened on the checkpoint would serve what the archive holds of
    * the record as it was before. Written by `store.checkpoint`, carried from
-   * the checkpoint before; never served to a seat but the owner's. An empty
-   * list where it keeps none; absent where what is kept behind it is not
-   * known (a checkpoint written before it kept them, or over one that did
-   * not), which a seat but the owner's is served nothing behind.
+   * the checkpoint before; never served to a seat but the owner's.
    */
   readonly keptBusy?: readonly BusyMark[];
+  /**
+   * WHETHER `keptBusy` IS EVERY RECORD KEPT AS BUSY BEHIND IT, on a
+   * checkpoint: written by `store.checkpoint` where it read every one,
+   * over a checkpoint that said so of its own. Absent on one written before
+   * it, or over one that did not say it: a seat but the owner's and the
+   * host's is served nothing behind an archive that begins there.
+   */
+  readonly keptBusyWhole?: true;
   /**
    * THE APP AS READERS WERE SERVED IT BEHIND IT, on a checkpoint
    * (`horizon`, Roadmap f-publishing-lifecycle): a checkpoint at each
@@ -191,6 +196,7 @@ export function epochForExport<E extends Epoch>(epoch: E): Omit<E, StoreOnlyEpoc
   const out = { ...epoch } as Record<string, unknown>;
   for (const field of STORE_ONLY_EPOCH_FIELDS) delete out[field];
   delete out["whole"];
+  delete out["keptBusyWhole"];
   return out as Omit<E, StoreOnlyEpochField | "whole">;
 }
 

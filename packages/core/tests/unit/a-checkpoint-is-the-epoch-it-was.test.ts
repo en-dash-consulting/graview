@@ -29,10 +29,10 @@ function compactedAt(store: Store<AnySchema>, seqs: readonly number[], options: 
     made.push(checkpoint);
     if (checkpoint) store.compact(checkpoint);
   }
-  // Each says it keeps every part it has something to keep of (`whole`), and what it keeps as Busy where it keeps none (`keptBusy: []`), which the build before did not write: the rest is compared as it was.
+  // Each says it keeps every part it has something to keep of (`whole`), and every record kept as Busy behind it (`keptBusyWhole`), which the build before did not write: the rest is compared as it was.
   for (const checkpoint of made) if (checkpoint) expect(checkpoint.whole).toBe(true);
-  for (const checkpoint of made) if (checkpoint) expect(checkpoint.keptBusy).toBeDefined();
-  return JSON.parse(JSON.stringify({ made, horizon: store.log.horizon, epochs: store.log.epochs() }, (key, value) => (key === "whole" || (key === "keptBusy" && Array.isArray(value) && value.length === 0) ? undefined : value)));
+  for (const checkpoint of made) if (checkpoint) expect(checkpoint.keptBusyWhole).toBe(true);
+  return JSON.parse(JSON.stringify({ made, horizon: store.log.horizon, epochs: store.log.epochs() }, (key, value) => (key === "whole" || key === "keptBusyWhole" ? undefined : value)));
 }
 
 /** Three places to compact a world's history at, in order. */

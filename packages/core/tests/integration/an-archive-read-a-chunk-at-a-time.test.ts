@@ -327,10 +327,10 @@ describe("an archive read a chunk at a time", () => {
     expect(carries(seen)).toEqual([]);
   });
 
-  it("behind where an archive begins at an epoch that does not say what it keeps as Busy, a member is served no epoch and the owner every one", async () => {
+  it("behind where an archive begins at an epoch that does not say it holds every record kept as Busy, a member is served no epoch and the owner every one", async () => {
     const { opened, begins, archive, early } = await beginsAfterTheKeep();
-    expect(begins.keptBusy).toBeDefined();
-    const { keptBusy: _marks, ...unsaid } = begins;
+    expect(begins.keptBusyWhole).toBe(true);
+    const { keptBusyWhole: _whole, ...unsaid } = begins;
     const unknown = archive(unsaid as Epoch);
     const range = { from: 0, to: opened.log.horizon };
     const seen = archivedSeenBy(opened, unknown, member, range);
@@ -340,6 +340,36 @@ describe("an archive read a chunk at a time", () => {
     expect(archivedSeenBy(opened, unknown, owner, range).epochs.some((epoch) => epoch.seq === early.seq)).toBe(true);
     // Said, as a checkpoint this build writes says it, the member is served the epochs behind it.
     expect(archivedSeenBy(opened, archive(begins), member, range).epochs.some((epoch) => epoch.seq === early.seq)).toBe(true);
+  });
+
+  it("an epoch made over one that does not say it holds every record kept as Busy does not say so either", async () => {
+    const { app, store, edited, keeping, later } = await keptBusy();
+    const early = store.checkpoint({ seq: edited + 1 })!;
+    const p = store.checkpoint({ seq: keeping + 1 })!;
+    await later();
+    const c = store.log.all().filter(keepsBusy).at(-1)!.seq + 1;
+    const all = store.log.all();
+    const { keptBusy: _marks, keptBusyWhole: _whole, ...older } = p;
+    // An archive that begins at an epoch written before it said so, with an epoch behind it, moved on past a later keep.
+    const archive = { ops: all.filter((op) => op.seq >= p.seq), epochs: [early, older as Epoch] };
+    const checkpoint = store.checkpoint({ seq: store.log.length })!;
+    const opened = openedOn(app, checkpoint as Epoch);
+    const from = archiveFrom(opened, archive, c);
+    expect(from.epochs[0]!.keptBusyWhole).toBeUndefined();
+    const moved = { ops: from.ops, epochs: [early, older as Epoch, ...from.epochs] };
+    const seen = archivedSeenBy(opened, moved, member, { from: 0, to: opened.log.horizon });
+    expect(seen.epochs.filter((epoch) => epoch.seq < from.epochs[0]!.seq)).toEqual([]);
+    expect(carries(seen)).toEqual([]);
+  });
+
+  it("a checkpoint between two changes that keep a record as Busy carries what the one behind it keeps", async () => {
+    const { store, id } = await keptBusy();
+    const seq = store.log.length;
+    store.applyPrimitives([], { author: { kind: "system", id: "google-calendar" }, intent: "google-calendar: kept as Busy", keptBusy: { id, fields: ["name"] } });
+    const checkpoint = store.checkpoint({ seq })!;
+    expect(checkpoint.seq).toBe(seq);
+    expect(checkpoint.keptBusy?.find((mark) => mark.id === id)?.fields).toEqual(expect.arrayContaining(["name", "where", "notes"]));
+    expect(checkpoint.keptBusyWhole).toBe(true);
   });
 
   it.each([["an app without people", false], ["an app with people", true]] as const)("history paged through the port behind the horizon serves each record as the archive's ops keep it, in %s", async (_name, people) => {
@@ -388,6 +418,7 @@ describe("an archive read a chunk at a time", () => {
     });
     const seen = archiveWindowSeenBy(opened, { from: 0, base: baseAt(app, archive.ops, 0), ops: counted }, member, 256);
     expect(carries(seen)).toEqual([]);
-    expect(got).toBeLessThan(archive.ops.length * 8);
+    // Its ops are walked about four times: placed, read for what they keep, and the chunk judged.
+    expect(got).toBeLessThan(archive.ops.length * 5);
   });
 });
