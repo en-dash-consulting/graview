@@ -1178,7 +1178,10 @@ export class PortStore<S extends AnySchema = AnySchema> implements StorageSeams 
         for (const [, value] of all(prefixRange(["meta", "maker"]))) noteSeat(held, text(value));
         for (const [key] of all(EVERY_SEAT)) noteSeat(held, decodeKey(key)[2]);
         for (const kind of this.options.app.schema.kinds as readonly string[]) if (this.shape.people(kind)) for (const [key] of all(layout.K.ofKind(kind))) noteSeat(held, bare(decodeKey(key)[3] as string), -1, decodeKey(key)[3], true);
+        for (const [key] of all(prefixRange(["meta", "bound-before"]))) noteSeat(held, decodeKey(key)[2]);
       }
+      // Those the host says are its members (`StoreOptions.knownSeats`), none of whom need have acted.
+      for (const id of this.options.knownSeats ?? []) noteSeat(held, id);
     }
     for (const [, value] of this.port.scan({ ...layout.log.between(held.ops, head), limit: Number.MAX_SAFE_INTEGER })) {
       const op = parsed<Operation>(value);

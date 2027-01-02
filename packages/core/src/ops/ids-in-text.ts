@@ -13,8 +13,10 @@
 import { cameByLink, seatsOf } from "../permissions/policy.js";
 import type { Principal } from "../permissions/types.js";
 import { PERSON_SEAT } from "../graph/archived.js";
-import type { Judged } from "../permissions/sight.js";
+import { recordsOf, type Judged } from "../permissions/sight.js";
+import { presentOf } from "../seat-of.js";
 import type { Author } from "./types.js";
+import type { Epoch } from "./log.js";
 
 /** Whether the character at a place is a letter or a digit: an id met beside one is part of another word. */
 const wordy = (text: string, at: number): boolean => {
@@ -52,6 +54,9 @@ export const bare = (id: string): string | undefined => {
   return rest.length > 5 && /[\d_]/.test(rest) ? rest : undefined;
 };
 
+/** The seats a checkpoint names of what is behind it: who made each record, who wrote each field, and whom each binding bound, ended or not. */
+export const seatsOfCheckpoint = (epoch: Pick<Epoch, "creators" | "writers" | "bound">): string[] => [...Object.values(epoch.creators ?? {}), ...Object.values(epoch.writers ?? {}).flatMap(Object.values), ...Object.keys(epoch.bound ?? {})];
+
 /** Whether a kind holds the app's people: a record of it may be keyed by its account, and is looked for by what follows its kind too. */
 const people = (store: Store, kind: unknown): boolean => (store.schema?.tryDefinition(kind as string) as { people?: unknown } | undefined)?.people === true;
 
@@ -77,6 +82,11 @@ function heldOf(store: Store, records: Records): Held {
     // Only a graph that holds its records in a map (`Graph`); any other reader's records come by the log.
     const nodes = (store.graph as { readonly nodes?: unknown }).nodes;
     if (nodes instanceof Map) for (const [id, node] of nodes) record(id, people(store, node.kind)), add(node.author, -1), add(node[PERSON_SEAT], -1);
+    // The seats its checkpoints name behind the log, and those the host says are its members (`StoreOptions.knownSeats`), none of whom need have acted.
+    for (const id of [...((log as { epochs?(): readonly Epoch[] }).epochs?.() ?? []).flatMap(seatsOfCheckpoint), ...((store as { readonly knownSeats?: readonly string[] }).knownSeats ?? [])]) add(id, -1);
+    // A moment of the past knows each seat its present does, one that acted only after the moment too (`pastOf`).
+    const present = presentOf(store) as Store | undefined;
+    if (present) for (const [said, [id]] of heldOf(present, recordsOf(present.log as never)).seats) if (said === id) add(id, -1);
   }
   if (grown) {
     // A log cut back from its end is read again from its horizon.

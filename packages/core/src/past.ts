@@ -225,6 +225,7 @@ function made<S extends AnySchema>(
     appTimeZone: store.appTimeZone ?? null,
     intelligence: store.intelligence,
     principal: inside.by,
+    ...given("knownSeats", store.knownSeats),
     log: [...moment.log],
     epochs: [...moment.epochs],
     ...given("horizon", moment.horizon),

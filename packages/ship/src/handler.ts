@@ -388,7 +388,9 @@ interface HandlerOptions<S extends AnySchema> {
    * function is asked of each change that says or edits a message, with who
    * made it, for a host that shows each member only some of the others.
    * Unsaid, a mention is told only to
-   * whoever subscribed to theirs.
+   * whoever subscribed to theirs. A list given here is also the store's
+   * `knownSeats` where the handler opens the store; a host that hands its
+   * own store, or a function, passes `knownSeats` to the store itself.
    */
   readonly people?: readonly Person[] | ((by: Operation["author"]) => readonly Person[] | Promise<readonly Person[]>);
   /**
@@ -768,7 +770,7 @@ export async function createStoreHandler<S extends AnySchema>(options: StoreHand
       ...(options.enabledModules ? { enabledModules: options.enabledModules } : {}),
       // What the handler's store lands itself is in a batch no client could have named first.
       // The app's workflows as declared, so a change one suggested that votes make is judged against who set it.
-      storeOptions: { batchIds: serverBatchIds(), ...(workflows ? { workflows } : {}), ...(options.votes ? { votes: options.votes } : {}), ...(options.seatNow ? { seatNow: options.seatNow } : {}), ...(options.chat === false ? { chat: false } : {}), ...(options.talk ? { talk: options.talk } : {}), ...(options.mayAttach ? { mayAttach: options.mayAttach } : {}), ...(options.refusesLinkTo ? { refusesLinkTo: options.refusesLinkTo } : {}) },
+      storeOptions: { batchIds: serverBatchIds(), ...(workflows ? { workflows } : {}), ...(options.votes ? { votes: options.votes } : {}), ...(options.seatNow ? { seatNow: options.seatNow } : {}), ...(options.chat === false ? { chat: false } : {}), ...(options.talk ? { talk: options.talk } : {}), ...(options.mayAttach ? { mayAttach: options.mayAttach } : {}), ...(options.refusesLinkTo ? { refusesLinkTo: options.refusesLinkTo } : {}), ...(Array.isArray(options.people) ? { knownSeats: options.people.map((one) => one.id) } : {}) },
     });
   let opened = (await opening(options.app)) as OpenedStore<AnySchema>;
   // The declaration the open store is on: what it is opened on again when a new one will not open.
