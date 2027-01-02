@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error — a plain .mjs module, typed by its use here.
-import { afterFirstLook, FLOOR_SECONDS, holds, judgeRestart, limitFor, stopOf, stoppedVerdict } from "../scripts/lib/stopped-browser.mjs";
+import { afterFirstLook, FLOOR_SECONDS, groupsUnder, holds, judgeRestart, limitFor, restartLimit, stopOf, stoppedVerdict, timesFrom, tookFrom } from "../scripts/lib/stopped-browser.mjs";
+// @ts-expect-error — a plain .mjs module, typed by its use here.
+import { lookWithRestart, resultsOf, secondLooksFor, writtenThisLook } from "../scripts/lib/looks.mjs";
 // @ts-expect-error — a plain .mjs module, typed by its use here.
 import { mergeParts, PARTS, unitsOf } from "../scripts/lib/parts.mjs";
 // @ts-expect-error — a plain .mjs module, typed by its use here.
@@ -42,6 +44,13 @@ describe("a browser that stops is its own verdict, not a claim that came out fal
 
   it("says the browser stopped when the harness ran past its limit", () => {
     expect(stopOf({ code: 143, output: "", overLimit: true, limit: 600 })).toEqual({ reason: "limit", said: "ran past its limit of 10 minutes" });
+  });
+
+  it("says nothing stopped when the verdict it wrote has a claim false, though the page closed after it", () => {
+    // A hang a harness's own wait timed out on: the claim came out false, and the page was closed after it.
+    const verdict = { checks: { theTimelineOpens: false, noPageErrors: true }, error: firefoxClosed };
+    expect(stopOf({ code: 1, output: firefoxClosed, verdicts: [verdict] })).toBeNull();
+    expect(stopOf({ code: 1, output: firefoxClosed, verdicts: [{ checks: {}, error: firefoxClosed, passed: false }] })).toMatchObject({ reason: "closed" });
   });
 
   it("says nothing stopped when a claim came out false with the browser up", () => {
@@ -132,5 +141,91 @@ describe("a journeys part whose browser stopped is named, not merged", () => {
     expect(merged.checks.everyPartWroteAVerdict.ok).toBe(true);
     expect(merged.apps).toEqual({});
     expect(merged.passed).toBe(false);
+  });
+});
+
+describe("a time recorded wrong sets no limit for good", () => {
+  it("never gives a whole run a limit from a quick time", () => {
+    const recorded = { "quiet.firefox-rest": { quick: 20 }, playback: { whole: 89, quick: 30 } };
+    expect([...tookFrom(recorded)]).toEqual([["playback", 89]]);
+    expect([...tookFrom(recorded, { quick: true })]).toEqual([["quiet.firefox-rest", 20], ["playback", 30]]);
+  });
+
+  it("records the time only of a unit that held, and of a restart the restart's own", () => {
+    const results = [
+      { name: "quiet.firefox-rest", verdict: "failed", took: 60, timing: { wall: 60 } },
+      { name: "quiet.firefox-steady", verdict: "stopped", took: 600, timing: { wall: 600 } },
+      { name: "quiet.webkit-steady", verdict: "restarted", took: 95, timing: { wall: 95, stops: [{ reason: "limit" }] } },
+      { name: "playback.webkit", verdict: "held", took: 49, timing: { wall: 49 } },
+    ];
+    expect(timesFrom(results)).toEqual([["quiet.webkit-steady", 95], ["playback.webkit", 49]]);
+  });
+
+  it("gives a restart after a look past its limit the harness's own ceiling", () => {
+    expect(restartLimit({ reason: "limit" }, { limit: 600, ceiling: 3600 })).toBe(3600);
+    expect(restartLimit({ reason: "closed" }, { limit: 600, ceiling: 3600 })).toBe(600);
+  });
+});
+
+describe("the looks a unit gets, put together", () => {
+  const looking = (...answers: Array<ReturnType<typeof look>>) => {
+    const asked: Array<{ kind: string; limit: number }> = [];
+    const put: string[] = [];
+    return {
+      asked,
+      put,
+      options: {
+        look: async (_unit: string, how: { kind: string; limit: number }) => (asked.push(how), answers[asked.length - 1]),
+        limitOf: () => 600,
+        ceilingOf: () => 3600,
+        beforeRestart: async () => void put.push("away"),
+      },
+    };
+  };
+
+  it("restarts a look past its limit once, with the ceiling, after putting away what it left", async () => {
+    const run = looking(look(143, "", { overLimit: true, limit: 600 }), look(0));
+    const looked = await lookWithRestart("quiet.firefox-steady", run.options);
+    expect(run.asked).toEqual([{ kind: "first", limit: 600 }, { kind: "restart", limit: 3600 }]);
+    expect(run.put).toEqual(["away"]);
+    expect(looked.restarted.verdict).toBe("restarted");
+  });
+
+  it("never restarts a claim that came out false, and gives it the second look", async () => {
+    const run = looking(look(1, navigationRed));
+    const looked = await lookWithRestart("quiet.firefox-steady", run.options);
+    expect(run.asked).toHaveLength(1);
+    expect(looked.restarted).toBeUndefined();
+    expect(secondLooksFor([looked]).map((one: { name: string }) => one.name)).toEqual(["quiet.firefox-steady"]);
+    expect(secondLooksFor([looked], { strict: true })).toEqual([]);
+  });
+
+  it("gives a restarted unit no second look, even when its restart failed", async () => {
+    const looked = await lookWithRestart("quiet.firefox-steady", looking(look(1, firefoxClosed), look(1, navigationRed)).options);
+    expect(looked.restarted.verdict).toBe("failed");
+    expect(secondLooksFor([looked])).toEqual([]);
+  });
+
+  it("keeps the restart's result, and says a browser that stopped on the second look", () => {
+    const restarted = { ...look(1, firefoxClosed), restarted: judgeRestart(look(1, firefoxClosed), look(0)) };
+    const red = { ...look(1, navigationRed), name: "navigation" };
+    const results = resultsOf(["quiet.firefox-steady", "navigation"], [restarted, red], new Map([["navigation", { ...look(1, firefoxClosed), name: "navigation" }]]));
+    expect(results.map((one: { verdict: string }) => one.verdict)).toEqual(["restarted", "failed"]);
+    expect(results[1].secondLookStopped).toMatchObject({ reason: "closed" });
+    expect(results[1].missed).toEqual(["theMarkHasTwoStates", expect.stringMatching(/^the browser stopped: .* \(on the second look\)$/)]);
+  });
+
+  it("reads a part file as this look's only when this look wrote it", () => {
+    expect(writtenThisLook(10_000, 10_500)).toBe(true);
+    expect(writtenThisLook(5_000, 10_500)).toBe(false);
+    expect(writtenThisLook(undefined, 10_500)).toBe(false);
+  });
+});
+
+describe("a stopped look leaves no browser running beside its restart", () => {
+  it("finds the process groups a browser leads under the harness's shell", () => {
+    // The shell 100 leads its group; node 101 is in it; the browser 200 leads a group of its own, its renderer 201 in it.
+    const table = ["  1     0     1", "100    50   100", "101   100   100", "200   101   200", "201   200   200", "300     1   300"].join("\n");
+    expect(groupsUnder(table, 100)).toEqual([200]);
   });
 });

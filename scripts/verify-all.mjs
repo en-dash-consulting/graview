@@ -39,7 +39,7 @@
  * and then everything at once — which is the failure this command exists to
  * fix, reproduced by the command itself.
  */
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -50,8 +50,9 @@ import { updateLedger } from "./lib/ledger.mjs";
 import { ownedBy, writtenSince } from "./lib/on-github.mjs";
 import { allUnits, missedByTheWhole, PART_ENV, partOf, partPath, PARTS, splitUnit, unitsOf, writeMerged } from "./lib/parts.mjs";
 import { claimBlocks, defaultJobs, lockBlock, longestFirst, POOL_BASES, runPool } from "./lib/pool.mjs";
-import { judge, keepFirstLook, missedClaims, recordFlakes } from "./lib/second-look.mjs";
-import { afterFirstLook, holds, judgeRestart, limitFor, spell, stopClaim, stopOf, stoppedVerdict } from "./lib/stopped-browser.mjs";
+import { keepFirstLook, missedClaims, recordFlakes } from "./lib/second-look.mjs";
+import { groupsUnder, holds, limitFor, spell, stopClaim, stopOf, stoppedVerdict, timesFrom, tookFrom } from "./lib/stopped-browser.mjs";
+import { lookWithRestart, resultsOf, secondLooksFor, writtenThisLook } from "./lib/looks.mjs";
 import { described, holders, listeners, serving } from "./lib/serve.mjs";
 import { cpuOf, readTimingLines, stampVerdicts, summarizeTiming, TIMING_ENV } from "./lib/timing.mjs";
 import { watchFile } from "./lib/watch.mjs";
@@ -501,13 +502,47 @@ const minutesFor = (name) => Math.max(HARNESS_MINUTES, process.env.GRAVIEW_HARNE
  * that took 144 s was given the whole harness's sixty minutes, and sat them
  * out when Firefox stopped under it.
  */
+const ceilingOf = (unit) => minutesFor(splitUnit(unit).name) * 60;
 const limitOf = (unit) =>
   limitFor({
     took: tookBefore.get(unit) ?? null,
     slow: Number(process.env.GRAVIEW_SLOW ?? 1),
-    ceiling: minutesFor(splitUnit(unit).name) * 60,
+    ceiling: ceilingOf(unit),
     said: process.env.GRAVIEW_HARNESS_MINUTES ? HARNESS_MINUTES * 60 : null,
   });
+/*
+ * WHAT A STOPPED LOOK LEFT RUNNING. Playwright starts each browser as the
+ * leader of a process group of its own, which the harness's group does not
+ * reach, and a harness killed outright never closes it: a hung browser
+ * would run on beside the restart. The groups under the harness are read
+ * before it is stopped (lib/stopped-browser.mjs's groupsUnder), and once it
+ * has ended, any still there are stopped and waited for.
+ */
+const psTable = () => {
+  try {
+    return execFileSync("ps", ["-A", "-o", "pid=,ppid=,pgid="], { encoding: "utf8" });
+  } catch {
+    return "";
+  }
+};
+const groupAlive = (pgid) => {
+  try {
+    process.kill(-pgid, 0);
+    return true;
+  } catch (error) {
+    return error?.code === "EPERM";
+  }
+};
+const putAway = async (groups) => {
+  for (const pgid of groups) {
+    try {
+      process.kill(-pgid, "SIGKILL");
+    } catch {
+      // Gone already.
+    }
+  }
+  for (let waited = 0; waited < 10_000 && groups.some(groupAlive); waited += 250) await new Promise((done) => setTimeout(done, 250));
+};
 
 /*
  * EACH HARNESS IN A PROCESS GROUP OF ITS OWN, under a shell that says what
@@ -546,7 +581,8 @@ const CHILD_KEYS = { ANTHROPIC_API_KEY: "", XAI_API_KEY: "", OPENAI_API_KEY: "",
 const scriptName = (file) => file.replace(/\.mjs$/, "");
 const verdictOwner = (name, file) => [name, scriptName(file).replace(/^verify-/, "")];
 let looks = 0;
-const runOne = async (unit, worker, again = false) => {
+const runOne = async (unit, worker, { kind = "first", limit = limitOf(unit) } = {}) => {
+  const again = kind !== "first";
   const { name, part } = splitUnit(unit);
   const file = CHAIN.find(([known]) => known === name)[1];
   const piece = part ? partOf(name, part) : null;
@@ -567,8 +603,8 @@ const runOne = async (unit, worker, again = false) => {
   };
   if (base === null) delete env.GRAVIEW_PORT_BASE;
   else env.GRAVIEW_PORT_BASE = String(base);
-  const limit = limitOf(unit);
   let overLimit = false;
+  let left = [];
   const { code, output, cpu } = await new Promise((done) => {
     const child = spawn("bash", ["-c", 'node "$@" 3>&-; code=$?; times >&3; exit $code', "harness", resolve(repoRoot, "scripts", file), ...(piece?.args ?? []), ...(TAKES_AN_APP.has(name) ? appPaths : [])], {
       cwd: repoRoot,
@@ -589,6 +625,7 @@ const runOne = async (unit, worker, again = false) => {
      */
     const stopped = setTimeout(() => {
       overLimit = true;
+      left = groupsUnder(psTable(), child.pid);
       output += `\nstopped after ${spell(limit)}: ${unit} passed its limit, three times what it took last within its harness's (lib/stopped-browser.mjs; GRAVIEW_HARNESS_MINUTES sets every unit's)\n`;
       try {
         process.kill(-child.pid, "SIGTERM");
@@ -650,14 +687,14 @@ const runOne = async (unit, worker, again = false) => {
   const failed = code !== 0 ? code : open > 0 ? 1 : 0;
   const said = open > 0 ? `watch: ${open} open — docs/watch/${watch.split("/").pop()}` : gist(output);
   const lines = readTimingLines(timingFile);
-  const timing = { wall: took, cpu: cpu?.total ?? null, ...summarizeTiming(lines), worker, ...(again ? { look: "second" } : {}) };
+  const timing = { wall: took, cpu: cpu?.total ?? null, ...summarizeTiming(lines), worker, ...(again ? { look: kind } : {}) };
   // Kept with the verdict, too: what it cost beside what it claims.
   const owners = verdictOwner(name, file);
   const written = part
     ? [{ path: partPath(PARTS[name].verdict, part) }].filter((one) => {
-        // Only this look's: an earlier look's part file is not what this one wrote.
+        // Only this look's: an earlier look's part file is not what this one wrote (lib/looks.mjs).
         try {
-          return statSync(resolve(repoRoot, one.path)).mtimeMs >= began - 1000;
+          return writtenThisLook(statSync(resolve(repoRoot, one.path)).mtimeMs, began);
         } catch {
           return false;
         }
@@ -672,9 +709,18 @@ const runOne = async (unit, worker, again = false) => {
       return "";
     }
   });
-  const stop = stopOf({ code: failed, output: [output, ...verdictText].join("\n"), overLimit, limit });
+  const verdicts = verdictText.map((text) => {
+    try {
+      return JSON.parse(text);
+    } catch {
+      return null;
+    }
+  });
+  const stop = stopOf({ code: failed, output: [output, ...verdictText].join("\n"), overLimit, limit, verdicts: verdicts.filter(Boolean) });
+  // What the stopped look left running is put away before anything runs on these ports again.
+  if (stop && left.length > 0) await putAway(left);
   const cost = `${String(took).padStart(4)}s${cpu ? ` ${String(Math.round(cpu.total)).padStart(4)}s cpu` : ""}`;
-  say(`${failed === 0 ? "ok  " : stop ? "stop" : again ? "FAIL" : strict ? "FAIL" : "miss"} ${unit.padEnd(14)} ${cost}  ${stop ? stopClaim(stop).slice(0, 110) : said}\n`);
+  say(`${failed === 0 ? "ok  " : stop ? "stop" : kind === "second" ? "FAIL" : strict ? "FAIL" : "miss"} ${unit.padEnd(14)} ${cost}  ${stop ? stopClaim(stop).slice(0, 110) : said}\n`);
   return { name: unit, harness: name, file, code: failed, took, began: new Date(began).toISOString(), gist: stop ? stopClaim(stop) : said, output, timing, stop, written: written.map((one) => one.path), coverage: readRecorded(coverageFile) };
 };
 
@@ -685,7 +731,8 @@ for (const unit of units) {
   if (part && PARTS[name]) rmSync(resolve(repoRoot, partPath(PARTS[name].verdict, part)), { force: true });
 }
 const recorded = existsSync(TIMES) ? JSON.parse(readFileSync(TIMES, "utf8")) : {};
-const tookBefore = new Map(Object.entries(recorded).map(([name, one]) => [name, (quick ? one.quick : one.whole) ?? one.whole ?? one.quick]).filter(([, seconds]) => typeof seconds === "number"));
+// A whole run reads whole times only: a quick time would set a whole run's limit short (lib/stopped-browser.mjs).
+const tookBefore = tookFrom(recorded, { quick });
 const timesSomething = new Set(units.filter((unit) => TIMING.has(splitUnit(unit).name)));
 const order = longestFirst(units, { took: tookBefore, guess: (unit) => (timesSomething.has(unit) ? 300 : 60) });
 const timingCount = order.filter((unit) => timesSomething.has(unit)).length;
@@ -697,23 +744,22 @@ say(`${order.length} harness${order.length === 1 ? "" : "es"} and parts, ${bases
  * never run again here; that is the second look's, below.
  */
 const lookAt = async (unit, worker) => {
-  const first = await runOne(unit, worker);
-  if (afterFirstLook(first) !== "restart") return first;
-  say(`again ${unit}: ${stopClaim(first.stop).slice(0, 120)}\n`);
-  const judged = judgeRestart(first, await runOne(unit, worker, true));
+  const looked = await lookWithRestart(unit, { look: (one, { kind, limit }) => runOne(one, worker, { kind, limit }), limitOf, ceilingOf, say });
+  const judged = looked.restarted;
+  if (!judged) return looked;
   const { name, part } = splitUnit(unit);
   if (judged.verdict === "stopped" && part && PARTS[name]) {
     // A part stopped twice says so in its verdict, which a part the chain stopped never wrote: the whole says which part, not a claim of the app's (lib/parts.mjs).
     const path = resolve(repoRoot, partPath(PARTS[name].verdict, part));
     let verdict = null;
     try {
-      verdict = Date.parse(judged.began) <= statSync(path).mtimeMs ? JSON.parse(readFileSync(path, "utf8")) : null;
+      verdict = writtenThisLook(statSync(path).mtimeMs, Date.parse(judged.began)) ? JSON.parse(readFileSync(path, "utf8")) : null;
     } catch {
       // None written this look.
     }
     writeFileSync(path, `${JSON.stringify({ ...(verdict ?? stoppedVerdict(judged.stops)), browserStopped: judged.stops, timing: judged.timing }, null, 2)}\n`);
   } else stampVerdicts(repoRoot, judged.written ?? [], judged.timing);
-  return { ...first, restarted: judged };
+  return looked;
 };
 const firsts = await runPool(order, { jobs: bases.length, timing: timesSomething, run: lookAt });
 /*
@@ -729,7 +775,7 @@ const firsts = await runPool(order, { jobs: bases.length, timing: timesSomething
  * minutes of a run whose first pass took twenty-five.
  * GRAVIEW_SECOND_LOOKS=1 looks at each one alone.
  */
-const missed = strict ? [] : firsts.filter((one) => afterFirstLook(one) === "second-look");
+const missed = secondLooksFor(firsts, { strict });
 const lookWidth = Math.min(bases.length, Math.max(1, Number(process.env.GRAVIEW_SECOND_LOOKS) || Math.min(4, Math.ceil(bases.length / 3))));
 if (missed.length > 0) say(`\nsecond look, ${lookWidth === 1 ? "alone" : `${lookWidth} at a time`}: ${missed.map((one) => one.name).join(", ")}\n`);
 const seconds = new Map();
@@ -740,15 +786,10 @@ for (const one of missed) {
 }
 const looksAgain = missed.map((one) => one.name);
 const besides = looksAgain.filter((unit) => !timesSomething.has(unit));
-for (const again of await runPool(besides, { jobs: lookWidth, run: (unit, worker) => runOne(unit, worker, true) })) seconds.set(again.name, again);
-for (const unit of looksAgain.filter((one) => timesSomething.has(one))) seconds.set(unit, await runOne(unit, 0, true));
-const results = [];
-// In the chain's order, as the record always was.
-for (const unit of units) {
-  const one = firsts.find((first) => first.name === unit);
-  if (one?.restarted) results.push({ ...one.restarted, firstTiming: one.timing });
-  else if (one) results.push({ ...judge(one, seconds.get(unit)), timing: (seconds.get(unit) ?? one).timing, firstTiming: seconds.has(unit) ? one.timing : undefined });
-}
+for (const again of await runPool(besides, { jobs: lookWidth, run: (unit, worker) => runOne(unit, worker, { kind: "second" }) })) seconds.set(again.name, again);
+for (const unit of looksAgain.filter((one) => timesSomething.has(one))) seconds.set(unit, await runOne(unit, 0, { kind: "second" }));
+// In the chain's order, as the record always was (lib/looks.mjs).
+const results = resultsOf(units, firsts, seconds);
 /*
  * A HARNESS RUN IN PARTS, MADE WHOLE: once every part ran, its verdict is
  * written from theirs (lib/parts.mjs), with what each part cost. A run that
@@ -864,10 +905,10 @@ if (keepCoverage) {
   if (ran.size > 0) writeCoverage(mergeCoverage(readCoverage(repoRoot), ran, { sha: headSha(repoRoot) ?? "", whole }), repoRoot);
 }
 // And what each took, for the next run's order.
-// A unit whose browser stopped took what its limit gave it, not what it takes: its time would raise its next limit.
-for (const one of results.filter((result) => !(result.stops?.length > 0))) {
-  const at = (recorded[one.name] ??= {});
-  at[quick ? "quick" : "whole"] = one.timing?.wall ?? one.took;
+// Only what held, by the look that held: a look that failed early or ran out its limit says nothing of how long the unit takes (lib/stopped-browser.mjs).
+for (const [name, seconds] of timesFrom(results)) {
+  const at = (recorded[name] ??= {});
+  at[quick ? "quick" : "whole"] = seconds;
 }
 writeFileSync(TIMES, `${JSON.stringify(Object.fromEntries(Object.entries(recorded).sort(([a], [b]) => a.localeCompare(b))), null, 2)}\n`);
 

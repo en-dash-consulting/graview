@@ -62,14 +62,85 @@ export function limitFor({ took = null, slow = 1, ceiling, said = null }) {
  * it past its limit, `closed` when the harness said its browser closed
  * under it. `output` is what it printed and what its verdict says. Null is
  * a look whose browser stayed up, whether its claims held or not.
+ *
+ * A browser that closed is a stop only when the look wrote no verdict, or
+ * wrote one with no claim false (`verdicts`, what it wrote, parsed): a hang
+ * a harness's own wait timed out on closes the page after the claim came
+ * out false, and that claim is the second look's, named, never restarted.
  */
-export function stopOf({ code, output = "", overLimit = false, limit = null }) {
+export function stopOf({ code, output = "", overLimit = false, limit = null, verdicts = [] }) {
   if (overLimit) return { reason: "limit", said: `ran past its limit of ${spell(limit ?? 0)}` };
   if (code === 0) return null;
   // A claim its own deadline stopped (lib/deadline.mjs) came out false first, and the browser was closed after it: that is the second look's.
   if (DEADLINE_STOPPED.test(String(output))) return null;
+  if (verdicts.some((verdict) => claimsFalseIn(verdict).length > 0)) return null;
   for (const line of String(output).split("\n")) if (BROWSER_WENT.some((pattern) => pattern.test(line))) return { reason: "closed", said: line.trim().slice(0, 200) };
   return null;
+}
+
+const CLAIM_HOLDERS = ["checks", "claims", "criteria"];
+const NOT_CLAIMS = new Set(["ok", "passed"]);
+const isFalse = (value) => value === false || (value !== null && typeof value === "object" && !Array.isArray(value) && (value.ok === false || value.passed === false));
+
+/** The claims a verdict says came out false: those under `checks`, `claims` or `criteria`, and a top-level claim said `false`. */
+export function claimsFalseIn(verdict) {
+  if (verdict === null || typeof verdict !== "object" || Array.isArray(verdict)) return [];
+  const found = [];
+  for (const [key, value] of Object.entries(verdict)) {
+    if (NOT_CLAIMS.has(key)) continue;
+    if (CLAIM_HOLDERS.includes(key) && value !== null && typeof value === "object" && !Array.isArray(value)) {
+      for (const [claim, held] of Object.entries(value)) if (!NOT_CLAIMS.has(claim) && isFalse(held)) found.push(claim);
+    } else if (value === false) found.push(key);
+  }
+  return found;
+}
+
+/**
+ * The limit a restart is given: the harness's own ceiling after a look
+ * that ran past its limit, since the limit may be what was wrong (a time
+ * recorded short); the same limit after a browser that closed.
+ */
+export const restartLimit = (stop, { limit, ceiling }) => (stop?.reason === "limit" ? Math.max(limit, ceiling) : limit);
+
+/**
+ * What a unit took last, for this run's limit and order: a whole run reads
+ * only whole times, a quick one its quick time or else its whole.
+ */
+export const tookFrom = (recorded, { quick = false } = {}) =>
+  new Map(
+    Object.entries(recorded)
+      .map(([name, one]) => [name, quick ? (one.quick ?? one.whole) : one.whole])
+      .filter(([, seconds]) => typeof seconds === "number"),
+  );
+
+/**
+ * The times a run keeps, by unit: only a unit that held — at once, on its
+ * second look, or once restarted — with the wall time of the look that
+ * held. A look that failed early or was stopped at its limit says nothing
+ * of how long the unit takes, and would set its next limit wrong.
+ */
+export const timesFrom = (results) => results.filter((one) => holds(one.verdict)).map((one) => [one.name, one.timing?.wall ?? one.took]).filter(([, seconds]) => typeof seconds === "number");
+
+/**
+ * The process groups a stopped look leaves to put away: every process
+ * under `root` (the shell the chain spawned) and the group each leads.
+ * Playwright starts each browser detached, the leader of a group of its
+ * own, so stopping the harness's group does not reach it, and a harness
+ * killed outright never closes it. `table` is `ps -A -o pid=,ppid=,pgid=`,
+ * read before the harness is stopped.
+ */
+export function groupsUnder(table, root) {
+  const rows = String(table)
+    .split("\n")
+    .map((line) => line.trim().split(/\s+/).map(Number))
+    .filter((row) => row.length === 3 && row.every(Number.isInteger));
+  const under = new Set([root]);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const [pid, ppid] of rows) if (under.has(ppid) && !under.has(pid)) (under.add(pid), (grew = true));
+  }
+  under.delete(root);
+  return [...new Set(rows.filter(([pid]) => under.has(pid)).map(([, , pgid]) => pgid))].filter((pgid) => pgid !== root && pgid > 1);
 }
 
 /** A limit in words: minutes, or seconds under two minutes. */
