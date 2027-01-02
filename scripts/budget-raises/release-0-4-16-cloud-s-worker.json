@@ -1,5 +1,0 @@
-{
-  "budget": "Cloud's worker",
-  "bytes": 43600,
-  "note": "Raised by a views manifest judged on a server without React's weight (#1232) and security and reliability fixes (#1231, #1234, #1235, #1236, #1237, #1238) in the 0.4.16 batch, with a little room between runs. Measured at 3,789,226 bytes, 40,235 over the ceiling, with every build of the batch merged."
-}

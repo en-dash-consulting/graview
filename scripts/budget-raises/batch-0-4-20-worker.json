@@ -1,5 +1,0 @@
-{
-  "budget": "Cloud's worker",
-  "bytes": 1100,
-  "note": "Raised by the 0.4.20 batch, which carries security and reliability fixes, a sighted seat's log that grows at the cost of the change, and a keyboard that stays where a person puts it. Cloud's own ceiling for its worker is 3,000 KiB gzipped from this release. Measured at 2_534_135 B against 2_533_100."
-}

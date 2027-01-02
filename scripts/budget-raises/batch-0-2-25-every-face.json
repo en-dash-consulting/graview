@@ -1,6 +1,0 @@
-{
-  "budget": "every face",
-  "minified": 4400,
-  "gzipped": 1600,
-  "note": "Raised with the 0.2.25 batch together (2026-12-04): the host marking a request to the owners and hiding a message there (#783), a person on a shared link held to Talk's visitor limits (#781), message acts judged by the act (#784), the universe's facts stopping on time in a slim entry (#782) and a worker view too large to draw in full keeping the page (#778). 4,151 / 1,415 B over, measured against main; held to 4,400 / 1,600. Measured at 3,666,769 / 1,335,616 B against 3,662,618 / 1,334,201 B."
-}

@@ -1,5 +1,0 @@
-{
-  "budget": "Cloud's worker",
-  "bytes": 3700,
-  "note": "Raised by the 0.4.19 batch, which carries security and reliability fixes and a pass that moves what a page does not draw with off its first load. Cloud measured its own worker at 2,482.46 KiB against its 2,484 KiB limit. Measured at 2_533_023 B against 2_529_400."
-}

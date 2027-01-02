@@ -18,8 +18,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { saysCompatibility, surfacesTouched } from "./lib/surfaces.mjs";
-import { HOSTED_BUDGET_NAMES } from "./lib/bundle-budget.mjs";
 import { raiseSaid } from "./lib/hosted-page.mjs";
+import { hostedLimitsRaised } from "./lib/sizes.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -178,23 +178,28 @@ if (foldedVersion) {
 }
 
 /*
- * A HOSTED PAGE SPENT ON PURPOSE, AND SAID (FR-179). A raise of a hosted
- * page's budget is a file in scripts/budget-raises/ that names the changeset
- * shipping it; that changeset arrives in the same pull request and says the
- * kilobytes the raise adds up front, so no change spends more of Cloud's
- * first load than its own words say.
+ * A HOSTED PAGE SPENT ON PURPOSE, AND SAID (FR-179). A hosted page's limit
+ * is its entry in scripts/sizes.json, and stays put; a pull request that
+ * raises it adds a changeset that says the kilobytes the raise adds up
+ * front, so no change spends more of Cloud's first load than its own words
+ * say.
  */
-const addedHere = (dir) => git("diff", "--name-only", "--diff-filter=A", range, "--", dir).split("\n").filter(Boolean);
-const hostedRaisesAdded = addedHere("scripts/budget-raises")
-  .filter((file) => file.endsWith(".json"))
-  .map((file) => ({ file, raise: JSON.parse(readFileSync(resolve(repoRoot, file), "utf8")) }))
-  .filter(({ raise }) => HOSTED_BUDGET_NAMES.includes(raise.budget));
-const unsaid = hostedRaisesAdded.filter(({ raise }) => !addedChangesetText.get(raise.changeset)?.includes(raiseSaid(raise)));
+const sizesAt = (ref) => {
+  try {
+    // Quietly: a base that predates the file has none, and that is no failure.
+    return JSON.parse(execFileSync("git", ["show", `${ref}:scripts/sizes.json`], { cwd: repoRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));
+  } catch {
+    return null;
+  }
+};
+const sizesHere = existsSync(resolve(repoRoot, "scripts/sizes.json")) ? JSON.parse(readFileSync(resolve(repoRoot, "scripts/sizes.json"), "utf8")) : null;
+const hostedRaised = hostedLimitsRaised(sizesAt(mergeBase), sizesHere);
+const unsaid = hostedRaised.filter((raise) => ![...addedChangesetText.values()].some((text) => text.includes(raiseSaid(raise))));
 if (unsaid.length > 0) {
   process.stderr.write(
-    `These raise a hosted page's budget, and no changeset this pull request adds says what they spend up front:\n` +
-      unsaid.map(({ file, raise }) => `  ${file}: ${raiseSaid(raise)} more up front on "${raise.budget}", changeset "${raise.changeset ?? "(none named)"}"\n`).join("") +
-      `\nName the changeset in the raise ("changeset": "<name>.md"), add it here, and say the kilobytes in it.\n`,
+    `This pull request raises a hosted page's limit in scripts/sizes.json, and no changeset it adds says what that spends up front:\n` +
+      unsaid.map((raise) => `  "${raise.budget}": ${raiseSaid(raise)} more up front\n`).join("") +
+      `\nSay the kilobytes ("${raiseSaid(unsaid[0])} more up front") in a changeset this pull request adds.\n`,
   );
   process.exit(1);
 }

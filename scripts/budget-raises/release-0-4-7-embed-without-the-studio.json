@@ -1,6 +1,0 @@
-{
-  "budget": "embed without the studio",
-  "minified": 0,
-  "gzipped": 2900,
-  "note": "Raised by what the 0.4.7 batch's port write across a quarter hour kept to its working set (#1137), a keystroke after a withheld change taken (#1142), and security and reliability fixes (#1136, #1139, #1140, #1141), with a little room for gzip's drift between runs. Measured at 658,499 / 231,264, 0 / 2,730 over the 0.4.6 ceiling, with every build of the batch merged."
-}

@@ -25,11 +25,13 @@ import {
   HOSTED_PAGE_COMPILED_BUDGET,
   HOSTED_PAGE_COMPILED_ENTRY,
   COMPOSER_BUDGET,
+  beforeDrawnLimit,
   measureComposerAlone,
   measureComposerDoor,
   measureHostedPage,
 } from "./hosted-page.mjs";
 import { bundleWorker, WORKER_BUDGET, WORKER_BUDGET_NAME } from "./import-cost.mjs";
+import { limitOf } from "./sizes.mjs";
 
 /** The hosted page before each face draws, as `a-hosted-page-keeps-to-its-budget.test.ts` names it. */
 export const beforeFaceName = (face) => `a hosted page before its ${face} face draws`;
@@ -77,20 +79,20 @@ export async function measureEveryBudget(repo, { log = () => {} } = {}) {
   rows.push(row(HOSTED_BUDGET_NAMES[0], "up front", hosted.upFront, { upFront: hosted.upFront, later: hosted.whenAsked, budget: HOSTED_PAGE_BUDGET }));
   rows.push(row(HOSTED_BUDGET_NAMES[1], "up front", handed.upFront, { upFront: handed.upFront, later: handed.whenAsked, budget: HOSTED_PAGE_COMPILED_BUDGET }));
   for (const [face, one] of Object.entries(hosted.beforeDrawn)) {
-    rows.push(row(beforeFaceName(face), "up front and the face", one, { upFront: hosted.upFront, later: { minified: one.fetched } }));
+    rows.push(row(beforeFaceName(face), "up front and the face", one, { upFront: hosted.upFront, later: { minified: one.fetched }, budget: beforeDrawnLimit(face) }));
   }
 
   log(COMPOSER_DOOR_NAME);
   const door = await measureComposerDoor(repo);
   rows.push(row(COMPOSER_DOOR_NAME, "behind its door", door.door, { upFront: door.upFront, later: door.door, budget: COMPOSER_BUDGET.door }));
   log(COMPOSER_ALONE_NAME);
-  rows.push(row(COMPOSER_ALONE_NAME, "in all", await measureComposerAlone(repo)));
+  rows.push(row(COMPOSER_ALONE_NAME, "in all", await measureComposerAlone(repo), { budget: limitOf(COMPOSER_ALONE_NAME) }));
 
   log(WORKER_BUDGET_NAME);
   const dir = mkdtempSync(join(tmpdir(), "graview-budget-delta-"));
   try {
     const worker = await bundleWorker(dir);
-    rows.push(row(WORKER_BUDGET_NAME, "one bundle", { minified: worker.bytes }, { budget: { minified: WORKER_BUDGET.bytes } }));
+    rows.push(row(WORKER_BUDGET_NAME, "one bundle, gzipped", { minified: worker.bytes, gzipped: worker.gzipped }, { budget: { gzipped: WORKER_BUDGET.gzipped } }));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -134,7 +136,9 @@ export function deltaMarkdown(deltas, { base = "the base", now = "this branch" }
   ];
   for (const one of deltas) {
     const status = !one.was ? " (new)" : !one.is ? " (gone)" : "";
-    const budget = one.is?.budget ? `${bytes(one.is.minified)} / ${bytes(one.is.budget.minified)}${one.is.minified > one.is.budget.minified ? " **over**" : ""}` : bytes(one.is?.minified);
+    // The size the budget holds: minified, or gzipped where it holds only that (Cloud's worker).
+    const held = one.is?.budget && one.is.budget.minified === null ? "gzipped" : "minified";
+    const budget = one.is?.budget ? `${bytes(one.is[held])} / ${bytes(one.is.budget[held])}${held === "gzipped" ? " gzipped" : ""}${one.is[held] > one.is.budget[held] ? " **over**" : ""}` : bytes(one.is?.minified);
     lines.push(`| ${one.name}${status} | ${one.holds} | ${signed(one.minified)} | ${signed(one.gzipped)} | ${signed(one.upFront)} | ${signed(one.later)} | ${budget} |`);
   }
   const grew = deltas.filter((one) => one.minified !== 0).length;

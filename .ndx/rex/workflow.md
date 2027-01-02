@@ -39,7 +39,11 @@ in is [`docs/process.md`](../../docs/process.md); the project itself is
    `5600+100*N`; a build with no slot picks a free hundred outside
    5190–5289): harnesses hold ports and CPU, and two chains on one machine
    fail each other.
-7. **Write no budget raise files on a PR; the batch writes them.** On a PR
+7. **Raise no byte limit on a PR or a batch.** Every limit is one entry
+   in `scripts/sizes.json`, counted from 0.4.18 (5%, or 8 KB if more; a
+   hosted page's first load 2%), and stays put; the release step writes
+   the measured sizes, never a limit. A new budget gets its entry with
+   `node scripts/write-sizes.mjs --add`. On a PR
    into main whose head is not `batch/*`, CI sets `GRAVIEW_BUDGET=warn`: a
    byte budget that is over is a warning in the job's summary and an
    annotation (on a push to main too), and the `batch/*` branch, Nightly
@@ -49,7 +53,8 @@ in is [`docs/process.md`](../../docs/process.md); the project itself is
    build's branch. What guards a mistake a PR can fix itself (a package a
    bundle must not carry, one left in a lazy chunk, the studio or a compiler
    up front, zod's share, a chunk count) fails on the PR too. Raises written
-   per PR conflicted with each other and summed wrong once merged.
+   per PR conflicted with each other and summed wrong once merged, and each
+   set its budget at the size of the day, so the next change went over.
    **Every build's report carries its delta against main for every budget
    entry, not only the ones it puts over.** After the first `pnpm build` on
    the base commit, `node scripts/budget-delta.mjs --save <file>` (outside
@@ -59,10 +64,11 @@ in is [`docs/process.md`](../../docs/process.md); the project itself is
    hosted pages, the visitor's forms, the composer and the rest), a zero
    row too, with what is up front and what is fetched later. Batch 0.2.41
    measured every face 14.9 KB over main where its builds had reported
-   about 5 KB, and spent an hour attributing the rest before its raises
-   could be trusted. A new byte ceiling joins `scripts/lib/budget-delta.mjs`
-   (`tests/a-builds-report-names-every-byte-budget.test.ts` fails until it
-   does).
+   about 5 KB, and spent an hour attributing the rest. A new byte ceiling
+   joins `scripts/lib/budget-delta.mjs` and `scripts/sizes.json`
+   (`tests/a-builds-report-names-every-byte-budget.test.ts` and
+   `tests/every-byte-limit-is-one-entry-in-the-sizes-file.test.ts` fail
+   until it does).
 8. **Write a `patch` changeset for every change under `packages/`, with a
    `Compatibility:` line where a surface is touched.** CI refuses a package
    change without one; a bump other than `patch` is a claim somebody must

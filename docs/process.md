@@ -43,9 +43,9 @@ flowchart TD
    branch and opens a pull request. Once CI is green and it has reported, the
    PR is frozen.
 4. **The batch** is one `batch/0-2-N` branch off main that merges the green
-   PRs in order, writes the budget raises for what they add together (on a
-   PR that is not a batch, CI sets `GRAVIEW_BUDGET=warn` and a byte budget
-   that is over only warns; the batch fails while it is over),
+   PRs in order (on a PR that is not a batch, CI sets `GRAVIEW_BUDGET=warn`
+   and a byte budget over its limit only warns; the batch fails while it is
+   over, and raises no limit: each stays put in `scripts/sizes.json`),
    and carries the release: `pnpm build && pnpm release:prepare` spends the
    changesets (the fixed group's next version, every changelog), scaffolds
    the version's record in `apps/site/releases.json`, writes the
@@ -82,7 +82,7 @@ flowchart TD
 | The chain on a laptop | `pnpm verify --all`; on a branch `pnpm verify` is `--changed`, what the change reaches by `docs/watch/coverage.json` | 32 min twelve wide on a twelve-core laptop shared with other builds, from 114 min (2026-11-23); `docs/watch/last-run.json` ranks the slowest | every claim and the watch, when a laptop run is wanted | the build or the batch |
 | PR CI | `ci.yml`: tests in three shards (a failed file rerun once; a pass then is a flake, annotated and listed for HQ, and a file that flakes twice in a week fails: `scripts/test-rerun-once.mjs`), typecheck, build, workerd, `graview check`, tarballs, scaffold, progression, first load, changeset | 6–13 min | what main's ruleset requires (`verify`, `changeset`) | automatic; the build reads it |
 | Nightly on a PR | `nightly.yml` dispatched on the frozen head: every harness in the chain but three that need a GPU, in sixteen shards, and the GPU leg | 27–34 min | harness, render and focus changes, before they merge | the dev-sync pass dispatches it |
-| The batch | merge in order, budget raises, `pnpm release:prepare` and the release record, PR CI, a Nightly on its head after the last push | about 80 min on 0.2.4 | the PRs hold together | the holder of `phase:release` |
+| The batch | merge in order, `pnpm release:prepare` (which writes the measured sizes) and the release record, PR CI, a Nightly on its head after the last push | about 80 min on 0.2.4 | the PRs hold together | the holder of `phase:release` |
 | Publish | `release.yml` in the `npm` environment: a green Nightly on the same tree, the advisory and signature checks, build, typecheck and tests only when no green CI run (every test job green) is on the same tree, trusted publish, tags, releases | the publish alone when CI ran green on the tree; 17–29 min of tests first when it did not | nothing reaches npm untested or unapproved | Nick approves; the workflow does the rest |
 | Nightly on main | `nightly.yml` every day at 07:17 UTC; Mondays at 09:17 also WebKit and Firefox | 27–34 min | main stays green between releases | automatic; red on main is fixed first |
 | Pages | `pages.yml` on every push to main | a few minutes | graview.dev says what main has | automatic |
@@ -120,7 +120,7 @@ production canary rolled back.
 | CI, Nightly, release, Pages | `.github/workflows/ci.yml`, `nightly.yml`, `release.yml`, `pages.yml`, `verify.yml` |
 | A harness's verdict | `docs/<name>.json`, named claims; on GitHub, the run's `verdicts-*` artifacts |
 | Problems the watch saw, across harnesses and runs | `docs/watch/ledger.json` |
-| A bundle budget raise | `scripts/budget-raises/<what-raised-it>.json`, one file per raise, written on the batch; what warns and what fails, `scripts/lib/budget-mode.mjs` |
+| A byte budget's limit | `scripts/sizes.json`, one entry per budget: its limit counted from 0.4.18 and why, and the sizes the last two releases measured (`scripts/write-sizes.mjs`, run by `pnpm release:prepare`); what warns and what fails, `scripts/lib/budget-mode.mjs` |
 | Versioning | `.changeset/` and [`.changeset/README.md`](../.changeset/README.md) |
 | What a version may change for a host | [`docs/stability.md`](stability.md) |
 | The release record (headline, summary, what breaks for a host) | `apps/site/releases.json`, shown on graview.dev's Releases page |
@@ -132,7 +132,7 @@ In one breath: branch and open a PR, never commit to main; write the failing
 test first; have the diff reviewed cold before the first push; once CI is
 green and you have reported, stop pushing; Nightly only on a frozen head and
 only for harness, render or focus changes; full harness runs on GitHub, not
-the laptop; no budget raise files on a PR; a `patch` changeset with a
+the laptop; no byte limit raised on a PR; a `patch` changeset with a
 `Compatibility:` line where a surface is touched; no security mechanism in any
 public text; report failing claims by name; no machine identifiers in the
 tree; en-US; a framework act named `graview:<name>`, and a fleet scan from

@@ -1,5 +1,0 @@
-{
-  "budget": "Cloud's worker",
-  "bytes": 5800,
-  "note": "Raised by the 0.4.18 batch, which carries security and reliability fixes. Cloud measured its own worker at 2,480.39 KiB and raised its limit to 2,484 KiB, as decided for 0.4.18. Measured at 2_529_241 B against 2_523_600."
-}

@@ -1,6 +1,0 @@
-{
-  "budget": "a host's bar and its menu",
-  "minified": 2900,
-  "gzipped": 990,
-  "note": "Raised by the 0.4.18 batch, which carries security and reliability fixes. Measured at 116_197 / 42_556 against 113_385 / 41_595."
-}
