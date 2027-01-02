@@ -161,7 +161,7 @@ describe.each(PORTS)("a list window narrowed and put in order over the live sock
     const [refused] = await say(protocol, socket, { t: "ask", cid: "n", q: { q: "count", kind: "task", where: { nope: "closed" } } });
     expect(refused).toMatchObject({ t: "answer", ok: false, reason: "invalid", sentence: expect.stringMatching(/no field or relation "nope"/) });
 
-    // A task relabelled to sort first moves within the window; the page is told its order.
+    // A task relabeled to sort first moves within the window; the page is told its order.
     const watch = page(keeper);
     await say(protocol, watch, hello);
     const held = windows(await say(protocol, watch, { t: "open", wid: "w", window: { ...ask, limit: 200 } }))[0]!;

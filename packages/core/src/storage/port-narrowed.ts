@@ -3,11 +3,12 @@ import type { AnyGraphNode } from "../graph/types.js";
 import { compareByOrder, meetsWhere, orderValuesOf, type LinkedOf, type OrderTerm, type WhereTerm } from "../kind-where.js";
 import { mayKeepField } from "../permissions/sight.js";
 import type { Principal } from "../permissions/types.js";
+import { namesUnseen } from "../ops/withheld.js";
 import { MESSAGE_KIND } from "../rooms/shape.js";
 import type { AnySchema } from "../schema/schema.js";
 import { indexedPart } from "./field-index.js";
 import { compareKeys, decodeKey, encodeKey, type Key, type KeyRange } from "./key.js";
-import { hexOf } from "./kept.js";
+import { hexOf, parsed } from "./kept.js";
 import { layout, type IndexedValue } from "./layouts.js";
 import type { Lead, PortStore, Read, SeatPageAsk } from "./port-store.js";
 import { cursorAfter, cursorKey, type Count } from "./seams.js";
@@ -35,9 +36,12 @@ import { cursorAfter, cursorKey, type Count } from "./seams.js";
  *   the entries the commit wrote, as a `where` sight's is.
  * - JUDGED IN MEMORY. Anything else: every record of the kind the seat is
  *   served, read through its own sight-led read as a list in its declared
- *   arrangement is (up to `NARROWED_READS` budgets of rows), each matched
- *   as it is served, put in order, and the page past where the last one
- *   ended cut from that. A relation's term reads the links of each record
+ *   arrangement is, up to `NARROWED_MOST` of them (fewer where the store's
+ *   budget is smaller), each matched as it is served, put in order, and
+ *   the page past where the last one ended cut from that. A list of more
+ *   than that is narrowed and ordered within the first it reads, and says
+ *   so (`partly`, its count not exact): read again on every commit to the
+ *   kind, a longer one would hold the thread for every act. A relation's term reads the links of each record
  *   it names that the seat sees. A window on it is read again when a commit
  *   changes the kind or a record a relation's term names.
  *
@@ -48,6 +52,8 @@ import { cursorAfter, cursorKey, type Count } from "./seams.js";
 
 /** How many reads of a kind's budget a list judged in memory reads on through before it is narrowed within what it read. */
 const NARROWED_READS = 16;
+/** The most records of a kind a list judged in memory reads for a seat, a commit at a time: past them it is narrowed and ordered within what it read. */
+export const NARROWED_MOST = 2_000;
 
 /** The most bytes a cursor's key takes, so a door seals every one in one block of its padding (`window-cursor.ts`). */
 const MOST_CURSOR_KEY = 600;
@@ -132,19 +138,20 @@ const wholeReads = new WeakMap<object, { readonly head: number; readonly instant
  * an instant for every list of the kind the seat narrows, orders or
  * arranges.
  */
-export function servedWholeOf<S extends AnySchema>(store: PortStore<S>, seat: Principal, kind: string, reads = NARROWED_READS): ServedWhole {
+export function servedWholeOf<S extends AnySchema>(store: PortStore<S>, seat: Principal, kind: string, reads = NARROWED_READS, most = store.budget): ServedWhole {
   const asOf = store.head;
   const instant = store.wallNow();
   let held = wholeReads.get(store);
   if (held?.head !== asOf || held.instant !== instant || held.held.size >= 256) wholeReads.set(store, (held = { head: asOf, instant, held: new Map() }));
-  const asked = JSON.stringify([seat, kind, store.budget, reads]);
+  const budget = Math.min(most, store.budget);
+  const asked = JSON.stringify([seat, kind, budget, reads]);
   const kept = held.held.get(asked);
   if (kept) return kept;
-  let whole = store.read(seat, { kind, limit: store.budget });
+  let whole = store.read(seat, { kind, limit: budget });
   const items = [...whole.page.items];
   const ranges = [...whole.ranges, ...(whole.counted ?? [])];
-  for (let read = 1; whole.page.cursor && items.length < store.budget && read < reads; read++) {
-    whole = store.read(seat, { kind, limit: store.budget - items.length, after: whole.page.cursor });
+  for (let read = 1; whole.page.cursor && items.length < budget && read < reads; read++) {
+    whole = store.read(seat, { kind, limit: budget - items.length, after: whole.page.cursor });
     items.push(...whole.page.items);
     ranges.push(...whole.ranges, ...(whole.counted ?? []));
   }
@@ -166,8 +173,14 @@ export interface Linked {
 /**
  * THE LINKS A NARROWED LIST'S RELATION TERMS READ: for each id a term
  * names that the seat sees, the records the relation joins it to the
- * other way, every id together under one budget. An id the seat may not see and one no
- * record has are alike: nothing is joined to either.
+ * other way, each id under a budget of its own, as a record window judges
+ * each of a record's relations: an id whose links run past it joins
+ * nothing and the list says it is partly read, so what one id's links hold
+ * never cuts another's short, and links past the budget never decide which
+ * of the first are matched. A link whose own data names a record the seat
+ * may not see is none of the seat's, as the memory store's view of the
+ * seat drops it. An id the seat may not see and one no record has are
+ * alike: nothing is joined to either.
  */
 export function linkedOf<S extends AnySchema>(store: PortStore<S>, seat: Principal, where: readonly WhereTerm[], sees: (id: string) => boolean = (id) => {
   const record = store.recordOf(id);
@@ -176,8 +189,7 @@ export function linkedOf<S extends AnySchema>(store: PortStore<S>, seat: Princip
   const joined = new Map<string, ReadonlySet<string>>();
   const ranges: KeyRange[] = [];
   let cut = false;
-  // One budget for every id every term names: an ask of many ids reads no more than an ask of one.
-  let read = 0;
+  const seesNamed = (id: string) => store.seesId(seat, id);
   for (const term of where) {
     if (!("relation" in term)) continue;
     const back = term.direction === "out" ? "in" : "out";
@@ -186,13 +198,17 @@ export function linkedOf<S extends AnySchema>(store: PortStore<S>, seat: Princip
       if (joined.has(asked)) continue;
       const range = layout.E.of(id, term.relation, back);
       ranges.push(range);
-      const ids = new Set<string>();
-      if (sees(id) && !cut) {
-        for (const [key] of store.port.scan({ ...range, limit: store.budget - read + 1 })) {
+      let ids = new Set<string>();
+      if (sees(id)) {
+        let read = 0;
+        for (const [key, value] of store.port.scan({ ...range, limit: store.budget + 1 })) {
           if (++read > store.budget) {
             cut = true;
+            ids = new Set();
             break;
           }
+          const data = parsed<{ data?: unknown }>(value).data;
+          if (data !== undefined && namesUnseen(data, seesNamed)) continue;
           ids.add(String(decodeKey(key).at(-1)));
         }
       }
@@ -270,6 +286,9 @@ export interface NarrowedPage {
   readonly lost?: true;
 }
 
+/** Each list of records narrowed and ordered, by the records it was read from, the ask, and the links its terms read. */
+const sortedLists = new WeakMap<readonly NarrowedEntry[], Map<string, { readonly linked: LinkedOf; readonly matched: readonly NarrowedEntry[]; readonly list: readonly NarrowedEntry[]; readonly valuesOf: (one: NarrowedEntry) => unknown[] }>>();
+
 /**
  * A PAGE OF THE RECORDS A SEAT IS SERVED, NARROWED AND IN ORDER: those
  * that meet every term of `where` as they are served, in `order`, ties in
@@ -278,15 +297,25 @@ export interface NarrowedPage {
  */
 export function narrowedPage(shown: readonly NarrowedEntry[], ask: NarrowedPageAsk, linked: LinkedOf): NarrowedPage {
   const limit = Math.max(0, Math.floor(ask.limit));
-  const matched = ask.where.length === 0 ? [...shown] : shown.filter((one) => meetsWhere(one.node as never, ask.where, linked));
   const inRank = ask.order.length === 0;
-  const values = new Map<string, unknown[]>();
-  const valuesOf = (one: NarrowedEntry): unknown[] => {
-    let held = values.get(one.node.id);
-    if (!held) values.set(one.node.id, (held = orderValuesOf(one.node as never, ask.order)));
-    return held;
-  };
-  const list = inRank ? matched : [...matched].sort((a, b) => compareByOrder(valuesOf(a), valuesOf(b), ask.order) || compareKeys(a.key, b.key));
+  // Narrowed and ordered once for every page and window of the same ask over the same records: a window is read again a commit at a time.
+  let sorted = sortedLists.get(shown);
+  if (!sorted) sortedLists.set(shown, (sorted = new Map()));
+  const asked = JSON.stringify([ask.where, ask.order]);
+  let held = sorted.get(asked);
+  if (held?.linked !== linked) {
+    const matched = ask.where.length === 0 ? [...shown] : shown.filter((one) => meetsWhere(one.node as never, ask.where, linked));
+    const values = new Map<string, unknown[]>();
+    const valuesOf = (one: NarrowedEntry): unknown[] => {
+      let kept = values.get(one.node.id);
+      if (!kept) values.set(one.node.id, (kept = orderValuesOf(one.node as never, ask.order)));
+      return kept;
+    };
+    const list = inRank ? matched : [...matched].sort((a, b) => compareByOrder(valuesOf(a), valuesOf(b), ask.order) || compareKeys(a.key, b.key));
+    if (sorted.size >= 64) sorted.clear();
+    sorted.set(asked, (held = { linked, matched, list, valuesOf }));
+  }
+  const { matched, list, valuesOf } = held;
   let start = 0;
   if (ask.after) {
     if (inRank) {
@@ -319,14 +348,24 @@ export function narrowedPage(shown: readonly NarrowedEntry[], ask: NarrowedPageA
  * the links its relation terms read: a commit that changes the kind, or a
  * record a relation's term names, reads it again.
  */
+/** What each set of relation terms read, by the records of the seat's they narrow: once a head and an instant, as those are. */
+const linkedReads = new WeakMap<readonly NarrowedEntry[], Map<string, Linked>>();
+
 export function readNarrowed<S extends AnySchema>(store: PortStore<S>, seat: Principal, ask: SeatPageAsk): Read {
   const { kind } = ask;
   const kindRange = layout.K.ofKind(kind);
   const asOf = store.head;
-  const whole = servedWholeOf(store, seat, kind);
+  const whole = servedWholeOf(store, seat, kind, NARROWED_READS, NARROWED_MOST);
   const where = ask.where ?? [];
   const order = ask.order ?? [];
-  const linked = linkedOf(store, seat, where);
+  let links = linkedReads.get(whole.shown);
+  if (!links) linkedReads.set(whole.shown, (links = new Map()));
+  const linkedAsked = JSON.stringify(where.filter((term) => "relation" in term));
+  let linked = links.get(linkedAsked);
+  if (!linked) {
+    if (links.size >= 64) links.clear();
+    links.set(linkedAsked, (linked = linkedOf(store, seat, where)));
+  }
   const afterKey = ask.after ? cursorKey(ask.after, kindRange) : undefined;
   const page = narrowedPage(whole.shown, { where, order, limit: ask.limit, ...(afterKey ? { after: afterKey } : {}) }, linked.of);
   const exact = !whole.cut && !linked.cut;

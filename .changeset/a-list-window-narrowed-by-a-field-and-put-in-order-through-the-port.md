@@ -1,0 +1,8 @@
+---
+"@graview/core": patch
+"@graview/ship": patch
+---
+
+List windows can be narrowed by a field and put in order through the port. A page asks a kind's list with `where` and `order` as `useKind` asks them, a page question and a count question alike, and `windowAskOf` answers it as `@graview/core/kind-pages` answers over the whole store, for the seat the socket was signed in as: a field or relation the seat is not served is answered as one the kind lacks, counts are what the seat sees, and a cursor serves only the ask it was handed for. A `where` on a field the index keeps, asked by a seat that sees the kind whole or whose own `where` is on the same field, is read from the field index and matched on commit from the entries a commit writes; anything else is judged over the records the seat is served, up to 2,000 of them, and a longer list is narrowed and ordered within the first it reads and says so (`partly`, its count not exact). A record that moves into, out of or within a narrowed window, or out of the seat's sight, reaches the window on commit. `kind-pages` and the port judge a `where` and an order with the same code.
+
+Compatibility: additive. On the wire (`WINDOWS_WIRE` 1), a list window and a page question take `where` and `order`, and the count question takes `where`, as `KindWhere` and `KindOrder`; a page that sends neither is answered as before, and an arranged list takes neither. New on `@graview/core/storage`: `SeatPageAsk.where`, `SeatPageAsk.order`, and `SeatPage.narrowed` and `SeatPage.ordered` on a page so read; `WindowSocket.count` takes a `where`. New on `@graview/core/kind-pages`: the `KeptKinds` type, which `judgeKindAsk` takes where it took a set.

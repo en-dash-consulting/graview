@@ -79,6 +79,13 @@ const linkAbout = defineMutation("link-about", {
     ctx.addEdge({ kind: "about", from: args.id, to: args.to });
   },
 });
+const linkNoting = defineMutation("link-about-noting", {
+  title: "Link a task to a project, noting another record",
+  input: z.object({ id: z.string(), to: z.string(), ref: z.string() }),
+  apply(ctx, args) {
+    ctx.addEdge({ kind: "about", from: args.id, to: args.to, data: { ref: args.ref } } as never);
+  },
+});
 const policy = installation.withPolicy({
   grants: [{ roles: ["keeper"], mutations: "*" }],
   sees: [
@@ -91,7 +98,7 @@ const policy = installation.withPolicy({
     { roles: ["guest"], kinds: ["task"], where: { field: "status", is: ["open", "held"] } },
   ],
 });
-const app = defineApp({ name: "narrowed", schema, mutations: [fill, setStatus, setPoints, openProject, linkAbout, ...installation.mutations] as never, policy });
+const app = defineApp({ name: "narrowed", schema, mutations: [fill, setStatus, setPoints, openProject, linkAbout, linkNoting, ...installation.mutations] as never, policy });
 
 const keeper: Principal = { kind: "human", id: "user:kay", name: "Kay", roles: ["keeper"] };
 const reader: Principal = { kind: "human", id: "user:rea", name: "Rea", roles: ["reader"] };
@@ -106,9 +113,9 @@ interface Fixture {
   act(name: string, args: Record<string, unknown>): void;
 }
 
-function fixture(port: StoragePort): Fixture {
+function fixture(port: StoragePort, budget?: number): Fixture {
   const memory = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations as never, policy: app.policy, now: () => NOW });
-  const store = openPortStore<AnySchema>({ port, app: app as never, now: () => NOW });
+  const store = openPortStore<AnySchema>({ port, app: app as never, now: () => NOW, ...(budget ? { budget } : {}) });
   const act = (name: string, args: Record<string, unknown>) => store.commitOps(memory.apply({ name, args }, { author: SYSTEM }).ops as Operation[]);
   act("fill", {});
   return { store, memory, act };
@@ -355,6 +362,54 @@ describe.each(PORTS)("a list window narrowed and put in order through %s", (_, m
     act("set-status", { id: taskId(1), status: "closed" });
     check("the task closed again, out of the guest's sight");
     expect(windows[1]!.state().held.has(taskId(1))).toBe(false);
+  });
+
+  it("orders a list longer than it reads within the records it read, and says so: not exact, partly", () => {
+    const { store } = fixture(makePort(), 20);
+    const page = store.listPage(keeper, { kind: "task", limit: 5, order: [{ field: "label", down: true }] });
+    expect(page.partly).toBe(true);
+    expect(page.count.exact).toBe(false);
+    // The first twenty in rank order, put in order: every one of them, and none past them.
+    const first = store.listPage(keeper, { kind: "task", limit: 20 }).items;
+    expect(page.items.map((node) => node.id)).toEqual([...first].sort((a, b) => String(b["label"]).localeCompare(String(a["label"]), "en", { numeric: true })).slice(0, 5).map((node) => node.id));
+    // The field index's read is not cut so: a `where` it leads is counted whole.
+    expect(store.listPage(keeper, { kind: "task", limit: 5, where: [{ field: "status", values: ["open"] }] }).count).toMatchObject({ count: TASKS / 3, exact: true });
+  });
+
+  it("answers a relation's list the same however many records the seat may not see are linked to the records it names", () => {
+    const { store, memory, act } = fixture(makePort(), 60);
+    act("open-project", { id: "project-b", open: true });
+    const ask = { kind: "task", limit: 100, where: { about: ["project-a", "project-b"] } };
+    const before = said([door(store, guest).open(ask), door(store, guest).count("task", ask.where)]);
+    const expected = memoryReads(memory, guest, "task", { where: ask.where });
+    expect(opened(door(store, guest).open(ask)).items.map((node) => node.id)).toEqual(expected.records.map((node) => node.id));
+    // Closed tasks, which the guest may not see, linked to project-a: nothing the guest is answered changes.
+    for (const n of [1, 7, 13, 19, 25]) act("link-about", { id: taskId(n), to: "project-a" });
+    expect(said([door(store, guest).open(ask), door(store, guest).count("task", ask.where)])).toBe(before);
+  });
+
+  it("matches no link whose own data names a record the seat may not see, as the memory store's view of the seat drops it", () => {
+    const { store, memory, act } = fixture(makePort());
+    // project-b is closed: the reader may not see it. task-005 is linked to project-a noting it.
+    act("link-about-noting", { id: taskId(5), to: "project-a", ref: "project-b" });
+    const expected = memoryReads(memory, reader, "task", { where: { about: "project-a" } });
+    expect(expected.records.some((node) => node.id === taskId(5))).toBe(false);
+    const { items } = everyPage(door(store, reader), { kind: "task", where: { about: "project-a" } }, 50);
+    expect(items.map((node) => node.id)).toEqual(expected.records.map((node) => node.id));
+    // The keeper sees project-b, and the link.
+    expect(everyPage(door(store, keeper), { kind: "task", where: { about: "project-a" } }, 50).items.some((node) => node.id === taskId(5))).toBe(true);
+  });
+
+  it("refuses an order of more than eight fields and a list naming more than sixteen records by its relations, and orders by a field once", () => {
+    const { store } = fixture(makePort());
+    const socket = door(store, keeper);
+    expect(socket.open({ kind: "task", limit: 5, order: Array.from({ length: 9 }, () => "label") })).toMatchObject({ ok: false, reason: "invalid" });
+    expect(socket.open({ kind: "task", limit: 5, where: { about: Array.from({ length: 17 }, (_, n) => `project-${n}`) } })).toMatchObject({ ok: false, reason: "invalid" });
+    const once = opened(socket.open({ kind: "task", limit: 5, order: ["-points", "label"] }));
+    const again = opened(socket.open({ kind: "task", limit: 5, order: ["-points", "label", "points", "-label"] }));
+    expect(again.items).toEqual(once.items);
+    // The same ask: a cursor of one serves the other.
+    expect(socket.open({ kind: "task", limit: 5, order: ["-points", "label", "points"], after: once.cursor }).ok).toBe(true);
   });
 
   it("tells a narrowed window nothing of a change to a record the seat may not see", () => {

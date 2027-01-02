@@ -110,6 +110,11 @@ import { linkedOf, narrowedPage } from "./port-narrowed.js";
  *   A count that is "at least" says a relation's links were read no further
  *   under the budget, which turns on how many links it judged.
  *
+ * - A list narrowed by a relation reads the links of each record its terms
+ *   name that the seat sees, each under a budget of its own: past it, that
+ *   record is matched by nothing and the list is `partly` read, which turns
+ *   on how many links the record has, as a record window's count does.
+ *
  * One door a store: a second door on the same store holds its own limits.
  * On no page: a page holds windows, never a port.
  */
@@ -432,6 +437,10 @@ function askOf(
 
 /** The most characters `where` and `order` may take together, as JSON. */
 const MOST_NARROWING = 16 * 1024;
+/** The most fields a list is put in order by. */
+const MOST_ORDER_TERMS = 8;
+/** The most records a list's relation terms name together: each reads its links under a budget of its own. */
+const MOST_RELATION_IDS = 16;
 
 const isWhereValue = (value: unknown): value is WhereValue => typeof value === "string" || typeof value === "boolean" || (typeof value === "number" && Number.isFinite(value));
 
@@ -469,7 +478,8 @@ function canonical(where: readonly WhereTerm[], order: readonly OrderTerm[]): { 
       const y = "field" in b ? b.field : b.relation;
       return x < y ? -1 : x > y ? 1 : 0;
     });
-  const orders = order.map((term) => ({ field: term.field, down: term.down }));
+  // A field ordered by again never changes the order: each once, where it first is.
+  const orders = order.filter((term, at) => order.findIndex((one) => one.field === term.field) === at).map((term) => ({ field: term.field, down: term.down }));
   return { ...(terms.length > 0 ? { where: terms } : {}), ...(orders.length > 0 ? { order: orders } : {}) };
 }
 
@@ -1387,10 +1397,11 @@ export function windowAskOf<S extends AnySchema>(store: PortStore<S>, options: W
         } catch {
           return undefined;
         }
-        if (size > MOST_NARROWING) return undefined;
+        if (size > MOST_NARROWING || (Array.isArray(order) && order.length > MOST_ORDER_TERMS)) return undefined;
         const judged: KindAskJudged = judgeKindAsk(store.options.app.schema, kind, { ...(where !== undefined ? { where } : {}), ...(order !== undefined ? { order } : {}) }, keptFromSeat, { ...(store.policy ? { policy: store.policy } : {}), principal: socket.seat });
         if (!judged.ok) return { says: judged.says };
         if (judged.hidden) return shapedNarrowing(where, order);
+        if (judged.where.reduce((ids, term) => ids + ("relation" in term ? term.values.length : 0), 0) > MOST_RELATION_IDS) return undefined;
         return canonical(judged.where, judged.order);
       };
       const asked = (raw: unknown) => askOf(raw, limits.windowPage, narrowing, (kind, arrangement, narrowed, cursor) => seal.open(boundOf(kind, arrangement, narrowed), cursor));
