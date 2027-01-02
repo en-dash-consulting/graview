@@ -55,6 +55,7 @@ export interface BusyPiece {
   busyMarksOf(store: object): BusyMarks;
   busyMarksIn(log: { all(): readonly Operation[]; epochs(): readonly Epoch[] }): BusyMarks;
   busyMarksOver(ops: readonly Operation[], base: GraphSnapshot, seeds?: BusyMarks): BusyMarks;
+  mergedMark(was: BusyMark | undefined, next: BusyMark): BusyMark;
   busyMarksSaidNow(ops: readonly Operation[], now: (id: string) => { readonly node: Readonly<Record<string, unknown>> | undefined; readonly links: readonly GraphEdge[] }, seeds?: BusyMarks): BusyMarks;
   busyAll(log: object, marks: BusyMarks, all: readonly Operation[]): readonly Operation[];
   busyOps(ops: readonly Operation[], marks: BusyMarks | undefined): readonly Operation[];

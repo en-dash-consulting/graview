@@ -228,7 +228,7 @@ export const LOG_METHODS = {
 function busyMarksBehindOf(part: BusyPiece, store: Store<AnySchema>, seq: number): BusyMark[] {
   const log = store.log;
   const behind = new Map(part.busyMarksBehind(part.busyMarksIn({ all: () => log.all().slice(0, Math.max(0, seq - log.horizon)), epochs: () => log.epochs().filter((epoch) => epoch.seq <= seq) }), seq).map((mark) => [mark.id, mark]));
-  for (const mark of lentMarks(part, store).values()) if (mark.through < seq) behind.set(mark.id, joined(behind.get(mark.id), mark));
+  for (const mark of lentMarks(part, store).values()) if (mark.through < seq) behind.set(mark.id, part.mergedMark(behind.get(mark.id), mark));
   return [...behind.values()];
 }
 
@@ -237,21 +237,6 @@ function lentMarks(part: BusyPiece, store: Store<AnySchema>): ReadonlyMap<string
   const given = LENT.get(store);
   if (!given) return new Map();
   return given instanceof Map ? (given as ReadonlyMap<string, BusyMark>) : part.busyMarksOf((given as { readonly from: object }).from);
-}
-
-/** Two marks of one record as one: what either keeps, as the later reads it. */
-function joined(was: BusyMark | undefined, next: BusyMark): BusyMark {
-  if (!was) return next;
-  const [early, late] = was.through > next.through ? [next, was] : [was, next];
-  const fields = [...new Set([...early.fields, ...late.fields])];
-  const edges = [...new Set([...(early.edges ?? []), ...(late.edges ?? [])])];
-  const values: Record<string, unknown> = {};
-  for (const field of fields) {
-    const from = late.fields.includes(field) ? late.values : early.values;
-    if (Object.hasOwn(from, field)) values[field] = from[field];
-  }
-  const links = [...new Set([...(late.links ?? []), ...(early.links ?? [])])];
-  return { id: late.id, fields, ...(edges.length > 0 ? { edges } : {}), through: late.through, values, ...(links.length > 0 ? { links } : {}) };
 }
 
 /** Whether a store was lent a mark through `seq` or later: what it stands for behind `seq` is read from no op there. */
