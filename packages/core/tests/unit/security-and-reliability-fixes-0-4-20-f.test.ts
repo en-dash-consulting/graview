@@ -637,9 +637,9 @@ describe("security and reliability fixes", () => {
     sameAsFresh(after, SEATS, "a role in a team taken away under the new rule");
   });
 
-  // Five seeded runs of two hundred changes: a thousand in all.
-  it.each([0x5eed_1277, 0x0b5e_55ed, 0x1d_ea5e, 0x7a11_0c3e, 0x2f5c_a1])(
-    "over two hundred random changes from seed %i, each seat compared after each one",
+  // Eight seeded runs of a hundred changes each.
+  it.each([0x5eed_1277, 0x0b5e_55ed, 0x1d_ea5e, 0x7a11_0c3e, 0x2f5c_a1, 0x3c0f_fee, 0x51de_d00d, 0x6a7e_5])(
+    "over a hundred random changes from seed %i, each seat compared after each one",
     { timeout: 10_000 },
     (start) => {
       let seed = start;
@@ -826,8 +826,18 @@ describe("security and reliability fixes", () => {
           () => {
             const id = pick(reused);
             const held = nodeOf(store, id);
+            const roll = random();
             if (held) land(store, remove(store, id), pick(AUTHORS));
-            else if (random() < 0.5 && ofKind("topic").length > 0)
+            // A doc under an id once another kind's: its sight then moves by a role in its team, untouched.
+            else if (roll < 0.4)
+              land(
+                store,
+                add({ id, kind: "doc", title: "Reused" }, [
+                  ["inTeam", pick(ofKind("team"))],
+                ]),
+                pick(AUTHORS),
+              );
+            else if (roll < 0.7 && ofKind("topic").length > 0)
               land(
                 store,
                 add({ id, kind: "comment", text: "Reused" }, [
@@ -908,6 +918,26 @@ describe("security and reliability fixes", () => {
             land(store, patch(store, pick(ofKind("event")), { notes: `Notes ${made++}` }), pick(AUTHORS)),
         ],
         [
+          "an id a topic held taken by a doc, and a role in its team changed",
+          () => {
+            // Each seat reads between the steps, so its log is grown past each: the doc's sight then moves by the role alone.
+            const read = () => Object.values(seats).forEach((seat) => served(store, seat));
+            const id = pick(reused);
+            if (nodeOf(store, id)) land(store, remove(store, id), pick(AUTHORS));
+            land(store, add({ id, kind: "topic", title: "Short-lived", status: "open" }), pick(AUTHORS));
+            read();
+            land(store, remove(store, id), pick(AUTHORS));
+            read();
+            // A role a seat's person holds, in a team: where a viewer's sight of a doc turns on whether it edits.
+            const held = store.graph.allEdges().filter((edge) => edge.kind === "holder" && Object.values(SEATS).some((seat) => seat.id === edge.to));
+            const role = held.length > 0 ? nodeOf(store, pick(held).from) : undefined;
+            const team = (role && store.graph.allEdges().find((edge) => edge.from === role.id && edge.kind === "ofTeam")?.to) ?? pick(ofKind("team"));
+            land(store, add({ id, kind: "doc", title: "Reused" }, [["inTeam", team]]), pick(AUTHORS));
+            read();
+            if (role) land(store, patch(store, role.id, { role: role["role"] === "editor" ? "viewer" : "editor" }));
+          },
+        ],
+        [
           "a seat's roles taken away or given back",
           () => {
             const name = pick(Object.keys(SEATS));
@@ -918,7 +948,7 @@ describe("security and reliability fixes", () => {
           },
         ],
       ];
-      for (let round = 0; round < 200; round++) {
+      for (let round = 0; round < 100; round++) {
         const [change, run] = pick(changes);
         run();
         // Some seats read after each change, some only after several: a log grown by one op, and by many.
