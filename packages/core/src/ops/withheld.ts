@@ -214,7 +214,8 @@ function servedPrimitive(primitive: Primitive, lens: SeatLens): Primitive | unde
 
 /**
  * THE OP AS A SEAT THAT MAY NOT SEE IT RECEIVES IT. Its id, seq, batch and
- * time stand; who made it, what it meant and the call go. Its
+ * time stand, and a publish's seq it serves readers through
+ * (`publishedThrough`); who made it, what it meant and the call go. Its
  * primitives keep the ones that touch only what the seat is served, as it
  * is served them (FR-55) — a change to a record the seat can see still
  * reaches it, or its copy of the graph would go stale, and no id of what it
@@ -243,6 +244,8 @@ export function withhold(op: Operation, seeing: SeatLens | ((id: string) => bool
     writes: op.writes.filter(kept),
     at: op.at,
     ...(op.undoes !== undefined ? { undoes: op.undoes } : {}),
+    // How far readers are served, a seq and nothing else: a reader's page draws the app through it, as the server serves it (`servedBehind`).
+    ...(op.publishedThrough !== undefined ? { publishedThrough: op.publishedThrough } : {}),
     withheld: true,
   };
 }
