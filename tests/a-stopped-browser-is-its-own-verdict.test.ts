@@ -313,3 +313,13 @@ describe("navigation says which step hung", () => {
     expect(source).toMatch(/report\.verdict = judgedWhole\(theVerdict, report\);/);
   });
 });
+
+describe("an error thrown in a live page is a claim, not a stopped browser", () => {
+  it("gives a Playwright timeout in a page the second look, as before", () => {
+    // present on a Nightly: the press was called intercepted by the dialog it had just opened.
+    const verdict = { checks: { aChangeAskedInADeckStandsOverItUntilItIsAnswered: { ok: false, stopped: "TimeoutError: frame.click: Timeout 30000ms exceeded.\n  - <dialog open data-graview-confirm-act> intercepts pointer events" } } };
+    const output = '  "aChangeAskedInADeckStandsOverItUntilItIsAnswered": {\n  "ok": false,\n  "stopped": "TimeoutError: frame.click: Timeout 30000ms exceeded."\nwrote docs/present.json';
+    expect(stopOf({ code: 1, output, verdicts: [verdict] })).toBeNull();
+    expect(afterFirstLook(look(1, output))).toBe("second-look");
+  });
+});
