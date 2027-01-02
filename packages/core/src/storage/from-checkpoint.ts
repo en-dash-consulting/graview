@@ -5,7 +5,7 @@ import type { KeptDecline } from "../ops/tidying.js";
 import type { AnySchema } from "../schema/schema.js";
 import { encodeNumber, EVERY_KEY } from "./key.js";
 import { formatKey, HEAD_KEY, type StoragePort } from "./port.js";
-import { boundBeforeKey, formatWrites, json, MODULES_KEY, Pending, writeCheckpointGone, writeCheckpointLink, writeCheckpointRecord, type KeptShape } from "./kept.js";
+import { boundBeforeKey, formatWrites, json, keepNamed, MODULES_KEY, NAMED_KEPT, Pending, writeCheckpointGone, writeCheckpointLink, writeCheckpointRecord, type KeptShape } from "./kept.js";
 import { LOG_START_KEY, type LogStart } from "./log-start.js";
 import { keepDecline } from "./declines-kept.js";
 import { keepBusyMark } from "./busy-kept.js";
@@ -196,6 +196,7 @@ export function beginFill(port: StoragePort, schema: AnySchema, shape: KeptShape
   pending.put(formatKey("S"), encodeNumber(2));
   const begun: Filling = { f: said, stage: "removed", at: 0 };
   pending.put(FILLING_KEY, json(begun));
+  pending.put(NAMED_KEPT, new Uint8Array(0));
   port.batch(pending.writes(), { head: 0 });
   return begun;
 }
@@ -243,6 +244,7 @@ export function fillStep(port: StoragePort, schema: AnySchema, shape: KeptShape,
       const maker = checkpoint.creators?.[node.id];
       const wrote = checkpoint.writers?.[node.id];
       writeCheckpointRecord(pending, node, { seq: touchedAt, ...(maker !== undefined ? { maker } : {}), ...(wrote ? { wrote } : {}) });
+      for (const seat of Object.values(wrote ?? {})) keepNamed(pending, seat);
     }
     if (at >= nodes.length) next();
   } else if (stage === "links") {
@@ -256,6 +258,7 @@ export function fillStep(port: StoragePort, schema: AnySchema, shape: KeptShape,
     while (at < bound.length && !full()) {
       const [seat, id] = bound[at++]!;
       if (!held.has(seat)) pending.put(boundBeforeKey(seat), json(id));
+      keepNamed(pending, seat);
     }
     if (at >= bound.length) next();
   } else if (stage === "declines") {

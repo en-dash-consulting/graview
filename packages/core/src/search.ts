@@ -5,6 +5,7 @@ import { arrangeable, asksForThePast, conditionHolds, type ArrangeContext, type 
 import { describeArg } from "./mutations/arg-shape.js";
 import type { Operation } from "./ops/types.js";
 import type { Principal } from "./permissions/types.js";
+import { cameByLink } from "./permissions/policy.js";
 import { actTitle, humanizeField, isCurrent, labelOf, pluralLabel, pluralOf as pluralOfKind } from "./schema/define-node.js";
 import { readableFields, tellApart } from "./schema/reading.js";
 import type { AnySchema } from "./schema/schema.js";
@@ -814,7 +815,8 @@ function storeReader<S extends AnySchema>(store: Store<S>, principal: Principal)
   // A record some of whose fields its sight keeps is searched as the seat is served it: no hit on what it may not read (Roadmap f-field-sight).
   // And one told none of when each was made and touched is searched as it is served them: none of the four (`toldTouches`).
   let served: false | ReturnType<Store<S>["seenBy"]>["graph"] | undefined;
-  const servedOf = () => (served === undefined ? (served = (FIELD_SIGHT.keptFrom?.(store, principal) || !told) && store.seenBy(principal).graph) : served);
+  // And a seat that came by the app's link, as it is served each record: nobody's name that it is told as somebody (`talkApart`).
+  const servedOf = () => (served === undefined ? (served = (FIELD_SIGHT.keptFrom?.(store, principal) || !told || cameByLink(principal)) && store.seenBy(principal).graph) : served);
   return {
     schema: store.schema as AnySchema,
     keeps: (kind) => kept.has(kind) || off.has(kind),

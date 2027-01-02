@@ -1,5 +1,5 @@
 import * as z from "../schema/zod.js";
-import { conditionProblems } from "../job-findings.js";
+import { conditionProblems, quotedList as quoted, whereFix } from "../job-findings.js";
 import { nearestAct } from "../mutations/act-spelling.js";
 import type { ActStep } from "../workflow-shape.js";
 import { farArgsFindings, farReferenceFindings, farWords, isFarReference } from "./far.js";
@@ -15,11 +15,8 @@ import type { WorkflowWorld } from "./world.js";
  * it made last time (`@graview/tools/workflows`).
  */
 
-const quoted = (names: Iterable<string>): string => [...names].map((name) => `"${name}"`).join(", ") || "none";
-
 /** The names a key's `{field}` template reads. */
 export const keyFields = (key: string): string[] => [...key.matchAll(/\{([^{}|\s]+)(?:\s*\|[^{}]*)?\}/g)].map((found) => found[1]!);
-
 
 /** Whether a step's value is worked out as it runs (`{ expr }`, `$subject`) rather than written as it is. */
 const workedOut = (value: unknown): boolean => value === "$subject" || (value !== null && typeof value === "object" && !Array.isArray(value) && "expr" in value);
@@ -88,7 +85,7 @@ export const actStep: StepKind<ActStep> = {
       if (!kind) out.push({ code: "workflow-kind-unknown", severity: "error", path: `${at}.over.kind`, message: `${said} runs over "${step.over.kind}" records, and "${step.over.kind}" is not a kind of this app.`, fix: `Name one of its kinds: ${quoted(world.kinds.keys())}.` });
       else if (step.over.where !== undefined) {
         for (const problem of conditionProblems(step.over.where, step.over.kind, kind, world)) {
-          out.push({ code: "workflow-where-invalid", severity: "error", path: `${at}.over.where`, message: `${said} cannot pick its records: ${problem}.`, fix: `Write it in the rule language over the fields of "${step.over.kind}" (${quoted(Object.keys(kind.fields))}) and its relations.` });
+          out.push({ code: "workflow-where-invalid", severity: "error", path: `${at}.over.where`, message: `${said} cannot pick its records: ${problem}.`, fix: whereFix(step.over.kind, Object.keys(kind.fields)) });
         }
       }
     }

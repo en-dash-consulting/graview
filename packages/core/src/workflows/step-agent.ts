@@ -1,4 +1,5 @@
 import * as z from "../schema/zod.js";
+import { quotedList as quoted } from "../job-findings.js";
 import type { AgentStep } from "../workflow-shape.js";
 import { farReferenceFindings, farReferenceOf, isFarReference } from "./far.js";
 import type { StepCheck, StepKind, StepShapes, WorkflowFinding } from "./steps.js";
@@ -17,8 +18,6 @@ import type { WorkflowWorld } from "./world.js";
  * says it (`./far.ts`), and read and run through the host
  * (`FarApps`, `@graview/tools/workflows`).
  */
-
-const quoted = (names: Iterable<string>): string => [...names].map((name) => `"${name}"`).join(", ") || "none";
 
 /** A kind or an act as the step's sentence says it: this app's by its noun, another app's with the app. */
 const nameWords = (name: string, noun: (kind: string) => string, kind: boolean): string => {

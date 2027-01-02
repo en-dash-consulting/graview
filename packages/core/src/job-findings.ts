@@ -56,7 +56,10 @@ export interface JobFinding {
   readonly fix: string;
 }
 
-const quotedList = (names: Iterable<string>): string => [...names].map((name) => `"${name}"`).join(", ") || "none";
+/** Names said in quotes, one after another, or "none". */
+export const quotedList = (names: Iterable<string>): string => [...names].map((name) => `"${name}"`).join(", ") || "none";
+/** What a workflow step is told of a `where` it cannot read: the fields of the kind it picks from. */
+export const whereFix = (kind: string, fields: Iterable<string>): string => `Write it in the rule language over the fields of "${kind}" (${quotedList(fields)}) and its relations.`;
 
 /** What is wrong with one job's `where`, said in sentences, or nothing. */
 function whereProblems(job: JobDeclaration, kind: JobKind, world: JobWorld): string[] {

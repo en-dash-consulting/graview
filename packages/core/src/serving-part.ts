@@ -1,5 +1,5 @@
 import type { GraphEdge, GraphSnapshot } from "./graph/types.js";
-import type { Judged } from "./permissions/sight.js";
+import type { Judged, Records } from "./permissions/sight.js";
 import { FIELD_SIGHT } from "./permissions/sight.js";
 import type { Principal } from "./permissions/types.js";
 import { seatOf } from "./seat-of.js";
@@ -42,10 +42,10 @@ export interface PresentPiece {
   presentOnly(ops: readonly Operation[], lens: SeatLens, latest?: Latest, given?: readonly Operation[]): Operation[];
   /** A room's messages as the seat is served them in this store, and who acts as a persona: nobody's account but its own. */
   talkApart(store: object, principal: Principal, person: (id: string) => boolean): TalkApart;
-  /** The records a text names as words of it (`namedIn`). */
-  named(graph: object, records: { ids(): readonly string[] }, text: string): string[];
+  /** Whether a seat may be told a string that is no record's id (`quotesSeen`). */
+  quotes(store: Pick<Judged, "graph" | "log" | "schema">, records: Records, text: string, sees: ((id: string) => boolean) | undefined, seat: Principal): boolean;
   /** Whether new ops make a record hidden from the seat that a text already served quotes (`quotedIn`). */
-  quoted(texts: ReadonlySet<string>, ops: readonly Operation[], judged: ReadonlyMap<string, boolean>, sees: (id: string) => boolean): boolean;
+  quoted(texts: ReadonlySet<string>, ops: readonly Operation[], judged: ReadonlyMap<string, boolean>, sees: (id: string) => boolean, store: Pick<Judged, "graph" | "log" | "schema">, records: Records): boolean;
   /** What is kept as Busy (`busied`, as the busy piece serves it), under no batch but the seat's own. */
   busyApart(store: Judged, principal: Principal, all: readonly Operation[], served: readonly Operation[], busied: readonly Operation[], marks: BusyMarks): readonly Operation[];
 }

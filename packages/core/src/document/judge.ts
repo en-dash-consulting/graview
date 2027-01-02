@@ -9,6 +9,7 @@ import { analyzeExpr } from "./expr/analyze.js";
 import { parseExpr, type Expr } from "./expr/parse.js";
 import { parseTemplate } from "./template-parse.js";
 import { error, warning, type Finding } from "./findings.js";
+import { undeclaredKind, undeclaredRelation } from "./undeclared.js";
 import { grantHeldInProblems, membershipProblems, sightConditionProblems } from "./sight-conditions.js";
 import { pageFieldFindings } from "./page-fields.js";
 import { workedOutAlone } from "./computed.js";
@@ -116,9 +117,9 @@ export function judgeDocument(document: GraviewDocument): Finding[] {
           findings.push(error("rule-name", `${at}.${key}`, `${rule.over} has no field or relation called "${n}"`, hyphenated ? `"${hyphenated}" reads as a subtraction in a rule; rename the relation to one camelCase word, like "${hyphenated.replace(/-([a-z0-9])/g, (_, c: string) => c.toUpperCase())}"` : undefined));
         }
       }
-      for (const e of shape.edges) if (!relations.has(e) && !linkedAnywhere(e)) findings.push(error("rule-edge", `${at}.${key}`, `"${e}" is not a relation any kind declares`));
+      for (const e of shape.edges) if (!relations.has(e) && !linkedAnywhere(e)) findings.push(error("rule-edge", `${at}.${key}`, undeclaredRelation(e)));
       for (const k of shape.sweeps) {
-        if (!kinds.has(k)) findings.push(error("rule-kind", `${at}.${key}`, `"${k}" is not a kind this document declares`));
+        if (!kinds.has(k)) findings.push(error("rule-kind", `${at}.${key}`, undeclaredKind(k)));
         else if (rule.over !== "graph") findings.push(warning("rule-cost", `${at}.${key}`, `this rule looks at every ${k} for every ${rule.over}, which grows slowly as the app grows`, "walk a relation with out()/in() instead of all() where you can"));
       }
     }
@@ -144,7 +145,7 @@ export function judgeDocument(document: GraviewDocument): Finding[] {
     }
   });
   (policy.sees ?? []).forEach((sight, i) => {
-    for (const k of sight.kinds) if (!kinds.has(k)) findings.push(error("sight-kind", `policy.sees.${i}.kinds`, `"${k}" is not a kind this document declares`));
+    for (const k of sight.kinds) if (!kinds.has(k)) findings.push(error("sight-kind", `policy.sees.${i}.kinds`, undeclaredKind(k)));
     if (sight.roles !== "*" && roles.size > 0) for (const r of sight.roles) if (r !== VISITOR_SEAT && !roles.has(r)) findings.push(error("sight-role", `policy.sees.${i}.roles`, `"${r}" is not one of the document's roles`));
     // What it asks of what a record holds: a field each kind has, a relation it can follow, one that names the people (Graview HQ feature:f-sight-follows-record-state).
     for (const problem of sightConditionProblems(document.kinds, sight, policy.sees)) {

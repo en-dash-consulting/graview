@@ -1,5 +1,34 @@
 # @graview/ship
 
+## 0.4.20
+
+### Patch Changes
+
+- cd65c8b: Security and reliability fixes
+  
+  Compatibility: Some of what an app serves changes; details follow in the release notes. Additive: `keptAsWritten` on `@graview/core`.
+- 62f93e9: Security and reliability fixes
+  
+  Compatibility: Some of what an app serves changes; details follow in the release notes.
+- 62f93e9: Security and reliability fixes
+  
+  Compatibility: Some of what an app serves changes; details follow in the release notes.
+- 39c3241: Security and reliability fixes
+  
+  Additive: a store, and a store served through its port, takes `knownSeats`, the seats the host knows are its members, as `seatOf` answers them. `createStoreHandler` hands it the ids of `people` where the host gives them as a list.
+  
+  Compatibility: Some of what an app serves changes; details follow in the release notes.
+- Updated dependencies [438ff0f]
+- Updated dependencies [cd65c8b]
+- Updated dependencies [cd65c8b]
+- Updated dependencies [62f93e9]
+- Updated dependencies [62f93e9]
+- Updated dependencies [39c3241]
+- Updated dependencies [cd65c8b]
+- Updated dependencies [f8c17c1]
+- Updated dependencies [0fa5b91]
+  - @graview/core@0.4.20
+
 ## 0.4.19
 
 ### Patch Changes

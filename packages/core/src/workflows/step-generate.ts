@@ -1,7 +1,7 @@
 import * as z from "../schema/zod.js";
 import { analyzeExpr } from "../document/expr/analyze.js";
 import { ExprSyntaxError, parseExpr } from "../document/expr/parse.js";
-import { conditionProblems } from "../job-findings.js";
+import { conditionProblems, quotedList as quoted, whereFix } from "../job-findings.js";
 import { nearestAct } from "../mutations/act-spelling.js";
 import type { GenerateStep } from "../workflow-shape.js";
 import { DEFAULT_GENERATE_KEY, GENERATE_REFS, windowWordsProblem } from "./generate-words.js";
@@ -27,8 +27,6 @@ import type { WorkflowWorld } from "./world.js";
  * back through `link`, and made once per key (`{source}:{date}` unsaid).
  * What it wants is `generate.ts`'; running it is `@graview/tools/workflows`'.
  */
-
-const quoted = (names: Iterable<string>): string => [...names].map((name) => `"${name}"`).join(", ") || "none";
 
 /** The acts that make records of a kind, by name. */
 export const actsMaking = (world: WorkflowWorld, kind: string): string[] => world.acts.filter((act) => (world.actMakes(act) ?? []).includes(kind));
@@ -123,7 +121,7 @@ export const generateStep: StepKind<GenerateStep> = {
         });
       }
       if (from.where !== undefined) {
-        for (const problem of conditionProblems(from.where, from.kind, kind, world)) out.push({ code: "workflow-where-invalid", severity: "error", path: `${at}.from.${i}.where`, message: `${said} cannot pick its ${world.noun(from.kind)} records: ${problem}.`, fix: `Write it in the rule language over the fields of "${from.kind}" (${quoted(Object.keys(kind.fields))}) and its relations.` });
+        for (const problem of conditionProblems(from.where, from.kind, kind, world)) out.push({ code: "workflow-where-invalid", severity: "error", path: `${at}.from.${i}.where`, message: `${said} cannot pick its ${world.noun(from.kind)} records: ${problem}.`, fix: whereFix(from.kind, Object.keys(kind.fields)) });
       }
     });
     if (typeof step.window === "string") {

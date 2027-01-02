@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import "../../src/serving.js";
 import { z } from "zod";
 import "../../src/field-sight.js";
 import "../../src/publishing.js";
@@ -434,7 +435,9 @@ describe("an archive is served as the seat may see it", () => {
 
     const toBen = archivedSeenBy(opened, archive, ben, { from: 0, to: 6 });
     expect(toBen.ops.map((op) => op.seq)).toEqual([0, 1, 2, 3, 4, 5]);
-    expect(toBen.ops[5]!.author.onBehalfOf).toMatchObject({ shared: true });
+    // The agent Ann's change was made by is somebody to Ben, acting for nobody he is told of.
+    expect(toBen.ops[5]!.author).toMatchObject({ kind: "agent", id: expect.stringMatching(/^someone~/) });
+    expect(toBen.ops[5]!.author.onBehalfOf).toBeUndefined();
     // The vote is still one voter's, under a name that is not hers.
     expect(toBen.ops[4]!.vote).toMatchObject({ advisory: true, vote: "for", voter: expect.any(String) });
     for (const name of names(ann)) expect(JSON.stringify(toBen)).not.toContain(name);

@@ -7,16 +7,16 @@ import { edgeId, type GraphEdge, type GraphSnapshot } from "./graph/types.js";
 import type { Author, Operation } from "./ops/types.js";
 import type { BusyMarks } from "./ops/busy-held.js";
 import type { PresentNow, SeatLens, Latest, TalkApart } from "./ops/withheld.js";
-import type { Primitive } from "./graph/primitives.js";
+import { isUnset, type Primitive } from "./graph/primitives.js";
 import { MESSAGE_KIND } from "./rooms/shape.js";
-import { noteLatest, presentOnly, sameValue as sameRecord } from "./ops/present-only.js";
-import { actingAs, isSharedSeat, visitorAskerOf, visitorShaped } from "./permissions/policy.js";
+import { noteLatest, peopleApart, presentOnly, sameValue as sameRecord } from "./ops/present-only.js";
+import { actingAs, cameByLink, isSharedSeat, visitorAskerOf, visitorShaped } from "./permissions/policy.js";
 import type { Judged } from "./permissions/sight.js";
 import type { Principal } from "./permissions/types.js";
 import { suggestionsIn } from "./ops/suggestions.js";
 import { sha256Hex } from "./sha256.js";
 import { SOMEONE } from "./touches-said.js";
-import { servesPast } from "./seat-past.js";
+import { keepsRemoved, servesPast } from "./seat-past.js";
 import { authoredBySeat, authorsApartKey, keepSeat, seatKeyOf, seatLens, touchedIds } from "./seen.js";
 
 /** The app as it is now, as a seat is served it through `lens`: what a seat served nothing of the past is served the log by (`presentOnly`). */
@@ -129,8 +129,10 @@ function waitingIn(reading: object): ReadonlySet<string> {
 
 /** An author as a seat told no account is told it: its kind, and a name of its own in this store that no other store shares; the app's own actors, and the seat signed-out visitors share, as they are. */
 function someoneFor(store: object, author: Author, held?: object): Author {
-  // The seat every signed-out visitor shares is no account: which visitor it was is kept apart as it is served (`visitorsApart`).
-  if (author.kind === "system" || isSharedSeat(author)) return author;
+  // The seat every signed-out visitor shares is no account: which visitor it was is kept apart as it is served (`visitorsApart`); an agent acting for it is.
+  if (author.kind === "system" || (isSharedSeat(author) && !author.onBehalfOf)) return author;
+  // A name already said apart is said once, and nothing else with it.
+  if (author.id?.startsWith("someone~")) return { kind: author.kind, id: author.id, name: SOMEONE.name };
   const key = authorsApartKey(store, held);
   const seat = `${author.kind}\u0000${actingAs(author as Principal).id ?? ""}\u0000${visitorAskerOf(author as Principal) ?? ""}`;
   return { kind: author.kind, id: `someone~${sha256Hex(`${key}\u0000${seat}`).slice(0, 24)}`, name: SOMEONE.name };
@@ -139,6 +141,8 @@ function someoneFor(store: object, author: Author, held?: object): Author {
 /** An author as a seat told no account is told it in this store (`someoneFor`). */
 export const someoneIn = (store: object, author: Author): Author => someoneFor((store as { readonly schema?: object }).schema ?? store, author, store);
 
+/** What `fieldsApart` is told of a record of any other kind: a field whose whole value is a seat the log names is that seat's. */
+const SEAT_HELD = "\u0000seat";
 /** The fields of a message that name a seat: who said it, settled or set aside its thread, asked the AI, or whom its agent acted for. */
 const TALK_SEATS: ReadonlySet<string> = new Set(["author", "resolvedBy", "archivedBy", "asker", "onBehalfOf"]);
 /** What a message's seat fields hold that names no account: a seat said as its kind, nobody, or the app's AI. */
@@ -146,6 +150,7 @@ const NO_ACCOUNT: ReadonlySet<string> = new Set(["someone", "ai", "human", "agen
 /** The field a persona keeps who acts as it in: a seat (`PERSONA_HELD_FIELDS`). */
 const PERSONA_HOLDER = "heldBy";
 const PERSONA_HOLDER_NAME = "heldByName";
+const PERSONA_FOR = "heldFor";
 /** Who acts as a persona, where it gave no name. */
 const AN_AGENT = "An agent";
 /** What a message carries of the asker's own changes: the batches the AI made for them, and the entry that says who they were. */
@@ -165,9 +170,11 @@ const ASKERS_OWN: ReadonlySet<string> = new Set(["batches", "entry"]);
  * message are served it the same way, in what they wrote and what was there
  * before.
  */
-export function talkApart(principal: Principal, someone: (author: Author) => Author, person: (id: string) => boolean, schema?: { tryDefinition(kind: string): unknown }): TalkApart {
+export function talkApart(principal: Principal, someone: (author: Author) => Author, person: (id: string) => boolean, schema?: { tryDefinition(kind: string): unknown }, seat?: (value: unknown) => boolean, quoted?: (text: string, said: (account: string) => string) => string, met: () => unknown = () => 0): TalkApart {
   // A kind declared a persona (`personaKind`): who holds it is a seat.
   const persona = (kind: string): boolean => (schema?.tryDefinition(kind) as { readonly persona?: boolean } | undefined)?.persona === true;
+  // Came by the link, or judged as a seat that did (`keepsRemoved`).
+  const linked = cameByLink(principal) || keepsRemoved(principal);
   const own = new Set<string>();
   for (const id of [principal.id, actingAs(principal).id, visitorAskerOf(principal)]) if (typeof id === "string") own.add(id);
   /** The records of the people a message was served naming as themselves: served again once one is gone. */
@@ -175,12 +182,21 @@ export function talkApart(principal: Principal, someone: (author: Author) => Aut
   /** A seat field's value as the seat is served it. */
   const seatSaid = (field: string, value: unknown, kind: unknown): unknown => {
     // A name already said apart is said once: what is served may be served again. A visitor's is no account, and kept apart as it is (`visitorAskerOf`).
-    if (typeof value !== "string" || own.has(value) || NO_ACCOUNT.has(value) || value.startsWith("someone~") || visitorShaped(value)) return value;
+    if (typeof value !== "string" || isUnset(value) || own.has(value) || NO_ACCOUNT.has(value) || value.startsWith("someone~") || visitorShaped(value)) return value;
     if (person(value)) {
       people?.push(value);
       return value;
     }
     return someone({ kind: field === "author" && kind === "agent" ? "agent" : "human", id: value } as Author).id;
+  };
+  /** A text as the seat is served it: each seat it quotes said as the seat is where it is a whole value (`seatsApartIn`). */
+  const textApart = (value: unknown): unknown => (quoted && typeof value === "string" ? quoted(value, (account) => seatSaid("", account, undefined) as string) : value);
+  /** A value of a record of any other kind as the seat is served it: each seat the log names in it, however deep, said apart; the same value where nothing moves. */
+  const seatsIn = (value: unknown): unknown => {
+    if (value === null || typeof value !== "object") return seat?.(value) ? seatSaid("", value, undefined) : textApart(value);
+    const entries = Object.entries(value);
+    const said = entries.map(([, one]) => seatsIn(one));
+    return said.every((one, at) => one === entries[at]![1]) ? value : Array.isArray(value) ? said : Object.fromEntries(entries.map(([key], at) => [key, said[at]]));
   };
   /** A message's fields, or what a change wrote of them, as served; the same object where nothing moves. A persona's (`personaOf`), its holder's seat alone. */
   const fieldsApart = <F extends Readonly<Record<string, unknown>>>(fields: F, kind: unknown, asker: unknown, personaOf = false): F => {
@@ -189,35 +205,52 @@ export function talkApart(principal: Principal, someone: (author: Author) => Aut
       if (!Object.hasOwn(fields, field)) continue;
       if (personaOf) {
         // Who acts as it is a seat: an agent's, said as the changes' authors are; its name, which the persona shows, stays.
-        if (field !== PERSONA_HOLDER) continue;
-        const said = seatSaid("author", fields[field], "agent");
-        if (said === fields[field]) continue;
+        // But to a seat that came by the app's link, its name and whom it acts for are said as every other's: somebody (`someone`).
+        const value = fields[field];
+        const kept =
+          field === PERSONA_HOLDER
+            ? seatSaid("author", value, "agent")
+            : linked && typeof value === "string" && !isUnset(value) && !value.startsWith("someone~") && !own.has(fields[PERSONA_HOLDER] as string)
+              ? field === PERSONA_FOR
+                ? someone({ kind: "human", id: value } as Author).id
+                : field === PERSONA_HOLDER_NAME
+                  ? SOMEONE.name
+                  : value
+              : value;
+        const said = kept === value ? textApart(value) : kept;
+        if (said === value) continue;
         (out ??= { ...fields })[field] = said;
         // A holder that gave no name was named by its seat: said as an agent.
-        if (fields[PERSONA_HOLDER_NAME] === fields[field]) out[PERSONA_HOLDER_NAME] = AN_AGENT;
-      } else if (TALK_SEATS.has(field)) {
-        const said = seatSaid(field, fields[field], kind);
+        if (!linked && fields[PERSONA_HOLDER_NAME] === value) out[PERSONA_HOLDER_NAME] = AN_AGENT;
+      } else if (TALK_SEATS.has(field) || kind === SEAT_HELD) {
+        const said = kind === SEAT_HELD ? seatsIn(fields[field]) : seatSaid(field, fields[field], kind);
         if (said !== fields[field]) (out ??= { ...fields })[field] = said;
       } else if (ASKERS_OWN.has(field) && !(typeof asker === "string" && own.has(asker))) delete (out ??= { ...fields })[field];
+      else {
+        const said = textApart(fields[field]);
+        if (said !== fields[field]) (out ??= { ...fields })[field] = said;
+      }
     }
     return (out ?? fields) as F;
   };
-  const made = new WeakMap<object, { readonly served: object; readonly people: readonly string[] }>();
+  const made = new WeakMap<object, { readonly served: object; readonly people: readonly string[]; readonly met: unknown }>();
   const node = <N extends { readonly id: string; readonly kind: string }>(message: N): N => {
     const held = made.get(message);
-    if (held?.people.every(person)) return held.served as N;
+    // Served again once a seat a text may quote is met.
+    const now = met();
+    if (held && held.met === now && held.people.every(person)) return held.served as N;
     const fields = message as unknown as Record<string, unknown>;
     const kept: string[] = (people = []);
-    const served = (message.kind === MESSAGE_KIND ? fieldsApart(fields, fields["authorKind"], fields["asker"]) : persona(message.kind) ? fieldsApart(fields, undefined, undefined, true) : fields) as unknown as N;
+    const served = (message.kind === MESSAGE_KIND ? fieldsApart(fields, fields["authorKind"], fields["asker"]) : fieldsApart(fields, SEAT_HELD, undefined, persona(message.kind))) as unknown as N;
     people = undefined;
-    made.set(message, { served, people: kept });
+    // A record of another kind is told apart only once its seat is one the log names: kept only once it is.
+    if (served !== message || message.kind === MESSAGE_KIND) made.set(message, { served, people: kept, met: now });
     return served;
   };
   const primitiveApart = (primitive: Primitive, lens: SeatLens): Primitive => {
     switch (primitive.op) {
       case "add-node":
       case "remove-node": {
-        if (primitive.node.kind !== MESSAGE_KIND && !persona(primitive.node.kind)) return primitive;
         const served = node(primitive.node);
         return served === primitive.node ? primitive : { ...primitive, node: served };
       }
@@ -228,7 +261,11 @@ export function talkApart(principal: Principal, someone: (author: Author) => Aut
           const after = fieldsApart(primitive.after, undefined, undefined, true);
           return before === primitive.before && after === primitive.after ? primitive : { ...primitive, before, after };
         }
-        if (kind !== MESSAGE_KIND) return primitive;
+        if (kind !== MESSAGE_KIND) {
+          const before = fieldsApart(primitive.before, SEAT_HELD, undefined);
+          const after = fieldsApart(primitive.after, SEAT_HELD, undefined);
+          return before === primitive.before && after === primitive.after ? primitive : { ...primitive, before, after };
+        }
         // Whose conversation it is, as the seat is served it now: its own asker is said as it is.
         const now = lens.present?.node(primitive.id) ?? lens.timeline?.present.getNode(primitive.id);
         const asker = now?.["asker"];
@@ -249,12 +286,17 @@ export function talkApart(principal: Principal, someone: (author: Author) => Aut
     });
     return out ?? list;
   };
+  // Served the past, who made each change too, as the present says it (`presentOp`): its own as they are, anybody else's and whom they acted for said apart.
+  const past = keepsRemoved(principal);
   const ops = (list: readonly Operation[], lens: SeatLens): readonly Operation[] => {
     let out: Operation[] | undefined;
     list.forEach((op, at) => {
       const served = primitives(op.primitives, lens);
       const inverse = op.inverse ? primitives(op.inverse, lens) : undefined;
-      if (served !== op.primitives || inverse !== op.inverse) (out ??= [...list])[at] = { ...op, primitives: served, ...(inverse ? { inverse } : {}) };
+      let one = served !== op.primitives || inverse !== op.inverse ? { ...op, primitives: served, ...(inverse ? { inverse } : {}) } : op;
+      const own = authoredBySeat(op.author, principal);
+      if (past && !op.withheld) one = peopleApart(own ? one : { ...one, author: someone(op.author) }, { someone }, own, op.author);
+      if (one !== op) (out ??= [...list])[at] = one;
     });
     return out ?? list;
   };
@@ -277,9 +319,10 @@ export function presentBase(base: GraphSnapshot, lens: SeatLens): GraphSnapshot 
  * WHAT A SEAT'S SERVED LOG HOLDS OF THE PRESENT ALONE (`presentOnly`), for
  * a seat served nothing of the past. What is now moves only by an op: as
  * the served log grows, an op before is served again only where a new op
- * takes from it the last write of a field or a record (`noteLatest`), or
- * touches a record it touched, and a suggestion it is or votes on stops or
- * starts waiting; the new ones are served, and nothing else.
+ * takes from it the last write of a field, a record or a link
+ * (`noteLatest`), or touches a record it touched, and a suggestion it is
+ * or votes on stops or starts waiting; the new ones are served, and
+ * nothing else.
  */
 interface PresentHeld {
   readonly from: readonly Operation[];
@@ -360,6 +403,6 @@ export function presentServed(store: Judged, principal: Principal, ops: readonly
 /** The latest writes of a whole list, read for one op of it served alone: its place in the list is its place in the one-op list handed with it. */
 function shifted(latest: Latest, at: number): Latest {
   const only = (map: Map<string, number>) => ({ get: (key: string) => (map.get(key) === at ? 0 : map.has(key) ? -1 : undefined) }) as unknown as Map<string, number>;
-  return { fields: only(latest.fields), adds: only(latest.adds) };
+  return { fields: only(latest.fields), adds: only(latest.adds), ...(latest.edges ? { edges: only(latest.edges) } : {}) };
 }
 

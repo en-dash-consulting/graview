@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import "../../src/serving.js";
 import { createSchema, defineNode, logSeenBy, Store, visitorsApart, voterApart, z, type AnySchema, type Operation, type Principal } from "../../src/index.js";
 import { largeLog, largeSchema } from "../support/large-log.js";
 
@@ -20,10 +21,14 @@ const host: Principal = { kind: "system", id: "host" };
 
 /** A store over a long log with one visitor's op in it. */
 function visited(patches: number) {
-  const store = new Store({ schema: largeSchema, log: largeLog(100, patches) });
+  const store = new Store({ schema: largeSchema, log: largeLog(100, patches), authorsApartKey: KEY } as never) as Store<typeof largeSchema>;
   store.applyPrimitives([{ op: "patch-node", id: "i1", before: {}, after: { note: "By a visitor" } }], { author: ann as never });
   return store;
 }
+/** The key the stores here name authors apart by. */
+const KEY = "the-stores-key";
+/** A seat's log as it is served from nothing: a seat that came by the link as a store opened now over the same ops serves it, any other as the ops with each visitor kept apart. */
+const fromNothing = (store: Store<AnySchema>, who: Principal) => (who.shared ? new Store({ schema: largeSchema, log: [...store.log.all()], authorsApartKey: KEY } as never).seenBy(who).log.all() : visitorsApart(who, [...store.log.all()]));
 const act = (store: Store<typeof largeSchema>, note: string, author?: Principal) => store.applyPrimitives([{ op: "patch-node", id: "i2", before: {}, after: { note } }], author ? { author: author as never } : {});
 
 /** Counts each read of what serving an op judges it by, on every op the log holds now. */
@@ -69,7 +74,7 @@ describe("a seat's log, once a visitor has done something", () => {
   it("is served as a reading from nothing serves it, however it grew", () => {
     const store = visited(50);
     const seats = [member, seat, ann, ben, host];
-    const fresh = (who: Principal) => visitorsApart(who, [...store.log.all()]);
+    const fresh = (who: Principal) => fromNothing(store as never, who);
     const authors = [undefined, ann, ben, member, undefined];
     for (let k = 0; k < 40; k++) {
       act(store, `Act ${k}`, authors[k % authors.length]);
@@ -101,14 +106,14 @@ describe("a seat's log, once a visitor has done something", () => {
 
   it("is served again where it was cut back and another visitor's op took the place", () => {
     const store = visited(20);
-    // The visitor's own op the only one naming a visitor: Ann is served the log as it is.
-    expect(store.seenBy(ann).log.all()).toEqual(store.log.all());
+    // The visitor's own op the only one naming a visitor: Ann is served the log as it is served from nothing.
+    expect(store.seenBy(ann).log.all()).toEqual(fromNothing(store as never, ann));
     store.seenBy(member).log.all();
     const [cut] = store.log.truncate(store.log.length - 1);
     act(store, "Ben's", ben);
     expect(store.log.all().at(-1)).not.toBe(cut);
     for (const who of [ann, member]) {
-      expect(store.seenBy(who).log.all()).toEqual(visitorsApart(who, [...store.log.all()]));
+      expect(store.seenBy(who).log.all()).toEqual(fromNothing(store as never, who));
       expect(JSON.stringify(store.seenBy(who).log.all())).not.toContain("key-of-ben-91c2");
     }
   });
@@ -121,7 +126,9 @@ describe("a seat's log, once a visitor has done something", () => {
     act(store, "After", ann);
     for (const who of [member, seat, ann, ben]) {
       const all = store.seenBy(who).log.all();
-      expect(all).toEqual(visitorsApart(who, [...store.log.all()]));
+      // A seat that came by the link is judged as its sight serves it: each op in its place.
+      if (who.shared) expect(all.map((op) => op.id)).toEqual(store.log.all().map((op) => op.id));
+      else expect(all).toEqual(visitorsApart(who, [...store.log.all()]));
       expect(store.seenBy(who).log.opsFrom(store.log.length - 1)).toEqual(all.slice(-1));
     }
     expect(JSON.stringify(store.seenBy(member).log.all())).not.toContain("key-of-");

@@ -78,6 +78,23 @@ const refusalWords = (error: unknown): string => (error instanceof Error ? error
 const NEAR_THE_END = 64;
 /** How long after a send a keyboard fallen to nothing is put back in the field: past where a loaded machine draws what the send changed. */
 const KEPT_MS = 2500;
+/** How much shorter than the window what is seen stands while a phone's keyboard is up: more than a scroll bar, less than any keyboard. */
+const KEYBOARD_UP_PX = 100;
+
+/**
+ * Whether a phone's keyboard is up: the browser says where it stands
+ * (`navigator.virtualKeyboard`, where it is lent and laid over the page),
+ * or what is seen is shorter than the page's window (the layout viewport,
+ * which a pinch's zoom leaves as it is) by a keyboard's worth. That reads
+ * WebKit on an iPhone and Chrome on Android as they open; where the
+ * keyboard shrinks the window itself, or floats, it reads no keyboard.
+ */
+export function aKeyboardIsUp(at: { readonly tall: number; readonly visualViewport?: { readonly height: number; readonly scale: number } | null; readonly navigator?: object } = { tall: document.documentElement.clientHeight || window.innerHeight, visualViewport: window.visualViewport, navigator }): boolean {
+  const board = (at.navigator as { readonly virtualKeyboard?: { readonly boundingRect?: { readonly height: number } } } | undefined)?.virtualKeyboard?.boundingRect;
+  if (board && board.height > 0) return true;
+  const seen = at.visualViewport;
+  return seen ? at.tall - seen.height * seen.scale > KEYBOARD_UP_PX : false;
+}
 
 /** Whether the window is a phone's, as it changes. */
 function useNarrow(): boolean {
@@ -522,6 +539,16 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
    * it there. For the frames after a send (a few seconds), a keyboard fallen to nothing is
    * put back in the field before the frame is painted. A press, or the
    * keyboard moved anywhere else, ends it: that was somebody's choice.
+   *
+   * SO DOES THE KEYBOARD PUT AWAY (Graview HQ
+   * feature:f-composer-keeper-ends-on-put-away). A phone's Done or a swipe
+   * down lets the field go with a keyboard up; put back, the keyboard rose
+   * again against the person's hand. So a field let go while a phone's
+   * keyboard stood on the frame before, a keyboard gone down while the
+   * field kept it, or Escape, ends the keeper, and the keyboard stays where
+   * the person put it. The fall the keeper mends was only ever seen with no
+   * keyboard up (a desk, the harness's phone), and is still put back there;
+   * with a phone's keyboard up a fall cannot be told from Done, and is left.
    */
   const keepTheKeyboard = () => {
     keeping.current?.();
@@ -529,20 +556,35 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
     if (!field || typeof requestAnimationFrame !== "function") return;
     const until = performance.now() + KEPT_MS;
     let next = 0;
+    // Whether a phone's keyboard stood on the frame before, and on any frame since the send.
+    let wasUp = aKeyboardIsUp();
+    let everUp = wasUp;
+    const escaped = (event: KeyboardEvent) => {
+      if (event.key === "Escape") done();
+    };
     const done = () => {
       cancelAnimationFrame(next);
       document.removeEventListener("pointerdown", done, true);
+      document.removeEventListener("keydown", escaped, true);
       if (keeping.current === done) keeping.current = null;
     };
     const look = () => {
       const active = document.activeElement;
       if (!field.isConnected || (active !== field && active !== null && active !== document.body && active !== document.documentElement)) return done();
-      if (active !== field) field.focus({ preventScroll: true });
+      const up = aKeyboardIsUp();
+      if (active !== field) {
+        // Let go with a phone's keyboard up: the person put it away.
+        if (wasUp) return done();
+        field.focus({ preventScroll: true });
+      } else if (everUp && !up) return done();
+      wasUp = up;
+      everUp ||= up;
       if (performance.now() < until) next = requestAnimationFrame(look);
       else done();
     };
     keeping.current = done;
     document.addEventListener("pointerdown", done, true);
+    document.addEventListener("keydown", escaped, true);
     next = requestAnimationFrame(look);
   };
   const send = () => {
