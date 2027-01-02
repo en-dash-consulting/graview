@@ -1,6 +1,0 @@
-{
-  "budget": "embed with the studio handed in",
-  "minified": 10400,
-  "gzipped": 3850,
-  "note": "Raised by the storage port planned, applied, indexed and undone in steps (#1167, #1164, #1170, #1174, #1176, #1177), its log trimmed below a horizon (#1163) and filled from a checkpoint (#1172), a window that answers only what its seat sees (#1168), a view that reads a kind a page at a time (#1173), every date read the same everywhere (#1169, #1175, #1178), an open menu that survives the page arriving (#1179), and security and reliability fixes (#1180, #1181) in the 0.4.11 batch, with a little room for gzip's drift between runs. Measured at 2,549,114 / 895,438, 9,553 / 3,544 over the 0.4.10 ceiling, before #1180 and #1181 joined the batch, which it holds with them too."
-}

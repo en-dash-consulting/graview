@@ -1,6 +1,0 @@
-{
-  "budget": "the guest host, drawing a worker view on the open kit",
-  "minified": 300,
-  "gzipped": 200,
-  "note": "Raised by a views manifest judged on a server without React's weight (#1232) and security and reliability fixes (#1231, #1234, #1235, #1236, #1237, #1238) in the 0.4.16 batch, with a little room for gzip's drift between runs. Measured at 472,037 / 181,806, 163 / 54 over its ceiling, with every build of the batch merged."
-}

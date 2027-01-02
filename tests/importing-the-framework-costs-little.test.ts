@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 // @ts-expect-error — a plain .mjs module, without types.
 import { bundleEntry, bundleWorker, IMPORT_BUDGET, leastOf, measureAgainst, REFERENCE, RUNNER_SPREAD, WORKER_BUDGET, WORKER_LEAVES_OUT } from "../scripts/lib/import-cost.mjs";
 // @ts-expect-error — a plain .mjs module, without types.
-import { holdBytes } from "../scripts/lib/budget-mode.mjs";
+import { holdBytes, warnPast } from "../scripts/lib/budget-mode.mjs";
 
 /**
  * IMPORTING THE FRAMEWORK COSTS LITTLE (Roadmap f-smaller-worker). A Worker's
@@ -37,7 +37,7 @@ import { holdBytes } from "../scripts/lib/budget-mode.mjs";
  */
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const budget = IMPORT_BUDGET as Record<string, number>;
-type Bundle = { file: string; bytes: number; zod: number; classicZod: number; modules: string[]; fetched: string[] };
+type Bundle = { file: string; bytes: number; gzipped: number; zod: number; classicZod: number; modules: string[]; fetched: string[] };
 type Measured = { scaled: number; cpu: number; factor: number; samples: { cpu: number; ref: number }[] };
 
 let dir: string;
@@ -58,9 +58,10 @@ describe("importing the framework", () => {
     expect(scaled, `${cpu.toFixed(1)} ms here, this machine ${factor.toFixed(2)}x the budgets'`).toBeLessThanOrEqual(WORKER_BUDGET.cpu * RUNNER_SPREAD);
   }, 60_000);
 
-  it(`the names Cloud's worker imports come to at most ${WORKER_BUDGET.bytes / 1_000_000} MB, at most ${WORKER_BUDGET.zod / 1000} KB of it zod's`, () => {
-    // The bytes are a ceiling the batch raises (a warning on a pull request that is not a batch); zod's share is held everywhere.
-    expect(holdBytes({ name: "Cloud's worker", minified: worker.bytes, budget: { minified: WORKER_BUDGET.bytes } })).toEqual([]);
+  it(`the names Cloud's worker imports come to at most ${WORKER_BUDGET.gzipped / 1024} KiB gzipped, warned of past ${WORKER_BUDGET.warnAt.gzipped / 1024}, at most ${WORKER_BUDGET.zod / 1000} KB of it zod's`, () => {
+    // Cloud's own limit on its worker (scripts/sizes.json): past where its warning starts, a warning everywhere; past the limit, a warning on a pull request that is not a batch, a failure on the batch. zod's share is held everywhere.
+    warnPast({ name: "Cloud's worker", minified: worker.bytes, gzipped: worker.gzipped }, WORKER_BUDGET.warnAt);
+    expect(holdBytes({ name: "Cloud's worker", minified: worker.bytes, gzipped: worker.gzipped, budget: { gzipped: WORKER_BUDGET.gzipped } })).toEqual([]);
     expect(worker.zod, `${Math.round(worker.zod / 1024)} KB of zod`).toBeLessThanOrEqual(WORKER_BUDGET.zod);
   });
 

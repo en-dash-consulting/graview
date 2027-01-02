@@ -179,7 +179,7 @@ jobs:
           # A byte ceiling over (hosted's): a failure on main, a batch and the
           # Version packages branch, where the schedule and the release's gate
           # run; a warning on a build's frozen head, whose pull request warns
-          # and may not write a raise. Nightly's own, not budgetModeOnBranch:
+          # and raises no limit (scripts/sizes.json). Nightly's own, not budgetModeOnBranch:
           # main's CI and verify.yml warn on main (lib/budget-mode.mjs), and
           # this is the run that keeps a ceiling over off npm.
           GRAVIEW_BUDGET: ${{ (github.ref_name == 'main' || startsWith(github.ref_name, 'batch/') || startsWith(github.ref_name, 'changeset-release/')) && 'fail' || 'warn' }}

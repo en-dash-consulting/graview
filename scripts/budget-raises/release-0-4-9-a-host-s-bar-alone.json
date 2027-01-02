@@ -1,6 +1,0 @@
-{
-  "budget": "a host's bar alone",
-  "minified": 400,
-  "gzipped": 200,
-  "note": "Raised by security and reliability fixes (#1150, #1152) in the 0.4.9 batch, with a little room for gzip's drift between runs. Measured at 81,568 / 29,547, 46 / 47 over the 0.4.8 ceiling, with every build of the batch merged."
-}

@@ -1,20 +1,22 @@
 /**
- * A BYTE BUDGET THAT IS OVER, ON A PULL REQUEST AND ON MAIN: A WARNING,
- * RAISED ON THE BATCH.
+ * A BYTE BUDGET THAT IS OVER, ON A PULL REQUEST AND ON MAIN: A WARNING.
  *
- * Every pull request wrote its own raise (`scripts/budget-raises/`) for the
- * bytes it added over main as it measured itself. Batched, the raises did
- * not sum to what the branches added together — two changes that each
- * pulled one module into a chunk paid for it once between them, a third
- * that moved it paid twice — so the 0.2.4 batch needed five raises more,
- * and #608, #612 and #614 each went red on a budget before anything else.
+ * Every pull request wrote its own raise for the bytes it added over main
+ * as it measured itself. Batched, the raises did not sum to what the
+ * branches added together — two changes that each pulled one module into a
+ * chunk paid for it once between them, a third that moved it paid twice —
+ * so the 0.2.4 batch needed five raises more, and #608, #612 and #614 each
+ * went red on a budget before anything else. And each raise set its budget
+ * at the size of the day, so nearly any change went over the next.
  *
- * So a pull request that is not a batch, into main or into a `batch/*`
- * branch, runs with `GRAVIEW_BUDGET=warn` (ci.yml): a byte ceiling it is over is said — the
- * entry, the bytes over minified and gzipped — as a warning in the job's
- * summary and as an annotation, and does not fail. The raise is written
- * once, on the `batch/*` branch, for what the branches add together, and
- * there a byte ceiling fails as it always has.
+ * So the limits are one file, `scripts/sizes.json` (`sizes.mjs`), each 5%
+ * over its size at 0.4.18 or 8 KB over if that is more (a hosted page's
+ * first load 2%), and they stay put: nothing raises one to the size of the
+ * day. A pull request that is not a batch, into main or into a `batch/*`
+ * branch, runs with `GRAVIEW_BUDGET=warn` (ci.yml): a limit it is over is
+ * said — the entry, the bytes over minified and gzipped — as a warning in
+ * the job's summary and as an annotation, and does not fail. On the
+ * `batch/*` branch a limit over fails as it always has.
  *
  * A build's pull request into a batch warns as one into main does (Nick,
  * 2026-12-30): while it failed on bytes every build into a batch was red,
@@ -24,7 +26,7 @@
  *
  * A push to main warns too (Nick, 2026-12-23). A build's pull request
  * merges with its bytes over by design, so main went red on bytes after
- * every merge until the batch's raise landed, and that red hid the red
+ * every merge until the batch's raise landed (when there were raises), and that red hid the red
  * that mattered. Main's job summary lists every entry over its ceiling, as
  * a pull request's does, so the bytes are still seen. Nothing over a
  * ceiling reaches npm: Nightly fails on bytes on main (nightly.yml sets
@@ -89,13 +91,29 @@ export function byteClaim(measure, { of = "minified", env = process.env, warn = 
 
 /** How many bytes a measure is over its budget, minified and gzipped: 0 for a size within it, or one the budget does not hold. */
 export function bytesOver({ name, minified, gzipped, budget }) {
+  // A budget holds a size it names (Cloud's worker holds only gzipped); it holds one at least.
+  const held = ["minified", "gzipped"].filter((size) => budget?.[size] !== undefined);
+  if (held.length === 0) throw new Error(`${name}: its budget holds no size`);
+  const measured = { minified, gzipped };
   // A measure that broke is not a size within its budget, nor one to warn of: it fails, saying so.
-  if (!Number.isFinite(minified) || !Number.isFinite(budget?.minified)) throw new Error(`${name}: measured ${minified} B minified against ${budget?.minified}, which is not a measure`);
-  if (budget.gzipped !== undefined && (!Number.isFinite(gzipped) || !Number.isFinite(budget.gzipped))) throw new Error(`${name}: measured ${gzipped} B gzipped against ${budget.gzipped}, which is not a measure`);
-  return {
-    minified: Math.max(0, Math.ceil(minified - budget.minified)),
-    gzipped: budget.gzipped === undefined ? 0 : Math.max(0, Math.ceil(gzipped - budget.gzipped)),
-  };
+  for (const size of held) {
+    if (!Number.isFinite(measured[size]) || !Number.isFinite(budget[size])) throw new Error(`${name}: measured ${measured[size]} B ${size} against ${budget[size]}, which is not a measure`);
+  }
+  const over = (size) => (held.includes(size) ? Math.max(0, Math.ceil(measured[size] - budget[size])) : 0);
+  return { minified: over("minified"), gzipped: over("gzipped") };
+}
+
+/**
+ * A size past where its warning starts (Cloud's worker: 2,800 KiB gzipped,
+ * under its 3,000 limit) is said as a warning, in every mode, and fails
+ * nothing; past its limit it is `holdBytes`'s to judge.
+ */
+export function warnPast(measure, warnAt, { env = process.env, warn = reportOver } = {}) {
+  if (!warnAt) return false;
+  const over = bytesOver({ ...measure, budget: warnAt });
+  if (over.minified === 0 && over.gzipped === 0) return false;
+  warn({ ...measure, budget: warnAt, level: "where its warning starts", over }, env);
+  return true;
 }
 
 const n = (bytes) => Math.round(bytes).toLocaleString("en-US");
@@ -103,9 +121,10 @@ const n = (bytes) => Math.round(bytes).toLocaleString("en-US");
 /** A byte ceiling that is over, said in a sentence: the entry, what it is over by, what it measured against what it may. */
 export function overSentence(measure, over = bytesOver(measure)) {
   const by = [over.minified > 0 ? `${n(over.minified)} B minified` : null, over.gzipped > 0 ? `${n(over.gzipped)} B gzipped` : null].filter(Boolean).join(" and ");
-  const measured = measure.gzipped === undefined ? `${n(measure.minified)} B` : `${n(measure.minified)} / ${n(measure.gzipped)} B`;
-  const may = measure.budget.gzipped === undefined ? `${n(measure.budget.minified)} B` : `${n(measure.budget.minified)} / ${n(measure.budget.gzipped)} B`;
-  return `${measure.name} is ${by} over its budget: ${measured} against ${may}`;
+  const measured = measure.gzipped === undefined ? `${n(measure.minified)} B` : measure.budget.minified === undefined ? `${n(measure.gzipped)} B gzipped` : `${n(measure.minified)} / ${n(measure.gzipped)} B`;
+  const may = measure.budget.gzipped === undefined ? `${n(measure.budget.minified)} B` : measure.budget.minified === undefined ? `${n(measure.budget.gzipped)} B gzipped` : `${n(measure.budget.minified)} / ${n(measure.budget.gzipped)} B`;
+  // A size past where its warning starts says so, not that it is over its budget (`warnPast`).
+  return `${measure.name} is ${by} over ${measure.level ?? "its budget"}: ${measured} against ${may}`;
 }
 
 /**
@@ -135,14 +154,14 @@ export function holdBytes(measure, { env = process.env, warn = reportOver } = {}
 export function reportOver(record, env = process.env) {
   const over = record.over ?? bytesOver(record);
   if (env.GRAVIEW_BUDGET_REPORT) {
-    appendFileSync(env.GRAVIEW_BUDGET_REPORT, `${JSON.stringify({ name: record.name, minified: record.minified, gzipped: record.gzipped, budget: record.budget, over })}\n`);
+    appendFileSync(env.GRAVIEW_BUDGET_REPORT, `${JSON.stringify({ name: record.name, minified: record.minified, gzipped: record.gzipped, budget: record.budget, ...(record.level ? { level: record.level } : {}), over })}\n`);
   } else {
     process.stdout.write(`${annotation({ ...record, over })}\n`);
   }
 }
 
 /** One over as a GitHub annotation. */
-export const annotation = (record) => `::warning title=${escapeProperty(`Over a byte budget: ${record.name}`)}::${escapeData(`${overSentence(record, record.over)}. A pull request and main warn; the batch raises it (scripts/budget-raises/).`)}`;
+export const annotation = (record) => `::warning title=${escapeProperty(`Over a byte budget: ${record.name}`)}::${escapeData(`${overSentence(record, record.over)}. A pull request and main warn; the batch, Nightly and the release fail. Its limit is in scripts/sizes.json.`)}`;
 
 /* A workflow command's escapes: an entry's name has commas ("the guest host, drawing a worker"), which end a property. */
 const escapeData = (text) => String(text).replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
@@ -172,13 +191,13 @@ export function oversMarkdown(overs) {
   const lines = [
     "### Over a byte budget, as a warning",
     "",
-    "A pull request that is not a batch, and main, warn; the `batch/*` branch writes the raise in `scripts/budget-raises/` for what the branches add together, and fails while it is over, as Nightly and the release do.",
+    "A pull request that is not a batch, and main, warn; the `batch/*` branch fails while it is over, as Nightly and the release do. Each limit is in `scripts/sizes.json`, counted from 0.4.18, and stays put.",
     "",
     "| Entry | Over, minified | Over, gzipped | Measured | Budget |",
     "|---|---:|---:|---:|---:|",
   ];
   for (const one of overs) {
-    const pair = (a, b) => (b === undefined ? n(a) : `${n(a)} / ${n(b)}`);
+    const pair = (a, b) => (b === undefined || b === null ? n(a) : a === undefined || a === null ? `${n(b)} gzipped` : `${n(a)} / ${n(b)}`);
     lines.push(`| ${one.name} | ${n(one.over.minified)} | ${n(one.over.gzipped)} | ${pair(one.minified, one.gzipped)} | ${pair(one.budget.minified, one.budget.gzipped)} |`);
   }
   return `${lines.join("\n")}\n`;

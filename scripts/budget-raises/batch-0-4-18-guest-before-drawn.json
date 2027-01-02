@@ -1,6 +1,0 @@
-{
-  "budget": "the guest host, before a worker is drawn",
-  "minified": 2650,
-  "gzipped": 1020,
-  "note": "Raised by the 0.4.18 batch, which carries security and reliability fixes. Measured at 114_175 / 48_019 against 111_587 / 47_020."
-}

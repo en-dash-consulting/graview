@@ -229,19 +229,33 @@ descriptions or skills, run `pnpm site:build:all`. The test count on the
 landing page is not a pull request's to write: the release step
 (`pnpm release:prepare`, or the Version packages step) and the Pages deploy fill it in (`site-numbers.mjs --release`), so a PR never
 touches `docs/site/index.html` or the sitemap just because it added tests.
-A bundle budget raise is a file of its own in `scripts/budget-raises/`
-(see `scripts/lib/bundle-budget.mjs`), never an edit to an entry's numbers,
-and from 0.2.5 the batch writes it, never a build's PR: on a pull request into main or into a `batch/*`
-branch whose head is not `batch/*`, CI sets `GRAVIEW_BUDGET=warn`, so a byte ceiling it is over
-is a warning in the job's summary and an annotation, not a failure; on a
-push to main too, whose job summary lists every entry over its ceiling, so
-main is not red on bytes between a build's merge and the batch's raise. The
-`batch/*` branch writes one raise for what its branches add together, and
-fails while it is over, as the Version packages branch, Nightly (on main
-too) and the release do, so nothing over a ceiling reaches npm. What a budget
-guards against a mistake (a package a bundle must not carry, one left in a
-lazy chunk that must load at once, the studio or a compiler up front, zod's
-share, a chunk count) fails everywhere (`scripts/lib/budget-mode.mjs`).
+Every byte budget's limit is one entry in `scripts/sizes.json`
+(`scripts/lib/sizes.mjs`), with a short reason: 5% over its size at 0.4.18,
+or 8 KB over if that is more; a hosted page's first load 2% over; Cloud's
+worker Cloud's own 3,000 KiB gzipped, with a warning from 2,800. A limit
+stays put: no build and no batch raises one to the size of the day, and
+there are no raise files. The release step (`pnpm release:prepare`, or the Version
+packages step, through `scripts/write-sizes.mjs`) writes each budget's measured size and keeps the
+last release's beside it, and never writes a limit. A pull request that
+moves an entry's base, limit or raise, adds one or takes one away (a rename
+is both), carries a changeset that names each entry in quotes or backticks
+and says its bytes, a new one's limit, or that it is removed
+(`scripts/require-changeset.mjs`), on a build's branch and a batch alike. A new budget gets its entry with `node scripts/write-sizes.mjs
+--add`, which refuses a name main's file had. When a batch is over a limit,
+cut the bytes, or ask the owner on HQ and, with his approval, write
+`raised: { limit, why, by }` beside the rule's limit (at least the rule's;
+`by` names who approved it): the owner is the one asked when something
+would pass these limits, and a base is never written higher instead. On a
+pull request into main or into a `batch/*` branch whose head is not
+`batch/*`, CI sets `GRAVIEW_BUDGET=warn`, so a limit it is over is a warning
+in the job's summary and an annotation, not a failure; on a push to main
+too, whose job summary lists every entry over its limit. The `batch/*`
+branch fails while one is over, as the Version packages branch, Nightly (on
+main too) and the release do, so nothing over a limit reaches npm. What a
+budget guards against a mistake (a package a bundle must not carry, one left
+in a lazy chunk that must load at once, the studio or a compiler up front,
+zod's share, a chunk count) fails everywhere (`scripts/lib/budget-mode.mjs`,
+`tests/a-size-over-its-limit-warns-but-a-forbidden-module-fails-in-every-mode.test.ts`).
 
 Run `npx playwright install chromium webkit firefox` once. Playwright is
 pinned at 1.49.1 on purpose.

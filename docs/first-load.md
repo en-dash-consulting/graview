@@ -157,7 +157,7 @@ the pictures drawn as they near the window) arrives with the packages.
   (`tests/a-hosted-page-keeps-to-its-budget.test.ts`) holds what the page
   loads up front and before either face draws, and the embed's
   (`tests/the-embed-keeps-to-its-budget.test.ts`) what each face loads
-  first. A raise is a file in `scripts/budget-raises/`.
+  first. Each limit is its entry in `scripts/sizes.json`, and stays put.
 - **The time**: the CI job `first-load` runs `scripts/verify-first-load.mjs`
   on every pull request and fails when a median is over `TIMING_BUDGET`:
   at a desk 2 s cold and 300 ms a switch, on the phone the numbers above

@@ -18,8 +18,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { saysCompatibility, surfacesTouched } from "./lib/surfaces.mjs";
-import { HOSTED_BUDGET_NAMES } from "./lib/bundle-budget.mjs";
-import { raiseSaid } from "./lib/hosted-page.mjs";
+import { limitChanges, unsaidLimitChanges } from "./lib/sizes.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -178,23 +177,30 @@ if (foldedVersion) {
 }
 
 /*
- * A HOSTED PAGE SPENT ON PURPOSE, AND SAID (FR-179). A raise of a hosted
- * page's budget is a file in scripts/budget-raises/ that names the changeset
- * shipping it; that changeset arrives in the same pull request and says the
- * kilobytes the raise adds up front, so no change spends more of Cloud's
- * first load than its own words say.
+ * A LIMIT MOVED ON PURPOSE, AND SAID. Every byte limit is an entry in
+ * scripts/sizes.json, counted once from 0.4.18. A pull request that moves
+ * an entry's base, limit or raise, or takes an entry away (a budget renamed
+ * is one taken away and one added), adds a changeset that names the entry
+ * and says the bytes, so no limit is reset or raised unseen. A `batch/*`
+ * head is held to it as a build's pull request is, for every entry: a
+ * batch that writes a `raised` writes the changeset that says it.
  */
-const addedHere = (dir) => git("diff", "--name-only", "--diff-filter=A", range, "--", dir).split("\n").filter(Boolean);
-const hostedRaisesAdded = addedHere("scripts/budget-raises")
-  .filter((file) => file.endsWith(".json"))
-  .map((file) => ({ file, raise: JSON.parse(readFileSync(resolve(repoRoot, file), "utf8")) }))
-  .filter(({ raise }) => HOSTED_BUDGET_NAMES.includes(raise.budget));
-const unsaid = hostedRaisesAdded.filter(({ raise }) => !addedChangesetText.get(raise.changeset)?.includes(raiseSaid(raise)));
-if (unsaid.length > 0) {
+const sizesAt = (ref) => {
+  try {
+    return JSON.parse(execFileSync("git", ["show", `${ref}:scripts/sizes.json`], { cwd: repoRoot, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
+  } catch (error) {
+    // A base that predates the file has none, and that is no failure; any other error is one.
+    if (/does not exist in|exists on disk, but not in/.test(String(error.stderr ?? ""))) return null;
+    throw error;
+  }
+};
+const sizesHere = existsSync(resolve(repoRoot, "scripts/sizes.json")) ? JSON.parse(readFileSync(resolve(repoRoot, "scripts/sizes.json"), "utf8")) : null;
+const unsaidLimits = unsaidLimitChanges(limitChanges(sizesAt(mergeBase), sizesHere), [...addedChangesetText.values()]);
+if (unsaidLimits.length > 0) {
   process.stderr.write(
-    `These raise a hosted page's budget, and no changeset this pull request adds says what they spend up front:\n` +
-      unsaid.map(({ file, raise }) => `  ${file}: ${raiseSaid(raise)} more up front on "${raise.budget}", changeset "${raise.changeset ?? "(none named)"}"\n`).join("") +
-      `\nName the changeset in the raise ("changeset": "<name>.md"), add it here, and say the kilobytes in it.\n`,
+    `This pull request moves a byte limit in scripts/sizes.json, and no changeset it adds names the entry and says the bytes:\n` +
+      unsaidLimits.map((change) => `  "${change.budget}" ${change.kind}: say ${["its name, quoted", ...change.said.map((one) => `"${one}"`)].join(", ")}\n`).join("") +
+      `\nAdd a changeset that names each entry in quotes or backticks and says what is listed, or put the entry back as it was.\n`,
   );
   process.exit(1);
 }

@@ -19,46 +19,29 @@
  * measures — so "the studio is not in a page that does not turn it on" is
  * a claim CI holds, not a size that happens to be small.
  *
- * A RAISE IS A FILE OF ITS OWN. Every pull request that grew a chunk raised
- * the same entry's two numbers and wrote its note under the same lines, so
- * each one conflicted with the one landed before it. So the numbers below
- * are an entry's base, with the notes that set it, and a raise goes in
- * `scripts/budget-raises/<what-raised-it>.json`, one file per change:
+ * THE LIMITS ARE IN ONE FILE. Each entry here says what it bundles and
+ * what it must not carry; its limit, the size it is counted from and what
+ * the last two releases measured are its entry in `scripts/sizes.json`
+ * (`sizes.mjs`): 5% over its size at 0.4.18, or 8 KB over if that is more.
+ * The comments below tell how an entry came to be what it is; its numbers
+ * are no longer here. A limit stays put: no pull request and no batch
+ * raises one to the size of the day.
  *
- *   { "budget": "every face", "minified": 1_034, "gzipped": 392,
- *     "note": "Raised when … 1_034 / 392 more. Measured at … / …." }
+ * A pull request that is not a `batch/*` branch, and main, run with
+ * `GRAVIEW_BUDGET=warn`, where an entry over its limit is a warning
+ * (`budgetFailures`, `budget-mode.mjs`); the batch, Nightly and the
+ * release fail on it. What an entry carries or defers that it must not
+ * fails everywhere.
  *
- * (in JSON, without the underscores). `minified` and `gzipped` are what the
- * change adds, in bytes; a lowering is negative. The budget an entry holds
- * to is its base plus the sum of its raises. The note is the one the
- * comments below would have carried, in the same voice: what grew, why, and
- * what it measured. A raise that names no entry here, or says nothing, fails
- * every measure (`withRaises`), so a raise is never a number nobody can
- * explain. Two pull requests that raise one entry write two files, and
- * neither conflicts with the other.
- *
- * AND IT IS WRITTEN ON THE BATCH. Each pull request's raise was what it
- * added over main alone, and batched they did not sum to what the branches
- * added together. A pull request that is not a `batch/*` branch runs with
- * `GRAVIEW_BUDGET=warn`, where an entry over its bytes is a warning
- * (`budgetFailures`, `budget-mode.mjs`); the batch writes the raise. What
- * an entry carries or defers that it must not fails everywhere.
- *
- * A hosted page's budgets (`hosted-page.mjs`, FR-179) are not here, and
- * their base is never edited upward. A change that spends more of a hosted
- * page up front files a raise beside these, naming `"a hosted page"` or
- * `"a hosted page handed a compiled app"`, the bytes it adds, and the
- * changeset that says so (`"changeset": "<name>.md"`): that changeset says
- * the kilobytes up front it adds, or the change does not pass
- * (`hostedRaises`, and `scripts/require-changeset.mjs` on a pull request).
+ * A hosted page's budgets (`hosted-page.mjs`, FR-179) are measured there,
+ * and their limits are in the same file, 2% over 0.4.18's first load.
  */
-import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, join, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join, relative } from "node:path";
 import { gzipSync } from "node:zlib";
 import { holdBytes } from "./budget-mode.mjs";
 import { graviewSources } from "./graview-sources.mjs";
+import { FIRST_LOAD, limitOf } from "./sizes.mjs";
 
 /**
  * WHAT THE OFFLINE EMBED LEAVES OUT (Graview HQ feature:f-embed-smaller-offline-entry),
@@ -144,7 +127,7 @@ export const STORAGE_PARTS = [
   "core/src/storage/sight-reach.ts",
 ];
 
-/** Bytes, minified and gzipped: each entry's base, before the raises in `scripts/budget-raises/`. */
+/** Each entry: what it bundles, how it is loaded, and what it must not carry. Its limit is in `scripts/sizes.json`. */
 export const BASES = [
   {
     name: "the pages face alone",
@@ -220,73 +203,6 @@ export const BASES = [
      * face's masthead; a page's title said under the app's name. About
      * 5 kB minified. Measured at 500_664 / 171_557.
      */
-    // Raised when a brand's mark came to be read element by element as the browser reads it before it is drawn
-    // (the review after 0.1.15: the rules that searched the string could be talked past), about 4 kB minified,
-    // drawn with the bar. Measured at 505_406 / 173_425.
-    // Raised when the scene and the pages became two things on the bar and the places left it (FR-137, FR-138): the switch, the
-    // place control and its grouped list with their marks, the phone's place line, 2_047 / 595 more. Measured at 507_453 / 174_021.
-    // Raised when the bar came to fit its box (it lays itself out by its own width; Find a small box that says its shortcut,
-    // the switch's marks alone when its words do not fit): about 2.4 kB minified, all of it the bar. Measured at 510_795 / 175_163.
-    // Raised, over the bar that fits its box and FR-140, when a part fetched as it is first drawn came to try again after it
-    // failed to arrive and to say so in its place rather than throw (FR-139): `lazyModule` and its line, `retryingImport`, the
-    // menu's fetch when the page is idle. 3_049 / 1_355 more. Measured at 513_844 / 176_518.
-    // Raised, over FR-139, when a selected record came to be drawn once (FR-141–FR-143): a declared page read for what it
-    // already says and the record page leaving that out, a district name fitted to its box and its count said once, a
-    // relation said in its words: 3_892 / 1_348 more. Measured at 517_736 / 177_866.
-    // Raised by the security review before 0.1.18 (a retry imports only a chunk on the bundle's own origin; a link's pins and
-    // dimensions have no prototype). Measured at 517_905 / 177_951.
-    // Raised when a lens double-clicked from Up came to open it: the first press waits a double-click's length for the
-    // second where the pointer still is, and the one stop down into a picture (`withPicture`): 1_034 / 392 more, over the security review. Measured at 518_939 / 178_343.
-    // Raised when views beside editing (FR-149–FR-151), long text on a record page (FR-146–FR-148) and the places in the bar (FR-144, FR-145), landed together over a record drawn once came in one integration, with main's security review, module moves and a lens double-clicked from Up. Measured at 529_985 / 181_983.
-    // Raised by the review after 0.1.17: the Ask and its drawer placed inside their embed's box (and read back where a host's
-    // transform moved them), a pane kept inside its embed where it fits, a notice put away while its embed is scrolled out of
-    // the window. 1_617 / 502 more. Measured at 531_602 / 182_485.
-    // Raised when the seat came to float and be quiet: the ask field at the foot of every page is drawn with the face (its
-    // panel, the conversation and what it offers are fetched when it is first opened), and the conversation is the app's,
-    // held by the provider. 1_081 / 1_038 more. Measured at 532_683 / 183_523.
-    // Raised when the seat came to take you where you ask: the conversation reads an ask for a place, a record, a narrowed
-    // kind, the problems or what is here as moves, and fetches the resolver (`@graview/tools/go`) with the first ask, not with
-    // the page; what stays up front is the turn's glue and the model's "go" names. 1_129 / 1_347 more. Measured at 532_731 / 183_832.
-    // Raised when the seat came to draw a view and keep it as a lens: the seat's tools list draft_view and keep_lens when a
-    // host offers them (their two definitions), the engine behind its own door (@graview/tools/draft). 2_047 / 1_662 more.
-    // Measured at 533_649 / 184_147.
-    // Raised when the seat came to take you where you ask and draw a view kept as a lens, wired into the faces over the
-    // resolver's and the drafting engine's own branches (which together measured 535_692 / 186_086): an answer's move
-    // through the router, the route a drawn view stands at (its page fetched when shown), the reader's kept lenses laid
-    // beside the app's places as the face opens, and the host's onKeepLens. 3_609 / 3_242 more. Measured at 539_301 / 189_328.
-    // Raised by the pass after the seat: a design's shell drawn under the one bar, which hands the bar its Find, and the
-    // seat's words across apps. 1_117 / 734 more. Measured at 540_418 / 190_062.
-    // Lowered by the cleanup after the seat: the district's card and drive-in, the altitude control, the others in the city
-    // and the seat's marks left the frame's sheet for the scene face's, which only the scene draws. 9_830 / 1_959 fewer.
-    // Measured at 530_819 / 188_218.
-    // Raised, over the cleanup, when a day came to be said as it is read in every sentence the framework writes and a
-    // record's facts, a choice as it is declared, a date filter's day asked beside it with the browser's own date control, and
-    // the bar given a place for the scene's own tool, less the place tabs' rules, which left the frame's sheet: 1_598 / 481
-    // more. Measured at 532_417 / 188_699.
-    // Lowered when the host came to decide the AI once: the reader's picker of rungs, its pills and key fields, the ⚙ and
-    // the remembered rung left the seat and the person's menu. 5_885 / 2_137 fewer than main. Measured at 526_532 / 186_562.
-    // Raised when a rule came to say its shape: the problems page draws each problem as its rule's line with the record's
-    // values and lists every rule as its shape (`RuleLineView`, the kind's mark beside it), the words themselves fetched
-    // when a problem is drawn (`@graview/core/lines`). 4_635 / 2_091 more. Measured at 531_167 / 188_653.
-    // Raised when a list came to arrange on one quiet line (the lists it opens fetched when first opened, so the line is
-    // smaller up front than the row of selects was), its glance kept under a declared row, adding one a press at its end,
-    // the end of a page clear of the ask field, and the bar ranking its places: 2_201 / 692 more. Measured at 528_733 / 187_254.
-    // And when a large list came to open in a meaningful order with an index of its years or letters, and a design to draw
-    // its lists with the same `ListPage`: 3_300 / 1_160 more. Measured at 532_033 / 188_414.
-    // Together, over main's rule saying its shape: measured at 536_736 / 190_408.
-    // Raised in the review after 0.1.20: the routed face says where its reader is to the others (FR-155), draws what has
-    // happened on its bar with each change's way back (FR-152; the list itself behind the bar's panes, fetched with the first
-    // change), and says a rule's own sentence apart from its line. 1_704 / 589 more than main. Measured at 535_766 / 190_945.
-    // Gzipped raised when a document came to work out facts of the whole graph and a kind to say its time and its author:
-    // `fact()` in the evaluator the face reads blocks with, a glance led by `who` and `when`, and each reading of a shared
-    // relation listed apart, less a list opening newest first in fewer bytes. 245 / 145 more than main. Measured at 535_746 / 191_209.
-    // Lowered when a record came to hold a picture or a document (FR-162, FR-163): the routed face asks what can be done
-    // through `@graview/tools/derive`, not the tools' root, so the chat, the agent's tool surface and zod's JSON Schema left
-    // its first load — with the value's check, the files' door and the image block in it, 26_338 / 10_784 fewer than main
-    // (531_644 / 190_208). The gallery and the editor are a chunk fetched with the first file field drawn. Measured at
-    // 505_306 / 179_424.
-    minified: 507_000,
-    gzipped: 180_200,
     load: "first",
   },
   {
@@ -310,8 +226,6 @@ export const BASES = [
      * document's blocks and expression parser. Measured at
      * 235_371 / 86_563; the budget just above it with its raises.
      */
-    minified: 226_800,
-    gzipped: 83_600,
     load: "first",
     lacks: ["@graview/studio", "@graview/guest"],
   },
@@ -328,8 +242,6 @@ export const BASES = [
      * compiled app (`document/compiled`, the evaluator, the template): acts
      * the page applies before the server answers are judged as there.
      */
-    minified: 311_000,
-    gzipped: 114_800,
     load: "first",
     lacks: ["@graview/studio", "@graview/guest"],
   },
@@ -451,38 +363,6 @@ export const BASES = [
      * reached for, and the blocks a view is drawn with come with the face
      * that draws one. Measured at 687_871 / 177_160.
      */
-    // Raised when a brand's mark came to be read element by element as the browser reads it before it is drawn
-    // (the review after 0.1.15: the rules that searched the string could be talked past), about 4 kB minified,
-    // drawn with the bar. Measured at 693_248 / 179_214.
-    // Raised when the scene and the pages became two things on the bar and the places left it (FR-137, FR-138), and an app with a
-    // home view came to open on it (FR-136): the bar's switch and place list, and the embed's opening, 3_369 / 992 more.
-    // Measured at 696_617 / 180_207.
-    // Raised when the bar came to fit its box (it lays itself out by its own width; Find a small box that says its shortcut,
-    // the switch's marks alone when its words do not fit): about 2.4 kB minified, all of it the bar. Measured at 699_612 / 181_352.
-    // Raised, over the bar that fits its box and FR-140, when a part fetched as it is first drawn came to try again after it
-    // failed to arrive and to say so in its place rather than throw (FR-139): `lazyModule` and its line, `retryingImport`, the
-    // menu's fetch when the page is idle. 2_986 / 1_355 more. Measured at 702_598 / 182_707.
-    // Raised when views beside editing (FR-149–FR-151), long text on a record page (FR-146–FR-148) and the places in the bar (FR-144, FR-145), landed together over a record drawn once came in one integration, with main's security review, module moves and a lens double-clicked from Up. Measured at 709_029 / 185_123.
-    // Raised when the seat came to float and be quiet (the ask field with each face, the conversation held by the provider,
-    // Find's "Ask:" row): 1_519 / 109 more. Measured at 710_548 / 185_232.
-    // Raised when the seat came to take you where you ask and draw a view kept as a lens: the reader's kept lenses beside the
-    // places, the host's onKeepLens, a drawn view held with the conversation. Measured at 712_201 / 186_467.
-    // Lowered by the cleanup after the seat: the scene's own rules left the frame's sheet for the scene face's, as the pages
-    // face's did. 9_527 / 1_765 fewer. Measured at 702_947 / 184_886.
-    // Raised by the small truths after the cleanup, over main at 703_342 / 184_990: an address and a plural each said by one
-    // rule in core, the keyboard's landing asking only while its window is open. 233 / 216 more. Measured at 703_575 / 185_206.
-    // And by a press on a control while the keyboard is nowhere landing it when the control goes (Firefox and Safari on
-    // macOS focus no button on click), and a plural standing alone as a label: 325 / 64 more. Measured at 703_900 / 185_270.
-    // Lowered when the host came to decide the AI once: no rung remembered in the reader's storage, no picker in the
-    // person's menu. 684 / 216 fewer. Measured at 703_216 / 185_054.
-    // Raised when the bar came to rank its places (the primary ones stand, six at most) and a declared row to say what it
-    // says through its door: 1_928 / 391 more. Measured at 705_144 / 185_445.
-    // Raised when a broken rule came to say its values to a host (FR-159), a showing's name to be a fingertip as drawn and the
-    // overview's address to mean the overview alone (FR-154), together. Measured at 705_661 / 185_486.
-    // And by the review after 0.1.20 (a reader on Pages said where they are, FR-155): 7 fewer, 89 more gzipped. Measured at
-    // 705_599 / 185_740.
-    minified: 705_900,
-    gzipped: 185_800,
     load: "first",
     lacks: ["@graview/studio"],
   },
@@ -587,134 +467,6 @@ export const BASES = [
      * the whole-page Shell always had, which the embed's scene had none of —
      * drawn in the bar's place for it, about 8 kB. Measured at 1_541_263 / 464_618.
      */
-    // Raised when a brand's mark came to be read element by element as the browser reads it before it is drawn
-    // (the review after 0.1.15: the rules that searched the string could be talked past), about 4 kB minified,
-    // drawn with the bar. Measured at 1_548_449 / 467_201.
-    // Raised with every face's for the switch, the place list and the home view first (FR-136–FR-138), less the scene's landing
-    // the home view no longer is: 1_680 / 623 more. Measured at 1_550_975 / 468_183.
-    // Raised with the review after 0.1.16: the profile's choices drawn by one style rather than three, the app's line under
-    // a home's own headline, the narrow embed's way back to the pages. Measured at 1_551_385 / 468_484.
-    // Raised when the bar came to fit its box: about 2.7 kB minified, all of it the bar and the scene's Find hung from it.
-    // Measured at 1_554_099 / 469_514.
-    // Raised, over the bar that fits its box and FR-140, when a part fetched as it is first drawn came to try again after it
-    // failed to arrive and to say so in its place rather than throw (FR-139): `lazyModule` and its line, `retryingImport`, the
-    // menu's fetch when the page is idle. 3_358 / 1_475 more. Measured at 1_557_457 / 470_989.
-    // Raised, over FR-139, when a selected record came to be drawn once (FR-141–FR-143), with the page at the head of the
-    // scene's record and the record in focus held to its box: 4_345 / 1_455 more. Measured at 1_561_802 / 472_444.
-    // Raised by the security review before 0.1.18 (a retry imports only a chunk on the bundle's own origin; a link's pins and
-    // dimensions have no prototype). Measured at 1_561_966 / 472_529.
-    // Raised when a lens double-clicked from Up came to open it: 985 / 364 more, over the security review. Measured at 1_562_951 / 472_893.
-    // Raised when views beside editing (FR-149–FR-151), long text on a record page (FR-146–FR-148) and the places in the bar (FR-144, FR-145), landed together over a record drawn once came in one integration, with main's security review, module moves and a lens double-clicked from Up. Measured at 1_581_667 / 479_348.
-    // Raised with the pages face's by the review after 0.1.17 (the Ask and the panes kept inside their embed): 1_612 / 551 more.
-    // Measured at 1_583_279 / 479_899.
-    // Raised when the seat came to float and be quiet: about the same minified (the rail, the quick relations and the log
-    // left the scene's face; the field, the Key and the panel came), and 4 kB gzipped, because the open seat and what it
-    // offers are chunks of their own, fetched when first opened, and each chunk is gzipped alone. 425 / 4_257 more.
-    // Measured at 1_583_704 / 484_156.
-    // Raised when the seat came to take you where you ask: the resolver, fetched with the first ask, is a chunk every face
-    // carries — about 15 kB minified with what it reads a kind's filters by. Measured at 1_599_651 / 487_268.
-    // Raised when the seat came to draw a view and keep it as a lens: the drafting engine (@graview/tools/draft, fetched when
-    // a view is first asked for), the two tools that reach it, and the studio's act that takes a lens away (remove-lens).
-    // 33_055 / 13_112 more. Measured at 1_616_334 / 493_011.
-    // Raised when the seat came to take you where you ask and draw a view kept as a lens, wired into the faces: the frame a
-    // drawn view stands in and the Pages route for it, each a chunk of its own fetched when first shown, the keeping and
-    // taking back, and the moves made by each face. Measured at 1_649_311 / 513_115.
-    // Raised by the pass after the seat: a design's shell under the one bar, the first picture a cut, the seat's words
-    // across apps (a day and a yes or no said, what an act still needs in its words). 2_180 / 972 more. Measured at 1_651_491 / 514_087.
-    // Raised by the cleanup after the seat, over main at 1_651_812 / 514_225: a keystroke in Find fitting one frame at a hub
-    // (the hits a set once per search, a record's words folded once, one collator for the ranking) and the one capitalize
-    // in core and in tools each a module of its own. 432 more minified, 176 fewer gzipped. Measured at 1_652_244 / 514_049.
-    // Raised when the whole-page Shell and an embed came to wear one bar on the scene: the embed's scene face puts the scene's
-    // Activity in the bar as the Shell does (what happened, the turns to take back, the seat's agent), and what the picture is
-    // doing on the picture; a day said as it is read in every sentence, and a date filter's day asked in place. The place
-    // tabs' rules left the frame's sheet for their own. 6_471 / 1_738 more, over the cleanup. Measured
-    // at 1_658_715 / 515_787.
-    // Lowered when the host came to decide the AI once: the ladder, its pills, key fields and words, the seat's ⚙ and the
-    // studio's, and the rung's honesty sentences left. 9_511 / 3_160 fewer. Measured at 1_649_204 / 512_627.
-    // Raised when the graph came to answer who and when without a model: the resolver's chunk, fetched with the first ask,
-    // reads a named day, a weekend and a date, and follows one relation by its words ("who's working thursday"); and the
-    // person's menu, fetched when first opened, can sign an example "Built with Graview". Nothing more up front.
-    // 7_323 / 2_859 more. Measured at 1_656_527 / 515_486.
-    // Raised when a rule came to say its shape: the words a rule's line is said in (`@graview/core/lines`, with the rule
-    // language's evaluator and parser it reads a judgment with) are a chunk fetched when a problem is first drawn, and the
-    // problems page, the record page and the problems' rows draw it. Nothing more up front. 18_573 / 7_674 more.
-    // Measured at 1_675_100 / 523_160.
-    // Raised when a list came to arrange on one quiet line: the lists its words open (a sort's direction in its values'
-    // words, a date group's width, every way to narrow with the ones on pressed, a date's day asked in the list, the arrow
-    // keys) are a chunk of their own fetched when one is first opened, about 8.4 KB; the bar ranking its places, a declared
-    // row's glance and adding one as a press at a list's end, the rest. 11_522 / 4_044 more. Measured at 1_668_049 / 519_530.
-    // And a large list's way through it and `ListPage` for designs: 3_371 / 1_136 more. Measured at 1_671_420 / 520_666.
-    // Together, over main's rule saying its shape: measured at 1_690_539 / 528_634.
-    // Raised with the pages face's by FR-159, a showing's name as drawn and FR-154, together. Measured at 1_691_411 / 528_975.
-    // Raised when who is here came onto the bar (FR-155): the list of names behind the bar's panes, fetched once somebody
-    // else is here, and the places list held as it opened (FR-158). 3_901 / 1_622 more. Measured at 1_695_312 / 530_597.
-    // Raised when the way back came to leave and the scene to have one (FR-152, FR-153): every byte of it in chunks fetched
-    // when it is first needed — the scene's after it draws, the routed face's with the first change, so what a page loads
-    // first is smaller on the pages and no larger on the scene — and three chunks more for it. 4_316 / 2_952 more. Measured, over who is here,
-    // at 1_699_628 / 533_542.
-    // Raised in the review after 0.1.20: the routed face says where its reader is (FR-155) and draws what has happened on its
-    // bar (FR-152), the seat's tools fetch the words before any answer (FR-159), and a seat is told a line over what it sees
-    // (FR-55). 2_082 / 1_668 more than main. Measured at 1_701_696 / 535_214.
-    // Raised by what n-dx surfaced, together: a block's key and the slots a face claims by it, an empty kind folding into
-    // More, a shell keeping its bar without its places, and the embed's bar redrawn as the graph changes; the sync and
-    // the snapshot left the first load for entries of their own. Measured at 1_701_975 / 535_578.
-    // Raised when a document came to work out facts of the whole graph and a kind to say its natural time and its author:
-    // `fact()` in the language, the checker's judgment of facts and roles (with the studio's), a list opening newest first
-    // and a timeline drawing at a kind's `when`, less a kind's computed fields judged on the page (now the checker's) and
-    // the one-relation-one-wording refusal. 3_464 / 1_513 more than main. Measured at 1_705_439 / 537_091.
-    // Raised when the seat came to read before it answers (FR-160): the turn a host's model takes with the seat's read
-    // tools, and the seat's model — its framing and the reading of its answer — left the faces for a chunk of its own,
-    // fetched when a model first answers, so each face is about 3.9 KB smaller before it draws and every face is one chunk
-    // more. 2_018 / 1_637 more than main then. Together over facts and roles: measured at 1_707_457 / 538_735.
-    // Raised in the review after 0.1.21, by chunks fetched later only — every face as a page loads it first (the budget
-    // "embed without the studio") is 0 / 5 smaller: the scene's way back taking its offer down when the scene goes (its
-    // door), the Key and the inspector saying a shared relation in each kind's own words, and the schema provider's reason
-    // in the words of the kind a line leaves. 825 / 478 more than main. Measured at 1_708_282 / 539_229.
-    // Raised when a seat's problems came to be judged over what it sees, a fact's count with them, by chunks fetched later
-    // only — every face as a page loads it first is 42 / 42 smaller: the checker's warning for a rule that says a fact some
-    // role may not see all of (`rule-says-hidden-fact`), where the studio and the frame's compile carry it, and a change's
-    // problems said to a seat as it judges them (`answeredTo`), with the words. 2_364 / 923 more than main. Measured at
-    // 1_710_646 / 540_149.
-    // Raised again when that met the chat handing a host's turn its app and a responder reading only what its seat sees
-    // (#213), by chunks fetched later only: 321 / 243 more together than either alone. Measured at 1_710_967 / 540_392.
-    // Raised by the eighth walk, mostly by chunks fetched later: a problem's rows opening the acts on its repairs (their
-    // door), a record page's name changed in place and its ↗ a fingertip wide, the seat saying each way to fix it, the way in
-    // leaving a seat's own kinds alone; and 144 bytes of what a page loads first (a box nobody ticked sent as no, a name
-    // called a name, a creating act not guessed to write its subject, the upgrade's refusal, the bar giving on a phone).
-    // 24 / 258 more than main as it measured itself, over the sight of a seat's problems and #213. Measured at 1_710_991 / 540_650.
-    // Raised when a phone's seat came to be put away by its ✕, a tap or a pull down (FR-164), by the seat's own chunk,
-    // fetched when it is first opened: the pull that follows a finger, the ✕ on a phone, the talk's scroll kept for the
-    // sheet opened again. What a page loads first is unchanged up front, 75 bytes more on either face before it draws (the
-    // keyboard put on the seat's region on a phone, the field never under 16px). 986 / 218 more than main. Measured at 1_711_977 / 540_868.
-    // Raised when the phone's seat sheet (FR-164, #221) met an app filling the phone after it turns (FR-165): the
-    // seat's sheet chunk and the faces' re-measure, chunks fetched later only; the first load is 732 bytes smaller.
-    // Measured at 1_712_707 / 541_124.
-    // Raised when a record came to hold a picture or a document (FR-162, FR-163), mostly by the chunk fetched with the first
-    // file field drawn — its gallery, its documents and its editor (`files.tsx`, 12_384, and the resampling a camera's photo
-    // is sent through, 403) — and by what every face loads first (see "embed with the studio handed in"). 18_752 / 7_539
-    // more than main (1_710_529 / 540_260). Measured at 1_729_281 / 547_799.
-    // Raised when that met the phone's seat sheet and an app filling the phone after it turns (#221, #222), in the review
-    // after the files: the editor keeping what the field holds as an upload answers, saying a file already there and the
-    // ones a field of one left out, and the keyboard kept in it as a file is moved or removed — all in the chunk fetched
-    // with the first file field drawn. 19_693 / 7_902 more than main (1_712_707 / 541_115). Measured at 1_732_400 / 549_017.
-    // Raised when a failed turn came to say why in the host's own words (FR-166, `hostSentence` in the seat's
-    // responder), by about 260 bytes, the seat's chunk. Measured at 1_732_661 / 549_129.
-    // And by a creating act logged by what it made (`madeLabel` in the compiled document), about 270 bytes.
-    // Measured at 1_732_931 / 549_243.
-    // Raised when a document came to name its people (the Roadmap's f-people-kind, f-act-as-me, f-own-end-grants and a
-    // sight via a relation), by what the studio carries and chunks fetched later only: the checker's people findings
-    // (`check/people.ts`, a document's `$me` in `act-findings.ts`), the studio's kind, grant and sight carrying them, and
-    // the strip narrowing an act to the seat's own end of a link. Every face as a page loads it first (the budget "embed
-    // without the studio") is 167 bytes smaller minified, 83 more gzipped. 4_262 / 1_467 more than main (1_732_661 /
-    // 549_148). Measured at 1_736_923 / 550_615.
-    // Raised when a seat's read came to be bounded and a repeated read answered from the first (FR-167), with an empty
-    // last step saying the floor's reading (FR-168), by chunks fetched later only: the bounded reads (`agent/reads.ts`,
-    // fetched with the first read, which took the record markers with them) and the turn's repeat check in the seat's
-    // model. Every face as a page loads it first is unchanged (0 / 7 more gzipped), the studio handed in 630 / 184 smaller
-    // and the scene face before it draws 742 smaller. 2_984 / 1_604 more than main (1_737_193 / 550_735). Measured at
-    // 1_740_177 / 552_339.
-    minified: 1_740_500,
-    gzipped: 552_700,
     load: "all",
   },
   {
@@ -745,92 +497,6 @@ export const BASES = [
      * (FR-116): measured at 1_467_894 / 433_401.
      */
     entry: `import { mount } from "@graview/embed"; import { StudioPlace } from "@graview/studio"; globalThis.mount = (element, options) => mount(element, { ...options, studio: { onApply() {}, place: StudioPlace } });`,
-    // Raised with every face's when a declared lens came to draw (FR-79) and the rule language came to compute what pages need (FR-83): the studio reaches the lenses through `@graview/primitives`, so here they load with it. With both, measured at 1_393_930 / 407_048.
-    // Raised with every face's again when the home and a view came to be written from blocks (FR-81, FR-82): measured at 1_414_220 / 413_619.
-    // And with every face's when every part of a document came to have an edit (FR-84) and a place a description (FR-89): measured at 1_443_642 / 422_491.
-    // And with every face's when a status board came to draw (FR-97): measured at 1_451_370 / 425_210, from 1_447_691 / 424_068.
-    // And with every face's for FR-99, FR-100, FR-101 and FR-105: measured at 1_455_251 / 426_587.
-    // With both, measured at 1_458_930 / 427_760.
-    // And with every face's when a coverage cell came to draw to what it joins (FR-111) and a coverage grid to be described (FR-112): measured at 1_472_916 / 432_823.
-    // And when acts came to say what they set (FR-110, FR-114, FR-115: writes read off an act, a number's range, the other end of a link): the document compiler loads with the studio. Measured at 1_473_024 / 432_613.
-    // Lowered when what only a drawn view uses left the frame's entries and the describer came to be fetched when first asked for: measured at 1_471_243 / 435_726.
-    // Raised when the document came to hold the whole brand (FR-124–FR-126): the app's mark, name and subtitle in one component, a mark judged before it is drawn, the page's icon. Measured at 1_488_861 / 442_563.
-    // Raised with every face's when one app bar came to stand on every face (FR-131, FR-132): the bar, and Find on the scene's face. Measured at 1_506_675 / 449_629.
-    // Raised when a brand's mark came to be read element by element as the browser reads it before it is drawn
-    // (the review after 0.1.15: the rules that searched the string could be talked past), about 4 kB minified,
-    // drawn with the bar. Measured at 1_513_861 / 452_251.
-    // Raised with every face's for the switch, the place list and the home view first (FR-136–FR-138): 1_695 / 613 more.
-    // Measured at 1_516_402 / 453_220.
-    // Raised with every face's for the review after 0.1.16, and the document's own part of it the studio loads: arrange-pages
-    // reading the scene's old word, and the check's warning for a switch that says one word twice. Measured at 1_517_351 / 453_603.
-    // Raised when the bar came to fit its box: about 2.7 kB minified, all of it the bar and the scene's Find hung from it.
-    // Measured at 1_520_065 / 454_627.
-    // Raised, over the bar that fits its box and FR-140, when a part fetched as it is first drawn came to try again after it
-    // failed to arrive and to say so in its place rather than throw (FR-139): `lazyModule` and its line, `retryingImport`, the
-    // menu's fetch when the page is idle. 3_358 / 1_482 more. Measured at 1_523_423 / 456_109.
-    // Raised, over FR-139, with every face's for a selected record drawn once (FR-141–FR-143): 4_350 / 1_454 more.
-    // Measured at 1_527_773 / 457_563.
-    // Raised by the security review before 0.1.18 (a retry imports only a chunk on the bundle's own origin; a link's pins and
-    // dimensions have no prototype). Measured at 1_527_937 / 457_645.
-    // Raised with every face's when a lens double-clicked from Up came to open it: 985 / 370 more, over the security review. Measured at 1_528_922 / 458_015.
-    // Raised when views beside editing (FR-149–FR-151), long text on a record page (FR-146–FR-148) and the places in the bar (FR-144, FR-145), landed together over a record drawn once came in one integration, with main's security review, module moves and a lens double-clicked from Up. Measured at 1_545_447 / 463_365.
-    // Raised with the pages face's by the review after 0.1.17 (the Ask and the panes kept inside their embed): 1_612 / 537 more.
-    // Measured at 1_547_059 / 463_902.
-    // Gzipped raised when the seat came to float and be quiet: 6_687 fewer minified (the rail left), 1_228 more gzipped
-    // (the open seat a chunk of its own). Measured at 1_540_372 / 465_130.
-    // Raised with the pages face's when the seat came to take you where you ask: 1_221 / 1_358 more. Measured at 1_548_280 / 465_260.
-    // Raised with the pages face's when the seat came to draw a view and keep it as a lens: 1_939 / 2_163 more, the two tools'
-    // definitions and the studio's act that takes a lens away. Measured at 1_549_531 / 466_208.
-    // Raised with the pages face's when the seat came to take you where you ask and draw a view kept as a lens. Measured at
-    // 1_552_767 / 473_850.
-    // Raised with the pages face's by the pass after the seat: 1_619 / 766 more. Measured at 1_554_386 / 474_616.
-    // Raised with every face's by the cleanup after the seat, over main at 1_554_617 / 474_711: 391 more minified, 212 fewer
-    // gzipped. Measured at 1_555_008 / 474_499.
-    // Raised with every face's when the whole-page Shell and an embed came to wear one bar on the scene: 6_439 / 1_715 more,
-    // over the cleanup. Measured at 1_561_447 / 476_214.
-    // Lowered with every face's when the host came to decide the AI once: 8_170 / 2_769 fewer. Measured at 1_553_277 / 473_445.
-    // Raised with the pages face's when a rule came to say its shape: 4_927 / 2_554 more. Measured at 1_558_204 / 475_999.
-    // Raised with the pages face's when a list came to arrange on one quiet line and the bar to rank its places: 3_646 / 1_041
-    // more, the arranging lists behind their own door. Measured at 1_556_923 / 474_486.
-    // And with the pages face's when a large list came to have a way through it and a design to draw with `ListPage`:
-    // 3_371 / 1_126 more. Measured at 1_560_294 / 475_612.
-    // Together, over main's rule saying its shape: measured at 1_565_066 / 478_232.
-    // Raised with the pages face's by FR-159, a showing's name as drawn and FR-154, together. Measured at 1_565_769 / 478_533.
-    // And by who is here on the bar (FR-155): 98 more gzipped. Measured at 1_565_646 / 478_631.
-    // And by the review after 0.1.20, with the pages face's: 1_664 / 1_446 more than main. Measured at 1_565_087 / 480_013.
-    // And by what n-dx surfaced (a block's key and its claimed slots, an empty kind folding): measured at 1_565_358 / 480_308.
-    // Raised with every face's when a document came to work out facts of the whole graph and a kind to say its natural
-    // time and its author: the studio carries the checker, and the checker now judges a fact as a computed field and a
-    // role against its field's type (`facts-and-roles.ts`, `computedFindings`), less the one-relation-one-wording refusal
-    // and a kind's computed fields judged twice. 2_809 / 1_199 more than main. Measured at 1_568_167 / 481_507.
-    // Gzipped only, when the checker's fact-rule warning (#216) met each blocks lens claiming under its own address and
-    // the bar counting per kind: 17 bytes over together. Measured at 1_566_803 / 481_617.
-    // Raised when a record came to hold a picture or a document (FR-162, FR-163), by what this page loads first: the
-    // value's check and its mark (`files.ts`, 962), the image block, the file field's door on every face that draws a
-    // record, and the checker reading a field as a document says it from modules of their own (`field-spec.ts`,
-    // `view-specs.ts`, which is what takes 1_609 bytes off the hosted page's first load). The gallery and the editor are a
-    // chunk fetched with the first file field drawn. 4_965 / 2_083 more than main (1_566_369 / 481_360). Measured at
-    // 1_571_334 / 483_443.
-    // Re-set when that met the phone's seat sheet and an app filling the phone after it turns (#221, #222), with the review
-    // after the files: 5_009 / 2_089 more than main (1_567_179 / 481_691), 44 / 6 more than #223 measured itself over its
-    // main, while a hosted page's first load is 1_603 bytes smaller than main and a page handed a compiled app 251.
-    // Measured at 1_572_188 / 483_780.
-    // And by a failed turn saying why in the host's own words (FR-166): the studio's seat carries the responder.
-    // Measured at 1_572_449 / 483_878.
-    // And by a creating act logged by what it made (`madeLabel` in the compiled document). Measured at 1_572_719 / 484_001.
-    // Raised with every face's when a document came to name its people: the studio carries the checker, and the checker
-    // now judges the people kind, a sight via a relation, a grant held to your own end of a link and a document's `$me`
-    // (`check/people.ts`, `act-findings.ts`), and the studio models all three. 4_262 / 1_453 more than main, while a
-    // hosted page's first load is 39 bytes smaller than main and a page handed a compiled app 61. Measured at
-    // 1_576_711 / 485_331.
-    // None of that can wait for a chunk: the studio judges each change with `checkApp` as it is made, so the checker is
-    // what it draws with. The review before 0.1.27 paid for its own fixes here (an own-end grant held to every link an
-    // act touches, an act done as you undone only by you, a sight following its relation's rename) by saying the
-    // checker's people findings and a document edit's refusals once, and the editor reading a plain object and an
-    // effect's `$name` with the compiled document's own: 698 bytes smaller minified than main (1_576_981 / 485_456), 42 more
-    // gzipped. Measured at 1_576_283 / 485_498.
-    minified: 1_577_000,
-    gzipped: 485_600,
     load: "first",
     lazyLacks: ["@graview/studio"],
   },
@@ -849,8 +515,6 @@ export const BASES = [
      * `embed/src/offline.tsx`): measured at 2_253_183 / 764_753, the budget
      * just above it. What it must not carry is named module by module.
      */
-    minified: 2_266_000,
-    gzipped: 769_000,
     load: "all",
     split: false,
     lacks: ["@graview/studio"],
@@ -868,8 +532,6 @@ export const BASES = [
      * the budget just above it.
      */
     entry: `import { connectGuest } from "@graview/guest"; globalThis.connect = connectGuest;`,
-    minified: 2_000,
-    gzipped: 1_000,
     load: "all",
     lacks: ["@graview/core", "@remote-dom/core", "@remote-dom/polyfill"],
   },
@@ -886,8 +548,6 @@ export const BASES = [
      * the budget just above it.
      */
     entry: `import { connectGuest } from "@graview/guest/worker"; globalThis.connect = connectGuest;`,
-    minified: 59_000,
-    gzipped: 20_000,
     load: "all",
     lacks: ["@graview/core"],
   },
@@ -920,13 +580,6 @@ export const BASES = [
      * show without loading anything (host/theme.ts, `createGuestLogo`).
      */
     entry: `import { guestView } from "@graview/guest/host"; import { mountGuestView } from "@graview/guest/host/frame"; globalThis.host = { guestView, mountGuestView };`,
-    // Raised when a brand's mark came to be read element by element as the browser reads it before it is drawn
-    // (the review after 0.1.15: the rules that searched the string could be talked past), about 4 kB minified,
-    // the guest host judging an inline logo before it makes an image of the host page from it. Measured at 16_358 / 7_540.
-    // Raised when the host's half of a worker view, and its drawing, came to be asked for again after they failed to arrive
-    // (FR-139): `retryingImport`, and asking again when the browser is back online. 688 / 287 more. Measured at 17_046 / 7_826.
-    minified: 17_300,
-    gzipped: 8_000,
     load: "first",
     lacks: ["@remote-dom/core", "@remote-dom/polyfill"],
   },
@@ -949,14 +602,6 @@ export const BASES = [
      * frame pushes a frame's theme and places (FR-86, FR-87).
      */
     entry: `import { registerWorkerView, workerHome } from "@graview/guest/host/views"; globalThis.views = { registerWorkerView, workerHome };`,
-    // Raised when a brand's mark came to be read element by element as the browser reads it before it is drawn
-    // (the review after 0.1.15: the rules that searched the string could be talked past), about 4 kB minified,
-    // the guest host judging an inline logo before it makes an image of the host page from it. Measured at 16_857 / 7_266.
-    // Raised when the host's half of a worker view, and its drawing, came to be asked for again after they failed to arrive
-    // (FR-139): `retryingImport`, and asking again when the browser is back online. 753 / 343 more. Measured at 17_610 / 7_610.
-    // Raised when views beside editing (FR-149–FR-151), long text on a record page (FR-146–FR-148) and the places in the bar (FR-144, FR-145), landed together over a record drawn once came in one integration, with main's security review, module moves and a lens double-clicked from Up. Measured at 18_781 / 8_177.
-    minified: 19_000,
-    gzipped: 8_350,
     load: "first",
     lacks: ["@remote-dom/core", "@remote-dom/polyfill"],
   },
@@ -990,8 +635,6 @@ export const BASES = [
      * the directive it lacks named, the page's console told once.
      */
     entry: `import { mountGuestWorker } from "@graview/guest/host/worker"; globalThis.mount = mountGuestWorker;`,
-    minified: 18_750,
-    gzipped: 7_500,
     load: "first",
     lacks: ["@remote-dom/core", "@remote-dom/polyfill"],
   },
@@ -1029,19 +672,6 @@ export const BASES = [
      * policy refuses one, a `data:` image; the budget just above it.
      */
     entry: `import { mountWorkerView } from "@graview/guest/host/worker"; globalThis.mount = mountWorkerView;`,
-    // Raised when a brand's mark came to be read element by element as the browser reads it before it is drawn
-    // (the review after 0.1.15: the rules that searched the string could be talked past), about 4 kB minified,
-    // the guest host judging an inline logo before it makes an image of the host page from it. Measured at 126_521 / 45_488.
-    // Raised when the host's half of a worker view, and its drawing, came to be asked for again after they failed to arrive
-    // (FR-139): `retryingImport`, and asking again when the browser is back online. 582 / 252 more. Measured at 127_103 / 45_742.
-    // Raised when views beside editing (FR-149–FR-151), long text on a record page (FR-146–FR-148) and the places in the bar (FR-144, FR-145), landed together over a record drawn once came in one integration, with main's security review, module moves and a lens double-clicked from Up. Measured at 130_001 / 46_790.
-    // Raised when a link or `graview.navigate` that goes nowhere says why, naming the places, and a bare string that is a place's slug
-    // goes to the place (host/links.ts), and the runtime it carries as text says which DOM methods its elements lack. 740 / 336 more,
-    // all fetched only when a view first draws. Measured at 130_741 / 47_126.
-    // Raised when a view draws an image the app holds by its content address, resolved where the host says those live
-    // (open-judge.ts, open-draw.ts). 328 / 146 more, all fetched only when a view first draws. Measured at 131_069 / 47_272.
-    minified: 131_300,
-    gzipped: 47_500,
     load: "all",
     lacks: ["@remote-dom/core", "@remote-dom/polyfill"],
   },
@@ -1068,8 +698,6 @@ export const BASES = [
      * host says went nowhere: the budget just above it.
      */
     entry: `import { graview } from "@graview/guest/worker/view"; globalThis.graview = graview;`,
-    minified: 60_500,
-    gzipped: 20_850,
     load: "all",
     lacks: ["@graview/core"],
   },
@@ -1085,8 +713,6 @@ export const BASES = [
      * arithmetic it shares with its drawing.
      */
     entry: `import { mountGraverse } from "@graview/graverse"; globalThis.mount = mountGraverse;`,
-    minified: 38_500,
-    gzipped: 15_000,
     load: "first",
     own: ["@graview/graverse"],
     lacks: ["three", "react", "react-dom", "@graview/embed", "@graview/pages", "@graview/primitives"],
@@ -1100,8 +726,6 @@ export const BASES = [
      * Measured at 606_840 / 159_447, nearly all of it `three`.
      */
     entry: `import { mountGraverse } from "@graview/graverse"; globalThis.mount = mountGraverse;`,
-    minified: 615_000,
-    gzipped: 162_000,
     load: "all",
     own: ["@graview/graverse", "three"],
     lacks: ["react", "react-dom"],
@@ -1117,8 +741,6 @@ export const BASES = [
      * files with it. Measured at 79_190 / 28_700.
      */
     entry: `import { mountHostBar } from "@graview/embed/host-bar"; globalThis.mount = mountHostBar;`,
-    minified: 81_000,
-    gzipped: 29_500,
     load: "first",
     lacks: ["zod", "@graview/pages", "@graview/render", "@graview/ship", "@graview/studio", "@graview/guest"],
     lacksModules: ["core/src/graph/store.ts", "primitives/src/whole-bar.tsx", "primitives/src/menu-pane.tsx", "primitives/src/inbox-pane.tsx", "primitives/src/find.tsx"],
@@ -1127,8 +749,6 @@ export const BASES = [
     name: "a host's bar and its menu",
     /* The same with the menu's items, fetched as the menu is reached for. Measured at 99_730 / 36_760. */
     entry: `import { mountHostBar } from "@graview/embed/host-bar"; globalThis.mount = mountHostBar;`,
-    minified: 102_000,
-    gzipped: 37_800,
     load: "all",
     lacks: ["zod", "@graview/pages", "@graview/render", "@graview/ship", "@graview/studio", "@graview/guest"],
   },
@@ -1158,66 +778,31 @@ export const BASES = [
      * with both parts, 524_965 / 183_259.
      */
     entry: `import { openPortStore } from "@graview/core/storage"; globalThis.open = openPortStore;`,
-    minified: 530_000,
-    gzipped: 185_000,
     load: "all",
     lacksModules: STORAGE_PARTS,
   },
 ];
 
-/** Where the raises live: one JSON file per change. */
-export const RAISES_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..", "budget-raises");
-
-/** Every raise in a directory, each with the file it came from. None when there is no directory. */
-export function readRaises(dir = RAISES_DIR) {
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir)
-    .filter((file) => file.endsWith(".json"))
-    .sort()
-    .map((file) => {
-      let raise;
-      try {
-        raise = JSON.parse(readFileSync(join(dir, file), "utf8"));
-      } catch (error) {
-        throw new Error(`scripts/budget-raises/${file} is not JSON: ${error.message}`);
-      }
-      return { ...raise, file };
-    });
-}
-
-/** The hosted page's two budgets, raised only by a file that names its changeset (`hosted-page.mjs`, FR-179). */
-export const HOSTED_BUDGET_NAMES = ["a hosted page", "a hosted page handed a compiled app"];
+/** The hosted page's two budgets, measured in `hosted-page.mjs` (FR-179): what every visitor loads first. */
+export const HOSTED_BUDGET_NAMES = FIRST_LOAD;
 
 /**
- * The bases with their raises added. A raise that names no budget, moves
- * neither number by a whole number of bytes, or carries no note is refused
- * here, so every measure fails with the file named.
+ * Each entry with its limit from `scripts/sizes.json`. An entry with none
+ * is kept, saying so (`noLimit`), and fails its measure everywhere, so
+ * `node scripts/write-sizes.mjs --add` can still measure it to count one.
  */
-export function withRaises(bases, raises) {
-  const byName = new Map(bases.map((base) => [base.name, { ...base, raises: [] }]));
-  for (const raise of raises) {
-    // A hosted page's raise is `hosted-page.mjs`'s to add up and to judge.
-    if (HOSTED_BUDGET_NAMES.includes(raise.budget)) continue;
-    // So is the worker's, `import-cost.mjs`'s.
-    if (raise.budget === "Cloud's worker") continue;
-    const where = `scripts/budget-raises/${raise.file ?? "(a raise)"}`;
-    const entry = byName.get(raise.budget);
-    if (!entry) throw new Error(`${where} raises "${raise.budget}", which is not a budget: name one of ${[...byName.keys()].map((name) => `"${name}"`).join(", ")}`);
-    for (const size of ["minified", "gzipped"]) {
-      if (!Number.isInteger(raise[size])) throw new Error(`${where} must say how many bytes ${size} it adds, as a whole number (0 when none)`);
+export function withLimits(bases, sizes) {
+  return bases.map((base) => {
+    try {
+      return { ...base, ...limitOf(base.name, sizes) };
+    } catch (error) {
+      return { ...base, noLimit: error.message };
     }
-    if (typeof raise.note !== "string" || raise.note.trim().length < 20) {
-      throw new Error(`${where} carries no note: say what grew, why, and what it measured, in a sentence`);
-    }
-    entry.minified += raise.minified;
-    entry.gzipped += raise.gzipped;
-    entry.raises.push(raise.file);
-  }
-  return [...byName.values()];
+  });
 }
 
-/** The budgets every measure holds to: each base, plus its raises. */
-export const BUDGETS = withRaises(BASES, readRaises());
+/** The budgets every measure holds to. */
+export const BUDGETS = withLimits(BASES);
 
 /** The host's own: a page has one React, and the embed is not it. */
 const HOSTS_OWN = ["react", "react-dom", "react/jsx-runtime", "react-dom/client"];
@@ -1342,7 +927,7 @@ export async function measureBudgets(repo, budgets = BUDGETS) {
     const overBytes = size.minified > budget.minified || size.gzipped > budget.gzipped;
     const guarded = carries.length > 0 || defers.length > 0;
     const over = overBytes || guarded;
-    measured.push({ name: budget.name, load: budget.load ?? "all", ...size, budget: { minified: budget.minified, gzipped: budget.gzipped }, carries, defers, lazy, overBytes, guarded, over });
+    measured.push({ name: budget.name, load: budget.load ?? "all", ...size, budget: { minified: budget.minified, gzipped: budget.gzipped }, carries, defers, lazy, overBytes, guarded, over: over || Boolean(budget.noLimit), ...(budget.noLimit ? { noLimit: budget.noLimit } : {}) });
   }
   return measured;
 }
@@ -1357,5 +942,7 @@ export function budgetFailures(one, options) {
   const failures = [];
   if (one.carries.length > 0) failures.push(`${one.name} carries ${one.carries.join(", ")}, which it must not`);
   if (one.defers.length > 0) failures.push(`${one.name} leaves ${one.defers.join(", ")} in a chunk fetched later, which must load at once`);
+  // A budget with no limit is a mistake, not a size: it fails everywhere.
+  if (one.noLimit) return [...failures, one.noLimit];
   return [...failures, ...holdBytes(one, options)];
 }

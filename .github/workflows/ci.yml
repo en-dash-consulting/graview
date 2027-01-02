@@ -20,8 +20,9 @@ concurrency:
 # the 0.2.4 batch needed five more, and three of its pull requests went red
 # on a budget first. So a pull request into main whose head is not `batch/*`
 # (nor the Version packages branch) says a byte ceiling it is over in the
-# job's summary and as an annotation, and passes; the batch writes the
-# raise, and fails while it is over. A push to main warns too (Nick,
+# job's summary and as an annotation, and passes; the batch fails while it
+# is over. No one raises a limit to the size of the day: each stays put in
+# scripts/sizes.json, counted from 0.4.18. A push to main warns too (Nick,
 # 2026-12-23): a build merges with its bytes over by design, and main red on
 # bytes after every merge hid the red that mattered. Nightly fails on bytes
 # on main (nightly.yml), the release's gate needs a green Nightly on its

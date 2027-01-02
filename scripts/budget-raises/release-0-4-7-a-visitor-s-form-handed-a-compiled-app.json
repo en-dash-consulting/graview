@@ -1,6 +1,0 @@
-{
-  "budget": "a visitor's form handed a compiled app",
-  "minified": 8100,
-  "gzipped": 2800,
-  "note": "Raised by what the 0.4.7 batch's port write across a quarter hour kept to its working set (#1137), a keystroke after a withheld change taken (#1142), and security and reliability fixes (#1136, #1139, #1140, #1141), with a little room for gzip's drift between runs. Measured at 505,164 / 180,114, 7,727 / 2,602 over the 0.4.6 ceiling, with every build of the batch merged."
-}

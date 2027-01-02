@@ -1,6 +1,0 @@
-{
-  "budget": "every face",
-  "minified": 23200,
-  "gzipped": 7500,
-  "note": "Raised by a host keying a seat's answer apart and an undo refused by its code (#1196), a view stopped only for its own time (#1197), a grant to visitors adding no role (#1195), and security and reliability fixes (#1193, #1199) in the 0.4.13 batch, with a little room for gzip's drift between runs. Measured at 4,301,903 / 1,557,557, 22,178 / 7,139 over the 0.4.12 ceiling, with every build of the batch merged."
-}

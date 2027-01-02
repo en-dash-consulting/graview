@@ -23,7 +23,7 @@ export function hostedPageMarkdown(measured, { heading = "###", handed } = {}) {
   return [
     `${heading} The hosted page's weight`,
     "",
-    `What Graview Cloud's app shell loads from the framework before the app draws — \`openRemote\` plus the embed over a compiled document, built as Cloud builds it (esbuild, split, minified) — is **${kb(upFront.minified)} KB** up front (${kb(upFront.gzipped)} KB gzipped), against a budget of ${kb(budget.minified)} KB (${kb(budget.gzipped)} gzipped): **${kb(headroom)} KB of headroom**, and ${kb(600 * 1024 - upFront.minified)} KB under the 600 KB Graview Cloud's brief set. ${kb(upFront.zod)} KB of it is zod (at most ${kb(budget.zod)}).${budget.raises?.length ? ` The budget is its base raised by ${budget.raises.map((file) => `\`${file}\``).join(", ")}.` : ""}`,
+    `What Graview Cloud's app shell loads from the framework before the app draws — \`openRemote\` plus the embed over a compiled document, built as Cloud builds it (esbuild, split, minified) — is **${kb(upFront.minified)} KB** up front (${kb(upFront.gzipped)} KB gzipped), against a budget of ${kb(budget.minified)} KB (${kb(budget.gzipped)} gzipped): **${kb(headroom)} KB of headroom**, and ${kb(600 * 1024 - upFront.minified)} KB under the 600 KB Graview Cloud's brief set. ${kb(upFront.zod)} KB of it is zod (at most ${kb(budget.zod)}). The budget is 2% over its size at 0.4.18 (\`scripts/sizes.json\`).`,
     "",
     "| Package | Up front (KB, minified) |",
     "| --- | ---: |",

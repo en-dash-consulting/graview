@@ -10,11 +10,12 @@
 // Unbundled, the same import is measured too (`node scripts/import-cost.mjs`
 // without --bundled), which is what a Node server pays.
 import { execFileSync } from "node:child_process";
+import { gzipSync } from "node:zlib";
 import { mkdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { hasSideEffects } from "./side-effects.mjs";
-import { readRaises } from "./bundle-budget.mjs";
+import { limitOf, warnAtOf, WORKER_NAME } from "./sizes.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -98,29 +99,16 @@ export const WORKER_SHAPED = join(ROOT, "scripts/fixtures/cloud-worker-imports.m
 // 2_026_000 since text is typed together (collaborative text, phase 2: `@graview/ship/runtime` loads `@graview/core/typing`, the `type-text` act and a whole write merged as a splice, so `transformSplices`, `diffSplice` and `text/since.ts` are in the worker): 2_021_456 B measured, 15_725 more than before it (2_005_731).
 // 2_020_000 since the 0.1.49 batch came together (every form in one order, act spellings, suggestion and lineage shapes): 2_010_374 B measured.
 // 2_250_000 — Nick, 2026-10-23: one deliberate raise for the road to 1.0; the 75 ms startup CPU still guards cold starts. The 0.1.50 batch together measured 2_059_703 B.
-// Since 2026-12-31 the bytes are the names Cloud imports at 0.4.15, the `@graview/guest/host/views` it judges a view's manifest with among them, bundled minified as wrangler bundles them (`bundleWorker`): 2_477_950 B, against 3_748_476 B unminified for the 0.1.41 names before. The base stands; a raise file below 0 brings the ceiling to the new measure.
+// Since 2026-12-31 the bytes are the names Cloud imports at 0.4.15, the `@graview/guest/host/views` it judges a view's manifest with among them, bundled minified as wrangler bundles them (`bundleWorker`): 2_477_950 B, against 3_748_476 B unminified for the 0.1.41 names before.
+// Since 2027-01-01 the bytes are held gzipped, to Cloud's own limit on its worker: 3,000 KiB, with a warning from 2,800 KiB (`scripts/sizes.json`). Its measure at 0.4.18 and at each release since is kept there beside it.
 /**
- * What the worker's bytes are held to past that base: raise files, like the
- * bundles' (`scripts/budget-raises/`), that name `"Cloud's worker"`, the
- * bytes they add and a note saying what grew and what it measured — never
- * an edit of the base. A change that takes bytes out of the worker gives
- * them back the same way, as a file whose bytes are below 0.
+ * What the worker's bytes are held to: its entry in `scripts/sizes.json`,
+ * gzipped, and where its warning starts (`warnAt`). Its CPU and zod's
+ * share are held here, everywhere: zod whole would be a mistake, not growth.
  */
-export const WORKER_BUDGET_NAME = "Cloud's worker";
+export const WORKER_BUDGET_NAME = WORKER_NAME;
 // zod's share is held where it is measured, minified since the fixture's refresh: 38_982 B then, against 219 KB unminified before; whole zod would be several times the ceiling.
-const WORKER_BASE = { cpu: 75, bytes: 2_250_000, zod: 60_000 };
-export const WORKER_BUDGET = { ...WORKER_BASE, bytes: WORKER_BASE.bytes + workerRaises(readRaises()).reduce((sum, raise) => sum + raise.bytes, 0) };
-
-/** The raises filed for the worker's bytes, each judged: whole bytes, above 0 for a raise and below 0 for bytes given back, and a note. */
-export function workerRaises(raises) {
-  const mine = raises.filter((raise) => raise.budget === WORKER_BUDGET_NAME);
-  for (const raise of mine) {
-    const where = `scripts/budget-raises/${raise.file ?? "(a raise)"}`;
-    if (!Number.isInteger(raise.bytes) || raise.bytes === 0) throw new Error(`${where} must say how many bytes it adds to ${WORKER_BUDGET_NAME}, as a whole number: above 0 for a raise, below 0 for bytes it gives back`);
-    if (typeof raise.note !== "string" || raise.note.trim().length < 20) throw new Error(`${where} carries no note: say what grew, why, and what it measured, in a sentence`);
-  }
-  return mine;
-}
+export const WORKER_BUDGET = { cpu: 75, zod: 60_000, ...limitOf(WORKER_NAME), warnAt: warnAtOf(WORKER_NAME) };
 
 /**
  * WHAT CLOUD'S WORKER LEAVES OUT, by module: what only a host that opens a
@@ -241,7 +229,9 @@ export async function bundleEntry(entry, dir, { minify = false } = {}) {
   const fetched = Object.entries(result.metafile.inputs)
     .flatMap(([path, input]) => input.imports.filter((one) => one.kind === "dynamic-import").map((one) => `${path} -> ${one.path}`))
     .sort();
-  return { file: outfile, bytes: output.bytes, zod, classicZod, modules, fetched: [...new Set(fetched)] };
+  // Gzipped as Cloud's deploy counts its worker against its limit.
+  const gzipped = gzipSync(readFileSync(outfile)).length;
+  return { file: outfile, bytes: output.bytes, gzipped, zod, classicZod, modules, fetched: [...new Set(fetched)] };
 }
 
 /** The names Cloud's worker imports as one bundle, minified as wrangler minifies it: what its bytes are held to. */

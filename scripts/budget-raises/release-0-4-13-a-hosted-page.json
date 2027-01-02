@@ -1,7 +1,0 @@
-{
-  "budget": "a hosted page",
-  "minified": 1600,
-  "gzipped": 500,
-  "changeset": "a-hosted-page-carries-the-0-4-13-batch.md",
-  "note": "Raised by a host keying a seat's answer apart and an undo refused by its code (#1196), a view stopped only for its own time (#1197), a grant to visitors adding no role (#1195), and security and reliability fixes (#1193, #1199) in the 0.4.13 batch, with a little room for gzip's drift between runs. Measured at 943,525 / 328,290, 1,204 / 309 over the 0.4.12 ceiling, with every build of the batch merged."
-}

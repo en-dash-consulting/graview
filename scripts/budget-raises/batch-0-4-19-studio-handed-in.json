@@ -1,6 +1,0 @@
-{
-  "budget": "embed with the studio handed in",
-  "minified": 0,
-  "gzipped": 800,
-  "note": "Raised by the 0.4.19 batch, which carries security and reliability fixes and a pass that moves what a page does not draw with off its first load. Measured at 2_623_839 / 922_757 against 2_624_961 / 921_994."
-}
