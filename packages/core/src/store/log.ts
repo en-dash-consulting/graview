@@ -187,7 +187,8 @@ export const LOG_METHODS = {
     const busyPart = holds ? busyPieceFor(this) : undefined;
     const busyBehind = busyPart ? busyMarksBehindOf(busyPart, this as unknown as Store<AnySchema>, seq) : [];
     // Whether those are every record kept so behind it: read, over a checkpoint that said its own were (`keptBusyWhole`).
-    const busyWhole = (!holds || busyPart !== undefined) && (this.log.horizon === 0 || this.log.horizonEpoch()?.keptBusyWhole === true);
+    // Not where the store was lent a mark through it or later that its own log does not read: what that mark stands for behind it is not read from any op.
+    const busyWhole = (!holds || (busyPart !== undefined && !lentPast(busyPart, this as unknown as Store<AnySchema>, seq))) && (this.log.horizon === 0 || this.log.horizonEpoch()?.keptBusyWhole === true);
     // What people declined, so the undo or unlink that said it can go to the archive and the actor still not make it again.
     const carried = this.log.horizonEpoch()?.declines;
     const declines = DECLINES.kept ? DECLINES.kept(ops, this.actMeanings(), carried) : carried;
@@ -229,4 +230,11 @@ function busyMarksBehindOf(part: BusyPiece, store: Store<AnySchema>, seq: number
   const behind = part.busyMarksBehind(part.busyMarksIn({ all: () => log.all().slice(0, Math.max(0, seq - log.horizon)), epochs: () => log.epochs().filter((epoch) => epoch.seq <= seq) }), seq);
   const held = new Set(behind.map((mark) => mark.id));
   return [...behind, ...part.busyMarksBehind(part.busyMarksOf(store), seq).filter((mark) => !held.has(mark.id))];
+}
+
+/** Whether a store was lent a mark through `seq` or later that its own log does not read as far. */
+function lentPast(part: BusyPiece, store: Store<AnySchema>, seq: number): boolean {
+  const own = part.busyMarksIn(store.log);
+  for (const mark of part.busyMarksOf(store).values()) if (mark.through >= seq && (own.get(mark.id)?.through ?? -1) < mark.through) return true;
+  return false;
 }

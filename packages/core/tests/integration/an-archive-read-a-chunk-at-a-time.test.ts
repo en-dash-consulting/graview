@@ -372,6 +372,25 @@ describe("an archive read a chunk at a time", () => {
     expect(checkpoint.keptBusyWhole).toBe(true);
   });
 
+  it("a checkpoint of a store lent a mark through it or later does not say it holds every record kept as Busy", () => {
+    const app = compiled();
+    const made = () => {
+      const store = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations ?? [], snapshot: { nodes: [], edges: [] } });
+      store.apply({ name: "add-meeting", args: { id: "meeting:one", name: "One" } }, { author: owner });
+      store.apply({ name: "add-meeting", args: { id: "meeting:two", name: "Two" } }, { author: owner });
+      return store;
+    };
+    expect(made().checkpoint({ seq: 1 })!.keptBusyWhole).toBe(true);
+    const lent = made();
+    lendBusyMarks(lent, new Map([["meeting:one", { id: "meeting:one", fields: ["name"], through: 1, values: {} }]]));
+    expect(lent.checkpoint({ seq: 1 })!.keptBusyWhole).toBeUndefined();
+    const behind = made();
+    lendBusyMarks(behind, new Map([["meeting:one", { id: "meeting:one", fields: ["name"], through: 0, values: {} }]]));
+    const checkpoint = behind.checkpoint({ seq: 1 })!;
+    expect(checkpoint.keptBusyWhole).toBe(true);
+    expect(checkpoint.keptBusy?.map((mark) => mark.id)).toEqual(["meeting:one"]);
+  });
+
   it.each([["an app without people", false], ["an app with people", true]] as const)("history paged through the port behind the horizon serves each record as the archive's ops keep it, in %s", async (_name, people) => {
     const { app, store } = await keptBusy(0, people);
     const ops = store.log.all();
