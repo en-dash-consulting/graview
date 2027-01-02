@@ -369,8 +369,12 @@ describe("a raise of a hosted page's limit", () => {
     expect(raiseSaid({ minified: -1_024, gzipped: 410 })).toBe("0.4 KB gzipped");
   });
 
-  it("is held on a batch too, where the other entries are the batch's own", () => {
+  it("is held on a batch too, as every entry is: no head moves a base, a limit or a raise without a changeset that says it", () => {
     const check = readFileSync(resolve(repo, "scripts/require-changeset.mjs"), "utf8");
-    expect(check).toMatch(/head\.startsWith\("batch\/"\) \? \(change\) => HOSTED_BUDGET_NAMES\.includes\(change\.budget\)/);
+    // Every change found, on every head: nothing filters it by the branch or by the entry.
+    expect(check).toContain("const unsaidLimits = unsaidLimitChanges(limitChanges(sizesAt(mergeBase), sizesHere), [...addedChangesetText.values()]);");
+    expect(check).not.toMatch(/HOSTED_BUDGET_NAMES|heldHere/);
+    const block = check.slice(check.indexOf("const sizesAt"), check.indexOf("const touchedPackages"));
+    expect(block).not.toMatch(/batch\//);
   });
 });

@@ -43,9 +43,11 @@ in is [`docs/process.md`](../../docs/process.md); the project itself is
    in `scripts/sizes.json`, counted from 0.4.18 (5%, or 8 KB if more; a
    hosted page's first load 2%), and stays put; the release step writes
    the measured sizes, never a limit. A new budget gets its entry with
-   `node scripts/write-sizes.mjs --add`, in a reviewed PR; a PR that moves
-   an entry's base, limit or raise, or removes one, carries a changeset
-   that names the entry and says the bytes (`scripts/require-changeset.mjs`).
+   `node scripts/write-sizes.mjs --add`, in a reviewed PR; a PR or batch
+   that moves an entry's base, limit or raise, adds one or removes one (a
+   rename is both) carries a changeset that names each entry in quotes or
+   backticks and says its bytes, a new one's limit, or that it is removed
+   (`scripts/require-changeset.mjs`).
    **A batch over a limit** cuts the bytes, or asks the owner on HQ (the
    owner is the only one asked when something would pass these limits)
    and, with his approval, writes `raised: { limit, why, by }` beside the

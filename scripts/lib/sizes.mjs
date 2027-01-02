@@ -195,38 +195,55 @@ export function sizesTable(sizes) {
 /** A number of bytes as a changeset says it: "1.2 KB". */
 const kbOf = (bytes) => `${(Math.abs(bytes) / 1024).toFixed(1)} KB`;
 
-/** What a change to a limit must be said with: the bytes it moves, minified and gzipped, as "1.2 KB" and "0.4 KB gzipped". */
-export function limitChangeSaid(change) {
-  return [change.minified ? kbOf(change.minified) : null, change.gzipped ? `${kbOf(change.gzipped)} gzipped` : null].filter(Boolean);
+/** Bytes, minified and gzipped, as a changeset says them: "1.2 KB" and "0.4 KB gzipped"; a size that does not move says nothing. */
+export function bytesSaid({ minified, gzipped }) {
+  return [minified ? kbOf(minified) : null, gzipped ? `${kbOf(gzipped)} gzipped` : null].filter(Boolean);
 }
 
 const sameJson = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+const minus = (now = {}, was = {}) => ({ minified: (now.minified ?? 0) - (was.minified ?? 0), gzipped: (now.gzipped ?? 0) - (was.gzipped ?? 0) });
 
 /**
  * What a change does to the limits, from the file at the merge base to the
- * file after it: every entry there whose `base`, `limit` or `raised` moved,
- * or that is gone, with the bytes its held limit moves. A new entry is not
- * one (`--add` counts it, in review); a measure the release writes is not
- * one. A pull request that makes one carries a changeset that names the
- * entry and says its bytes (`scripts/require-changeset.mjs`).
+ * file after it, each with what its changeset must say (`said`), beside
+ * its name:
+ *
+ *   - an entry taken away: that it is "removed" — a budget renamed is one
+ *     removed and one added, so its limit is never reset unseen;
+ *   - an entry added: the limit it holds, in bytes;
+ *   - an entry whose base, limit or raise moved: the bytes its held limit
+ *     moves, and the bytes its base moves (a base edited under a raise
+ *     moves no held limit, and is still said).
+ *
+ * A measure the release writes is none of these. With no file before
+ * (main predates it) there is nothing to compare.
  */
 export function limitChanges(before, after) {
+  if (!before?.sizes) return [];
   const changes = [];
-  for (const [name, was] of Object.entries(before?.sizes ?? {})) {
+  for (const [name, was] of Object.entries(before.sizes)) {
     const now = after?.sizes?.[name];
     if (!now) {
-      changes.push({ budget: name, removed: true, minified: 0, gzipped: 0 });
+      changes.push({ budget: name, kind: "removed", said: ["removed"] });
       continue;
     }
     if (sameJson(was.base, now.base) && sameJson(was.limit, now.limit) && sameJson(was.raised, now.raised)) continue;
-    const held = { was: heldLimit(was), now: heldLimit(now) };
-    changes.push({ budget: name, removed: false, minified: (held.now.minified ?? 0) - (held.was.minified ?? 0), gzipped: (held.now.gzipped ?? 0) - (held.was.gzipped ?? 0) });
+    const held = minus(heldLimit(now), heldLimit(was));
+    const base = minus(now.base, was.base);
+    changes.push({ budget: name, kind: "changed", ...held, base, said: [...bytesSaid(held), ...bytesSaid(base).filter((one) => !bytesSaid(held).includes(one))] });
+  }
+  for (const [name, now] of Object.entries(after?.sizes ?? {})) {
+    if (before.sizes[name]) continue;
+    const limit = heldLimit(now);
+    changes.push({ budget: name, kind: "added", ...minus(limit), said: bytesSaid(limit) });
   }
   return changes;
 }
 
-/** The changes a changeset's words leave unsaid: each must name its entry and, where bytes moved, say them. */
+/** A budget's name as a changeset names it: quoted or in backticks, so a shorter name is never credited with a longer one's words. */
+const namedIn = (text, name) => [`"${name}"`, `\`${name}\``, `“${name}”`].some((quoted) => text.includes(quoted));
+
+/** The changes a changeset's words leave unsaid: each must name its entry, quoted, and say everything its `said` lists, in one changeset. */
 export function unsaidLimitChanges(changes, texts) {
-  // The name as a sentence may start with it: "Every face carries…".
-  return changes.filter((change) => !texts.some((text) => text.toLowerCase().includes(change.budget.toLowerCase()) && limitChangeSaid(change).every((said) => text.includes(said))));
+  return changes.filter((change) => !texts.some((text) => namedIn(text, change.budget) && change.said.every((said) => text.includes(said))));
 }

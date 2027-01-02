@@ -9,10 +9,10 @@ import { BUDGET_ENTRY_NAMES } from "../scripts/lib/budget-delta.mjs";
 import { BASES, budgetFailures, withLimits } from "../scripts/lib/bundle-budget.mjs";
 import {
   BASE_VERSION,
+  bytesSaid,
   FIRST_LOAD,
   FIRST_LOAD_RULE,
   limitChanges,
-  limitChangeSaid,
   limitFrom,
   limitOf,
   readSizes,
@@ -211,31 +211,53 @@ describe("a limit raised, or moved", () => {
     }
   });
 
-  it("finds every entry whose base, limit or raise moved, or that is gone, and no measure the release writes", () => {
-    const file = (sizes: Record<string, unknown>) => ({ sizes });
-    const was = file({ "every face": entry, "a guest view in a frame": entry, "a host's bar alone": entry });
+  const file = (sizes: Record<string, unknown>) => ({ sizes });
+  const was = file({ "every face": entry, "a guest view in a frame": entry, "a host's bar alone": entry });
+
+  it("finds every entry whose base, limit or raise moved, that is gone or that is new, and no measure the release writes", () => {
     const now = file({
       "every face": { ...entry, raised: { limit: { minified: 11_229, gzipped: 5_410 }, why, by: "the owner" } },
       "a guest view in a frame": { ...entry, measured: { minified: 7, gzipped: 7 } },
       "a new face": entry,
     });
     expect(limitChanges(was, now)).toEqual([
-      { budget: "every face", removed: false, minified: 1_229, gzipped: 410 },
-      { budget: "a host's bar alone", removed: true, minified: 0, gzipped: 0 },
+      { budget: "every face", kind: "changed", minified: 1_229, gzipped: 410, base: { minified: 0, gzipped: 0 }, said: ["1.2 KB", "0.4 KB gzipped"] },
+      { budget: "a host's bar alone", kind: "removed", said: ["removed"] },
+      { budget: "a new face", kind: "added", minified: 10_000, gzipped: 5_000, said: ["9.8 KB", "4.9 KB gzipped"] },
     ]);
-    // A base counted again from a smaller size moves nothing held, and is still a change to say.
-    expect(limitChanges(was, file({ ...now.sizes, "a host's bar alone": { ...entry, base: { minified: 1, gzipped: 1 } } })).map((one: { budget: string }) => one.budget)).toEqual(["every face", "a host's bar alone"]);
     expect(limitChanges(null, now)).toEqual([]);
   });
 
-  it("is said only by a changeset that names the entry and says its bytes", () => {
-    const change = { budget: "every face", removed: false, minified: 1_229, gzipped: 410 };
-    expect(limitChangeSaid(change)).toEqual(["1.2 KB", "0.4 KB gzipped"]);
-    expect(unsaidLimitChanges([change], ["Every face carries 1.2 KB more (0.4 KB gzipped)."])).toEqual([]);
-    expect(unsaidLimitChanges([change], ["Something carries 1.2 KB more (0.4 KB gzipped)."])).toEqual([change]);
-    expect(unsaidLimitChanges([change], ["every face carries 1.2 KB more."])).toEqual([change]);
-    const gone = { budget: "a host's bar alone", removed: true, minified: 0, gzipped: 0 };
-    expect(unsaidLimitChanges([gone], ["a host's bar alone is measured as a host's bar now."])).toEqual([]);
+  it("asks a base edited under a raise to say its bytes, though the limit it holds does not move", () => {
+    const raised = { ...entry, raised: { limit: { minified: 20_000, gzipped: 9_000 }, why, by: "the owner" } };
+    const [change] = limitChanges(file({ "every face": raised }), file({ "every face": { ...raised, base: { minified: 2_832, gzipped: 0 } } }));
+    expect(change).toMatchObject({ kind: "changed", minified: 0, gzipped: 0, said: ["1.0 KB"] });
+    expect(unsaidLimitChanges([change], ["`every face` is moved."])).toEqual([change]);
+    expect(unsaidLimitChanges([change], ["`every face` is counted from 1.0 KB more."])).toEqual([]);
+  });
+
+  it("asks a budget renamed to say the old name removed and the new one's limit, so a rename never resets a limit unseen", () => {
+    const renamed = file({ "a guest view in a frame": entry, "a host's bar alone": entry, "all the faces": { ...entry, base: { minified: 1, gzipped: 1 } } });
+    const changes = limitChanges(was, renamed);
+    expect(changes.map((one: { budget: string; kind: string }) => [one.budget, one.kind])).toEqual([["every face", "removed"], ["all the faces", "added"]]);
+    // Naming the old one alone, with no bytes, is not enough: the empty list of bytes said no longer lets it pass.
+    expect(unsaidLimitChanges(changes, ["`every face` is measured under another name."]).map((one: { budget: string }) => one.budget)).toEqual(["every face", "all the faces"]);
+    expect(unsaidLimitChanges(changes, ["`every face` is removed, and `all the faces` is held to 9.8 KB (4.9 KB gzipped)."])).toEqual([]);
+  });
+
+  it("is said only by a changeset that names the entry, quoted, and says its bytes", () => {
+    const change = { budget: "every face", kind: "changed", minified: 1_229, gzipped: 410, said: ["1.2 KB", "0.4 KB gzipped"] };
+    expect(bytesSaid(change)).toEqual(["1.2 KB", "0.4 KB gzipped"]);
+    expect(unsaidLimitChanges([change], ["`every face` carries 1.2 KB more (0.4 KB gzipped)."])).toEqual([]);
+    expect(unsaidLimitChanges([change], ['"every face" carries 1.2 KB more (0.4 KB gzipped).'])).toEqual([]);
+    expect(unsaidLimitChanges([change], ["`something` carries 1.2 KB more (0.4 KB gzipped)."])).toEqual([change]);
+    expect(unsaidLimitChanges([change], ["`every face` carries 1.2 KB more."])).toEqual([change]);
+  });
+
+  it("never credits a shorter name with a longer one's words", () => {
+    const change = { budget: "a hosted page", kind: "changed", minified: 1_229, gzipped: 0, said: ["1.2 KB"] };
+    expect(unsaidLimitChanges([change], ["`a hosted page handed a compiled app` rises 1.2 KB."])).toEqual([change]);
+    expect(unsaidLimitChanges([change], ["`a hosted page` rises 1.2 KB."])).toEqual([]);
   });
 
   it("is asked for by the changeset check on a pull request", () => {

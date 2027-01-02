@@ -18,8 +18,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { saysCompatibility, surfacesTouched } from "./lib/surfaces.mjs";
-import { HOSTED_BUDGET_NAMES } from "./lib/bundle-budget.mjs";
-import { limitChanges, limitChangeSaid, unsaidLimitChanges } from "./lib/sizes.mjs";
+import { limitChanges, unsaidLimitChanges } from "./lib/sizes.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -183,8 +182,8 @@ if (foldedVersion) {
  * an entry's base, limit or raise, or takes an entry away (a budget renamed
  * is one taken away and one added), adds a changeset that names the entry
  * and says the bytes, so no limit is reset or raised unseen. A `batch/*`
- * head is held to it for the hosted pages, what every visitor loads first
- * (FR-179); a build's pull request for every entry.
+ * head is held to it as a build's pull request is, for every entry: a
+ * batch that writes a `raised` writes the changeset that says it.
  */
 const sizesAt = (ref) => {
   try {
@@ -196,13 +195,12 @@ const sizesAt = (ref) => {
   }
 };
 const sizesHere = existsSync(resolve(repoRoot, "scripts/sizes.json")) ? JSON.parse(readFileSync(resolve(repoRoot, "scripts/sizes.json"), "utf8")) : null;
-const heldHere = head.startsWith("batch/") ? (change) => HOSTED_BUDGET_NAMES.includes(change.budget) : () => true;
-const unsaidLimits = unsaidLimitChanges(limitChanges(sizesAt(mergeBase), sizesHere).filter(heldHere), [...addedChangesetText.values()]);
+const unsaidLimits = unsaidLimitChanges(limitChanges(sizesAt(mergeBase), sizesHere), [...addedChangesetText.values()]);
 if (unsaidLimits.length > 0) {
   process.stderr.write(
     `This pull request moves a byte limit in scripts/sizes.json, and no changeset it adds names the entry and says the bytes:\n` +
-      unsaidLimits.map((change) => `  "${change.budget}": ${change.removed ? "taken away" : limitChangeSaid(change).join(" and ") || "its base moved"}\n`).join("") +
-      `\nAdd a changeset that names each entry and says its bytes ("1.2 KB", "0.4 KB gzipped"), or put the entry back as it was.\n`,
+      unsaidLimits.map((change) => `  "${change.budget}" ${change.kind}: say ${["its name, quoted", ...change.said.map((one) => `"${one}"`)].join(", ")}\n`).join("") +
+      `\nAdd a changeset that names each entry in quotes or backticks and says what is listed, or put the entry back as it was.\n`,
   );
   process.exit(1);
 }
