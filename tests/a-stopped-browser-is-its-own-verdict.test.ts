@@ -290,3 +290,26 @@ describe("a browser that closed under playback's engine is a stop, though its cl
     expect(stopOf({ code: 1, output, verdicts: [whole] })).toBeNull();
   });
 });
+
+describe("a harness stopped mid-way still writes a verdict", () => {
+  it("fails the verdict by name when a claim reads a step that never ran, rather than throwing past it", async () => {
+    // @ts-expect-error — a plain .mjs module, typed by its use here.
+    const { judgedWhole } = await import("../scripts/lib/deadline.mjs");
+    // navigation's report once its steps stopped before aDistrictsNameIsNotMovedByHand: no districtName.
+    const report: Record<string, unknown> = { steps: [] };
+    const verdict = () => ({ aDistrictsNameDoesNotMoveWhenDragged: (report as { districtName: { resting: { dy: number } } }).districtName.resting.dy >= 0 });
+    expect(judgedWhole(verdict, report)).toEqual({ everyClaimCouldBeJudged: false });
+    expect(report.error).toMatch(/^the verdict could not be judged: .*resting/);
+    expect(judgedWhole(() => ({ held: true }), { steps: [] })).toEqual({ held: true });
+  });
+});
+
+describe("navigation says which step hung", () => {
+  it("runs each step under a deadline of its own and judges its verdict whole", async () => {
+    const { readFileSync } = await import("node:fs");
+    const source = readFileSync(new URL("../scripts/verify-navigation.mjs", import.meta.url), "utf8");
+    expect(source).toMatch(/const reach = deadline\(\{ verdict: resolve\(repoRoot, "docs\/navigation\.json"\)/);
+    expect(source).toMatch(/reach\(name\);\s*await run\(\);/);
+    expect(source).toMatch(/report\.verdict = judgedWhole\(theVerdict, report\);/);
+  });
+});

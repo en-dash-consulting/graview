@@ -754,7 +754,20 @@ say(`${order.length} harness${order.length === 1 ? "" : "es"} and parts, ${bases
  * never run again here; that is the second look's, below.
  */
 const lookAt = async (unit, worker) => {
-  const looked = await lookWithRestart(unit, { look: (one, { kind, limit }) => runOne(one, worker, { kind, limit }), limitOf, ceilingOf, say, deadline: process.env.GRAVIEW_CHAIN_DEADLINE ?? null });
+  /*
+   * ON FRESH SERVERS. A restart on the dev servers the stopped look used
+   * stopped at the same step as the first (navigation on a Nightly, twice,
+   * where alone it holds in two minutes): the worker's servers the harness
+   * names are stopped, and warmUp starts them again for the restart.
+   */
+  const freshServers = async () => {
+    const file = CHAIN.find(([known]) => known === splitUnit(unit).name)[1];
+    for (const app of appsOf(file)) {
+      warm[worker].get(app)?.stop();
+      warm[worker].delete(app);
+    }
+  };
+  const looked = await lookWithRestart(unit, { look: (one, { kind, limit }) => runOne(one, worker, { kind, limit }), limitOf, ceilingOf, say, beforeRestart: freshServers, deadline: process.env.GRAVIEW_CHAIN_DEADLINE ?? null });
   const judged = looked.restarted;
   if (!judged) return looked;
   const { name, part } = splitUnit(unit);

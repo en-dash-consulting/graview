@@ -51,3 +51,19 @@ export function deadline({ verdict, report, cleanup, seconds }) {
   reach(at);
   return reach;
 }
+
+/**
+ * A harness's verdict, judged whole: `verdict()` read once every step has
+ * run or stopped. A step that never wrote what a claim reads (a harness
+ * stopped mid-way) made `report.districtName.resting` throw a TypeError
+ * past the verdict, so no verdict was written at all; now the verdict says
+ * so by name (`everyClaimCouldBeJudged`), with the error, and is written.
+ */
+export function judgedWhole(verdict, report) {
+  try {
+    return verdict();
+  } catch (error) {
+    report.error ??= `the verdict could not be judged: ${String(error?.message ?? error).slice(0, 300)}`;
+    return { everyClaimCouldBeJudged: false };
+  }
+}

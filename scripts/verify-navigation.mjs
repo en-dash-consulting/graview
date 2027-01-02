@@ -22,6 +22,7 @@ import { openFind } from "./lib/bar.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { deadline, judgedWhole } from "./lib/deadline.mjs";
 import { engineName, launchEngine } from "./lib/engine.mjs";
 import { serving } from "./lib/serve.mjs";
 import { unfold } from "./lib/menu-more.mjs";
@@ -42,9 +43,10 @@ function startVite(name, port) {
   return serving(name, port, repoRoot);
 }
 
-const report = { at: new Date().toISOString(), engine: ENGINE, steps: [] };
+const report = { at: new Date().toISOString(), engine: ENGINE, steps: [], checks: {} };
 let browser;
 let vite;
+const reach = deadline({ verdict: resolve(repoRoot, "docs/navigation.json"), report, cleanup: () => Promise.all([browser?.close(), vite?.stop()]) });
 
 const where = (page) => page.evaluate(() => window.location.hash);
 const note = async (page, step) =>
@@ -1556,22 +1558,33 @@ try {
    */
   report.pageErrors = [];
   page.on("pageerror", (error) => report.pageErrors.push(String(error).slice(0, 200)));
-  await walkingThereAndBack(page);
-  await aViewThatDrawsBothEnds(page);
-  await theAltitudeControlIsAToggle(page);
-  await whatYouCanPressIsWhatYouCanSee(page);
-  await aMoveBelongsToTheStopItWasMadeAt(page);
-  await goingDeeperIntoADistrict(page);
-  await theProblemCountIsAControl();
-  await theSameTrueThingOnTheGround();
-  await aDistrictsNameIsNotMovedByHand();
-  await thePanelFloatsOverTheMap();
-  await tabNeverLandsUnderThePanel();
-  await theActThatRemovesWhereYouStand(page);
-  await theTwoDoorsAreStops(page);
-  await aLensIsADriveIn();
-  await zoomAndPanByHand();
-  await aSearchIsAStop();
+  /*
+   * Each step under a deadline of its own (lib/deadline.mjs): a step that
+   * hangs fails by its name in minutes, as a claim, and the chain gives it
+   * its second look; it is not a browser that stopped.
+   */
+  for (const [name, run] of Object.entries({
+    walkingThereAndBack: () => walkingThereAndBack(page),
+    aViewThatDrawsBothEnds: () => aViewThatDrawsBothEnds(page),
+    theAltitudeControlIsAToggle: () => theAltitudeControlIsAToggle(page),
+    whatYouCanPressIsWhatYouCanSee: () => whatYouCanPressIsWhatYouCanSee(page),
+    aMoveBelongsToTheStopItWasMadeAt: () => aMoveBelongsToTheStopItWasMadeAt(page),
+    goingDeeperIntoADistrict: () => goingDeeperIntoADistrict(page),
+    theProblemCountIsAControl,
+    theSameTrueThingOnTheGround,
+    aDistrictsNameIsNotMovedByHand,
+    thePanelFloatsOverTheMap,
+    tabNeverLandsUnderThePanel,
+    theActThatRemovesWhereYouStand: () => theActThatRemovesWhereYouStand(page),
+    theTwoDoorsAreStops: () => theTwoDoorsAreStops(page),
+    aLensIsADriveIn,
+    zoomAndPanByHand,
+    aSearchIsAStop,
+  })) {
+    reach(name);
+    await run();
+  }
+  reach.done();
 } catch (error) {
   report.error = String(error).slice(0, 1800);
 } finally {
@@ -1843,7 +1856,8 @@ const theVerdict = () => ({
     report.hitArea.title.length > 0 &&
     report.hitArea?.pressedLandsOnIt === true,
 });
-report.verdict = theVerdict();
+// A step that never reached what a claim reads fails that verdict by name, and never throws past the verdict (lib/deadline.mjs).
+report.verdict = judgedWhole(theVerdict, report);
 report.passed =
   Object.values(report.verdict).every(Boolean) &&
   !report.error &&
