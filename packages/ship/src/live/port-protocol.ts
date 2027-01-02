@@ -172,8 +172,6 @@ interface Connection {
   readonly stops: (() => void)[];
   pastLimits: number;
   ended: boolean;
-  /** Its seat changed, or is lost, as a change was told: nothing more is sent of its windows, and the page is told at its next message. */
-  owed?: true;
 }
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -287,7 +285,7 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
     } catch (error) {
       reported(error);
     }
-    if (!connection.owed && connections.get(peer) === connection) connections.delete(peer);
+    if (connections.get(peer) === connection) connections.delete(peer);
   };
   const lost = (peer: PortPeer): void => {
     const connection = connections.get(peer);
@@ -331,7 +329,7 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
     const held = heldKindsOf(seat);
     const connection = connections.get(peer);
     if (connection) connection.peer = peer;
-    if (connection && (connection.owed || connection.key !== keyOf(seat, held))) {
+    if (connection && connection.key !== keyOf(seat, held)) {
       reset(peer, connection);
       return { seat, held, reseated: true };
     }
@@ -379,12 +377,10 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
     if (connection.ended || connections.get(peer) !== connection) return;
     const now = principalOf(peer);
     if (now === null) return;
-    // The seat changed, or is gone: its windows are closed, and the page is told at its own next message, or the host's `rebound`.
-    if (!now || keyOf(now, heldKindsOf(now)) !== connection.key) {
-      connection.owed = true;
-      end(peer, connection);
-      return;
-    }
+    // The seat is gone: the socket is closed, and the page opens a new one.
+    if (!now) return lost(peer);
+    // The seat changed: its windows are closed and the page is reset.
+    if (keyOf(now, heldKindsOf(now)) !== connection.key) return reset(peer, connection);
     const at = connection.byDoor.get(update.window);
     if (!at) return;
     const said: WindowSaid = {
@@ -424,6 +420,11 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
     if (had) return had;
     const key = keyOf(seat, held);
     if (!known.has(peer)) rejoin(peer, key);
+    else if (peer.seatKey !== undefined && peer.seatKey !== digestOf(key) && !wasReset.has(peer)) {
+      // Welcomed as another seat than it is now: the page is reset.
+      wasReset.add(peer);
+      say(peer, { t: "reset", sentence: RESEATED });
+    }
     peer.seatKey = digestOf(key);
     let socket: WindowSocket;
     try {
@@ -753,7 +754,8 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
           }
           known.add(peer);
           wasReset.delete(peer);
-          delete peer.seatKey;
+          // The seat it is welcomed as.
+          peer.seatKey = digestOf(keyOf(seat, held));
           peer.windows = WINDOWS_WIRE;
           if (typeof message["build"] === "string" && message["build"].length > 0) peer.build = message["build"].slice(0, 64);
           const build = peer.hostBuild ?? options.build;
@@ -847,9 +849,23 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
     },
     rebound(peers) {
       for (const peer of peers) {
-        if (!connections.has(peer)) continue;
         try {
-          seated(peer);
+          if (connections.has(peer)) {
+            seated(peer);
+            continue;
+          }
+          // A socket with no window open yet, whose seat is another than it was welcomed as, is reset too.
+          if (peer.windows !== WINDOWS_WIRE || !known.has(peer) || peer.seatKey === undefined || wasReset.has(peer)) continue;
+          const seat = principalOf(peer);
+          if (seat === null) continue;
+          if (!seat) {
+            lost(peer);
+            continue;
+          }
+          if (digestOf(keyOf(seat, heldKindsOf(seat))) !== peer.seatKey) {
+            wasReset.add(peer);
+            say(peer, { t: "reset", sentence: RESEATED });
+          }
         } catch (error) {
           reported(error);
         }
