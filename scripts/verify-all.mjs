@@ -223,17 +223,18 @@ const CHAIN = [
  * TIMING: the harnesses that time frames or a time-to-live against a
  * budget — frames a second, a first load, a presence that lapses. They ran
  * after everything else, one at a time, with the ones that only wait for a
- * picture to settle (lines, one-face, embed-one-face, frame-lines) and the
- * ones that load the machine (journeys, create) beside them: a line of
- * thirteen that was an hour of the 0.1.74 batch's hour and a half. Now the
- * ones that wait for a settle run with everything else, as their waits are
- * for the picture to rest and not a fixed beat; and the eight that time
- * against a budget (scene-hands holds its frames at a quarter of the CPU)
- * run in the pool too, never two at once. One that fails
+ * picture to settle (lines, one-face, embed-one-face) and the ones that
+ * load the machine (journeys, create) beside them: a line of thirteen that
+ * was an hour of the 0.1.74 batch's hour and a half. Now the ones that wait
+ * for a settle run with everything else, as their waits are for the picture
+ * to rest and not a fixed beat; and the ones that time against a budget
+ * (scene-hands holds its frames at a quarter of the CPU; frame-lines reads
+ * every frame and holds a deep view to a budget) run in the pool too, never
+ * two at once. One that fails
  * beside the others is looked at again alone (lib/second-look.mjs) before
  * it fails the run.
  */
-const TIMING = new Set(["panning", "first-load", "large-app", "scale", "scene-at-scale", "scene-hands", "renderer", "who"]);
+const TIMING = new Set(["panning", "first-load", "large-app", "scale", "scene-at-scale", "scene-hands", "renderer", "who", "frame-lines"]);
 
 /** Where the last run's verdicts are kept, for `--failed`. */
 const LAST_RUN = resolve(repoRoot, "docs/watch/last-run.json");

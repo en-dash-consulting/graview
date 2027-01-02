@@ -85,6 +85,22 @@ const BUDGET = {
   "go-in": 2_000,
   "ground-release": 220,
 };
+/*
+ * HOW A BUDGET GROWS WITH THE REFERENCE: as `factor ** GROWTH`, one where
+ * no growth is named. A drag's forty moves grow faster than the reference
+ * does on a slower runner: over the twenty-nine Nightly runs of
+ * 2026-12-29 to 2027-01-02 (52601619446 to 53311108659, `verdicts-dom-16`)
+ * the moves went as the factor to the power 1.44 (fitted on their
+ * logarithms), from about 700 ms at a factor of 1.3 to 1,771 at 2.31,
+ * where the budget grown by the factor alone said 1,617; 1,677 at 2.03
+ * failed the same way. The rest grow slower than the factor (letting go
+ * 0.84, the wheel 0.73, going in 0.56, letting go on the ground 0.59), so
+ * the factor alone gives them room. At 1.4 the slowest of the twenty-nine
+ * drags took 0.89 of its budget; a drag 20 per cent slower fails on one of
+ * those runners, 50 per cent slower on half, 75 per cent slower on most,
+ * where the factor alone failed two of the twenty-nine healthy.
+ */
+const GROWTH = { "drag-moves": 1.4 };
 
 if (!existsSync(resolve(repoRoot, "packages/graview/dist/preview/index.html"))) {
   process.stderr.write("verify-scene-at-scale: packages/graview/dist/preview is not built. Run pnpm build first.\n");
@@ -219,7 +235,7 @@ try {
   const reference = median(runs);
   const factor = Math.max(1, reference / REFERENCE_MS);
   report.reference = { ms: Math.round(reference), setOn: REFERENCE_MS, factor: Number(factor.toFixed(2)) };
-  const budget = (name) => Math.round(BUDGET[name] * factor);
+  const budget = (name) => Math.round(BUDGET[name] * factor ** (GROWTH[name] ?? 1));
 
   /** Main-thread milliseconds spent while `act` runs and the page settles after it. */
   const busy = async (act, settle = 1_200) => {
