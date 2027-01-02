@@ -108,22 +108,31 @@ export function busyMarksIn(log: LogLike): BusyMarks {
  */
 export function busyMarksOver(ops: readonly Operation[], base: GraphSnapshot, seeds?: BusyMarks): BusyMarks {
   const first = ops[0]?.seq ?? 0;
-  return read(ops, [{ seq: first, base } as unknown as Epoch], seeds);
+  const read_ = read(ops, [{ seq: first, base } as unknown as Epoch]);
+  if (!seeds || seeds.size === 0) return read_;
+  if (read_.size === 0) return seeds;
+  const out = new Map(seeds);
+  for (const [id, mark] of read_) out.set(id, covers(seeds.get(id), mark) ? seeds.get(id)! : mergedMark(seeds.get(id), mark));
+  return out;
 }
+
+/** Whether a mark read through a later change already keeps all another keeps: it says the record as it read then, and stands. */
+const covers = (was: BusyMark | undefined, next: { readonly through: number; readonly fields: readonly string[]; readonly edges?: readonly string[] }): boolean =>
+  was !== undefined && was.through >= next.through && next.fields.every((field) => was.fields.includes(field)) && (next.edges ?? []).every((edge) => (was.edges ?? []).includes(edge));
 
 /**
  * WHAT OPS KEEP AS BUSY WHERE THE RECORD AS IT STOOD AFTER THEM IS NOT READ
- * (ops a host names, a page behind the horizon): each record they keep so,
- * its fields and links as it reads now (`now`), over `seeds`. What it reads
- * now is never more than a seat not the owner's is served of it now; a
- * field not set now is served unset.
+ * (ops a host names, a page behind the horizon): each record they keep so
+ * that `seeds` do not already keep through them, its fields and links as
+ * the seat is served it now (`now`). A field not set now is served unset.
  */
 export function busyMarksSaidNow(ops: readonly Operation[], now: (id: string) => { readonly node: Readonly<Record<string, unknown>> | undefined; readonly links: readonly GraphEdge[] }, seeds?: BusyMarks): BusyMarks {
   let out: Map<string, BusyMark> | undefined;
   for (const op of [...ops].sort((a, b) => a.seq - b.seq))
     for (const kept of keptBy(op)) {
+      const was = (out ?? seeds)?.get(kept.id);
+      if (covers(was, { ...kept, through: op.seq })) continue;
       out ??= new Map(seeds);
-      const was = out.get(kept.id);
       const fields = [...new Set([...(was?.fields ?? []), ...kept.fields])];
       const edges = [...new Set([...(was?.edges ?? []), ...kept.edges])];
       const { node, links } = now(kept.id);

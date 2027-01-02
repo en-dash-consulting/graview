@@ -250,8 +250,8 @@ export class PortHistory<S extends AnySchema = AnySchema> {
     }
     const done = (ops: readonly Operation[]): PortHistoryPage => ({ ops, asOf: head, horizon, reached: floor, ...(from > floor ? { earlier: from } : {}), ...(to < head ? { later: to } : {}) });
     // What is kept as Busy, under no session's batch but the seat's own, as the memory store serves it (`busyBatchesApart`).
-    // And what the archive's own ops keep as Busy, from the page to the horizon, over what the port keeps: a page behind it is served as the whole history serves it.
-    const marks = this.busyFor(seat, from < to && from < horizon && archive ? () => this.archivedBetween(archive, from, horizon) : undefined);
+    // And what the archive's ops from the page to the horizon keep as Busy, over what the port keeps.
+    const marks = this.busyFor(seat, from < to && from < horizon && archive ? () => this.keepingBehind(archive, from, horizon) : undefined);
     const apart = (given: readonly Operation[], served: readonly Operation[]): readonly Operation[] => (marks && !servesPast(seat) ? busyBatchesApart(this.store.apart, seat, given, served, busyOps(given, marks)) : served);
     if (from >= to) return done([]);
     const opsOf = (start: number, end: number): Operation[] => (start >= horizon ? this.opsBetween(start, end) : [...this.archivedBetween(archive!, start, Math.min(end, horizon)), ...this.opsBetween(horizon, end)]);
@@ -510,17 +510,33 @@ export class PortHistory<S extends AnySchema = AnySchema> {
 
   /**
    * What the port keeps as Busy, for a seat served it as it read once kept so: undefined for the owner and the host, or where nothing is. Read once a head.
-   * With `behind`, the archive's ops a page reads from itself to the horizon: what they keep as Busy too, each record as it reads now.
+   * With `behind`, the archive's ops from a page to the horizon that keep a record as Busy: those too, each record as the seat is served it now.
    */
   private busyFor(seat: Principal, behind?: () => readonly Operation[]): BusyMarks | undefined {
     if (busyExempt(seat)) return undefined;
     const head = this.store.head;
     if (this.busyAt?.head !== head) this.busyAt = { head, marks: busyMarksKept(this.store.port) };
     const kept = this.busyAt.marks;
-    const said = behind?.().filter(keepsBusy) ?? [];
-    const marks = said.length > 0 ? busyMarksSaidNow(said, (id) => ({ node: this.store.recordOf(id)?.node as Readonly<Record<string, unknown>> | undefined, links: this.store.edges(id, "out") }), kept) : kept;
+    const said = behind?.() ?? [];
+    const now = (id: string) => {
+      const node = this.store.recordOf(id)?.node;
+      return { node: (node ? this.store.served(seat, node) : undefined) as Readonly<Record<string, unknown>> | undefined, links: this.store.edges(id, "out") };
+    };
+    const marks = said.length > 0 ? busyMarksSaidNow(said, now, kept) : kept;
     return marks.size > 0 ? marks : undefined;
   }
+
+  /** The archive's ops from `from` to the horizon that keep a record as Busy: read once for each archive and horizon, and only further back as a page asks. */
+  private keepingBehind(archive: PortHistoryArchive, from: number, horizon: number): readonly Operation[] {
+    const held = this.keeping.get(archive);
+    if (held && held.horizon === horizon && held.from <= from) return held.ops.filter((op) => op.seq >= from);
+    const reach = held && held.horizon === horizon ? held.from : horizon;
+    const ops = [...this.archivedBetween(archive, from, reach).filter(keepsBusy), ...(held && held.horizon === horizon ? held.ops : [])];
+    this.keeping.set(archive, { horizon, from, ops });
+    return ops;
+  }
+
+  private readonly keeping = new WeakMap<object, { readonly horizon: number; readonly from: number; readonly ops: readonly Operation[] }>();
 
   private busyAt?: { readonly head: number; readonly marks: BusyMarks };
 
