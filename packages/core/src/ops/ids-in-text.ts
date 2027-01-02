@@ -229,13 +229,49 @@ function asked(has: (id: string) => boolean, text: string): string[] | undefined
   return found;
 }
 
+/** The texts a seat was served that named no record, as one string: each between two `SEPARATOR`s, kept with the set and grown as it grows. */
+const JOINED = new WeakMap<ReadonlySet<string>, { size: number; joined: string; plain: boolean }>();
+// A noncharacter, which no text a person writes holds: a set that holds it is read text by text.
+const SEPARATOR = "\uffff";
+
+/**
+ * Whether a text other than `whole` holds `part` (`quotedIn`). Asked of every
+ * text served for each record a change makes, so over the texts joined into
+ * one string (`JOINED`), read in one search rather than one per text. The
+ * texts served only ever grow (`UNNAMED`); a set that holds the separator,
+ * or a part that does, is read text by text.
+ */
+function inAnother(texts: ReadonlySet<string>, part: string, whole: string): boolean {
+  let joined = JOINED.get(texts);
+  if (!joined || joined.size > texts.size) JOINED.set(texts, (joined = { size: 0, joined: SEPARATOR, plain: true }));
+  if (joined.size < texts.size) {
+    let at = 0;
+    const more: string[] = [];
+    for (const text of texts) if (at++ >= joined.size) more.push(text), (joined.plain &&= !text.includes(SEPARATOR));
+    joined.joined += more.join(SEPARATOR) + SEPARATOR;
+    joined.size = texts.size;
+  }
+  if (!joined.plain || part.includes(SEPARATOR)) {
+    for (const text of texts) if (text !== whole && text.includes(part)) return true;
+    return false;
+  }
+  const all = joined.joined;
+  for (let at = all.indexOf(part); at >= 0; at = all.indexOf(part, at + 1)) {
+    const start = all.lastIndexOf(SEPARATOR, at) + 1;
+    const end = all.indexOf(SEPARATOR, at + part.length);
+    if (end - start !== whole.length || all.slice(start, end) !== whole) return true;
+    // The one text that is `whole` holds nothing else: read on past it.
+    at = end;
+  }
+  return false;
+}
+
 /** Whether new ops make a record, or name a seat first, not judged before and hidden from the seat, that a text already served quotes: then what was served is judged again. */
 export function quotedIn(texts: ReadonlySet<string>, ops: readonly { readonly seq: number; readonly primitives: readonly { readonly op: string; readonly node?: { readonly id: string; readonly kind: string } }[] }[], judged: ReadonlyMap<string, boolean>, sees: (id: string) => boolean, store: Store, records: Records): boolean {
   // A seat's id is judged as a text that quotes it is (`quotesSeen`), and a record of the app's people by what follows its kind too.
   const quoted = (id: string, rest?: string | false, seat?: boolean): boolean => {
     if (!kindSaid(id) || judged.has(id) || sees(seat ? ` ${id}` : id)) return false;
-    for (const text of texts) if (text !== id && (text.includes(id) || (rest && text.includes(rest)))) return true;
-    return false;
+    return inAnother(texts, id, id) || (!!rest && inAnother(texts, rest, id));
   };
   for (const op of ops) for (const { op: kind, node } of op.primitives) if (kind === "add-node" && quoted(node!.id, people(store, node!.kind) && bare(node!.id))) return true;
   // A seat met first in these changes: the texts served before quoted nobody the log then named.
