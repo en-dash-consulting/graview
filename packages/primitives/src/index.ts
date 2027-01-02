@@ -308,3 +308,6 @@ export type { FirstLook, FirstLookAnchor, FirstLookDoorProps, FirstLookEnd, Firs
 export { ToldPanelDoor } from "./told-panel-door.js";
 export type { ToldPanelProps } from "./told-panel-door.js";
 export { keepTalk } from "./ai-keeping.js";
+// A surface that cannot draw on a page opened a piece at a time says so in words (Graview HQ feature:f-page-opens-on-windows, piece 8).
+export { TOO_LARGE_HERE_WHY, TooLargeHere } from "./too-large-here.js";
+export type { TooLargeHereProps } from "./too-large-here.js";

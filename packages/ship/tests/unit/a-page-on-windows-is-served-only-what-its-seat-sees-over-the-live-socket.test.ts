@@ -324,12 +324,12 @@ describe.each(PORTS)("a page on windows over the live socket, through %s", (_, m
     await say(protocol, other, hello);
     const opened = windows(await say(protocol, socket, { t: "open", wid: "tasks", window: tasks(200) }))[0]!;
     expect(opened.count.count).toBe(TASKS);
-    // Signed in again as the reader: the change it would be told is not sent, and nothing is said as it lands; the page is reset at its next word.
+    // Signed in again as the reader: the change it would be told is not sent, and the page is reset.
     seats.set("s1", reader);
     const from = socket.said.length;
     await say(protocol, other, { t: "call", cid: "c", calls: [{ name: "relabel", args: { id: "task-0001", label: "Closed and renamed" } }] });
-    expect(socket.said.slice(from)).toEqual([]);
-    expect(await say(protocol, socket, { t: "close", wid: "nothing" })).toEqual([{ t: "reset", sentence: expect.any(String) }]);
+    expect(socket.said.slice(from)).toEqual([{ t: "reset", sentence: expect.any(String) }]);
+    expect(await say(protocol, socket, { t: "close", wid: "nothing" })).toEqual([]);
     // Opened afresh, it is answered as the reader.
     const again = windows(await say(protocol, socket, { t: "open", wid: "tasks", window: tasks(200) }))[0]!;
     expect(again.count.count).toBe(TASKS / 2);
