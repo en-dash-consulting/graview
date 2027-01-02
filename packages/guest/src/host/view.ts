@@ -127,6 +127,21 @@ export interface WorkerViewFailureFacts {
   readonly awayMs?: number;
   /** The budget the push was held to, in ms: `pushMs` as fitted to the device, or the longer one a hidden page allows. */
   readonly limitMs?: number;
+  /** How long the page had been shown again, since it was last hidden or frozen, when the view was stopped, in ms: absent when the page is hidden now or never was. */
+  readonly shownMs?: number;
+  /**
+   * THE STOP BEFORE THIS ONE (Graview HQ feature:f-view-stopped-after-phone-wakes):
+   * a view its clocks stopped within `RETRY_WITHIN_MS` of its page being
+   * shown again is started once more before the plain face is drawn, and a
+   * stop of the view started again says the first one here, its reason and
+   * what it measured. Absent when the view was started once.
+   */
+  readonly retried?: WorkerViewRetried;
+}
+
+/** The stop a view was started again after: its reason, and what it measured. */
+export interface WorkerViewRetried extends Omit<WorkerViewFailureFacts, "retried"> {
+  readonly reason: WorkerViewFailure;
 }
 
 /** A time as a stop says it: to the hundredth of a millisecond. */
@@ -142,6 +157,18 @@ const exact = (ms: number) => Math.round(ms * 100) / 100;
 const AWAY_MS = 60_000;
 /* A gap between a hidden page's ticks longer than this is the page asleep: only this much of it is counted. */
 const ASLEEP_MS = 10_000;
+/*
+ * STARTED ONCE MORE, SOON AFTER THE PAGE CAME BACK (Graview HQ
+ * feature:f-view-stopped-after-phone-wakes). A phone that wakes a page
+ * after hours gives it everything at once: what changed meanwhile, its
+ * network, its caches, other apps waking beside it. A view stopped by its
+ * clocks (`slow`, `silent`) this soon after its page was shown again is
+ * started once more, in a worker of its own, before the plain face is
+ * drawn: once, and the second stop is final. A view stuck in a loop is
+ * stopped twice, a budget apart.
+ */
+const RETRY_WITHIN_MS = 30_000;
+const RETRIED: ReadonlySet<WorkerViewFailure> = new Set(["slow", "silent"]);
 
 export interface WorkerViewLimits extends GuestLimits {
   /** The longest a view's code may be, in bytes as UTF-8, its own alone: the app's shared script is not counted. 256 000 by default. */
@@ -530,6 +557,45 @@ const PERSONS_ACTS: ReadonlySet<string> = new Set(["click", "keydown", "input", 
  * mounts none loads none of it.
  */
 export function mountWorkerView<S extends AnySchema>(element: HTMLElement, options: MountWorkerViewOptions<S>): WorkerView {
+  /* The view as it is drawn now: the first, or the one started again after a stop soon after its page was shown again (`RETRY_WITHIN_MS`). */
+  let current: WorkerView;
+  current = mountOnce(element, options, (first) => {
+    current = mountOnce(element, options, undefined, first);
+  });
+  return {
+    get element() {
+      return current.element;
+    },
+    get shadow() {
+      return current.shadow;
+    },
+    get worker() {
+      return current.worker;
+    },
+    update: () => current.update(),
+    rest: (gone) => current.rest(gone),
+    wake: (onto) => current.wake(onto),
+    get stats() {
+      return current.stats;
+    },
+    get refused() {
+      return current.refused;
+    },
+    get contentHeight() {
+      return current.contentHeight;
+    },
+    get css() {
+      return current.css;
+    },
+    get pace() {
+      return current.pace;
+    },
+    dispose: () => current.dispose(),
+  };
+}
+
+/** One worker's drawing of the view. `again`, where it may be started once more; `retried`, the stop it was started again after. */
+function mountOnce<S extends AnySchema>(element: HTMLElement, options: MountWorkerViewOptions<S>, again?: (first: WorkerViewRetried) => void, retried?: WorkerViewRetried): WorkerView {
   const document = element.ownerDocument;
   const window = document.defaultView! as Window & typeof globalThis;
   const { manifest } = options;
@@ -697,6 +763,8 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
   let awaySince: number | undefined = awayNow() ? window.performance.now() : undefined;
   let frozenSince: number | undefined;
   let wentAway = awaySince !== undefined;
+  /* When the page was last shown again after it was hidden or frozen. */
+  let shownAgain: number | undefined;
   let ticked = window.performance.now();
   const overlap = (from: number | undefined, one: Waiting, at: number) => (from === undefined ? 0 : Math.max(0, at - Math.max(from, one.sentAt)));
   const awayOf = (one: Waiting, at: number) => one.away + overlap(awaySince, one, at);
@@ -719,6 +787,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
       one.since = at;
     }
     awaySince = undefined;
+    shownAgain = at;
     ticked = at;
   };
   /*
@@ -805,9 +874,27 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
   };
   const fail = (reason: WorkerViewFailure, detail?: string, measured?: Omit<WorkerViewFailureFacts, "sinceLoadMs" | "hidden"> & { readonly hidden?: boolean }) => {
     if (failed) return;
-    const facts: WorkerViewFailureFacts = { ...measured, sinceLoadMs: Math.round(window.performance.now()), hidden: measured?.hidden ?? (wentAway || awayNow()) };
+    const now = window.performance.now();
+    const shownMs = shownAgain !== undefined && !awayNow() ? now - shownAgain : undefined;
+    const facts: WorkerViewFailureFacts = {
+      ...measured,
+      sinceLoadMs: Math.round(now),
+      hidden: measured?.hidden ?? (wentAway || awayNow()),
+      ...(shownMs !== undefined ? { shownMs: exact(shownMs) } : {}),
+      ...(retried ? { retried } : {}),
+    };
     failed = true;
     stop();
+    /* Stopped by its clocks soon after its page was shown again: started once more, in a worker of its own, the plain face not drawn. */
+    if (again && RETRIED.has(reason) && shownMs !== undefined && shownMs <= RETRY_WITHIN_MS) {
+      heights?.disconnect();
+      unfollowPanel();
+      drawing?.dispose();
+      records.dispose();
+      region.remove();
+      author?.remove();
+      return again({ reason, ...facts });
+    }
     unwatchHeight();
     unfollowPanel();
     drawing?.dispose();
@@ -1170,10 +1257,15 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
       }
       const gap = at - ticked;
       ticked = at;
-      /* SHOWN, a tick later than two intervals is the page held up, not the view. */
-      const held = gap > every * 2 ? gap - every : 0;
+      /*
+       * SHOWN, a tick later than two intervals is the page held up, not the
+       * view: from when the tick was due, or from when a push was sent in
+       * that time, to now. A push sent as the page let go is not given the
+       * time it was held before it was sent.
+       */
+      const heldFrom = gap > every * 2 ? at - gap + every : at;
       for (const one of pending.values()) {
-        one.since += held;
+        one.since += Math.max(0, at - Math.max(heldFrom, one.since));
         if (at - one.since >= limits.pushMs)
           return fail("slow", undefined, { waitedMs: exact(at - one.sentAt), awayMs: exact(awayOf(one, at)), hidden: one.hidden, limitMs: limits.pushMs });
       }
@@ -1837,6 +1929,8 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
         principal: options.principal,
         view: manifest.name,
         ...(reaching ? { reaches: reaching } : {}),
+        /* Its runtime answers every push: one in its hands at a time, so a push never waits on another and the clock below times the view's own drawing. */
+        oneAtATime: true,
         nonce,
         send: (message) => {
           if (message.type === "props" && typeof message.push === "number") {

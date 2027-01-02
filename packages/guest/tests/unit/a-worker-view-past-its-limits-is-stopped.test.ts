@@ -239,20 +239,36 @@ describe("a worker view past its limits", () => {
     expect(failures).toEqual([]);
   });
 
-  it("is still stopped when it loops forever on a page that was hidden, once the page is shown, and says what the push waited", async () => {
+  it("is still stopped when it loops forever on a page that was hidden, once the page is shown, started once more and stopped again, and says what the push waited", async () => {
     const clock = pageClock();
     const { failures, worker, pushes } = started({ pushMs: 200 }, { acks: false });
     await until(() => pushes!.length > 0);
     clock.hide();
     await clock.pass(30_000);
     clock.show();
-    await until(() => failures.length > 0);
-    expect(failures[0]).toMatchObject({ reason: "slow", detail: "It took longer than 200 ms to draw what it was shown." });
-    expect(failures[0]!.facts).toMatchObject({ hidden: true, limitMs: 200 });
-    expect(failures[0]!.facts!.awayMs).toBeGreaterThanOrEqual(30_000);
-    expect(failures[0]!.facts!.waitedMs).toBeGreaterThanOrEqual(30_200);
-    expect(failures[0]!.facts!.viewMs).toBeUndefined();
+    /* Stopped soon after the page was shown again, it is started once more (HQ feature:f-view-stopped-after-phone-wakes), and loops there too. */
+    await until(() => FakeWorker.made.length > 1);
     expect(worker!.terminated).toBe(true);
+    expect(failures).toEqual([]);
+    const again = FakeWorker.made[1]!;
+    again.say({ graview: "guest-ready", protocol: GUEST_PROTOCOL });
+    const port = again.posted[0]!.transfer[0] as MessagePort;
+    const nonce = (again.posted[0]!.message as HostHello).nonce;
+    port.onmessage = (event) => {
+      const data = event.data as { type?: string; beat?: number };
+      if (data.type === "heartbeat") port.postMessage({ type: "heartbeat", nonce, beat: data.beat });
+    };
+    await until(() => failures.length > 0);
+    expect(failures).toHaveLength(1);
+    expect(FakeWorker.made).toHaveLength(2);
+    expect(again.terminated).toBe(true);
+    expect(failures[0]).toMatchObject({ reason: "slow", detail: "It took longer than 200 ms to draw what it was shown." });
+    const first = failures[0]!.facts!.retried!;
+    expect(first).toMatchObject({ reason: "slow", hidden: true, limitMs: 200 });
+    expect(first.awayMs).toBeGreaterThanOrEqual(30_000);
+    expect(first.waitedMs).toBeGreaterThanOrEqual(30_200);
+    expect(first.shownMs).toBeGreaterThanOrEqual(200);
+    expect(first.viewMs).toBeUndefined();
   });
 
   it("is still stopped when it loops forever on a page that stays hidden, by the longer clock a hidden page allows", async () => {

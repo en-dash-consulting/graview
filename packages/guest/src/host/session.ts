@@ -261,6 +261,17 @@ export interface GuestHostOptions<S extends AnySchema> {
   readonly onStyle?: (sheets: readonly string[]) => void;
   /** An open-kit view's runtime has drawn a push (FR-94). Without it, a `pushed` is dropped unread. */
   readonly onPushed?: (push: number, ms: number) => void;
+  /**
+   * ONE PUSH IN THE VIEW'S HANDS AT A TIME (Graview HQ
+   * feature:f-view-stopped-after-phone-wakes), for a guest whose runtime
+   * answers every push (`pushed`): what changes while it draws one is
+   * pushed once it has answered, as it stands then. A worker draws one push
+   * after another, so many changes come at once (a page taking in what
+   * changed while it was away) were many pushes, each waiting on the ones
+   * before it, that wait charged to the view's clock. Absent, every change
+   * that reaches it is pushed at once.
+   */
+  readonly oneAtATime?: boolean;
   /** A message came past the allowance: the host stops a view that floods, rather than reading on (FR-94). */
   readonly onFlood?: () => void;
   /** A worker view said the events its `graview.on` listens for (FR-193). Without it, a `hears` is dropped unread. */
@@ -1019,9 +1030,18 @@ export function createGuestHost<S extends AnySchema>(given: GuestHostOptions<S>)
   let restedSize: number | undefined;
   /* How many places the view has asked to keep (`here`), kept or not: said with each push, so its runtime knows a push made before its latest. */
   let heres = 0;
+  /* The push in its hands, not yet answered, and whether something has changed since it was sent (`oneAtATime`). */
+  let inHand: number | undefined;
+  let owed = false;
   const push = () => {
     if (disposed || (resting && !resting.push)) return;
+    if (options.oneAtATime && inHand !== undefined) {
+      owed = true;
+      return;
+    }
+    owed = false;
     pushes += 1;
+    if (options.oneAtATime) inHand = pushes;
     /* What it is handed now may really be taller: a height asked for after a push is judged afresh. */
     growth.pushed();
     unanswered.add(pushes);
@@ -1410,6 +1430,11 @@ export function createGuestHost<S extends AnySchema>(given: GuestHostOptions<S>)
         return;
       }
       if (data.type === "pushed" && typeof data.push === "number" && typeof data.ms === "number" && options.onPushed) {
+        /* What changed while it drew this one goes now, before the answer is heard: it is not drawn until that is answered too. */
+        if (answers && data.push === inHand) {
+          inHand = undefined;
+          if (owed) push();
+        }
         options.onPushed(data.push, data.ms);
         return;
       }

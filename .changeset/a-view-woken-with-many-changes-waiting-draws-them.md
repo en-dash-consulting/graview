@@ -1,0 +1,8 @@
+---
+"@graview/guest": patch
+"@graview/skills": patch
+---
+
+A worker view woken with many changes waiting draws them, where a phone's home view was stopped as slow seconds after the app came back from hours in the background. The page took in what changed meanwhile one change at a time, and the host pushed the view each one: its worker draws one push after another, so a push waited for every push before it, and the push clock, started afresh as the page was shown again, charged that wait to the view. Now the host keeps one push in the view's hands at a time, and what changes while it draws one is pushed once it has answered, as it stands then: on a large app's home with forty changes waiting and a view that takes 600 ms over each, two pushes where there were forty, and it draws where it was stopped. A view its clocks stop (`slow`, `silent`) within 30 seconds of its page being shown again is started once more, in a worker of its own, before the plain face is drawn; once only, so a view stuck in a loop is still stopped, a budget later. A push sent while the page was held up is no longer given the time it was held before it was sent. The worker view skill's limits say both.
+
+Compatibility: additive. `WorkerViewFailureFacts` gains `shownMs`, how long the page had been shown again when the view was stopped, and `retried`, the stop a view was started again after (its `reason` and what it measured, `WorkerViewRetried`), which a host may add to its report beside the others; `onFailure` is not called for a stop that is retried. A view is handed fewer pushes when changes come faster than it draws, always the latest; `GuestHostOptions.oneAtATime` is new.

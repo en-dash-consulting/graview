@@ -153,19 +153,22 @@ describe("a worker view's draw budget", () => {
     let state: DocumentVisibilityState = "visible";
     Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
     try {
-      const { view, failures } = await started({ pushMs: 200 }, { startMs: FAST_START_MS * PACE_CEILING + 40, acks: false });
+      /* Its worker started again after the stop (HQ feature:f-view-stopped-after-phone-wakes) never says ready: that stop says the first one's numbers. */
+      const { view, failures, worker } = await started({ pushMs: 200, readyMs: 700 }, { startMs: FAST_START_MS * PACE_CEILING + 40, acks: false });
       expect(view.pace).toBe(PACE_CEILING);
       state = "hidden";
       document.dispatchEvent(new Event("visibilitychange"));
       await wait(1_000);
-      expect(failures).toEqual([]);
+      expect(worker.terminated).toBe(false);
       state = "visible";
       document.dispatchEvent(new Event("visibilitychange"));
       await wait(500);
-      expect(failures).toEqual([]);
-      await until(() => failures.length > 0, 2_000);
-      expect(failures[0]).toMatchObject({ reason: "slow", detail: "It took longer than 800 ms to draw what it was shown.", facts: { hidden: true, limitMs: 800 } });
-      expect(failures[0]!.facts!.awayMs).toBeGreaterThanOrEqual(900);
+      expect(worker.terminated).toBe(false);
+      await until(() => failures.length > 0, 3_000);
+      expect(worker.terminated).toBe(true);
+      expect(failures[0]).toMatchObject({ reason: "start", facts: { retried: { reason: "slow", hidden: true, limitMs: 800 } } });
+      expect(failures[0]!.facts!.retried!.awayMs).toBeGreaterThanOrEqual(900);
+      expect(failures[0]!.facts!.retried!.shownMs).toBeGreaterThanOrEqual(800);
     } finally {
       Reflect.deleteProperty(document, "visibilityState");
     }

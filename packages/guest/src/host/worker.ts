@@ -234,7 +234,7 @@ export { forgetRead } from "./mine.js";
 // What a view's place lends its revision (Roadmap f-make-this-section-better), made when a view is first drawn.
 export { viewPlaceHandle } from "./place-handle.js";
 export type { ViewPlaceHandleOptions } from "./place-handle.js";
-export type { MountWorkerViewOptions, WorkerView, WorkerViewCode, WorkerViewFailure, WorkerViewFailureFacts, WorkerViewLimits, WorkerViewLoad } from "./view.js";
+export type { MountWorkerViewOptions, WorkerView, WorkerViewCode, WorkerViewFailure, WorkerViewFailureFacts, WorkerViewLimits, WorkerViewLoad, WorkerViewRetried } from "./view.js";
 export type { ViewRefusal } from "./open-draw.js";
 export type { OpenRefusal, OpenRefusalReason } from "./open-judge.js";
 export type { CssRefusal, CssRefusalReason } from "./css.js";
