@@ -29,6 +29,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { graviewSources } from "./graview-sources.mjs";
+import { stallOf, watchLoads } from "./page-stall.mjs";
 
 const SATURDAY = "day:saturday";
 const SUNDAY = "day:sunday";
@@ -143,10 +144,35 @@ window.__moments = (day) => window.__handle.store.graph.allEdges().filter((edge)
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: "light" });
     const tab = await context.newPage();
     tab.on("pageerror", (error) => report.pageErrors.push(String(error).slice(0, 200)));
+    /*
+     * Each page opened, and what it had if it never got ready: a wait that
+     * times out is a named failing claim with the page's errors, its
+     * console, its requests and how far its entry got, and the suite stops
+     * there with its verdict written, not a crash with none (Nightly
+     * 53311108659: WebKit's friend's page never set __ready, and nothing
+     * said why).
+     */
+    const OPENED = "every page the drop suite opens draws its embed and Saturday's card in time";
+    const watching = new Map();
+    const opened = [];
     const open = async (on, query) => {
-      await on.goto(`${HOST}/?${query}`, { waitUntil: "load" });
-      await on.waitForFunction(() => window.__ready === true, null, { timeout: 30_000 });
-      await on.waitForFunction((day) => window.__card?.(day)?.hasAttribute("data-graview-drop") || window.__card?.(day)?.hasAttribute("data-drop"), SATURDAY, { timeout: 15_000 });
+      if (!watching.has(on)) watching.set(on, watchLoads(on));
+      const watched = watching.get(on);
+      watched.reset();
+      const began = Date.now();
+      let waited = "the page's load event";
+      try {
+        await on.goto(`${HOST}/?${query}`, { waitUntil: "load" });
+        waited = "window.__ready, set once the embed has drawn (handle.drawn())";
+        await on.waitForFunction(() => window.__ready === true, null, { timeout: 30_000 });
+        waited = "Saturday's card, marked data-drop, in the worker view";
+        await on.waitForFunction((day) => window.__card?.(day)?.hasAttribute("data-graview-drop") || window.__card?.(day)?.hasAttribute("data-drop"), SATURDAY, { timeout: 15_000 });
+      } catch (error) {
+        const had = await stallOf(on, watched, { entry: "/entry.js", globals: ["__stored", "__failures", "__uploaded", "__handle", "__finder", "__card", "__moments", "__ready"] });
+        claim(OPENED, false, { opened, stalled: { query, waited, afterMs: Date.now() - began, error: String(error?.message ?? error).split("\n")[0], ...had } });
+        throw new OpenStalled(query);
+      }
+      opened.push({ query, ms: Date.now() - began });
       await on.waitForTimeout(300);
     };
     const until = async (on, test, arg, what) => {
@@ -255,8 +281,19 @@ window.__moments = (day) => window.__handle.store.graph.allEdges().filter((edge)
       claim("on a phone, a tap on Sunday's card opens the picker asking for pictures and videos, and what is picked is moments on Sunday, in one change", coarse && asks.accept === "image/*,video/*" && asks.multiple && picked.names.join() === "IMG_5001.jpg,IMG_5002.MOV" && picked.batches === 1, { coarse, ...asks, ...picked });
       await phone.close();
     }
+    claim(OPENED, true, { opened });
+    claim("the host page throws nothing", report.pageErrors.length === 0, report.pageErrors);
+  } catch (error) {
+    if (!(error instanceof OpenStalled)) throw error;
     claim("the host page throws nothing", report.pageErrors.length === 0, report.pageErrors);
   } finally {
     server.close();
+  }
+}
+
+/** A page the suite opened that never got ready: said as a claim, and the suite stops with its verdict. */
+class OpenStalled extends Error {
+  constructor(query) {
+    super(`the page opened as ?${query} never got ready`);
   }
 }
