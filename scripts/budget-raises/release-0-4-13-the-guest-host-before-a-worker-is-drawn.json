@@ -1,6 +1,0 @@
-{
-  "budget": "the guest host, before a worker is drawn",
-  "minified": 200,
-  "gzipped": 100,
-  "note": "Raised by security and reliability fixes to workflows and to how a seat's roles are read (#1202), with the rest of the 0.4.13 batch, with a little room for gzip's drift between runs. Measured at 101,649 / 43,496, 62 / 0 over its ceiling with #1202 merged."
-}

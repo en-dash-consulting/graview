@@ -51,6 +51,7 @@ export const LINKS_METHODS = {
             kind: subject.kind,
             wouldNeed: verdict.refusal.wouldNeed,
             message: `Not permitted: “${title}” would change “${label}”, ${/^[aeiou]/i.test(noun) ? "an" : "a"} ${noun} that is not yours to change. ${verdict.refusal.message}`,
+            ...(verdict.refusal.noRoleCan ? { noRoleCan: true as const } : {}),
           },
         } as ReturnType<typeof permits>;
       }

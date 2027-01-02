@@ -1,6 +1,6 @@
 {
   "name": "@graview/core",
-  "version": "0.4.20",
+  "version": "0.4.21",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -323,6 +323,13 @@
     },
     "./document.schema.json": "./dist/document.schema.json",
     "./starters/*": "./starters/*"
+  },
+  "imports": {
+    "#graview-core/compiler": {
+      "types": "./dist/fetched-compiler.d.ts",
+      "workerd": "./dist/bundled-compiler.js",
+      "default": "./dist/fetched-compiler.js"
+    }
   },
   "scripts": {
     "build": "tsc -b && node scripts/write-document-schema.mjs"

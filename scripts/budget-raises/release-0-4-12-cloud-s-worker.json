@@ -1,5 +1,0 @@
-{
-  "budget": "Cloud's worker",
-  "bytes": 10400,
-  "note": "Raised by a record keeping its last touch across a refold (#1185) and security and reliability fixes (#1189) in the 0.4.12 batch, after the worker that binds no host gave 15,900 back (#1184), with a little room between runs. Measured at 3,787,713 bytes, 9,822 over the ceiling with #1184's give-back, with every build of the batch merged."
-}

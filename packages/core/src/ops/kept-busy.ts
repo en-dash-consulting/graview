@@ -99,6 +99,51 @@ export function busyMarksIn(log: LogLike): BusyMarks {
   return marks;
 }
 
+/**
+ * WHAT A READING OF PART OF A LOG KEEPS AS BUSY (an archive read a chunk at
+ * a time): `ops`, oldest first, from the app as it stood at their first seq
+ * (`base`), over what the store keeps (`seeds`), each record they keep so
+ * as it read once kept so. The same as the whole log reads for every
+ * change from the first of them on.
+ */
+export function busyMarksOver(ops: readonly Operation[], base: GraphSnapshot, seeds?: BusyMarks): BusyMarks {
+  const first = ops[0]?.seq ?? 0;
+  const read_ = read(ops, [{ seq: first, base } as unknown as Epoch]);
+  if (!seeds || seeds.size === 0) return read_;
+  if (read_.size === 0) return seeds;
+  const out = new Map(seeds);
+  for (const [id, mark] of read_) out.set(id, covers(seeds.get(id), mark) ? seeds.get(id)! : mergedMark(seeds.get(id), mark));
+  return out;
+}
+
+/** Whether a mark read through a later change already keeps all another keeps: it says the record as it read then, and stands. */
+const covers = (was: BusyMark | undefined, next: { readonly through: number; readonly fields: readonly string[]; readonly edges?: readonly string[] }): boolean =>
+  was !== undefined && was.through >= next.through && next.fields.every((field) => was.fields.includes(field)) && (next.edges ?? []).every((edge) => (was.edges ?? []).includes(edge));
+
+/**
+ * WHAT OPS KEEP AS BUSY WHERE THE RECORD AS IT STOOD AFTER THEM IS NOT READ
+ * (ops a host names, a page behind the horizon): each record they keep so
+ * that `seeds` do not already keep through them, its fields and links as
+ * the seat is served it now (`now`). A field not set now is served unset.
+ */
+export function busyMarksSaidNow(ops: readonly Operation[], now: (id: string) => { readonly node: Readonly<Record<string, unknown>> | undefined; readonly links: readonly GraphEdge[] }, seeds?: BusyMarks): BusyMarks {
+  let out: Map<string, BusyMark> | undefined;
+  for (const op of [...ops].sort((a, b) => a.seq - b.seq))
+    for (const kept of keptBy(op)) {
+      const was = (out ?? seeds)?.get(kept.id);
+      if (covers(was, { ...kept, through: op.seq })) continue;
+      out ??= new Map(seeds);
+      const fields = [...new Set([...(was?.fields ?? []), ...kept.fields])];
+      const edges = [...new Set([...(was?.edges ?? []), ...kept.edges])];
+      const { node, links } = now(kept.id);
+      const values: Record<string, unknown> = {};
+      for (const field of fields) if (node && Object.hasOwn(node, field) && !isUnset(node[field])) values[field] = node[field];
+      const held = edges.length > 0 ? links.filter((edge) => edge.from === kept.id && edges.includes(edge.kind)).map(edgeId) : [];
+      out.set(kept.id, mergedMark(was, { id: kept.id, fields, ...(edges.length > 0 ? { edges, links: held } : {}), through: Math.max(op.seq, was?.through ?? op.seq), values }));
+    }
+  return out ?? seeds ?? NONE;
+}
+
 /** What `ops` and `epochs` keep as Busy, over what was kept before them (`seeds`): a record kept again reads what either kept as of the later change. */
 function read(ops: readonly Operation[], epochs: readonly Epoch[], seeds?: BusyMarks): BusyMarks {
   const out = new Map<string, BusyMark>(seeds);
@@ -317,6 +362,8 @@ export function busyOp(op: Operation, marks: BusyMarks): Operation {
     writes: op.writes,
     at: op.at,
     ...(op.undoes !== undefined ? { undoes: op.undoes } : {}),
+    // How far readers are served, as `withhold` keeps it.
+    ...(op.publishedThrough !== undefined ? { publishedThrough: op.publishedThrough } : {}),
     ...(op.stamps === false ? { stamps: false as const } : {}),
     withheld: true,
   };

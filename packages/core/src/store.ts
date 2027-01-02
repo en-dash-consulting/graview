@@ -4,7 +4,7 @@ import { refuseKeptTalkTaken } from "./rooms/held.js";
 import { talkedParts, talkOptionsOf } from "./rooms/talk.js";
 import { talkOfSchema } from "./rooms/kind.js";
 import type { TalkOptions, TalkSwitch } from "./rooms/talk-shape.js";
-import { everBound, keepAuthorsApartKey, seenBy, seesId, toldTouches, type SeenOptions } from "./seen.js";
+import { everBound, forgetServedTo, keepAuthorsApartKey, seenBy, seesId, toldTouches, type SeenOptions } from "./seen.js";
 import { servedHeld, servedStore, servedTold, TOLD_TO, UNSEATED } from "./served-touches.js";
 import { frozenDeclaration } from "./frozen-declaration.js";
 import { isoToday } from "./days.js";
@@ -31,6 +31,7 @@ import type { ActingSeat, AnyMutationDefinition, HeldDay, MutationCall } from ".
 import { OperationLog, type Epoch, type LogArchive } from "./ops/log.js";
 import type { Author, Batch, HostActedOp, KeptBusy, Operation, SentOut, Via } from "./ops/types.js";
 import { type Lineage } from "./ops/lineage.js";
+import { sameSeats } from "./ops/same-seats.js";
 import { KEEP_LINK, keepLinkMutation } from "./mutations/keep-link.js";
 import { isBindingAct, rootOfChain } from "./binding-served.js";
 import { VOTE_SUGGESTION, voteSuggestionMutation, type AppTidying, type VotesOptions } from "./mutations/vote-suggestion.js";
@@ -231,10 +232,13 @@ export interface StoreOptions<S extends AnySchema> {
    * THE SEATS THE HOST KNOWS ARE ITS MEMBERS, as `seatOf` answers them:
    * each is said apart where a text quotes it to a seat kept apart from the
    * others, as a seat the log names is, before it has made any change this
-   * store holds. Read as the store opens: a member the host adds later is
-   * known once they act, are bound to a record, or the store opens again.
-   * Unsaid, the store knows a seat by its changes, its checkpoints and the
-   * records bound to it.
+   * store holds. Read as the store opens; a host says the list again as
+   * members join (`Store.knowSeats`, `PortStore.knowSeats`), or a member it
+   * adds later is known once they act, are bound to a record, or the store
+   * opens again. The list keeps former members too: one dropped from it who
+   * never acted is not said apart after the store opens again. Unsaid, the
+   * store knows a seat by its changes, its checkpoints and the records
+   * bound to it.
    */
   readonly knownSeats?: readonly string[];
   /**
@@ -694,8 +698,8 @@ export class Store<S extends AnySchema> {
   readonly workflows: AppWorkflows | undefined;
   /** Who a seat is now, in the host (`StoreOptions.seatNow`). */
   readonly seatNow: ((seat: Principal) => Principal | undefined) | undefined;
-  /** @internal The seats the host said are its members (`StoreOptions.knownSeats`). */
-  readonly knownSeats: readonly string[] | undefined;
+  /** @internal The seats the host said are its members (`StoreOptions.knownSeats`, `knowSeats`). */
+  knownSeats: readonly string[] | undefined;
   /** What the host says of votes from a shared or signed-out seat (`StoreOptions.votes`). */
   readonly votes: VotesOptions | undefined;
   /**
@@ -1105,6 +1109,22 @@ export class Store<S extends AnySchema> {
    */
   collaborative(node: string, field: string): boolean {
     return TYPING.collaborative?.(this.schema, this.graph.getNode(node)?.kind as string | undefined, field) ?? false;
+  }
+
+  /**
+   * THE SEATS THE HOST KNOWS ARE ITS MEMBERS, said again
+   * (`StoreOptions.knownSeats`): each is said apart where a text quotes it
+   * to a seat kept apart from the others, from the next read on, before it
+   * has made any change. A host calls it as members join, with the whole
+   * list; a seat left off it is still said apart once the log names it. A
+   * host keeps a former member on the list: one left off, who never acted,
+   * is told to a visitor again after a restart. A store served through its
+   * port takes the same (`PortStore.knowSeats`).
+   */
+  knowSeats(seats: readonly string[]): void {
+    if (sameSeats(this.knownSeats, seats)) return;
+    this.knownSeats = [...seats];
+    forgetServedTo(this);
   }
 
   /**

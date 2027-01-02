@@ -874,9 +874,19 @@ try {
     /* Told no at Escape on Cancel, the keyboard is back on the view that asked, not on the page's body (Graview HQ feature:f-place-lens-cancel-keeps-keyboard). */
     const onTheView = await page.evaluate(() => ({ on: document.activeElement?.tagName.toLowerCase() ?? null, view: document.activeElement?.getAttribute("data-guest-view") ?? null }));
     givenBack[engine] = { ...onTheView, ok: onTheView.on === "iframe" && onTheView.view === "frame-sheet" };
-    await sheet.click("a");
-    const again = await page.waitForSelector(`${DIALOG}[open]`, { timeout: 10_000 }).then(() => true, () => false);
-    pressedAgain[engine] = { quiet, again, ok: quiet === 3 && again };
+    /*
+     * THE PRESS, ONCE. The view asks again the moment the press is heard,
+     * so on a quick machine its dialog opens between the press's down and
+     * its up; Playwright's click then found the dialog over the link, called
+     * the press intercepted and pressed again and again for thirty seconds,
+     * and the step threw. The press is made once (`force`, no retry), and a
+     * dialog already standing before it is a fourth ask with nothing
+     * pressed, said by the claim.
+     */
+    const standing = await page.evaluate((selector) => document.querySelector(selector) !== null, DIALOG);
+    if (!standing) await sheet.click("a", { force: true, timeout: 10_000 });
+    const again = !standing && (await page.waitForSelector(`${DIALOG}[open]`, { timeout: 10_000 }).then(() => true, () => false));
+    pressedAgain[engine] = { quiet, standing, again, ok: quiet === 3 && !standing && again };
     everyEngine[engine] = { ...runs, ok: Object.values(runs).every((one) => one.ok) };
   }
   report.checks.aChangeAskedInADeckStandsOverItUntilItIsAnswered = { ...everyEngine, ok: Object.values(everyEngine).every((one) => one.ok) };

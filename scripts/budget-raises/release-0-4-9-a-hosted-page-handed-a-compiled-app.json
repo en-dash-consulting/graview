@@ -1,7 +1,0 @@
-{
-  "budget": "a hosted page handed a compiled app",
-  "minified": 3800,
-  "gzipped": 1200,
-  "changeset": "a-hosted-page-carries-the-0-4-9-batch.md",
-  "note": "Raised by security and reliability fixes (#1150, #1152) in the 0.4.9 batch, with a little room for gzip's drift between runs. Measured at 876,456 / 305,108, 3,480 / 1,024 over the 0.4.8 ceiling, with every build of the batch merged."
-}

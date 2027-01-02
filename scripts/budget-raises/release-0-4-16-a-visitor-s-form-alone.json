@@ -1,6 +1,0 @@
-{
-  "budget": "a visitor's form alone",
-  "minified": 11800,
-  "gzipped": 4100,
-  "note": "Raised by a views manifest judged on a server without React's weight (#1232) and security and reliability fixes (#1231, #1234, #1235, #1236, #1237, #1238) in the 0.4.16 batch, with a little room for gzip's drift between runs. Measured at 431,336 / 151,813, 10,781 / 3,671 over its ceiling, with every build of the batch merged."
-}

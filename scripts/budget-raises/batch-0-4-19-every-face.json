@@ -1,6 +1,0 @@
-{
-  "budget": "every face",
-  "minified": 4750,
-  "gzipped": 2960,
-  "note": "Raised by the 0.4.19 batch, which carries security and reliability fixes and a pass that moves what a page does not draw with off its first load. Measured at 4_398_358 / 1_594_488 against 4_393_701 / 1_591_578."
-}

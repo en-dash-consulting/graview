@@ -19,8 +19,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { gzipSync } from "node:zlib";
-import { HOSTED_BUDGET_NAMES, readRaises } from "./bundle-budget.mjs";
+import { HOSTED_BUDGET_NAMES } from "./bundle-budget.mjs";
+import { limitOf } from "./sizes.mjs";
 import { hasSideEffects } from "./side-effects.mjs";
+import { ownImports } from "./graview-sources.mjs";
 
 /** What each face fetches as it is first drawn (`@graview/embed`'s doors). */
 export const FACE_DOORS = {
@@ -207,10 +209,9 @@ export const FACE_DOORS = {
  * the pages' filters, 32 388 fewer than main before it (589 206). The base is that with
  * 10.2 KB of room (4.1 KB gzipped) — the 8 KB or so that FR-171, FR-172,
  * FR-173, FR-176 and FR-178 need up front, landing beside this, and a
- * little over — and it is not edited upward again: a change that spends more files
- * a raise in `scripts/budget-raises/` naming `"a hosted page"`, the bytes
- * it adds, and the changeset that says the kilobytes it adds up front
- * (`hostedRaises`).
+ * little over — and it was not edited upward again: a change that spent more
+ * filed a raise naming the page, its bytes and the changeset that said the
+ * kilobytes it added up front.
  *
  * AND ROOM AGAIN (the headroom after 0.1.29). The wave before 0.1.29 left
  * the page at 564 089 bytes (550.9 KB, 191.4 KB gzipped): 94 bytes gzipped
@@ -239,7 +240,16 @@ export const FACE_DOORS = {
  * The base is that with about 8 KB of room (3.5 KB gzipped, for the money
  * formats still to land and a margin), lowered from 538.0 and 188.0.
  */
-export const HOSTED_PAGE_BASE = { minified: 537.5 * 1024, gzipped: 186.4 * 1024, zod: 150 * 1024 };
+/*
+ * NOW ITS LIMIT IS 2% OVER ITS SIZE AT 0.4.18, in `scripts/sizes.json`
+ * (`sizes.mjs`): what every visitor loads first is held closer than the
+ * other budgets' 5%. The limit stays put; a change that raises it edits
+ * that file, and names the changeset that says the kilobytes it adds up
+ * front (`scripts/require-changeset.mjs`). Its zod is held apart, here: at
+ * most 150 KB of it up front, everywhere, a guard and not a size.
+ */
+/** What the page that compiles holds to up front: its limit, and the most of zod it may carry. */
+export const HOSTED_PAGE_BUDGET = { ...limitOf(HOSTED_BUDGET_NAMES[0]), zod: 150 * 1024 };
 
 /** What the page weighed before the last move that gave room back, said beside what it weighs now (docs/hosted-page.md, the release notes). */
 export const HOSTED_PAGE_BEFORE = {
@@ -384,9 +394,8 @@ export function keepingSubscriptions(entry) {
  * to 515 126 (503.1 KB, 173.1 KB gzipped), 32 390 fewer than main before
  * it (547 516), by the same moves as the page that compiles (above). The
  * base is that with 10.4 KB of room (4.4 KB gzipped) for the same five
- * features, raised only as that one is: by a file in
- * `scripts/budget-raises/` naming `"a hosted page handed a compiled app"`
- * and its changeset.
+ * features, raised only as that one was: by a raise naming the page and
+ * its changeset.
  *
  * The headroom after 0.1.29 took it from 522 312 bytes (510.1 KB, 177.0 KB
  * gzipped) to 501 163 (489.4 KB, 170.6 KB gzipped), the same 21 149 fewer
@@ -397,62 +406,21 @@ export function keepingSubscriptions(entry) {
  * 168.5 KB gzipped), 7 734 fewer (5 109 gzipped): 496.0 KB (172.0 gzipped),
  * lowered from 497.5 and 173.5.
  */
-export const HOSTED_PAGE_COMPILED_BASE = { minified: 496.0 * 1024, gzipped: 172.0 * 1024 };
+/** What the page handed a compiled app holds to up front: 2% over its size at 0.4.18 (`scripts/sizes.json`). */
+export const HOSTED_PAGE_COMPILED_BUDGET = limitOf(HOSTED_BUDGET_NAMES[1]);
 
-/*
- * A RAISE OF A HOSTED PAGE'S BUDGET SAYS ITSELF (FR-179). Each hosted page's
- * budget is its base plus the raises filed for it in `scripts/budget-raises/`
- * — `{ "budget": "a hosted page", "minified": <bytes>, "gzipped": <bytes>,
- * "changeset": "<name>.md", "note": "…" }` — and a raise names the changeset
- * that ships it, which says the kilobytes it adds up front as this writes
- * them (`raiseSaid`: "1.2 KB"). A changeset that is still pending is read
- * here, so the test fails the change that spends more than it says; on a
- * pull request, `scripts/require-changeset.mjs` also asks that the raise and
- * its changeset arrive together.
+/**
+ * A RAISE OF A HOSTED PAGE'S LIMIT SAYS ITSELF (FR-179): a pull request that
+ * raises either page's limit in `scripts/sizes.json` adds a changeset that
+ * says the kilobytes it adds up front, as this writes them (`raiseSaid`:
+ * "1.2 KB and 0.4 KB gzipped" when both rise, "0.4 KB gzipped" for the
+ * gzipped limit alone),
+ * or `scripts/require-changeset.mjs` fails it.
  */
-export const raiseSaid = (raise) => `${(raise.minified / 1024).toFixed(1)} KB`;
+export const raiseSaid = (raise) => [raise.minified > 0 ? `${(raise.minified / 1024).toFixed(1)} KB` : null, raise.gzipped > 0 ? `${(raise.gzipped / 1024).toFixed(1)} KB gzipped` : null].filter(Boolean).join(" and ") || "0.0 KB";
 
-/** The hosted raises among `raises`, each judged: a budget it names, whole bytes, a note, and the changeset that says it. */
-export function hostedRaises(raises, { changesets } = {}) {
-  const hosted = raises.filter((raise) => HOSTED_BUDGET_NAMES.includes(raise.budget));
-  for (const raise of hosted) {
-    const where = `scripts/budget-raises/${raise.file ?? "(a raise)"}`;
-    for (const size of ["minified", "gzipped"]) {
-      if (!Number.isInteger(raise[size]) || raise[size] <= 0) throw new Error(`${where} must say how many bytes ${size} it adds to ${raise.budget} up front, as a whole number above 0`);
-    }
-    if (typeof raise.note !== "string" || raise.note.trim().length < 20) throw new Error(`${where} carries no note: say what grew, why, and what it measured, in a sentence`);
-    if (typeof raise.changeset !== "string" || !/^[\w.-]+\.md$/.test(raise.changeset)) throw new Error(`${where} names no changeset: a hosted page's raise names the changeset that says it ("changeset": "<name>.md")`);
-    const text = changesets?.(raise.changeset);
-    if (text !== undefined && !text.includes(raiseSaid(raise))) {
-      throw new Error(`${where} adds ${raiseSaid(raise)} to ${raise.budget} up front, and .changeset/${raise.changeset} does not say so: say "${raiseSaid(raise)}" more up front in it`);
-    }
-  }
-  return hosted;
-}
-
-/** A pending changeset's text, or undefined once it has been spent by a release. */
-export const pendingChangeset = (repo) => (name) => {
-  const path = join(repo, ".changeset", name);
-  return existsSync(path) ? readFileSync(path, "utf8") : undefined;
-};
-
-/** A hosted page's base with the raises filed for it. */
-export function withHostedRaises(base, name, raises) {
-  const mine = raises.filter((raise) => raise.budget === name);
-  return {
-    ...base,
-    minified: base.minified + mine.reduce((sum, raise) => sum + raise.minified, 0),
-    gzipped: base.gzipped + mine.reduce((sum, raise) => sum + raise.gzipped, 0),
-    raises: mine.map((raise) => raise.file),
-  };
-}
-
-const REPO = resolve(dirname(new URL(import.meta.url).pathname), "..", "..");
-export const HOSTED_RAISES = hostedRaises(readRaises(), { changesets: pendingChangeset(REPO) });
-/** What the page that compiles holds to up front: its base, and every raise filed for it. */
-export const HOSTED_PAGE_BUDGET = withHostedRaises(HOSTED_PAGE_BASE, HOSTED_BUDGET_NAMES[0], HOSTED_RAISES);
-/** What the page handed a compiled app holds to up front. */
-export const HOSTED_PAGE_COMPILED_BUDGET = withHostedRaises(HOSTED_PAGE_COMPILED_BASE, HOSTED_BUDGET_NAMES[1], HOSTED_RAISES);
+/** What the page loads before a face draws may come to (`a-hosted-page-keeps-to-its-budget.test.ts`): its limit in `scripts/sizes.json`. */
+export const beforeDrawnLimit = (face) => limitOf(`a hosted page before its ${face} face draws`);
 
 /** What only compiling a document needs, none of which a page handed a compiled app carries up front. */
 export const COMPILER_MODULES = [
@@ -531,6 +499,12 @@ export function workspaceSources(repo) {
   return {
     name: "workspace-sources",
     setup(b) {
+      // A package's own imports (`#graview-core/compiler`), to their sources, as `graviewSources` resolves them.
+      const own = ownImports(repo);
+      b.onResolve({ filter: /^#graview-/ }, (args) => {
+        const found = own.get(args.path);
+        return found && existsSync(found) ? { path: found } : { errors: [{ text: `${args.path} has no source in packages/*/src` }] };
+      });
       b.onResolve({ filter: /^@graview\/[^/]+(\/.*)?$/ }, (args) => {
         const [, pkg, sub] = args.path.match(/^@graview\/([^/]+)(?:\/(.*))?$/);
         const root = join(repo, "packages", pkg);
@@ -767,29 +741,8 @@ export const COMPOSER_ENTRY = `${HOSTED_PAGE_COMPILED_ENTRY}\nglobalThis.compose
 // 331_000 minified with the 0.2.30 batch (2026-12-05): names like Object members read as names in core, measured against main at 330_163 / 111_973 behind the door.
 // 333_300 / 113_400 with the 0.2.31 batch (2026-12-06): a change to the policy names the views it breaks, measured against main at 332_930 / 113_224 behind the door.
 // 337_500 / 114_800 with the 0.2.32 batch together (2026-12-07): set-lens-roles, the served faces' words and plain values, measured against main at 337_030 / 114_581 behind the door.
-// The door raised by 3,000 / 1,000 B with the 0.2.35 batch together (2026-12-09): an act's check saying it would change nothing and what loses nothing, and a computed value walking a linked record, measured at 339,786 / 115,470 B, 2,286 / 670 over.
-// The door raised by 8,800 / 2,900 B with the 0.2.37 batch together (2026-12-09): a declared sight taking where, unless, follows and mine, each refusal with its sentence and fix, and a change that adds sights saying what it keeps, measured at 348,434 / 118,433 B, 7,934 / 2,633 over.
-// The door raised by 700 B minified with the 0.2.41 batch together (2026-12-11): a kind's own list taking roles and a declared job offered from the bar, measured at 349,759 / 118,628 B, 459 over.
-// The door raised by 3,000 / 1,300 B with the 0.2.41 batch again (2026-12-11): a large app quicker to type in and redraw (a store keeping what it judged for each state of its graph) and quicker to open and scroll (a record's computed values worked out once for what they read), measured at 352,409 / 119,755 B, 2,409 / 1,055 over.
-// The door raised to 364_000 / 124_000 with the 0.3.0 batch (2026-12-16): one list of views, one menu, a nav each app chooses, personas, the Graverse page's host options and security and reliability fixes, measured against main at 363,642 / 123,609 B, 10,642 / 3,609 over.
-// The door raised to 386_500 / 130_500 with the 0.3.5 batch (2026-12-18): a hosted page that loads the checker only where findings are shown, a role held in a record counted on the page and in the agent's tools, and a record kept here linking a record its host keeps; measured 385_798 / 130_235.
-// The door raised to 389_500 / 131_000 with the 0.3.6 batch (2026-12-18): a change said in one line everywhere, a request named by the credential it came in on, the person's indicator a tile and a dot, and security and reliability fixes; measured 388_862 / 130_983.
-// The door raised to 389_500 / 131_300 with the 0.3.7 batch (2026-12-18): a workflow the host starts acting as the seat it declares, and a long board that scrolls on a phone; measured 389_414 / 131_199.
-// The door raised to 391_000 / 132_000 with the 0.3.8 batch (2026-12-19): security and reliability fixes, with the host's own dialog that confirms what a view writes (#1010); measured 390_533 / 131_712.
-// The door raised to 391_500 / 132_100 with the 0.3.11 batch (2026-12-20): a public app found by search and AI, long text arriving after the first draw, and security and reliability fixes for what a view asks of a person; measured 391_253 / 132_039.
-// The door raised to 393_500 / 132_400 with the 0.3.15 batch (2026-12-21): an app's limits read as data a host tiers, a WebGL view naming a still for pictures, and a site started with graview create; measured 393_054 / 132_330, 1_554 / 230 over.
-// The door raised to 393_500 / 132_450 with the 0.3.16 batch (2026-12-21): a live write that costs what it touches and a count that says what a seat sees; measured 393_269 / 132_406, 0 / 6 over.
-// The door raised to 394_500 / 132_800 with the 0.4.1 batch (2026-12-22): a field held `unique` (#1069), the `set-unique` edit and a document's `unique` read and compiled; measured 394_350 / 132_719, 850 / 269 over, 1_081 / 293 more than 0.4.0.
-// The door raised to 397_000 / 133_600 with the 0.4.2 batch (2026-12-23): the document's edits for a unique field and the shared visitor seat (#1079, #1080, #1089, #1098), the view check of the designed lists (#1077) and the visitor seat's policy words; measured 395_310 / 133_115, 810 / 315 over, 960 / 396 more than 0.4.1, with room for the batch's last build.
-// The door raised to 399_700 / 134_600 with the 0.4.5 batch (2026-12-24): a date plus a number adding days, typed and judged in the rules a change is checked with (#1114), and security and reliability fixes; measured 398_679 / 134_103, 1_679 / 503 over, with room for the two builds still to join the batch.
-// The door raised to 402_300 / 135_500 with the 0.4.6 batch (2026-12-27): a long text read in one pass (#1123), a frame handed who is looking and a brand face falling back to its kind (#1125), an act under a name the store answers refused (#1126), a seat reading a log with visitors in it in what is new (#1124), each signed-out visitor editing what they made (#1131), a storage port holding an app to its limits and answering votes and suggestions (#1129, #1128), a value held within sight read in bounded steps (#1130), a seat's view reading the store as it is while nothing is kept from it (#1134), and security and reliability fixes (#1132, #1133); measured 401_652 / 135_301, 1_952 / 701 over, with every build of the batch merged.
-// The door raised to 403_800 / 136_100 with the 0.4.10 batch (2026-12-28): a long text edit kept as only what changed (#1160), a checkpoint that says which records it changed (#1153), add acts that link what they make (#1158), a refusal that says what your own grant asks for (#1156), the app's places as one list (#1157), an app's history said when it is nearly full (#1166), and security and reliability fixes (#1159, #1162); measured 403_363 / 135_912, 1_063 / 412 over, with every build of the batch merged.
-// The door raised to 408_200 / 137_900 with the 0.4.11 batch (2026-12-28): the storage port planned, applied, indexed and undone in steps (#1167, #1164, #1170, #1174, #1176, #1177), its log trimmed below a horizon (#1163) and filled from a checkpoint (#1172), a window that answers only what its seat sees (#1168), a view that reads a kind a page at a time (#1173), every date read the same everywhere (#1169, #1175, #1178), an open menu that survives the page arriving (#1179), and security and reliability fixes (#1180, #1181); measured 407_495 / 137_615, 3_695 / 1_515 over, before #1180 and #1181 joined the batch, which it holds with them too.
-// The door raised to 411_900 / 139_500 with the 0.4.12 batch (2026-12-29): a record keeping its last touch across a refold (#1185), a worker that binds no host carrying none of its door (#1184), and security and reliability fixes (#1189); measured 411_454 / 139_143, 3_254 / 1_243 over, with every build of the batch merged.
-// The door raised to 430_900 / 145_500 with the 0.4.13 batch (2026-12-29): security and reliability fixes (#1193, #1199), a grant to visitors adding no role (#1195), and a host keying a seat's answer apart and an undo refused by its code (#1196); measured 430_322 / 145_097, 18_422 / 5_597 over, with every build of the batch merged.
-/* 450_900 / 152_000 with the 0.4.14 batch (2026-12-29): a policy that says what it keeps (#1210), named edits for forms, rooms and personas (#1206), and security and reliability fixes (#1213, #1214), measured at 449_839 / 151_382. */
-/* 464_700 / 158_300 with the 0.4.19 batch (2027-01-01): what a hosted page does not draw with left its first load (#1268, about 16.9 KB there) and loads behind the composer's door, and security and reliability fixes (#1267, #1270, #1271); measured 464_434 / 158_101. */
-export const COMPOSER_BUDGET = { door: { minified: 464_700, gzipped: 158_300 }, upFront: { minified: 10_000, gzipped: 3_600, zod: 2_048 } };
+/* The door's limit is in `scripts/sizes.json`, 5% over its size at 0.4.18; what it adds up front is held here, a guard that the door's parts stay behind it. */
+export const COMPOSER_BUDGET = { door: limitOf("the composer a hosted page fetches"), upFront: { minified: 10_000, gzipped: 3_600, zod: 2_048 } };
 export const COMPOSER_LACKS = ["core/src/cli/check.ts", "core/src/document/compile-checked.ts", "core/src/starting-document.ts", "core/src/traits.ts", "core/src/compose.ts"];
 /** The framework's own checks a page's composer asks: every other file under `cli/check/` stays with the host. */
 export const COMPOSER_CHECKS = ["core/src/cli/check/context-of.ts", "core/src/cli/check/context.ts", "core/src/cli/check/lenses.ts", "core/src/cli/check/routes.ts"];

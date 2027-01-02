@@ -1,6 +1,7 @@
 import { everBound } from "../seen.js";
-import { logHoldsBusy } from "../ops/busy-held.js";
-import { busyPieceFor } from "../serving-part.js";
+import { holdsBusy, LENT } from "../ops/busy-held.js";
+import { busyPieceFor, type BusyPiece } from "../serving-part.js";
+import type { BusyMark } from "../ops/busy-held.js";
 import { Graph } from "../graph/graph.js";
 import { type VerifyResult, sameSnapshot, verifyFold } from "../integrity.js";
 import type { Epoch } from "../ops/log.js";
@@ -163,7 +164,7 @@ export const LOG_METHODS = {
   epochAt<S extends AnySchema>(this: Store<S>, seq: number, folded: Epoch): Epoch {
     const ops = this.log.all();
     // What the store keeps of who made what and what was removed is written here, from the log, never carried over from an epoch.
-    const { creators: _creators, removed: _removed, writers: _writers, published: _published, declines: _declines, bound: _bound, far: _far, whole: _whole, keptBusy: _busy, ...checkpoint } = folded;
+    const { creators: _creators, removed: _removed, writers: _writers, published: _published, declines: _declines, bound: _bound, far: _far, whole: _whole, keptBusy: _busy, keptBusyWhole: _busyWhole, ...checkpoint } = folded;
     /*
      * Who made each record behind it, so a store opened on it still knows (an `own` sight reads the log for it);
      * what each record removed behind it was, so a field naming one is still judged as naming it; and who wrote
@@ -181,8 +182,13 @@ export const LOG_METHODS = {
     if (linkWriters) for (const [id, wrote] of Object.entries(linkWriters)) (writers as Record<string, Record<string, string>>)[id] = { ...(writers as Record<string, Record<string, string>>)[id], ...wrote };
     const kept = (map: object | undefined) => map && Object.keys(map).length > 0;
     // What is kept as Busy goes behind it with the ops that kept it so, read through `@graview/core/serving/busy` (`busyPieceFor`).
-    const busyPart = logHoldsBusy(this.log) ? busyPieceFor(this) : undefined;
-    const busyBehind = busyPart ? busyPart.busyMarksBehind(busyPart.busyMarksIn(this.log), seq) : [];
+    // Each record as the ops behind it keep it, one kept again after it too; and what the store was lent, behind it.
+    const holds = holdsBusy(this);
+    const busyPart = holds ? busyPieceFor(this) : undefined;
+    const busyBehind = busyPart ? busyMarksBehindOf(busyPart, this as unknown as Store<AnySchema>, ops, seq) : [];
+    // Whether those are every record kept so behind it: read, over a checkpoint that said its own were (`keptBusyWhole`).
+    // Not where the store was lent a mark through it or later: what that mark stands for behind it is read from no op.
+    const busyWhole = (!holds || (busyPart !== undefined && !lentPast(busyPart, this as unknown as Store<AnySchema>, seq))) && (this.log.horizon === 0 || this.log.horizonEpoch()?.keptBusyWhole === true);
     // What people declined, so the undo or unlink that said it can go to the archive and the actor still not make it again.
     const carried = this.log.horizonEpoch()?.declines;
     const declines = DECLINES.kept ? DECLINES.kept(ops, this.actMeanings(), carried) : carried;
@@ -206,8 +212,35 @@ export const LOG_METHODS = {
       ...given("publishedThrough", PUBLISHING.seq?.(this, seq)),
       // Each record kept as Busy by a change behind it, so what the archive holds of it is still served as it read once kept so.
       ...(busyBehind.length > 0 && { keptBusy: busyBehind }),
+      ...(busyWhole && { keptBusyWhole: true as const }),
       // Every part above written where there was something to keep: one absent kept nothing. Not where what was removed behind it is not known (a store opened on a checkpoint that did not keep it).
       ...(removed && { whole: true as const }),
     };
   },
 } satisfies Pick<Store<AnySchema>, "countPast" | "verify" | "checkpoint" | "checkpointWithPublished" | "folded" | "epochAt">;
+
+/**
+ * THE MARKS A CHECKPOINT AT `seq` CARRIES: each record the ops behind it
+ * keep as Busy, as they keep it — a record kept so again after it too is
+ * carried as it was kept behind it, since the change after it may keep
+ * less — and each mark the store was lent whose change is behind it.
+ */
+function busyMarksBehindOf(part: BusyPiece, store: Store<AnySchema>, ops: readonly Operation[], seq: number): BusyMark[] {
+  const log = store.log;
+  const behind = new Map(part.busyMarksBehind(part.busyMarksIn({ all: () => ops.slice(0, Math.max(0, seq - log.horizon)), epochs: () => log.epochs().filter((epoch) => epoch.seq <= seq) }), seq).map((mark) => [mark.id, mark]));
+  for (const mark of lentMarks(part, store).values()) if (mark.through < seq) behind.set(mark.id, part.mergedMark(behind.get(mark.id), mark));
+  return [...behind.values()];
+}
+
+/** The marks a store was lent, as lent (`lendBusyMarks`, `lendBusyOf`). */
+function lentMarks(part: BusyPiece, store: Store<AnySchema>): ReadonlyMap<string, BusyMark> {
+  const given = LENT.get(store);
+  if (!given) return new Map();
+  return given instanceof Map ? (given as ReadonlyMap<string, BusyMark>) : part.busyMarksOf((given as { readonly from: object }).from);
+}
+
+/** Whether a store was lent a mark through `seq` or later: what it stands for behind `seq` is read from no op there. */
+function lentPast(part: BusyPiece, store: Store<AnySchema>, seq: number): boolean {
+  for (const mark of lentMarks(part, store).values()) if (mark.through >= seq) return true;
+  return false;
+}

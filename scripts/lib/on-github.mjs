@@ -18,6 +18,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { allUnits, PARTS, splitUnit, unitName, unitsOf } from "./parts.mjs";
+import { holds } from "./stopped-browser.mjs";
 
 /** A harness name as `pnpm verify` takes one, or one part of one (`quiet.webkit`, lib/parts.mjs), and nothing a shell would read as more. */
 export const HARNESS_NAME = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)?$/;
@@ -269,14 +270,14 @@ export function summarizeShard({ root, since, asked, lastRun, written }) {
 
 /** A shard's summary as the job summary shows it: a line per harness, every failing claim beneath it. */
 export function summaryMarkdown({ label, harnesses }, { run } = {}) {
-  const mark = { held: "✅", flaky: "⚠️", failed: "❌", "no verdict": "❌" };
+  const mark = { held: "✅", flaky: "⚠️", restarted: "⚠️", failed: "❌", stopped: "❌", "no verdict": "❌" };
   const lines = [`### ${label}`, "", "| | Harness | Verdict | Took |", "|---|---|---|---|"];
   for (const one of harnesses) lines.push(`| ${mark[one.verdict] ?? "❌"} | \`${one.name}\` | ${one.verdict} | ${one.took === null ? "—" : `${one.took}s`} |`);
   const failing = harnesses.filter((one) => one.verdict !== "held");
   if (failing.length > 0) {
     lines.push("");
     for (const one of failing) {
-      lines.push(`**${one.name}** ${one.verdict === "flaky" ? "failed once and held alone" : "failed"}:`);
+      lines.push(`**${one.name}** ${{ flaky: "failed once and held alone", restarted: "its browser stopped once, and it held when started again", stopped: "its browser stopped twice" }[one.verdict] ?? "failed"}:`);
       for (const claim of one.claims) lines.push(`- \`${claim}\``);
       lines.push("");
     }
@@ -286,7 +287,7 @@ export function summaryMarkdown({ label, harnesses }, { run } = {}) {
 }
 
 /** Whether a run's harnesses all held: a flake holds, a failure or a harness with no verdict does not. */
-export const allHeld = (harnesses) => harnesses.length > 0 && harnesses.every((one) => one.verdict === "held" || one.verdict === "flaky");
+export const allHeld = (harnesses) => harnesses.length > 0 && harnesses.every((one) => holds(one.verdict));
 
 /*
  * A VERDICT THAT WAS NEVER BROUGHT BACK. One artifact's connection reset
@@ -343,7 +344,7 @@ export function withoutAVerdict(name, { notDownloaded = [], run } = {}) {
 
 /** Whether the run holds: every job succeeded, at least one harness was asked, and none that was brought back failed. One not downloaded is left to its job's conclusion. */
 export const runHeld = (harnesses, conclusion) =>
-  conclusion === "success" && harnesses.length > 0 && harnesses.every((one) => one.verdict === "held" || one.verdict === "flaky" || one.verdict === NOT_DOWNLOADED);
+  conclusion === "success" && harnesses.length > 0 && harnesses.every((one) => holds(one.verdict) || one.verdict === NOT_DOWNLOADED);
 
 /** The run's harnesses said in the terminal, a line each and every failing claim under it. */
 export function terminalLines(harnesses) {
@@ -354,7 +355,7 @@ export function terminalLines(harnesses) {
       for (const claim of one.claims) out.push(`        ${claim}`);
       continue;
     }
-    const word = one.verdict === "held" ? "ok   " : one.verdict === "flaky" ? "flaky" : "FAIL ";
+    const word = one.verdict === "held" ? "ok   " : one.verdict === "flaky" ? "flaky" : one.verdict === "restarted" ? "again" : one.verdict === "stopped" ? "STOP " : "FAIL ";
     out.push(`${word} ${one.name.padEnd(14)} ${one.took === null ? "    —" : `${String(one.took).padStart(4)}s`}`);
     if (one.verdict !== "held") for (const claim of one.claims) out.push(`        ${claim}`);
   }

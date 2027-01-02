@@ -1,5 +1,7 @@
 import { canonicalize } from "./document/canonical.js";
 import { respellDocument } from "./document/respell.js";
+// Fetched where a page or Node runs this, imported up front in a Worker (`./fetched-compiler.ts`).
+import { compiler } from "#graview-core/compiler";
 import { appFrom, asFormat2, type AppFromOptions, type CompiledDocument, type RefusedDocument } from "./document/compiled.js";
 
 /*
@@ -39,19 +41,6 @@ export async function appFromOrCompile(handed: { readonly compiled?: unknown; re
   const { compileDocumentWithoutCheck } = await compiler();
   return compileDocumentWithoutCheck(handed.document, options);
 }
-
-/*
- * The compiler, asked for again on the next call when it did not arrive
- * (FR-139): a failed fetch is not kept. A literal specifier and nothing
- * more: this module runs in workerd too, which refuses an `import()` whose
- * specifier is computed at run time when it loads the script.
- */
-let compiling: Promise<typeof import("./document/compile.js")> | undefined;
-const compiler = () =>
-  (compiling ??= import("./document/compile.js").catch((error: unknown) => {
-    compiling = undefined;
-    throw error;
-  }));
 
 /*
  * A COMPILED APP IS BUILT ONLY FOR THE DOCUMENT HANDED BESIDE IT. One kept

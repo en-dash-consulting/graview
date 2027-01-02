@@ -1,8 +1,21 @@
-import { signInInstead, type AnySchema, type Refusal } from "@graview/core";
+import { signInInstead, type AnySchema, type Principal, type Refusal } from "@graview/core";
 import { useGraviewIfAny } from "@graview/react/provider";
+import { withheldToldTo as toldTo } from "@graview/tools/derive";
 import type { CSSProperties } from "react";
 import type { PageContext } from "./page-context.js";
 import { button, quiet } from "./page-typography.js";
+
+/**
+ * THE ACTS A SEAT IS TOLD IT MAY NOT TAKE: every one, but for an act no
+ * role can take at all (`Refusal.noRoleCan`) — a note for whoever builds
+ * the app, said only to a seat that may change it: one the declaration
+ * lets (`mayChangeDeclaration`), or a member the host handed the studio's
+ * door (`studio`). Never a visitor, nor a person on the link who is not a
+ * member, nor a member who could do nothing of it.
+ */
+export function withheldToldTo<S extends AnySchema, W extends { readonly refusal: Refusal }>(context: Pick<PageContext<S>, "store" | "studio">, principal: Principal | undefined, withheld: readonly W[]): readonly W[] {
+  return toldTo(context.store, principal, withheld, { builds: context.studio !== undefined });
+}
 
 /**
  * THE ACTS A SEAT MAY NOT TAKE, said under what it may: each struck through

@@ -1,5 +1,0 @@
-{
-  "budget": "Cloud's worker",
-  "bytes": -142800,
-  "note": "Given back when a template's shape came to be built with the framework's zod/mini rather than classic zod: it was the one classic schema the worker reached, and it kept classic zod's methods and the JSON Schema writer every classic schema carries. Measured at 3,644,912 bytes against 3,787,731 before, 142,819 fewer (66,130 minified, 19,281 gzipped), with the same room under the ceiling as before."
-}

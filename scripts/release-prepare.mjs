@@ -14,11 +14,16 @@
  *      one is there, otherwise scaffolded from the changesets for a person
  *      to rewrite. A scaffold says `WRITE ME` in its headline and its
  *      compatibility line, and the releases test fails until neither does.
- *   3. The site: `site-numbers --release` (the test count the release
+ *   3. The sizes: every byte budget measured and written to
+ *      `scripts/sizes.json` (`scripts/write-sizes.mjs`), the last release's
+ *      kept beside each, so the record can say each size against it. No
+ *      limit moves.
+ *   4. The site: `site-numbers --release` (the test count the release
  *      writes) and `pnpm site:build:all`, as the Version step did.
  *
  * It commits nothing; it says what is left. It needs `pnpm build` first,
- * since the docs pages are generated from the built packages. It refuses a
+ * since the docs pages are generated from the built packages, and the
+ * worker's size is measured from them. It refuses a
  * branch that already carries a version main does not have: running it
  * twice would version the same changes into two numbers, one never on npm.
  *
@@ -89,7 +94,10 @@ const today = new Date().toISOString().slice(0, 10);
 const { records, added } = withRecord(file.releases, scaffoldRecord(version, pending, today));
 if (added) writeFileSync(recordsFile, `${JSON.stringify({ ...file, releases: records }, null, 2)}\n`);
 
-/* 3. The site. */
+/* 3. The sizes, each beside the last release's. */
+step("node", ["scripts/write-sizes.mjs", "--version", version]);
+
+/* 4. The site. */
 step("node", ["scripts/site-numbers.mjs", "--release"]);
 step("pnpm", ["site:build:all"]);
 
@@ -103,6 +111,8 @@ if (unwritten) {
   console.log(`    compatibility line leading with what breaks for a host. Remove every "${UNWRITTEN}", and every FR number`);
   console.log("    the changesets carried. Set its date to the day npm publishes it (UTC). Then run `pnpm site:build:all` again.");
 }
+console.log("  - scripts/sizes.json now holds each budget's size at this version beside the last release's (the table above);");
+console.log("    a size near its limit is worth a line in the record. No limit moved.");
 console.log("  - Commit it on this branch, push, and dispatch Nightly on its head after that last push");
 console.log("    (`gh workflow run nightly.yml --ref <branch>`): the publish needs a green Nightly on the tree main gets.");
 console.log("  - Merge on green. The publish job then waits for its one approval in the npm environment.");

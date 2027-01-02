@@ -132,6 +132,8 @@ async function whole() {
     ...face,
     // A view proposed and not kept (`--view` and `--manifest`, FR-187), drawn where it attaches and marked as a draft.
     ...(handed.draftView ? { draftView: handed.draftView } : {}),
+    // Who comes by the app's link, as the server says it (`linkSeat`): a room they read says so in its composer.
+    ...(handed.linkSeat !== undefined ? { linkSeat: handed.linkSeat } : {}),
   });
   window.__graview = handle;
   void handle.drawn().then(() => {

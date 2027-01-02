@@ -14,7 +14,8 @@ import { fileURLToPath } from "node:url";
  * missed it: the bare name's alias swallowed the subpath, and the page
  * answered 500 for a file that was never there.
  *
- * These are read from the packages' own `exports` instead. Each export whose
+ * These are read from the packages' own `exports` instead, and their own
+ * `imports` (`#graview-core/compiler`) beside them. Each export whose
  * target is `./dist/<path>.js` is aliased to `src/<path>.ts` (or `.tsx`), and
  * an export of a file that ships as it is (`@graview/guest/client.js`, the
  * primitives' fonts) to that file. Each `find` matches its specifier exactly,
@@ -35,7 +36,7 @@ export interface SourceAlias {
   readonly replacement: string;
 }
 
-/** One export of one package, and where it runs from: its source, or the checkout's build of a file nobody writes in `src` (none while that is unbuilt). */
+/** One export (or own import) of one package, and where it runs from: its source, or the checkout's build of a file nobody writes in `src` (none while that is unbuilt). */
 export interface SourceEntry {
   readonly specifier: string;
   readonly target: string;
@@ -76,13 +77,23 @@ export function sourceEntries(root: string = thisCheckout()): SourceEntry[] {
   for (const dir of readdirSync(packages).sort()) {
     const manifest = join(packages, dir, "package.json");
     if (!existsSync(manifest)) continue;
-    const pkg = JSON.parse(readFileSync(manifest, "utf8")) as { name?: string; exports?: Record<string, unknown> };
+    const pkg = JSON.parse(readFileSync(manifest, "utf8")) as { name?: string; exports?: Record<string, unknown>; imports?: Record<string, unknown> };
     const name = pkg.name ?? "";
     if (!name.startsWith("@graview/") && name !== "graview") continue;
-    for (const [subpath, value] of Object.entries(pkg.exports ?? {})) {
+    /*
+     * A package's own `imports` too (`#graview-core/compiler`): each names a
+     * module its sources import, and left to ordinary resolution a source
+     * file would reach that module's build and every module the build
+     * imports, a second copy beside the sources. Each is named for its
+     * package, so one alias cannot answer a product's own `#` import.
+     */
+    const specified = [
+      ...Object.entries(pkg.exports ?? {}).map(([subpath, value]) => [subpath === "." ? name : `${name}/${subpath.replace(/^\.\//, "")}`, subpath, value] as const),
+      ...Object.entries(pkg.imports ?? {}).map(([specifier, value]) => [specifier, specifier, value] as const),
+    ];
+    for (const [specifier, subpath, value] of specified) {
       const target = targetOf(value);
       if (!target) continue;
-      const specifier = subpath === "." ? name : `${name}/${subpath.replace(/^\.\//, "")}`;
       const built = /^\.\/dist\/(.+)\.js$/.exec(target);
       if (built) {
         const stem = join(packages, dir, "src", built[1]!);

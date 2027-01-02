@@ -1,7 +1,0 @@
-{
-  "budget": "a hosted page",
-  "minified": 1300,
-  "gzipped": 500,
-  "changeset": "a-hosted-page-carries-the-0-4-8-batch.md",
-  "note": "Raised by a write through a port held to what people declined (#1145), a seat that follows records it owns reaching its holders in a few reads (#1148), and security and reliability fixes (#1146, #1147) in the 0.4.8 batch, with a little room for gzip's drift between runs. Measured at 921,364 / 320,658, 1,055 / 377 over the 0.4.7 ceiling, with every build of the batch merged."
-}

@@ -1,6 +1,0 @@
-{
-  "budget": "the guest host, registering a worker view",
-  "minified": 0,
-  "gzipped": 50,
-  "note": "Raised by the 0.4.19 batch, which carries security and reliability fixes and a pass that moves what a page does not draw with off its first load. Measured at 156_711 / 61_920 against 157_022 / 61_898."
-}

@@ -214,13 +214,16 @@ function servedPrimitive(primitive: Primitive, lens: SeatLens): Primitive | unde
 
 /**
  * THE OP AS A SEAT THAT MAY NOT SEE IT RECEIVES IT. Its id, seq, batch and
- * time stand; who made it, what it meant and the call go. Its
+ * time stand, and a publish's seq it serves readers through
+ * (`publishedThrough`); who made it, what it meant and the call go. Its
  * primitives keep the ones that touch only what the seat is served, as it
  * is served them (FR-55) — a change to a record the seat can see still
  * reaches it, or its copy of the graph would go stale, and no id of what it
  * may not see rides along in a field — and its reads and writes keep only
  * served ids, so an undo the seat asks for is still blocked by it where it
- * should be.
+ * should be. A bare function judges ids alone: it says no seat quoted in
+ * a text apart, so a host serving a seat kept apart from the others (one
+ * that came by a link) passes its lens, never a function.
  */
 export function withhold(op: Operation, seeing: SeatLens | ((id: string) => boolean), served?: readonly Primitive[]): Operation {
   const lens = lensOf(seeing);
@@ -243,6 +246,8 @@ export function withhold(op: Operation, seeing: SeatLens | ((id: string) => bool
     writes: op.writes.filter(kept),
     at: op.at,
     ...(op.undoes !== undefined ? { undoes: op.undoes } : {}),
+    // How far readers are served, a seq and nothing else: a reader's page draws the app through it, as the server serves it (`servedBehind`).
+    ...(op.publishedThrough !== undefined ? { publishedThrough: op.publishedThrough } : {}),
     withheld: true,
   };
 }
@@ -253,6 +258,9 @@ export function withhold(op: Operation, seeing: SeatLens | ((id: string) => bool
  * seat is not served, or names one it may not see ANYWHERE — its call, its
  * sentence, its author, a field value in a primitive or its inverse
  * (FR-55). One withheld already is withheld again under this seat's lens.
+ * A bare function judges ids alone: it says no seat quoted in a text apart,
+ * so a host serving a seat kept apart from the others (one that came by a
+ * link) passes its lens, never a function.
  */
 export function redact(ops: readonly Operation[], seeing: SeatLens | ((id: string) => boolean)): Operation[] {
   const lens = lensOf(seeing);

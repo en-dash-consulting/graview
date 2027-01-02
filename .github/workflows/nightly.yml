@@ -118,6 +118,12 @@ jobs:
           - { renderer: gpu, shard: "renderer, navigation, menu, quick-ask", run: "node scripts/verify-all.mjs --serial renderer navigation menu quick-ask" }
     steps:
       - uses: actions/checkout@v4
+      # The job's end, less five minutes: a harness whose browser stopped is
+      # started again only when that can end before it, so the job ends with
+      # a verdict rather than canceled with none (lib/stopped-browser.mjs).
+      # 70 is the job's timeout-minutes above, less the margin.
+      - name: The moment the chain must be done by
+        run: echo "GRAVIEW_CHAIN_DEADLINE=$(( $(date +%s%3N) + 70 * 60000 ))" >> "$GITHUB_ENV"
 
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
@@ -179,7 +185,7 @@ jobs:
           # A byte ceiling over (hosted's): a failure on main, a batch and the
           # Version packages branch, where the schedule and the release's gate
           # run; a warning on a build's frozen head, whose pull request warns
-          # and may not write a raise. Nightly's own, not budgetModeOnBranch:
+          # and raises no limit (scripts/sizes.json). Nightly's own, not budgetModeOnBranch:
           # main's CI and verify.yml warn on main (lib/budget-mode.mjs), and
           # this is the run that keeps a ceiling over off npm.
           GRAVIEW_BUDGET: ${{ (github.ref_name == 'main' || startsWith(github.ref_name, 'batch/') || startsWith(github.ref_name, 'changeset-release/')) && 'fail' || 'warn' }}

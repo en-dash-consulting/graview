@@ -1,6 +1,0 @@
-{
-  "budget": "every face",
-  "minified": 12600,
-  "gzipped": 4700,
-  "note": "Raised by the 0.4.18 batch, which carries security and reliability fixes. Measured at 4_393_547 / 1_591_499 against 4_381_101 / 1_586_878."
-}

@@ -732,11 +732,12 @@ export function permits(
       ...new Set(names.flatMap((name) => rolesWhoCould(policy, name, kind))),
     ].sort();
     const shared = ridden && isSharedSeat(principal) && visitorMeOf(principal) === undefined;
+    const none = via.length === 0 ? "no declared act creates or changes it, so no role can" : NO_ROLE_CAN;
     const who = shared
       ? SIGN_IN_FIRST
       : ridden
         ? ridingSaid(policy, principal, mutation, kind, wouldNeed, words, { subjectId, held, unmakes }, holds)
-        : whoCould(policy, principal, names, kind, wouldNeed, via.length === 0 ? "no declared act creates or changes it, so no role can" : "no role can", words, { subjectId, held, unmakes }, holds);
+        : whoCould(policy, principal, names, kind, wouldNeed, none, words, { subjectId, held, unmakes }, holds);
     return {
       ok: false,
       refusal: {
@@ -745,6 +746,7 @@ export function permits(
         wouldNeed,
         message: said(policy, names, kind, who, words),
         ...(ridden && !shared ? { onlyWhatYouMade: true as const } : {}),
+        ...(wouldNeed.length === 0 && who === none ? { noRoleCan: true as const } : {}),
       },
     };
   }
@@ -768,13 +770,15 @@ export function permits(
   }
 
   const wouldNeed = rolesWhoCould(policy, mutation, kind);
+  const who = whoCould(policy, principal, [mutation], kind, wouldNeed, NO_ROLE_CAN, words, { subjectId, ends, held }, holds);
   return {
     ok: false,
     refusal: {
       mutation,
       ...(kind === undefined ? {} : { kind }),
       wouldNeed,
-      message: said(policy, [mutation], kind, whoCould(policy, principal, [mutation], kind, wouldNeed, "no role can", words, { subjectId, ends, held }, holds), words),
+      message: said(policy, [mutation], kind, who, words),
+      ...(wouldNeed.length === 0 && who === NO_ROLE_CAN ? { noRoleCan: true as const } : {}),
     },
   };
 }
@@ -867,6 +871,8 @@ function whoCould(
   }
   if (signInFirst(policy, principal, names, kind)) return isSharedSeat(principal) ? SIGN_IN_FIRST : MEMBERS_ONLY;
   if (wouldNeed.length === 0) return none;
+  // A role's name is the members' own: who came by the link is told only that members may.
+  if (isSharedSeat(principal) || isLinkVisitor(principal)) return MEMBERS_ONLY;
   const others = othersWhoCould(holds, wouldNeed);
   return others.length > 0 ? `${rolesSaid(others)} can` : none;
 }
@@ -891,6 +897,8 @@ const heldBy = (principal: Principal): readonly string[] => rolesListed(personOf
 /** The grants of an app that declares no policy, to say a refusal from: none, so it gives no reason of a grant's. */
 const NO_GRANTS: Policy = { grants: [] };
 
+/** What a refusal says where no role can take the act at all: the declaration's own gap (`Refusal.noRoleCan`). */
+const NO_ROLE_CAN = "no role can";
 /** What a refusal says to the visitor seat where a grant to everyone signed in would have let it. */
 const SIGN_IN_FIRST = "sign in to do it";
 /** And to a person signed in who came by the app's link and is not a member. */

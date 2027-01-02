@@ -9,8 +9,8 @@
  * package, what each door it opens only when asked costs, and its claims:
  * up front at most its budget minified and gzipped, at most 150 KB of it
  * zod's, and handed a compiled app at most that page's budget
- * (`HOSTED_PAGE_BUDGET`, `HOSTED_PAGE_COMPILED_BUDGET`: each a base and the
- * raises filed for it, FR-179) — and docs/hosted-page.md, the same by
+ * (`HOSTED_PAGE_BUDGET`, `HOSTED_PAGE_COMPILED_BUDGET`: each 2% over its size
+ * at 0.4.18, in scripts/sizes.json) — and docs/hosted-page.md, the same by
  * package as the release notes carry it.
  *
  * No browser and no port: it reads esbuild's metafile, so it runs first.
@@ -63,14 +63,14 @@ const verdict = {
   budgetMode: budgetMode(),
   checks,
   upFront: { kb: kb(upFront.minified), gzippedKb: kb(upFront.gzipped), bytes: upFront.minified, gzippedBytes: upFront.gzipped, chunks: upFront.chunks, packagesKb: inKb(upFront.packages), ownNeedKb: kb(own.upFront.minified) },
-  budget: { minified: Math.floor(HOSTED_PAGE_BUDGET.minified), gzipped: Math.floor(HOSTED_PAGE_BUDGET.gzipped), raises: HOSTED_PAGE_BUDGET.raises },
+  budget: { minified: Math.floor(HOSTED_PAGE_BUDGET.minified), gzipped: Math.floor(HOSTED_PAGE_BUDGET.gzipped) },
   whenAsked: {
     kb: kb(whenAsked.minified),
     chunks: whenAsked.chunks,
     packagesKb: inKb(whenAsked.packages),
     doors: whenAsked.doors.map((door) => ({ module: door.module, kb: kb(door.minified), packagesKb: inKb(door.packages) })),
   },
-  handedACompiledApp: { kb: kb(handed.upFront.minified), gzippedKb: kb(handed.upFront.gzipped), bytes: handed.upFront.minified, gzippedBytes: handed.upFront.gzipped, budget: { minified: Math.floor(HOSTED_PAGE_COMPILED_BUDGET.minified), gzipped: Math.floor(HOSTED_PAGE_COMPILED_BUDGET.gzipped), raises: HOSTED_PAGE_COMPILED_BUDGET.raises }, savedKb: kb(upFront.minified - handed.upFront.minified), packagesKb: inKb(handed.upFront.packages) },
+  handedACompiledApp: { kb: kb(handed.upFront.minified), gzippedKb: kb(handed.upFront.gzipped), bytes: handed.upFront.minified, gzippedBytes: handed.upFront.gzipped, budget: { minified: Math.floor(HOSTED_PAGE_COMPILED_BUDGET.minified), gzipped: Math.floor(HOSTED_PAGE_COMPILED_BUDGET.gzipped) }, savedKb: kb(upFront.minified - handed.upFront.minified), packagesKb: inKb(handed.upFront.packages) },
   // What each face fetches as it is first drawn, on top of what is up front: not one of the claims, said so a face moved out of the first chunk is not called smaller.
   beforeEachFaceDraws: {
     ...Object.fromEntries(Object.entries(measured.beforeDrawn).map(([face, one]) => [face, { kb: kb(one.minified), fetchedKb: kb(one.fetched) }])),

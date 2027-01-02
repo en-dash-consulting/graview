@@ -18,6 +18,7 @@
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { mergeJourneys } from "./journeys-verdict.mjs";
+import { browserStoppedIn } from "./stopped-browser.mjs";
 
 export const PART_ENV = "GRAVIEW_PART";
 
@@ -67,6 +68,8 @@ export const PARTS = {
   address: byEngine("docs/address.json"),
   "scene-hands": byEngine("docs/scene-hands.json", ["chromium", "webkit"]),
   "drawn-once": byEngine("docs/drawn-once.json"),
+  /* An engine a part, so a browser that stops under one (WebKit on 0.4.20's first Nightly) is run again alone (lib/stopped-browser.mjs). */
+  playback: byEngine("docs/playback.json"),
   /*
    * The longest three left: 1,005 s, 525 s and 677 s on a runner, where a
    * shard's set-up is another two and a half minutes and a second look as
@@ -137,7 +140,13 @@ const held = (value) => value === true || (value !== null && typeof value === "o
  * @param {{ part: string, verdict: object | null }[]} parts
  */
 export function mergeParts(parts) {
-  const wrote = parts.filter((one) => one.verdict && typeof one.verdict === "object");
+  /*
+   * A PART WHOSE BROWSER STOPPED twice (lib/stopped-browser.mjs) judged
+   * nothing of the app: its claims are left out, so the other parts' read
+   * as they came out, and the harness fails by a claim of its own.
+   */
+  const stopped = parts.filter((one) => browserStoppedIn(one.verdict));
+  const wrote = parts.filter((one) => one.verdict && typeof one.verdict === "object" && !stopped.includes(one));
   const merged = { at: wrote.map((one) => one.verdict.at).filter(Boolean).sort().at(-1) ?? new Date().toISOString(), parts: parts.map((one) => one.part) };
   for (const holder of CLAIM_HOLDERS) {
     const names = [...new Set(wrote.flatMap((one) => Object.keys(one.verdict[holder] ?? {})))];
@@ -148,8 +157,12 @@ export function mergeParts(parts) {
       merged[holder][claim] = { ok: Object.values(said).every(held), byPart: said };
     }
   }
-  const missing = parts.filter((one) => !wrote.includes(one)).map((one) => one.part);
+  const missing = parts.filter((one) => !wrote.includes(one) && !stopped.includes(one)).map((one) => one.part);
   merged.checks = { ...(merged.checks ?? {}), everyPartWroteAVerdict: { ok: missing.length === 0, ...(missing.length > 0 ? { missing } : {}) } };
+  if (stopped.length > 0) merged.checks.noPartsBrowserStoppedTwice = { ok: false, stopped: Object.fromEntries(stopped.map((one) => [one.part, one.verdict.browserStopped])) };
+  // A part that held once its browser was started again holds, and is named, so a browser that keeps stopping is seen.
+  const restarted = wrote.filter((one) => (one.verdict.timing?.stops ?? []).length > 0).map((one) => one.part);
+  if (restarted.length > 0) merged.restarted = restarted;
   /*
    * A CLAIM NO PART MADE. A part says which of the harness's claims it had
    * nothing to judge (`unmade`): another part's steps are what they are
@@ -158,7 +171,7 @@ export function mergeParts(parts) {
    */
   for (const claim of new Set(wrote.flatMap((one) => one.verdict.unmade ?? [])))
     if (!CLAIM_HOLDERS.some((holder) => merged[holder] && claim in merged[holder])) merged.checks[claim] = { ok: false, unmade: merged.parts };
-  merged.passed = missing.length === 0 && wrote.every((one) => one.verdict.passed !== false && one.verdict.ok !== false) && Object.values(merged.checks).every((check) => check.ok);
+  merged.passed = missing.length === 0 && stopped.length === 0 && wrote.every((one) => one.verdict.passed !== false && one.verdict.ok !== false) && Object.values(merged.checks).every((check) => check.ok);
   // What each part said beyond its claims (its counts, its definitions), kept under its own name.
   merged.byPart = Object.fromEntries(wrote.map((one) => [one.part, Object.fromEntries(Object.entries(one.verdict).filter(([key]) => ![...CLAIM_HOLDERS, "at", "passed", "ok", "timing", "unmade"].includes(key)))]));
   return merged;

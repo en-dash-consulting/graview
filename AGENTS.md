@@ -217,7 +217,7 @@ outside 5190–5289 by setting `GRAVIEW_PORT_BASE` (5600 puts todo on 5603:
 every port moves to base + (port − 5190), through `scripts/lib/ports.mjs`,
 and no harness writes a port of its own; the apps' vite configs move
 with it, and the desk links to and probes the moved ports), and a harness only borrows a
-server whose process runs in its own checkout's app directory (`scripts/lib/serve.mjs`); when another directory's server holds one of its ports, `pnpm verify` moves the whole run onto a free hundred and says so, stopping nothing. Within a chain, `pnpm verify` runs a pool of workers (`--jobs=N`, `GRAVIEW_VERIFY_JOBS`; a worker a core by default, up to sixteen, `--serial` for one): the first on the run's own block, each other on a free hundred from 6000 up, locked for the run (`scripts/lib/pool.mjs`), each keeping its own dev servers warm for the run; the eight that time frames or a time-to-live run beside the rest but never two at once, and the longest run in parts side by side (`scripts/lib/parts.mjs`: `quiet` an engine and a section a part, `address`, `drawn-once` and `scene-hands` an engine a part; `pnpm verify quiet.firefox-boxes` runs one). A run records each harness's wall time, CPU, server start-up, set-up before its first browser and fixed waits in its verdict (`timing`) and in `docs/watch/last-run.json`, slowest first, and what each read in `docs/watch/coverage.json`, which `--changed` reads (`scripts/lib/changed.mjs`). Each writes its verdict to `docs/*.json` as named claims; when one
+server whose process runs in its own checkout's app directory (`scripts/lib/serve.mjs`); when another directory's server holds one of its ports, `pnpm verify` moves the whole run onto a free hundred and says so, stopping nothing. Within a chain, `pnpm verify` runs a pool of workers (`--jobs=N`, `GRAVIEW_VERIFY_JOBS`; a worker a core by default, up to sixteen, `--serial` for one): the first on the run's own block, each other on a free hundred from 6000 up, locked for the run (`scripts/lib/pool.mjs`), each keeping its own dev servers warm for the run; the eight that time frames or a time-to-live run beside the rest but never two at once, and the longest run in parts side by side (`scripts/lib/parts.mjs`: `quiet` an engine and a section a part, `address`, `drawn-once`, `playback` and `scene-hands` an engine a part; `pnpm verify quiet.firefox-boxes` runs one). Each harness and each part has a time limit of its own, three times what it last took and never under ten minutes (`scripts/lib/stopped-browser.mjs`); a browser that closes under one with no claim yet false, or a unit past its limit, is `stopped`, not failed by a claim: it is run once more at once (past its limit, with twice that limit; not at all when it could not end before the job's `GRAVIEW_CHAIN_DEADLINE`, which Nightly and `verify.yml` set; `scripts/lib/looks.mjs`), held then is `restarted` (kept in `last-run.json`, its verdict's `timing.stops` and `docs/flakes.json`), and stopped twice fails the run. A claim that came out false takes the second look alone (`scripts/lib/second-look.mjs`) as before. A run records each harness's wall time, CPU, server start-up, set-up before its first browser and fixed waits in its verdict (`timing`) and in `docs/watch/last-run.json`, slowest first, and what each read in `docs/watch/coverage.json`, which `--changed` reads (`scripts/lib/changed.mjs`). Each writes its verdict to `docs/*.json` as named claims; when one
 fails it names the claim that stopped being true. Every page every harness
 opens is also judged by the watch (`scripts/lib/watch.mjs`) — the keyboard
 never left on `<body>`, no declared id shown to a person, no act offered
@@ -229,19 +229,33 @@ descriptions or skills, run `pnpm site:build:all`. The test count on the
 landing page is not a pull request's to write: the release step
 (`pnpm release:prepare`, or the Version packages step) and the Pages deploy fill it in (`site-numbers.mjs --release`), so a PR never
 touches `docs/site/index.html` or the sitemap just because it added tests.
-A bundle budget raise is a file of its own in `scripts/budget-raises/`
-(see `scripts/lib/bundle-budget.mjs`), never an edit to an entry's numbers,
-and from 0.2.5 the batch writes it, never a build's PR: on a pull request into main or into a `batch/*`
-branch whose head is not `batch/*`, CI sets `GRAVIEW_BUDGET=warn`, so a byte ceiling it is over
-is a warning in the job's summary and an annotation, not a failure; on a
-push to main too, whose job summary lists every entry over its ceiling, so
-main is not red on bytes between a build's merge and the batch's raise. The
-`batch/*` branch writes one raise for what its branches add together, and
-fails while it is over, as the Version packages branch, Nightly (on main
-too) and the release do, so nothing over a ceiling reaches npm. What a budget
-guards against a mistake (a package a bundle must not carry, one left in a
-lazy chunk that must load at once, the studio or a compiler up front, zod's
-share, a chunk count) fails everywhere (`scripts/lib/budget-mode.mjs`).
+Every byte budget's limit is one entry in `scripts/sizes.json`
+(`scripts/lib/sizes.mjs`), with a short reason: 5% over its size at 0.4.18,
+or 8 KB over if that is more; a hosted page's first load 2% over; Cloud's
+worker Cloud's own 3,000 KiB gzipped, with a warning from 2,800. A limit
+stays put: no build and no batch raises one to the size of the day, and
+there are no raise files. The release step (`pnpm release:prepare`, or the Version
+packages step, through `scripts/write-sizes.mjs`) writes each budget's measured size and keeps the
+last release's beside it, and never writes a limit. A pull request that
+moves an entry's base, limit or raise, adds one or takes one away (a rename
+is both), carries a changeset that names each entry in quotes or backticks
+and says its bytes, a new one's limit, or that it is removed
+(`scripts/require-changeset.mjs`), on a build's branch and a batch alike. A new budget gets its entry with `node scripts/write-sizes.mjs
+--add`, which refuses a name main's file had. When a batch is over a limit,
+cut the bytes, or ask the owner on HQ and, with his approval, write
+`raised: { limit, why, by }` beside the rule's limit (at least the rule's;
+`by` names who approved it): the owner is the one asked when something
+would pass these limits, and a base is never written higher instead. On a
+pull request into main or into a `batch/*` branch whose head is not
+`batch/*`, CI sets `GRAVIEW_BUDGET=warn`, so a limit it is over is a warning
+in the job's summary and an annotation, not a failure; on a push to main
+too, whose job summary lists every entry over its limit. The `batch/*`
+branch fails while one is over, as the Version packages branch, Nightly (on
+main too) and the release do, so nothing over a limit reaches npm. What a
+budget guards against a mistake (a package a bundle must not carry, one left
+in a lazy chunk that must load at once, the studio or a compiler up front,
+zod's share, a chunk count) fails everywhere (`scripts/lib/budget-mode.mjs`,
+`tests/a-size-over-its-limit-warns-but-a-forbidden-module-fails-in-every-mode.test.ts`).
 
 Run `npx playwright install chromium webkit firefox` once. Playwright is
 pinned at 1.49.1 on purpose.

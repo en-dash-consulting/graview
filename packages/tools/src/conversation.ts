@@ -25,6 +25,8 @@ import type { Decide } from "./fast.js";
 import { validateProposals, type Completion, type ProposedCall } from "./intelligence.js";
 import type { OfferedQuestion } from "./questions.js";
 import type { ReshapeProposal } from "./reshape.js";
+// Fetched where a page or Node runs this, imported up front in a Worker (`./fetched-conversation-parts.ts`).
+import { going as goingPart, withModel } from "#graview-tools/conversation-parts";
 
 /**
  * ONE MOVE THE SEAT MAKES, as data both faces apply.
@@ -198,7 +200,8 @@ export type Responder<S extends AnySchema = AnySchema> = (
   context?: ChatContext,
 ) => Promise<ChatReply>;
 
-const sentence = (parts: readonly string[]): string => parts.filter(Boolean).join(" ");
+/** The parts given, each one said, joined: a part not given (`undefined`, or empty) is left out. */
+const sentence = (parts: readonly (string | undefined)[]): string => parts.filter(Boolean).join(" ");
 
 /** The words around a bare name that still only ask about it: "tell me about the School run". */
 const ASKING_WORDS = new Set(["tell", "me", "about", "what", "how", "show", "describe", "the", "a", "an", "and", "please"]);
@@ -243,10 +246,9 @@ export function graphResponder<S extends AnySchema>(
      * fetched with the first ask rather than with the page). Problems and a
      * record told about keep the fuller answers below, with the move.
      */
-    const going = (await import("./go.js")).goingFrom(store, text, context, options.today);
-    if (going.reply) return going.reply;
-    const told = going.told;
-    const withMoves = (reply: ChatReply): ChatReply => (going.moves ? { ...reply, moves: going.moves } : reply);
+    const { reply: goneTo, told, moves, problems } = (await goingPart()).goingFrom(store, text, context, options.today);
+    if (goneTo) return goneTo;
+    const withMoves = (reply: ChatReply): ChatReply => (moves ? { ...reply, moves } : reply);
 
     /*
      * REFERENTS: the selection first — "this" means what is selected — then
@@ -311,7 +313,7 @@ export function graphResponder<S extends AnySchema>(
     const readyRepairs = (subset = violations): ProposedCall[] => readyRepairsOf(subset);
 
     // ------------------------------------------------------- the standing
-    if (going.problems || (!told && /\b(wrong|broken|problem|violat|standing)\b/.test(asked))) {
+    if (problems || (!told && /\b(wrong|broken|problem|violat|standing)\b/.test(asked))) {
       if (violations.length === 0) {
         return withMoves({ say: "Nothing is wrong: every rule holds.", proposals: [], grounded: true });
       }
@@ -359,7 +361,7 @@ export function graphResponder<S extends AnySchema>(
       ];
       return withMoves({
         say: sentence([
-          going.moves?.[0]?.said ?? "",
+          moves?.[0]?.said,
           `${brokenWords(violations)}:`,
           violations
             .slice(0, 4)
@@ -671,7 +673,7 @@ export function graphResponder<S extends AnySchema>(
         .join(". ");
       return withMoves({
         say: sentence([
-          going.moves?.[0]?.said ?? "",
+          moves?.[0]?.said,
           `${name(node)} — ${withArticle(nounOf(store.schema.tryDefinition(node.kind as string), node.kind as string))}${facts ? ` (${facts})` : ""}.`,
           related ? `${related}.` : "Connected to nothing yet.",
           touching.length > 0
@@ -846,7 +848,7 @@ export function llmResponder<S extends AnySchema>(options: {
   readonly may?: readonly string[];
 }): Responder<S> {
   /* The framing, the turn and the reading are fetched with the first ask a model answers (`./seat-model.ts`). */
-  return async (store, text, context = {}) => (await import("./seat-model.js")).answerWithModel(options, store, text, context);
+  return async (store, text, context = {}) => (await withModel()).answerWithModel(options, store, text, context);
 }
 
 /** A month as a person writes it in a sentence, whole or by its first three letters ("sept" too). */

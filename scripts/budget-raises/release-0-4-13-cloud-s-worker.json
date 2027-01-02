@@ -1,5 +1,0 @@
-{
-  "budget": "Cloud's worker",
-  "bytes": 40400,
-  "note": "Raised by security and reliability fixes (#1193, #1199) and a grant to visitors adding no role (#1195) in the 0.4.13 batch, after a template read with zod/mini gave 142,800 back (#1198), with a little room between runs. Measured at 3,683,877 bytes, 38,386 over the ceiling with #1198's give-back, with every build of the batch merged."
-}

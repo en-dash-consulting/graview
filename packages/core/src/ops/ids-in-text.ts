@@ -18,10 +18,18 @@ import { presentOf } from "../seat-of.js";
 import type { Author } from "./types.js";
 import type { Epoch } from "./log.js";
 
+/** What is never part of a word, though no letter or digit either: a format character (a zero-width space or joiner, a soft hyphen) or a mark that joins the one before it. */
+const UNWORDY = /^[\p{Cf}\p{Mn}\p{Me}]$/u;
+
 /** Whether the character at a place is a letter or a digit: an id met beside one is part of another word. */
 const wordy = (text: string, at: number): boolean => {
-  const code = text.charCodeAt(at) | 32;
-  return (code > 47 && code < 58) || (code > 96 && code < 123) || code > 127;
+  const code = text.charCodeAt(at);
+  if (code < 128) return ((code | 32) > 47 && (code | 32) < 58) || ((code | 32) > 96 && (code | 32) < 123);
+  if (Number.isNaN(code)) return false;
+  // A character beyond the first plane is read whole, from either half.
+  const low = code >= 0xdc00 && code < 0xe000 && at > 0 ? text.codePointAt(at - 1)! : undefined;
+  const one = String.fromCodePoint(low !== undefined && low > 0xffff ? low : text.codePointAt(at)!);
+  return !UNWORDY.test(one);
 };
 
 /** Whether an id is one looked for in texts: one that says its kind. */
@@ -41,8 +49,21 @@ export interface Held {
   readonly people: Set<unknown>;
   /** Each of them as words of a text, made again once another is met. */
   words?: RegExp | undefined;
-  /** Whether an id is a record's, where the records are asked one by one (a port's) rather than held in `ids`: each id then begins a word, says its kind and holds no space (`idShaped`). */
+  /** The host's list of its members this was last read with (`StoreOptions.knownSeats`, `Store.knowSeats`). */
+  known?: unknown;
+  /** How many words of seats the present this is a moment of had met when it was last read (`pastOf`). */
+  present?: number;
+  /** Each word two seats are said by (what follows the kind of each): said apart to every seat kept apart, as the one of them that sorts first, whichever was met first. */
+  twice?: Set<unknown>;
+  /**
+   * Whether an id is a record's, where the records are asked one by one (a
+   * port's) rather than held in `ids`: every id a text may hold that is
+   * shaped as one (no space, at most 200 characters) is asked so, and `ids`
+   * holds the rest (`asked`).
+   */
   readonly has?: (id: string) => boolean;
+  /** Whether any record's id begins with a text, where they are asked one by one: a word no id begins with is asked no further. */
+  readonly begins?: (prefix: string) => boolean;
 }
 
 /** The ids to find in texts, kept with a log's records: each read once, as the records read it, and the graph's own once. */
@@ -67,7 +88,9 @@ function heldOf(store: Store, records: Records): Held {
   const log = store.log as { readonly length?: number; opsFrom?(seq: number): readonly { readonly seq: number; readonly author: Author; readonly primitives: readonly { readonly node?: Record<string, unknown>; readonly after?: Record<string, unknown> }[] }[] };
   // Asked of every string a seat is served: read again only once the log grew.
   const grown = log.opsFrom !== undefined && log.length !== held?.ops;
-  if (held && held.read === order.length && !grown) return held;
+  const known = (store as { readonly knownSeats?: readonly string[] }).knownSeats;
+  const present = presentOf(store) as Store | undefined;
+  if (held && held.read === order.length && !grown && held.known === known && (!present || held.present === heldOf(present, recordsOf(present.log as never)).seats.size)) return held;
   const record = (id: unknown, seat?: boolean) => {
     if (typeof id !== "string" || !kindSaid(id)) return;
     held!.ids.add(id);
@@ -82,11 +105,21 @@ function heldOf(store: Store, records: Records): Held {
     // Only a graph that holds its records in a map (`Graph`); any other reader's records come by the log.
     const nodes = (store.graph as { readonly nodes?: unknown }).nodes;
     if (nodes instanceof Map) for (const [id, node] of nodes) record(id, people(store, node.kind)), add(node.author, -1), add(node[PERSON_SEAT], -1);
-    // The seats its checkpoints name behind the log, and those the host says are its members (`StoreOptions.knownSeats`), none of whom need have acted.
-    for (const id of [...((log as { epochs?(): readonly Epoch[] }).epochs?.() ?? []).flatMap(seatsOfCheckpoint), ...((store as { readonly knownSeats?: readonly string[] }).knownSeats ?? [])]) add(id, -1);
-    // A moment of the past knows each seat its present does, one that acted only after the moment too (`pastOf`).
-    const present = presentOf(store) as Store | undefined;
-    if (present) for (const [said, [id]] of heldOf(present, recordsOf(present.log as never)).seats) if (said === id) add(id, -1);
+    // The seats its checkpoints name behind the log.
+    for (const id of ((log as { epochs?(): readonly Epoch[] }).epochs?.() ?? []).flatMap(seatsOfCheckpoint)) add(id, -1);
+  }
+  // A moment of the past knows each seat its present does, one that acted only after the moment too (`pastOf`), read again once its present knows more.
+  if (present) {
+    const now = heldOf(present, recordsOf(present.log as never));
+    if (held.present !== now.seats.size) {
+      for (const [said, [id]] of now.seats) if (said === id) add(id, -1);
+      held.present = now.seats.size;
+    }
+  }
+  // Those the host says are its members (`StoreOptions.knownSeats`), none of whom need have acted; read again once it says them again (`Store.knowSeats`).
+  if (held.known !== known) {
+    for (const id of known ?? []) add(id, -1);
+    held.known = known;
   }
   if (grown) {
     // A log cut back from its end is read again from its horizon.
@@ -106,6 +139,12 @@ export const noteSeat = (held: Held, id: unknown, seq = -1, as = id, person = fa
   if (held.seats.get(id)?.[0] === id && !held.people.has(id)) return;
   for (const [said, one] of seatWords(id, as)) {
     const was = held.seats.get(said);
+    // A word two seats are said by is either's: said apart to every seat kept apart, as the one whose own word it is, else the one that sorts first, in whatever order they were met.
+    if (was && !person && !held.people.has(said) && was[0] !== one) {
+      (held.twice ??= new Set()).add(said);
+      if (was[0] !== said && (one === said || one < was[0])) held.seats.set(said, [one, was[1]]);
+      continue;
+    }
     if (was && (person || !held.people.has(said) || was[0] === one)) continue;
     held.seats.set(said, [one, seq]);
     if (person) held.people.add(said);
@@ -157,7 +196,7 @@ export const quotesSeen = (store: Store, records: Records, text: string, sees: (
 export function quotesIn(held: Held, record: (id: string) => boolean, text: string, sees: ((id: string) => boolean) | undefined, seat: Principal): boolean {
   // A text that may hold more ids than are asked one by one is told to none but a seat that sees every record.
   if (sees && !(scan(held, text)?.every(sees) ?? false)) return false;
-  for (const [, , account] of seatsQuoted(held, text, seat)) if (namedSeat(held, record, account) ? !ownSeat(seat, account) : sees && !sees(account)) return false;
+  for (const [, word, account] of seatsQuoted(held, text, seat)) if (namedSeat(held, record, account) ? held.twice?.has(word) || !ownSeat(seat, account) : sees && !sees(account)) return false;
   return true;
 }
 
@@ -166,7 +205,7 @@ export function seatsApartIn(held: Held, record: (id: string) => boolean, text: 
   let out: string | undefined;
   let from = 0;
   for (const [at, word, account] of seatsQuoted(held, text, seat)) {
-    if (!namedSeat(held, record, account) || ownSeat(seat, account)) continue;
+    if (!namedSeat(held, record, account) || (ownSeat(seat, account) && !held.twice?.has(word))) continue;
     out = (out ?? "") + text.slice(from, at) + said(account);
     from = at + word.length;
   }
@@ -184,7 +223,7 @@ export const namedIn = (store: Store, records: Records, text: string): string[] 
 
 /** The ids held that a text names as words of it; undefined where it may hold more than are asked one by one (`asked`). */
 function scan(held: Held, text: string): string[] | undefined {
-  if (held.has) return asked(held.has, text);
+  if (held.has) return asked(held, held.has, text);
   const found: string[] = [];
   for (let from = 0; from < text.length; from++)
     if (held.firsts.has(text[from]!) && !wordy(text, from - 1))
@@ -198,33 +237,70 @@ function scan(held: Held, text: string): string[] | undefined {
   return found;
 }
 
-/** The most ids of one text asked one by one. */
+/** The most ids and beginnings of one text asked one by one, each counted once however often it is asked. */
 const MOST_ASKED = 1024;
+/** The most asks of one text, those answered without the port too. */
+const MOST_LOOKED = 64 * 1024;
+/** The longest id asked one by one: one longer, or holding a space, is held in `Held.ids` (`idShaped`). */
+const LONGEST_ASKED = 200;
+/** What ends the run of text an id asked one by one lies in: a space or a control character (`idShaped`). */
+const UNSHAPED = /[\s\p{Cc}]/gu;
 
 /**
- * `scan` where the records are asked one by one: at each kind said (`:`),
- * the two words nearest before it that may begin an id and the eight ends
- * after it, the longest first, within one run of no space and 200
- * characters; undefined past `MOST_ASKED` asks.
+ * `scan` where the records are asked one by one, finding what it finds: at
+ * each place a word may begin, the longest id that ends where a word ends.
+ * One held in `ids` is looked for as `scan` looks; any other is asked of
+ * `has`, where it may be one asked so: in one run of no space, at most
+ * `LONGEST_ASKED` long, holding a colon after its first character. Each
+ * end is asked from the nearest on, only while some record's id begins
+ * with what is read so far (`begins`). Undefined past `MOST_ASKED` asked
+ * once each, or `MOST_LOOKED` asks in all: the same for a text however much
+ * was read before it.
  */
-function asked(has: (id: string) => boolean, text: string): string[] | undefined {
+function asked(held: Held, has: (id: string) => boolean, text: string): string[] | undefined {
   const found: string[] = [];
-  let after = 0;
-  let count = 0;
-  for (let colon = text.indexOf(":"); colon > 0; colon = text.indexOf(":", colon + 1)) {
-    const starts: number[] = [];
-    for (let at = colon - 1; at >= after && at > colon - 200 && starts.length < 2 && !/\s/.test(text[at]!); at--) if (wordy(text, at) && !wordy(text, at - 1)) starts.unshift(at);
-    for (const from of starts) {
-      const ends: number[] = [];
-      for (let to = colon + 1; to <= text.length && to - from <= 200 && ends.length < 8 && !/\s/.test(text[to - 1]!); to++) if (to - from > 3 && !wordy(text, to)) ends.unshift(to);
-      const to = ends.find((end) => ++count <= MOST_ASKED && has(text.slice(from, end)));
-      if (count > MOST_ASKED) return undefined;
-      if (to === undefined) continue;
-      // What follows is read after it: no id is found inside another.
-      if (to - from < text.length) found.push(text.slice(from, to));
-      after = to;
-      break;
+  const asks = new Set<string>();
+  let looked = 0;
+  const over = (): boolean => asks.size > MOST_ASKED || looked > MOST_LOOKED;
+  let colon = -1;
+  let run = -1;
+  const begins = (prefix: string): boolean => (looked++, asks.add(`b${prefix}`), held.begins?.(prefix) ?? true);
+  for (let from = 0; from < text.length; from++) {
+    if (wordy(text, from - 1)) continue;
+    if (colon <= from) {
+      const next = text.indexOf(":", from + 1);
+      colon = next < 0 ? text.length : next;
     }
+    if (run < from) {
+      UNSHAPED.lastIndex = from;
+      run = UNSHAPED.exec(text)?.index ?? text.length;
+    }
+    // Asked one by one: through a colon that is not its first character, in the run.
+    let best = -1;
+    if (text[from] !== ":" && colon < run && colon - from < LONGEST_ASKED && begins(text.slice(from, colon + 1))) {
+      const askTo = Math.min(run, from + LONGEST_ASKED);
+      for (let to = colon + 1; to <= askTo; to++) {
+        if (to - from <= 3 || wordy(text, to)) continue;
+        const id = text.slice(from, to);
+        if (over()) return undefined;
+        looked++, asks.add(`h${id}`);
+        if (has(id)) best = to;
+        // An id is asked further only while some record's begins with it.
+        else if (to < askTo && !begins(id)) break;
+      }
+      if (over()) return undefined;
+    }
+    // Held whole: the longest first, as `scan` reads them.
+    if (held.firsts.has(text[from]!))
+      for (let to = Math.min(text.length, from + held.longest); to > Math.max(best, from + 3); to--)
+        if (!wordy(text, to) && held.ids.has(text.slice(from, to))) {
+          best = to;
+          break;
+        }
+    if (best < 0) continue;
+    // What follows is read after it: no id is found inside another.
+    if (best - from < text.length) found.push(text.slice(from, best));
+    from = best - 1;
   }
   return found;
 }

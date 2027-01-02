@@ -15,6 +15,7 @@ import { copyFileSync, existsSync, mkdtempSync, mkdirSync, readdirSync, readFile
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { missedByTheWhole, partPath, PARTS, splitUnit, writeMerged } from "./lib/parts.mjs";
+import { holds } from "./lib/stopped-browser.mjs";
 
 const from = resolve(process.argv[2] ?? "verdicts");
 const shards = existsSync(from) ? readdirSync(from).map((name) => join(from, name)) : [];
@@ -35,7 +36,7 @@ for (const [name, { verdict, parts }] of Object.entries(PARTS)) {
     const found = shards.flatMap((dir) => [join(dir, partPath(verdict, part)), join(dir, partPath(verdict, part).replace(/^docs\//, ""))]).find(existsSync);
     if (found) copyFileSync(found, join(root, partPath(verdict, part)));
   }
-  if (said.some((one) => splitUnit(one.name).name === name && one.verdict !== "held" && one.verdict !== "flaky")) continue;
+  if (said.some((one) => splitUnit(one.name).name === name && !holds(one.verdict))) continue;
   // Nightly's shards write no summary: a part whose own verdict failed has failed its shard, and is not said again as the whole's.
   if (said.length === 0 && parts.some(({ part }) => partFailed(join(root, partPath(verdict, part))))) continue;
   if (!writeMerged(root, name)) continue;

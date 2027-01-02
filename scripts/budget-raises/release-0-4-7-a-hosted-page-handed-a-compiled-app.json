@@ -1,7 +1,0 @@
-{
-  "budget": "a hosted page handed a compiled app",
-  "minified": 8400,
-  "gzipped": 2850,
-  "changeset": "a-hosted-page-carries-the-0-4-7-batch.md",
-  "note": "Raised by what the 0.4.7 batch's port write across a quarter hour kept to its working set (#1137), a keystroke after a withheld change taken (#1142), and security and reliability fixes (#1136, #1139, #1140, #1141), with a little room for gzip's drift between runs. Measured at 871,315 / 303,386, 8,039 / 2,652 over the 0.4.6 ceiling, with every build of the batch merged."
-}

@@ -3,6 +3,8 @@ import { askedFormFields, type FormField } from "@graview/core/forms";
 import type { HostAi, HostTurn, TurnMessage } from "./ai.js";
 import type { ToolDefinition } from "./agent/tool-definition.js";
 import { canonical, createToolRuntime } from "./agent/tools.js";
+// Fetched where a page or Node runs this, imported up front in a Worker (`./fetched-model-parts.ts`).
+import { going } from "#graview-tools/model-parts";
 import type { ChatContext, ChatReply, ReshapeContext } from "./conversation.js";
 import { droppedProposals, firstJsonObject, resolveProposal, validateProposals, type Completion, type ProposedCall } from "./intelligence.js";
 /*
@@ -285,7 +287,7 @@ export async function answerWithModel<S extends AnySchema>(
     .join(" ");
   const said = typeof parsed.say === "string" && parsed.say.length > 0 ? parsed.say : "";
   const named = [parsed.go, parsed.moves].flatMap((one) => (Array.isArray(one) ? one : typeof one === "string" ? [one] : []));
-  const moves = named.length > 0 ? (await import("./go.js")).movesFromNames(store, named, context) : [];
+  const moves = named.length > 0 ? (await going()).movesFromNames(store, named, context) : [];
   const say = [said || moves.map((move) => move.said).join(" "), aside].filter(Boolean).join(" ");
   return {
     say: say || (reshaped ? reshaped.card.said : "…"),
