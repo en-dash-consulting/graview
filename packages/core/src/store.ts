@@ -231,8 +231,10 @@ export interface StoreOptions<S extends AnySchema> {
    * THE SEATS THE HOST KNOWS ARE ITS MEMBERS, as `seatOf` answers them:
    * each is said apart where a text quotes it to a seat kept apart from the
    * others, as a seat the log names is, before it has made any change this
-   * store holds. Read as the store opens. Unsaid, the store knows a seat by
-   * its changes, its checkpoints and the records bound to it.
+   * store holds. Read as the store opens: a member the host adds later is
+   * known once they act, are bound to a record, or the store opens again.
+   * Unsaid, the store knows a seat by its changes, its checkpoints and the
+   * records bound to it.
    */
   readonly knownSeats?: readonly string[];
   /**

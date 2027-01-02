@@ -388,7 +388,9 @@ interface HandlerOptions<S extends AnySchema> {
    * function is asked of each change that says or edits a message, with who
    * made it, for a host that shows each member only some of the others.
    * Unsaid, a mention is told only to
-   * whoever subscribed to theirs.
+   * whoever subscribed to theirs. A list given here is also the store's
+   * `knownSeats` where the handler opens the store; a host that hands its
+   * own store, or a function, passes `knownSeats` to the store itself.
    */
   readonly people?: readonly Person[] | ((by: Operation["author"]) => readonly Person[] | Promise<readonly Person[]>);
   /**

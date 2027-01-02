@@ -6,6 +6,8 @@ import { bindPerson, hostSeat } from "../../src/binding.js";
 import { historyInWords } from "../../src/history.js";
 import { search } from "../../src/search.js";
 import { logSeenBy } from "../../src/seen.js";
+import { pastOf } from "../../src/past.js";
+import { archivedSeenBy } from "../../src/archived-seen.js";
 import { memoryPort } from "../../src/storage/memory.js";
 import { openPortStore, type PortStore } from "../../src/storage/port-store.js";
 import { fillFromCheckpoint } from "../../src/storage/port-fill.js";
@@ -126,16 +128,26 @@ describe("security and reliability fixes", () => {
             served: logSeenBy(store, seat),
             words: seat.seesPast ? [] : historyInWords(view, { me: seat }),
             search: search(store, "Call", { principal: seat }).hits,
+            "the present as a moment of the past": pastOf(store, store.log.length).seenBy(seat).snapshot(),
+            "the archive": archivedSeenBy(store, { ops: store.log.all(), epochs: [...store.log.epochs()] }, seat, { from: store.log.all()[0]?.seq ?? store.log.length, to: store.log.length }),
             "the port's record": port.shownTo(seat, "task:call"),
             "the port's history": historyPage(port, seat, { limit: 100 }).ops,
             "the port's search": find(port, seat, "Call").hits,
-            // A port an earlier version filled keeps who wrote a field inside each record, read one by one: that alone is not read again at open.
+            // A port an earlier version filled keeps who wrote a field only inside each record, and is not read whole again at open for it.
             ...(world.includes("wrote a field") ? {} : { "an earlier version's port's record": earlier.shownTo(seat, "task:call") }),
           };
           for (const [door, text] of Object.entries(doors)) expect(JSON.stringify(text), door).not.toMatch(/acct_123abc/);
           expect(port.shownTo(seat, "task:call"), "the port serves what the store serves").toEqual(served);
         });
       }
+
+  it("says a member apart in a moment before they first acted", () => {
+    const store = open(POLICIES["an app that keeps nothing"]!);
+    quoting(store, olive);
+    const before = store.log.length;
+    store.applyPrimitives([{ op: "add-node", node: { id: "task:mop", kind: "task", label: "Mop" } }] as never, { author: pat } as never);
+    for (const [name, seat] of Object.entries(VISITORS)) expect(JSON.stringify(pastOf(store, before).seenBy(seat).snapshot()), name).not.toMatch(/acct_123abc/);
+  });
 
   it("still serves a member the text as written", () => {
     for (const make of Object.values(WORLDS)) {

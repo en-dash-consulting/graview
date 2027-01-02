@@ -13,7 +13,8 @@
 import { cameByLink, seatsOf } from "../permissions/policy.js";
 import type { Principal } from "../permissions/types.js";
 import { PERSON_SEAT } from "../graph/archived.js";
-import type { Judged } from "../permissions/sight.js";
+import { recordsOf, type Judged } from "../permissions/sight.js";
+import { presentOf } from "../seat-of.js";
 import type { Author } from "./types.js";
 import type { Epoch } from "./log.js";
 
@@ -83,6 +84,9 @@ function heldOf(store: Store, records: Records): Held {
     if (nodes instanceof Map) for (const [id, node] of nodes) record(id, people(store, node.kind)), add(node.author, -1), add(node[PERSON_SEAT], -1);
     // The seats its checkpoints name behind the log, and those the host says are its members (`StoreOptions.knownSeats`), none of whom need have acted.
     for (const id of [...((log as { epochs?(): readonly Epoch[] }).epochs?.() ?? []).flatMap(seatsOfCheckpoint), ...((store as { readonly knownSeats?: readonly string[] }).knownSeats ?? [])]) add(id, -1);
+    // A moment of the past knows each seat its present does, one that acted only after the moment too (`pastOf`).
+    const present = presentOf(store) as Store | undefined;
+    if (present) for (const [said, [id]] of heldOf(present, recordsOf(present.log as never)).seats) if (said === id) add(id, -1);
   }
   if (grown) {
     // A log cut back from its end is read again from its horizon.
