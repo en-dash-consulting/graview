@@ -119,8 +119,10 @@ turning chat off are the host's, not the declaration's:
 `examples/host-talk.md`.
 A room people who open the app's link may read says so in its
 composer ("People who open this app's link can read this, with your
-name."): hand the page `linkSeat`, the seat they are served as, or
-`null` where only members come in; unsaid, the declaration's word.
+name."), Talk's composer too: hand the page `linkSeat`, the seat or
+seats they are served as (signed out, and signed in on the link), or
+`null` where only members come in. Unsaid, it assumes the link's people
+read, and says it wherever a room's readers would let them in.
 
 ## Then find out whether it worked
 

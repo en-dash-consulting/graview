@@ -1,6 +1,7 @@
 import type { IntentGuesser, RequestAction, SupportDeclaration } from "@graview/core";
 import type { HistoryHost } from "@graview/core/history";
 import type { DisplayOptionsHost } from "@graview/core";
+import type { LinkSeat } from "@graview/core/rooms";
 import { freshAddress, type AnySchema, type Brand, type GraviewApp, type AppVideo, type HostFiles, type HostForms, type ViewerState, type ResolveApp, type LinkedRecords, type Person, type Principal, type Scheme, type Store, type PresenceChannel, type SettingDeclaration, type SignIn, type SubscriptionStore, type DismissalStore, type KeptViews } from "@graview/core";
 import { useCallback, useRef, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import type { AwaySummary, FieldTyping, KeepLensHost, ProposeChangeHost, ComposeChangeHost, DraftChangeHost, HostMenuItem, MenuSectionSource, OnExport, ReactViewRegistry } from "@graview/react/provider";
@@ -306,17 +307,18 @@ export interface PageContext<S extends AnySchema> {
    */
   readonly signIn?: SignIn;
   /**
-   * THE SEAT A PERSON WHO OPENS THE APP'S LINK IS SERVED AS, where the link
-   * lets people in who are not members (the seat signed-out visitors share,
-   * roles and all); `null` where it lets nobody in but members. Handed to
-   * every seat, a member's too, and handed again when the app is opened up
-   * or closed: a room such a seat may read says so in its composer, before
-   * anybody posts ("People who open this app's link can read this, with
-   * your name."). Unsaid, the declaration's word: an app that lets people
-   * in by its link (a grant with `visitors: true`, talk that lets visitors
-   * in, a site, `findable`) is read as somebody signed out holding no role.
+   * THE SEATS A PERSON WHO OPENS THE APP'S LINK IS SERVED AS (`LinkSeat`):
+   * one seat or several — the seat every signed-out visitor shares, and a
+   * person signed in who is not a member (`linkVisitor`) holding the role
+   * the link gives — or `null` where the link lets in only members. Handed
+   * to every seat, a member's too, and again when the app is opened up or
+   * closed: a room any of them may read says so before anybody posts, in
+   * its composer and in Talk ("People who open this app's link can read
+   * this, with your name."). Unsaid, the framework's own rule: whoever
+   * comes by the link, holding no role, reads every room that names no
+   * readers (`linkSeatsOf`).
    */
-  readonly linkSeat?: Principal | null;
+  readonly linkSeat?: LinkSeat;
   /**
    * THE QUICK ASK on every page (Roadmap f-quick-ask-framework): ⌘K's bar
    * beside what the page is about, and its answer cards. On by default

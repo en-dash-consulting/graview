@@ -1498,6 +1498,49 @@ try {
     report.checks.theComposerKeepsTheWayAndOffersTheGuess = { ...kept, ok: holds(kept.desk) && holds(kept.phone) };
   }
 
+  /*
+   * WHO READS WHAT IS SENT (Graview HQ feature:f-chat-rooms). Todo's page
+   * says nothing of who comes by its link, so the framework's own rule
+   * holds: the link's people read a room that names no readers. The room's
+   * composer and Talk's both say so above the box, the field described by
+   * it, before anything is typed; Talk says nothing where its words go to
+   * the owners.
+   */
+  reach("theComposerSaysWhoReadsIt");
+  {
+    const READ = "People who open this app's link can read this, with your name.";
+    const noticeOf = (page, composer) =>
+      page.evaluate((composer) => {
+        const form = document.querySelector(composer);
+        const notice = form?.querySelector('[data-testid="composer-readers"]');
+        const field = form?.querySelector("textarea");
+        const box = form?.querySelector(".gv-box")?.getBoundingClientRect();
+        const at = notice?.getBoundingClientRect();
+        return { says: notice?.textContent ?? null, described: !!notice && (field?.getAttribute("aria-describedby") ?? "").split(" ").includes(notice.id), above: !!at && !!box && at.bottom <= box.top + 1, shown: !!at && at.height > 0 };
+      }, composer);
+    const room = await opened("user-sam", "/~rooms/household");
+    await room.waitForSelector(`${ROOM} [data-testid="composer-field"]`, { timeout: 30_000 });
+    const inTheRoom = await noticeOf(room, `${ROOM} [data-testid="composer"]`);
+    await room.close();
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    page.on("pageerror", (error) => errors.push(`talk readers: ${error.message}`));
+    await page.addInitScript(LEND_AI);
+    await page.goto(talkAt("/tasks"), { waitUntil: "load", timeout: 90_000 });
+    await ready(page);
+    await openTalk(page);
+    await page.waitForSelector('[data-testid="talk-field"]', { timeout: 15_000 });
+    await page.click('[data-testid="talk-way-people"]');
+    await page.waitForTimeout(300);
+    const inTalk = await noticeOf(page, '[data-testid="talk-composer"]');
+    await shot(page, "talk-says-who-reads");
+    await page.click('[data-testid="talk-way-owners"]');
+    await page.waitForTimeout(300);
+    const toTheOwners = await noticeOf(page, '[data-testid="talk-composer"]');
+    await page.close();
+    const holds = (one) => one.says === READ && one.described && one.above && one.shown;
+    report.checks.theComposerSaysWhoReadsIt = { inTheRoom, inTalk, toTheOwners, ok: holds(inTheRoom) && holds(inTalk) && toTheOwners.says === null };
+  }
+
   reach("aRecordListsTheThreadsThatTouchedIt");
   {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });

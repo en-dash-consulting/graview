@@ -24,6 +24,7 @@ const app = defineApp({
   rooms: {
     household: { title: "Household" },
     staff: { title: "Staff", read: ["member"] },
+    news: { title: "News", post: ["editor"] },
     "task-talk": { title: "Comments", about: "task" },
   },
   policy: { grants: [{ roles: ["member"], mutations: "*" }] },
@@ -93,38 +94,70 @@ describe("the comment box says who reads it", () => {
     expect(notice(page)).toBe(READ);
   });
 
-  it("an app whose link lets nobody in carries no notice, and neither does one that says nothing of visitors", async () => {
+  it("an app whose link lets nobody in carries no notice", async () => {
     expect(notice(await draw({ store: open(), principal: sam, linkSeat: null }, "/~rooms/household"))).toBeNull();
+  });
+
+  it("where the host says nothing, whoever comes by the link reads a room that names no readers, and not one that does", async () => {
+    expect(notice(await draw({ store: open(), principal: sam }, "/~rooms/household"))).toBe(READ);
     await act(async () => root?.unmount());
     host?.remove();
-    expect(notice(await draw({ store: open(), principal: sam }, "/~rooms/household"))).toBeNull();
+    expect(notice(await draw({ store: open(), principal: sam }, "/~rooms/staff"))).toBeNull();
   });
 
-  it("the notice follows a change that opens or closes the app", async () => {
-    const store = open();
-    const page = await draw({ store, principal: sam, linkSeat: null }, "/~rooms/household");
-    expect(notice(page)).toBeNull();
-    await redraw({ store, principal: sam, linkSeat: visitor }, "/~rooms/household");
-    expect(notice(page)).toBe(READ);
-    await redraw({ store, principal: sam, linkSeat: null }, "/~rooms/household");
-    expect(notice(page)).toBeNull();
-  });
-
-  it("where the host says nothing, the declaration's word lets them in: talk open to visitors", async () => {
-    const page = await draw({ store: open({ visitors: "limited" }), principal: sam }, "/~rooms/household");
-    expect(notice(page)).toBe(READ);
-  });
-
-  it("a grant that lets the link's people act opens the app; the framework's own grant to post does not", async () => {
-    const opened = defineApp({ name: "opened", schema: createSchema([task]), mutations: [], rooms: { household: { title: "Household" } }, policy: { grants: [{ roles: ["member"], mutations: "*" }, { roles: "*", mutations: "*", visitors: true }] } });
-    const store = new Store<AnySchema>({ schema: opened.schema, mutations: opened.mutations as never, policy: opened.policy, snapshot: { nodes: [], edges: [] } as never });
+  it("an app that declares no policy carries it where the host says nothing", async () => {
+    const plain = defineApp({ name: "plain", schema: createSchema([task]), mutations: [], rooms: { household: { title: "Household" } } });
+    const store = new Store<AnySchema>({ schema: plain.schema, mutations: plain.mutations as never, snapshot: { nodes: [], edges: [] } as never });
     expect(notice(await draw({ store, principal: sam }, "/~rooms/household"))).toBe(READ);
+  });
+
+  it("the link's seats are judged each: a signed-in link visitor holding a role reads a room only members are named for", async () => {
+    const seats = [visitor, { kind: "human" as const, roles: ["member"], linkVisitor: true as const }];
+    expect(notice(await draw({ store: open(), principal: sam, linkSeat: seats }, "/~rooms/staff"))).toBe(READ);
     await act(async () => root?.unmount());
     host?.remove();
-    // The framework's grant to post says visitors too, and copied with its acting-as acts as a served page hands it on.
+    expect(notice(await draw({ store: open(), principal: sam, linkSeat: [visitor] }, "/~rooms/staff"))).toBeNull();
+  });
+
+  it("a room to the owners carries no notice, though the link's seats read every other room", async () => {
+    const asking = defineApp({ name: "asking", schema: createSchema([task]), mutations: [], rooms: { owners: { title: "To the owners", to: "owners" } }, policy: { grants: [{ roles: ["member"], mutations: "*" }] } });
+    const store = new Store<AnySchema>({ schema: asking.schema, mutations: asking.mutations as never, policy: asking.policy, snapshot: { nodes: [], edges: [] } as never });
+    const page = await draw({ store, principal: sam, linkSeat: visitor }, "/~rooms/owners");
+    expect(page.querySelector('[data-testid="composer"]')).not.toBeNull();
+    expect(notice(page)).toBeNull();
+  });
+
+  it("the notice follows a live change to the declaration that closes a room to its members and opens it again", async () => {
+    const closing = (read?: readonly string[]) => {
+      const one = defineApp({ name: "household", schema: createSchema([task]), mutations: [], rooms: { household: { title: "Household", ...(read ? { read } : {}) } }, policy: { grants: [{ roles: ["member"], mutations: "*" }] } });
+      return new Store<AnySchema>({ schema: one.schema, mutations: one.mutations as never, policy: one.policy, snapshot: { nodes: [], edges: [] } as never });
+    };
+    const page = await draw({ store: closing(), principal: sam, linkSeat: visitor }, "/~rooms/household");
+    expect(notice(page)).toBe(READ);
+    await redraw({ store: closing(["member"]), principal: sam, linkSeat: visitor }, "/~rooms/household");
+    expect(page.querySelector('[data-testid="composer"]')).not.toBeNull();
+    expect(notice(page)).toBeNull();
+    await redraw({ store: closing(), principal: sam, linkSeat: visitor }, "/~rooms/household");
+    expect(notice(page)).toBe(READ);
+  });
+
+  it("the framework's own grant to post, copied as a served page hands it on, keeps nobody out and lets nobody in", async () => {
     const copied = { grants: (app.policy!.grants as unknown as readonly Record<string, unknown>[]).map((grant) => (grant.roles === "*" ? { ...grant, mutations: [...(grant.mutations as string[]), "graview:act-as"] } : grant)) };
     const served = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations as never, policy: copied as never, snapshot: { nodes: [], edges: [] } as never });
-    expect(notice(await draw({ store: served, principal: sam }, "/~rooms/household"))).toBeNull();
+    expect(notice(await draw({ store: served, principal: sam }, "/~rooms/household"))).toBe(READ);
+    await act(async () => root?.unmount());
+    host?.remove();
+    expect(notice(await draw({ store: served, principal: sam, linkSeat: null }, "/~rooms/household"))).toBeNull();
+  });
+
+  it("a thread on a kind whose sight follows a relation is read as reaching the link's seats: it errs toward telling", async () => {
+    const person = defineNode("person", { fields: z.object({ label: z.string() }), plural: "People", people: true } as never);
+    const owned = defineNode("task", { fields: z.object({ label: z.string().min(1) }), edges: { owner: { to: ["person"] } }, plural: "Tasks" } as never);
+    const related = defineApp({ name: "related", schema: createSchema([owned, person]), mutations: [], rooms: { "task-talk": { title: "Comments", about: "task" } }, policy: { grants: [{ roles: ["member"], mutations: "*" }], sees: [{ roles: ["member"], kinds: ["task", "person"] }, { roles: "*", kinds: ["task"], via: "owner" }] } });
+    const store = new Store<AnySchema>({ schema: related.schema, mutations: related.mutations as never, policy: related.policy, snapshot: { nodes: [{ id: "t-van", kind: "task", label: "Book the van" }], edges: [] } as never });
+    const page = await draw({ store, principal: sam, linkSeat: visitor }, "/tasks/t-van");
+    expect(page.querySelector('[data-testid="composer"]')).not.toBeNull();
+    expect(notice(page)).toBe(READ);
   });
 
   it("a thread on a kind no sight shows the link's seat carries no notice", async () => {
@@ -146,6 +179,19 @@ describe("the comment box says who reads it", () => {
     // A room that names its readers names them to nobody who came by the link, whatever the link's role.
     const staff = await draw({ store, principal: { ...visitor, roles: ["member"] } }, "/~rooms/staff");
     expect(staff.querySelector('[data-testid="composer-closed"]')?.textContent).toBe("Only the app's members may post here.");
+  });
+
+  it("a person on the link who is not a member is told no role, whatever role the link gives", async () => {
+    const store = open({ visitors: false });
+    const page = await draw({ store, principal: { kind: "human", id: "p-lee", roles: ["member"], linkVisitor: true } }, "/~rooms/staff");
+    expect(page.querySelector('[data-testid="composer-closed"]')?.textContent).toBe("Only the app's members may post here.");
+  });
+
+  it("a page handed only its seat's view judges that seat, and names no role to a link visitor", async () => {
+    const onTheLink: Principal = { kind: "human", id: "p-lee", roles: ["member"], linkVisitor: true };
+    // Everybody reads the news and only editors post it: the page's own seat is not handed, only the view it is served.
+    const page = await draw({ store: open({ visitors: false }).seenBy(onTheLink) }, "/~rooms/news");
+    expect(page.querySelector('[data-testid="composer-closed"]')?.textContent).toBe("Only the app's members may post here.");
   });
 
   it("a member kept from posting is still told who may", async () => {

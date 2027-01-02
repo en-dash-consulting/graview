@@ -6,7 +6,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
-import { PagesApp, type PageContext } from "../../src/index.js";
+import { PagesApp, Repairs, type PageContext } from "../../src/index.js";
 import { withheldToldTo } from "../../src/withheld-acts.js";
 
 /*
@@ -95,5 +95,19 @@ describe("a builder's note reaches only who may change the app", () => {
     // The host hands whoever keeps the app the studio's door.
     const page = await draw({ store: open(), principal: owner, studio: <span data-testid="studio-door" /> }, "/vendors/v-florist");
     expect(page.querySelector('[data-testid="record-actions"]')?.textContent).toMatch(NOTE);
+  });
+
+  it("a problem's repair no role can take is said to no visitor, and a struck repair names a visitor no role", async () => {
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const repair = { mutation: "remove-vendor", args: { id: "v-florist" }, label: "Remove the florist" };
+    await act(async () => root!.render(<Repairs store={open()} repairs={[repair]} principal={visitor} />));
+    expect(host.textContent).not.toMatch(NOTE);
+    const kept = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations as never, policy: { grants: [{ roles: ["planner"], mutations: "*" }] }, snapshot: { nodes: [{ id: "v-florist", kind: "vendor", label: "The florist" }], edges: [] } as never });
+    await act(async () => root!.render(<Repairs store={kept} repairs={[repair]} principal={visitor} />));
+    expect(host.querySelector('[data-testid="withheld"]')?.getAttribute("data-withheld")).toBe("members");
+    await act(async () => root!.render(<Repairs store={kept} repairs={[repair]} principal={{ kind: "human", id: "p-bo", roles: [] }} />));
+    expect(host.querySelector('[data-testid="withheld"]')?.getAttribute("data-withheld")).toBe("planner");
   });
 });

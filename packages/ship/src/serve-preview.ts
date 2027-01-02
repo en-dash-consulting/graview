@@ -3,6 +3,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { ANY_APP, createMemoryAdapter, isBounded, lensViewsOfDocument, linkedRelations, viewsOfDocument, memoryViews, placeSlug, type AnySchema, type GraviewApp, type DeclaredViewEdit, type PersistenceAdapter, type Principal, type RemovedView, type Store, type StoreOptions } from "@graview/core";
 import { editDocument, upgradeDocument } from "@graview/core/document";
+import type { LinkSeat } from "@graview/core/rooms";
 import { formVisitor } from "@graview/core/forms";
 import { randomUUID } from "node:crypto";
 import { compileDocument } from "@graview/core/check";
@@ -96,6 +97,14 @@ export interface PreviewOptions {
    * without it: anyone who could reach the preview could sit in any seat.
    */
   readonly trustSeatHeaders?: boolean;
+  /**
+   * THE SEATS A PERSON WHO OPENS THE APP'S LINK IS SERVED AS, handed to the
+   * page (`LinkSeat`, `PageContext.linkSeat`): a room any of them reads
+   * says so in its composer. Unsaid, a preview on this machine alone, not
+   * believing another's seat, says `null` — nobody comes by a link — and
+   * one other machines reach leaves it to the framework's own rule.
+   */
+  readonly linkSeat?: LinkSeat;
   /** The universe's in-app end, answering `POST /graview/universe` as the asking seat (`HandlerOptions.universe`). */
   readonly universe?: UniverseAnswerer;
   /**
@@ -203,6 +212,16 @@ export interface Preview {
 /** The addresses only this machine reaches. */
 export const LOOPBACK: ReadonlySet<string> = new Set(["127.0.0.1", "::1", "localhost"]);
 
+/**
+ * WHO COMES BY THE APP'S LINK, as a preview hands it to its page: the
+ * host's word, else nobody where only this machine reaches it and no
+ * other's seat is believed, else nothing said (the framework's own rule).
+ */
+export function linkSeatHanded(options: { readonly host?: string; readonly trustSeatHeaders?: boolean; readonly linkSeat?: LinkSeat }): { readonly linkSeat?: LinkSeat } {
+  if (options.linkSeat !== undefined) return { linkSeat: options.linkSeat };
+  return LOOPBACK.has(options.host ?? "127.0.0.1") && options.trustSeatHeaders !== true ? { linkSeat: null } : {};
+}
+
 const TYPES: Readonly<Record<string, string>> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -256,7 +275,7 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
   const app = code ? code.app : (compiled!.app as GraviewApp<AnySchema>);
   const principal = options.principal ?? previewPrincipal(code ? code.app : options.document);
   let document = options.document;
-  const drafted = options.draftView ? { draftView: options.draftView } : {};
+  const drafted = { ...(options.draftView ? { draftView: options.draftView } : {}), ...linkSeatHanded(options) };
   // An app in code is handed as its module, which the page imports; a document with the app compiled from it.
   let handed = JSON.stringify(code ? { module: PREVIEW_APP_PATH, principal, ...drafted } : { document, compiled: serializeCompiled(compiled!), principal, ...drafted });
   /*

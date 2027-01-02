@@ -1,5 +1,5 @@
 import { excerpt, labelOf, recordPath, roomsOfSchema, seatKeyOf, talkOfSchema, threadRoomsFor, type AnySchema, type MessageRecord, type Principal, type Store } from "@graview/core";
-import { allMessages, askerSeenAs, talkSeatOf, conversationsOf, editorRolesOf, threadsTouching, type TouchKind, frameworkRoomTitle, talksAsVisitor, mayPostIn, mayReadToOwners, mayReadShared, talkSeenBy, mayReadAiTurn, mayReadRoom, mentionablesOf, messageGist, messagesIn, roomKey, roomsOf, roomWords, threadKey, threadsIn, isResolved, LONGEST_MESSAGE, REOPEN_THREAD, RESOLVE_THREAD, type ResolvedRoom, speakerOf, isThreadArchived, isSetAside, ARCHIVE_THREAD, UNARCHIVE_THREAD } from "@graview/core/rooms";
+import { allMessages, READ_BY_LINK, readByLink, askerSeenAs, talkSeatOf, conversationsOf, editorRolesOf, threadsTouching, type TouchKind, frameworkRoomTitle, talksAsVisitor, mayPostIn, mayReadToOwners, mayReadShared, talkSeenBy, mayReadAiTurn, mayReadRoom, mentionablesOf, messageGist, messagesIn, roomKey, roomsOf, roomWords, threadKey, threadsIn, isResolved, LONGEST_MESSAGE, REOPEN_THREAD, RESOLVE_THREAD, type ResolvedRoom, speakerOf, isThreadArchived, isSetAside, ARCHIVE_THREAD, UNARCHIVE_THREAD } from "@graview/core/rooms";
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CHAT_CSS, NARROW } from "./chat-look.js";
 import { saidByReader } from "./asker-of-reader.js";
@@ -15,7 +15,6 @@ import { supportRowLabel, supportThreadOf, useSupportHere, useSupportThread, typ
 import { AttachButton, AttachedPictures, usePictureAttach } from "./chat-pictures.js";
 import { MentionButton, useMentionPicker } from "./mention-picker.js";
 import { roomHeightOnThePage } from "./room-fit.js";
-import { linkSeatOf, MEMBERS_POST, READ_BY_LINK, readByLink } from "./room-readers.js";
 
 /*
  * A ROOM, DRAWN (Graview HQ feature:f-chat-rooms): what was said, live as
@@ -38,7 +37,17 @@ export function roomsHere(store: Store<AnySchema>): readonly ResolvedRoom[] {
 }
 
 /** What the host lets a visitor say, where the reader is one — or on a link and not a member (`linkVisitor`) — and the host supplied talk (Graview HQ feature:f-talk-to-the-app); undefined for anybody else. */
-const visitorTalk = (context: PageContext<AnySchema>) => (talksAsVisitor(context.principal) ? talkOfSchema(context.store.schema) : undefined);
+const visitorTalk = (context: PageContext<AnySchema>) => (talksAsVisitor(readerOf(context)) ? talkOfSchema(context.store.schema) : undefined);
+
+/** The seat the page is drawn for: the one it was handed, else the one its store is served as (`seenFor`), as the record and list pages read it. */
+export function readerOf(context: PageContext<AnySchema>): Principal | undefined {
+  const seat = context.principal ?? (context.store as { readonly seenFor?: Principal }).seenFor;
+  // Nobody named, within a seat's view (the face's own `seenBy` of a page handed no seat): that seat.
+  return seat?.boundBy !== undefined && seat.id === undefined && seat.roles === undefined ? seat.boundBy : seat;
+}
+
+/** What a closed composer says where the seat is not told the room's roles: a visitor, or a room that names none. */
+const MEMBERS_POST = "Only the app's members may post here.";
 
 /** A page of talk takes the column's whole measure, however little has been said: the field to write in is never a sliver. */
 const FULL: CSSProperties = { width: "100%", boxSizing: "border-box" };
@@ -138,7 +147,7 @@ export const Look = () => <style>{CHAT_CSS}</style>;
  */
 export function ChatLog({ context, room, about, label, fill, empty, readOnly }: { readonly context: PageContext<AnySchema>; readonly room: ResolvedRoom; readonly about?: string; readonly label: string; readonly fill?: boolean; readonly empty: string; readonly readOnly?: boolean }) {
   const { messages, people } = useRoom(context, room.id, about);
-  const principal = context.principal ?? ANYONE;
+  const principal = readerOf(context) ?? ANYONE;
   const me = principal.id;
   const reads = roomReadsFor(context.viewerState, me);
   const marks = useRoomReads(reads);
@@ -501,7 +510,7 @@ function ThreadSheet({ title, said, onClose, toField, children }: { readonly toF
  * `replyTo`, it answers that message, under it.
  */
 export function Composer({ context, room, about, label, placeholder, replyTo, focus, onEscape, onSent, style }: { readonly context: PageContext<AnySchema>; readonly room: ResolvedRoom; readonly about?: string; readonly label: string; readonly placeholder: string; readonly replyTo?: string; readonly focus?: number; readonly onEscape?: () => void; readonly onSent?: () => void; readonly style?: CSSProperties }) {
-  const principal = context.principal ?? ANYONE;
+  const principal = readerOf(context) ?? ANYONE;
   const [text, setText] = useState("");
   const [said, setSaid] = useState<string | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
@@ -523,7 +532,7 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
   if (context.store.readOnly) return null;
   if (!mayPostIn(room, principal.roles, visitorTalk(context))) {
     // The roles a room names are a member's to be told; a visitor, or a room that names none, is told only that members may.
-    const who = talksAsVisitor(context.principal) ? [] : (room.post ?? room.read ?? []);
+    const who = talksAsVisitor(principal) ? [] : (room.post ?? room.read ?? []);
     return (
       <p data-testid="composer-closed" style={{ ...quiet, margin: 0, ...style }}>
         {who.length > 0 ? `Only ${who.join(", ")} may post here.` : MEMBERS_POST}
@@ -531,7 +540,7 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
     );
   }
   // Read by people who came by the app's link, as the host serves them, or as the declaration lets them in: said before anybody posts.
-  const readers = !reply && readByLink(context.store, room, linkSeatOf(context.store, context.app, context.linkSeat));
+  const readers = !reply && readByLink(context.store.policy, room, context.linkSeat);
   const pictures = attaching.on ? attaching.pictures : [];
   // Something to send: words, or a picture; never while a picture is still on its way to the host.
   const ready = (text.trim() !== "" || pictures.length > 0) && attaching.busy === null;
@@ -622,6 +631,12 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
     >
       {picking.picker}
       <AttachedPictures attaching={attaching} field={area} />
+      {/* Above the box, read before anything is typed, and the box keeps its place at the bottom. */}
+      {readers ? (
+        <span id={`${hint}-readers`} data-testid="composer-readers" className="gv-readers">
+          {READ_BY_LINK}
+        </span>
+      ) : null}
       <div className="gv-box">
         <AttachButton attaching={attaching} />
         <MentionButton picking={picking} />
@@ -661,11 +676,6 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
           <SendIcon />
         </button>
       </div>
-      {readers ? (
-        <span id={`${hint}-readers`} data-testid="composer-readers" className="gv-readers">
-          {READ_BY_LINK}
-        </span>
-      ) : null}
       {reply ? null : (
         <span id={hint} data-testid="composer-hint" className="gv-hint">
           {room.mentions ? "Enter to send · @ to mention" : "Enter to send"}

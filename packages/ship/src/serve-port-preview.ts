@@ -13,7 +13,8 @@ import { seatFromHeaders, SEAT_HEADERS } from "./handler.js";
 import { LIVE_PATH, type LiveConnection, type LiveSocket } from "./live.js";
 import { serverBatchIds } from "./live/batches.js";
 import { portLiveProtocol, type PortLiveProtocol, type PortPeer } from "./live/port-protocol.js";
-import { keyedAddress, LOOPBACK, previewPrincipal } from "./serve-preview.js";
+import { keyedAddress, linkSeatHanded, LOOPBACK, previewPrincipal } from "./serve-preview.js";
+import type { LinkSeat } from "@graview/core/rooms";
 import { serveStore, type ServedStore } from "./serve.js";
 import type { GraphSnapshot } from "./snapshot.js";
 
@@ -51,6 +52,8 @@ export interface PortPreviewOptions {
   readonly principal?: Principal;
   /** Believe the page's seat on a host other machines reach (`--trust-seat-headers`). */
   readonly trustSeatHeaders?: boolean;
+  /** The seats a person who opens the app's link is served as, handed to the page (`PreviewOptions.linkSeat`). */
+  readonly linkSeat?: LinkSeat;
   /** This run's key: no request but health is answered without it. */
   readonly key?: string;
   /** The app's tier, over the store's own limits: what windows are held to. */
@@ -163,7 +166,8 @@ export async function servePortPreview(options: PortPreviewOptions): Promise<Por
 
   const root = resolve(options.page);
   const json = (status: number, body: unknown): Response => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
-  const handed = JSON.stringify(code ? { module: "/graview/app.js", principal, windowed: { path: LIVE_PATH } } : { document: options.document, compiled: serializeCompiled(compiled!), principal, windowed: { path: LIVE_PATH } });
+  const link = linkSeatHanded(options);
+  const handed = JSON.stringify(code ? { module: "/graview/app.js", principal, windowed: { path: LIVE_PATH }, ...link } : { document: options.document, compiled: serializeCompiled(compiled!), principal, windowed: { path: LIVE_PATH }, ...link });
   const answer = (request: Request): Response | undefined => {
     const url = new URL(request.url);
     let path: string;

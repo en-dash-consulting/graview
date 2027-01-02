@@ -51,6 +51,7 @@ import {
   visitorAskerOf,
   accountAsker,
   personOf,
+  roomsOfSchema,
   type AnySchema,
   type GraphDiff,
   type GraviewApp,
@@ -71,6 +72,7 @@ import {
 // A reader of an app that publishes is served the last publish (Roadmap f-publishing-lifecycle).
 import { publishMutation, publishRefusal } from "@graview/core/publishing";
 import { answerSeenBy } from "@graview/core/seat";
+import { POST_MESSAGE, READ_BY_LINK, readByLink, type LinkSeat } from "@graview/core/rooms";
 import { acceptSuggestion, declineSuggestion, isProposal, propose, proposedMutations, suggest, suggestions } from "@graview/core/tidying";
 import { search, type SearchRanker } from "@graview/core/search";
 import { argumentsNeverShown, mutationToolSchema, type JsonSchema } from "@graview/core/json-schema";
@@ -240,6 +242,13 @@ export interface ToolRuntimeOptions<S extends AnySchema> {
    * keeps which provider proposed it while the reader is shown none.
    */
   readonly via?: string | (() => string | undefined);
+  /**
+   * THE SEATS A PERSON WHO OPENS THE APP'S LINK IS SERVED AS (`LinkSeat`,
+   * `null` where only members come in): a message an agent posts where
+   * any of them reads says so in its answer (`readers`). Unsaid, whoever
+   * comes by the link holding no role (`linkSeatsOf`).
+   */
+  readonly linkSeat?: LinkSeat;
   /**
    * THE HOST'S WAY TO READ ANOTHER APP'S RECORDS (FR-171): what `find_linked`
    * answers through, as this seat. Unsaid, it says this host reads no other app.
@@ -1183,6 +1192,8 @@ export function createToolRuntime<S extends AnySchema>(
             introduces: result.introduces.map(withoutLine),
             resolves: result.resolves.map(withoutLine),
             ...(named.resolved.length > 0 ? { resolved: named.resolved } : {}),
+            // Posted where people who came by the app's link read it, with the name of whom it was said for.
+            ...(act === POST_MESSAGE && postedWhereTheLinkReads(store, named.args, options.linkSeat) ? { readers: READ_BY_LINK } : {}),
           },
           diff: result.diff,
         };
@@ -1551,6 +1562,12 @@ function withoutSeats<T>(value: T, said?: <N extends object>(node: N) => N): T {
 }
 
 /** The channel a runtime's change came through right now, as `ApplyOptions` spells it. */
+/** Whether a message posted with these arguments goes into a room people who came by the app's link read (`readByLink`). */
+function postedWhereTheLinkReads<S extends AnySchema>(store: Store<S>, args: Record<string, unknown>, linkSeat: LinkSeat | undefined): boolean {
+  const room = typeof args["room"] === "string" ? roomsOfSchema(store.schema)?.[args["room"]] : undefined;
+  return room !== undefined && readByLink(store.policy, room, linkSeat);
+}
+
 function viaNow(via: ToolRuntimeOptions<AnySchema>["via"]): { readonly via?: string } {
   const now = typeof via === "function" ? via() : via;
   return now ? { via: now } : {};

@@ -1,6 +1,6 @@
-import { isLinkVisitor, isVisitorSeat, signInInstead, type AnySchema, type Principal, type Refusal } from "@graview/core";
+import { signInInstead, type AnySchema, type Principal, type Refusal } from "@graview/core";
 import { useGraviewIfAny } from "@graview/react/provider";
-import { mayChangeDeclaration } from "@graview/tools/derive";
+import { withheldToldTo as toldTo } from "@graview/tools/derive";
 import type { CSSProperties } from "react";
 import type { PageContext } from "./page-context.js";
 import { button, quiet } from "./page-typography.js";
@@ -14,9 +14,7 @@ import { button, quiet } from "./page-typography.js";
  * member, nor a member who could do nothing of it.
  */
 export function withheldToldTo<S extends AnySchema, W extends { readonly refusal: Refusal }>(context: Pick<PageContext<S>, "store" | "studio">, principal: Principal | undefined, withheld: readonly W[]): readonly W[] {
-  if (!withheld.some((entry) => entry.refusal.noRoleCan === true)) return withheld;
-  const builds = !isVisitorSeat(principal) && !isLinkVisitor(principal) && (context.studio !== undefined || mayChangeDeclaration(context.store, principal));
-  return builds ? withheld : withheld.filter((entry) => entry.refusal.noRoleCan !== true);
+  return toldTo(context.store, principal, withheld, { builds: context.studio !== undefined });
 }
 
 /**

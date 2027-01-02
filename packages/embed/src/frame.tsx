@@ -1,6 +1,7 @@
 import type { IntentGuesser, RequestAction, SupportDeclaration, TalkSwitch } from "@graview/core";
 import type { HistoryHost } from "@graview/core/history";
 import type { DisplayOptionsHost } from "@graview/core";
+import type { LinkSeat } from "@graview/core/rooms";
 import { assetSrc, faviconHref, siteFaceFor, type SiteDeclaration, type Store, type AnySchema, type Brand, type GraviewApp, type HostFiles, type HostForms, type KeptViews, type ResolveApp, type LinkedRecords, type Person, type PresenceChannel, type Principal, type SignIn, type ViewerState, type AppVideo, type SubscriptionStore, type DismissalStore } from "@graview/core";
 import type { NavigationHow, PageComponent, PageRegistry, ReportLink } from "@graview/pages";
 import { AppBar, appKeyOf, barPlaceAt, barPlaces, FirstLookDoor, Notices, registerDeclaredLenses, registerReaderLenses, Standing, themeBaseCss, useFavicon, useScenePlaces, useThemeColor, useViewportHeight, type BarAction, type BarFaces, type BarFind, type BarGo, type BarMenu, type BarScheme, type BarMenuItem, type BarShare, type BarStatus, type FirstLook, type NoticeBoard, type NoticeReport, type NoticeReporting } from "@graview/primitives/frame";
@@ -696,15 +697,16 @@ export interface FrameOptions<S extends AnySchema = AnySchema> {
    */
   readonly signIn?: SignIn;
   /**
-   * THE SEAT A PERSON WHO OPENS THE APP'S LINK IS SERVED AS, on the routed
-   * face: the seat signed-out visitors share, roles and all, where the link
-   * lets people in who are not members; `null` where it lets in only
-   * members. Handed to every seat and again when the app is opened up or
-   * closed: a room that seat may read says so in its composer ("People who
-   * open this app's link can read this, with your name."). Unsaid, the
-   * declaration's word (`PageContext.linkSeat`).
+   * THE SEATS A PERSON WHO OPENS THE APP'S LINK IS SERVED AS, on the routed
+   * face (`LinkSeat` of `@graview/core/rooms`): the seat signed-out
+   * visitors share and a person signed in who is not a member
+   * (`linkVisitor`), each with the roles the link gives, as one seat or a
+   * list; `null` where the link lets in only members. Handed to every seat
+   * and again when the app is opened up or closed: a room any of them may
+   * read says so before anybody posts. Unsaid, whoever comes by the link
+   * holding no role (`PageContext.linkSeat`).
    */
-  readonly linkSeat?: Principal | null;
+  readonly linkSeat?: LinkSeat;
   /**
    * SECTIONS OF THE CONTEXT MENU beside its acts, on either face: each is
    * told what the menu was opened on (`MenuTarget`) and answers rows or what

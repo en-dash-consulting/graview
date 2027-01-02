@@ -17,7 +17,7 @@ import { invariantProvider } from "./providers/invariant.js";
 import { schemaProvider } from "./providers/schema.js";
 import { structureProvider } from "./providers/structure.js";
 /* Whose seat may change the app itself: what a page offers only to them, as the home's "Original" under a host's view (Graview HQ feature:f-home-view-draws-on-an-empty-app). */
-export { mayChangeDeclaration } from "./agent/declaration.js";
+export { mayChangeDeclaration, withheldToldTo, withheldWho } from "./agent/declaration.js";
 import type {
   Affordance,
   AffordanceProvider,
