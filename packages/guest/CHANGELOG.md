@@ -1,5 +1,27 @@
 # @graview/guest
 
+## 0.4.20
+
+### Patch Changes
+
+- 0057270: The keyboard stays where a person puts it. For the seconds after a comment is sent the composer puts a keyboard fallen to the page's body back in the field; a phone's Done or a swipe down lets the field go too, and the keyboard rose again against the person's hand. Now a field let go while a phone's keyboard stood, a keyboard gone down while the field kept it, or Escape ends that, as a press already did. The fall the composer mends was only ever seen with no keyboard up, and is still put back there (a desk); with a phone's keyboard up a fall cannot be told from Done, and is now left where it fell. The keyboard is read as up where the page is seen shorter than its window by a keyboard's worth (WebKit on an iPhone, Chrome on Android) or where the browser says where its keyboard stands. And a change a view asked for, answered by the person in the host's dialog (Escape on Cancel, Cancel, or the act confirmed), gives the keyboard back to the view's frame, or to the box around the view where the frame has gone, never into a deck that has closed, where Escape on Cancel in a place's lens left it on the page's body. The `rooms` harness says so as `aKeyboardPutAwayAfterASendStaysAway`, and the `present` harness as `escapeOnCancelGivesTheKeyboardBackToTheViewThatAsked`.
+  
+  Compatibility: no surface changes.
+- 0fa5b91: The names Graview Cloud's worker imports come to 4,494 bytes fewer minified (2,533,046 to 2,528,552), so 0.4.20 has room under Cloud's limit. A view's check as each seat imports the headless run rather than fetching it: `@graview/guest/headless` re-exports that module, so the fetch bought a page nothing, and in a Worker, which bundles one file, a fetched module wraps every module it reaches in a lazy initializer. A refusal said in many places is written once: an edit that names no kind of the app, a kind or a relation a document names and does not declare, a workflow step's `where` it cannot read, and the names a workflow's findings quote. An embed with the studio handed in loads 1.8 KB less up front, and a hosted page 0.1 to 0.2 KB less.
+  
+  Compatibility: nothing changes for a host but the bytes it carries; every message reads as before.
+- Updated dependencies [438ff0f]
+- Updated dependencies [cd65c8b]
+- Updated dependencies [cd65c8b]
+- Updated dependencies [62f93e9]
+- Updated dependencies [62f93e9]
+- Updated dependencies [39c3241]
+- Updated dependencies [cd65c8b]
+- Updated dependencies [f8c17c1]
+- Updated dependencies [0fa5b91]
+  - @graview/core@0.4.20
+  - @graview/react@0.4.20
+
 ## 0.4.19
 
 ### Patch Changes
