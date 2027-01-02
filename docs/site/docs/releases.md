@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.4.20`](https://graview.dev/docs/releases.html#v0-4-20)
 - [`0.4.19`](https://graview.dev/docs/releases.html#v0-4-19)
 - [`0.4.18`](https://graview.dev/docs/releases.html#v0-4-18)
 - [`0.4.17`](https://graview.dev/docs/releases.html#v0-4-17)
@@ -159,9 +160,24 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.4.20
+
+Published January 2, 2027 · the current version
+
+Security and reliability fixes across what an app serves its visitors and its members, and a sighted seat's log grows at the cost of the change. Take this version promptly.
+
+- **Security and reliability fixes.** Several, across what an app serves its visitors and its members. Take this version promptly.
+- **A sighted seat's log grows at the cost of the change, not of the app.** Where a sight can move without its record being touched, serving a seat the log after a change read every id it had ever been judged by; now it reads only the records of the kinds the change can move. A change and its serving at 100,000 ops went from 65 ms to 1.5 ms. Each seat is served what it was before.
+- **The keyboard stays where a person puts it.** A phone's keyboard put away after a send stays away, and Escape or Cancel in a view's confirm dialog gives the keyboard back to the view.
+- **Graview Cloud's worker wins back about 4.5 KB** by loading what it reaches at once instead of wrapping it to load later; the fixes above add back a little more than that.
+
+**Before you upgrade:** Breaks: nothing a host calls. Some of what an app serves its visitors and its members changes; details follow in the release notes. Additive: `StoreOptions.knownSeats`, the seats the host knows are its members (a host that opens its own store should pass its members' account seats; `createStoreHandler` passes the ids of `people` where the host gives them as a list), and `keptAsWritten` on `@graview/core`.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.4.20) · [The full changelog for 0.4.20](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0420)
+
 ## 0.4.19
 
-Published January 1, 2027 · the current version
+Published January 1, 2027
 
 Security and reliability fixes across what an app serves its visitors, and a hosted page loads about 17 KB less before it draws. Take this version promptly.
 

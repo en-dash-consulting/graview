@@ -1,5 +1,39 @@
 # @graview/core
 
+## 0.4.20
+
+### Patch Changes
+
+- 438ff0f: A sighted seat's served log grows at the cost of the change, not of the app. Where a sight can move without its record being touched (a record that follows another, one reached from another, one held in a membership), serving a seat the log after a change read every id the log was ever judged by to find the records to judge again, so a change and its serving cost 0.77 ms at 20,000 ops and 5.2 ms at 100,000 on Graview Cloud, against 0.07 and 0.24 ms for the change alone, paid by every sighted seat on every change. The ids judged are now kept by the kind each is, so a change reads only the ids of the kinds it can move, and none where nothing moves without a touch. Each seat is judged as before.
+  
+  Compatibility: no shape changes.
+- cd65c8b: Security and reliability fixes
+  
+  Compatibility: Some of what an app serves changes; details follow in the release notes. Additive: `keptAsWritten` on `@graview/core`.
+- cd65c8b: Security and reliability fixes
+  
+  Compatibility: Some of what an app serves changes; details follow in the release notes.
+- 62f93e9: Security and reliability fixes
+  
+  Compatibility: Some of what an app serves changes; details follow in the release notes.
+- 62f93e9: Security and reliability fixes
+  
+  Compatibility: Some of what an app serves changes; details follow in the release notes.
+- 39c3241: Security and reliability fixes
+  
+  Additive: a store, and a store served through its port, takes `knownSeats`, the seats the host knows are its members, as `seatOf` answers them. `createStoreHandler` hands it the ids of `people` where the host gives them as a list.
+  
+  Compatibility: Some of what an app serves changes; details follow in the release notes.
+- cd65c8b: Security and reliability fixes
+  
+  Compatibility: Some of what an app serves changes; details follow in the release notes.
+- f8c17c1: Security and reliability fixes
+  
+  Compatibility: no shape changes.
+- 0fa5b91: The names Graview Cloud's worker imports come to 4,494 bytes fewer minified (2,533,046 to 2,528,552), so 0.4.20 has room under Cloud's limit. A view's check as each seat imports the headless run rather than fetching it: `@graview/guest/headless` re-exports that module, so the fetch bought a page nothing, and in a Worker, which bundles one file, a fetched module wraps every module it reaches in a lazy initializer. A refusal said in many places is written once: an edit that names no kind of the app, a kind or a relation a document names and does not declare, a workflow step's `where` it cannot read, and the names a workflow's findings quote. An embed with the studio handed in loads 1.8 KB less up front, and a hosted page 0.1 to 0.2 KB less.
+  
+  Compatibility: nothing changes for a host but the bytes it carries; every message reads as before.
+
 ## 0.4.19
 
 ### Patch Changes
