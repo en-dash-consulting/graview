@@ -370,6 +370,13 @@ describe("a raise of a hosted page's limit", () => {
     expect(raiseSaid(raised[0])).toBe("1.2 KB");
   });
 
+  it("says a raise of the gzipped limit alone in gzipped kilobytes", () => {
+    const gzipOnly = { sizes: { ...file(100_000, 90_000).sizes, "a hosted page": { limit: { minified: 100_000, gzipped: 40_410 } } } };
+    const raised = hostedLimitsRaised(file(100_000, 90_000), gzipOnly);
+    expect(raised).toEqual([{ budget: "a hosted page", minified: 0, gzipped: 410 }]);
+    expect(raiseSaid(raised[0])).toBe("0.4 KB gzipped");
+  });
+
   it("is not found where a limit stays or comes down, or where the file before had none", () => {
     expect(hostedLimitsRaised(file(100_000, 90_000), file(100_000, 89_000))).toEqual([]);
     expect(hostedLimitsRaised(null, file(100_000, 90_000))).toEqual([]);

@@ -47,7 +47,8 @@ describe("the sizes file", () => {
     for (const [name, entry] of Object.entries(sizes.sizes)) {
       if (name === WORKER_NAME) continue;
       expect(entry.limit, name).toEqual(limitFrom(entry.base, FIRST_LOAD.includes(name) ? FIRST_LOAD_RULE : RULE));
-      expect(entry.reason, name).toMatch(/over its size at 0\.4\.18/);
+      // A budget added later is counted from its size when it was added (`write-sizes.mjs --add`).
+      expect(entry.reason, name).toMatch(/over its size at \d+\.\d+\.\d+/);
     }
     expect(limitFrom({ minified: 10_000, gzipped: 1_000_000 })).toEqual({ minified: 10_000 + 8 * 1024, gzipped: 1_050_000 });
     expect(limitFrom({ minified: 100_000 }, FIRST_LOAD_RULE)).toEqual({ minified: 102_000 });
@@ -149,5 +150,23 @@ describe("a limit that is not there", () => {
     expect(face!.noLimit).toMatch(/has no limit/);
     const measured = { name: face!.name, minified: 1, gzipped: 1, budget: {}, carries: [], defers: [], noLimit: face!.noLimit };
     for (const GRAVIEW_BUDGET of ["warn", "fail"]) expect(budgetFailures(measured, { env: { GRAVIEW_BUDGET }, warn: () => {} })).toEqual([face!.noLimit]);
+  });
+});
+
+describe("Cloud's worker, held gzipped alone", () => {
+  it("is said past where its warning starts, not over its budget, and its summary and a build's report read its gzipped limit", async () => {
+    // @ts-expect-error — a plain .mjs module, without types.
+    const { oversMarkdown, warnPast } = await import("../scripts/lib/budget-mode.mjs");
+    // @ts-expect-error — a plain .mjs module, without types.
+    const { budgetDeltas, deltaMarkdown } = await import("../scripts/lib/budget-delta.mjs");
+    const said: { name: string; minified: number; gzipped: number; budget: Size; level?: string; over: Size }[] = [];
+    const measure = { name: WORKER_NAME, minified: 9_000_000, gzipped: 2_900 * 1024 };
+    expect(warnPast(measure, WORKER_LIMIT.warnAt, { env: {}, warn: (one: (typeof said)[number]) => said.push(one) })).toBe(true);
+    expect(said[0]!.level).toBe("where its warning starts");
+    const summary = oversMarkdown(said) as string;
+    expect(summary).not.toContain("NaN");
+    expect(summary).toContain("2,867,200 gzipped");
+    const row = { name: WORKER_NAME, holds: "one bundle, gzipped", minified: 9_000_000, gzipped: 3_200_000, upFront: null, later: null, budget: { minified: null, gzipped: 3_072_000 } };
+    expect(deltaMarkdown(budgetDeltas([row], [row])) as string).toContain("3,200,000 / 3,072,000 gzipped **over**");
   });
 });

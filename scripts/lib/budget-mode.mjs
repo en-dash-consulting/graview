@@ -112,7 +112,7 @@ export function warnPast(measure, warnAt, { env = process.env, warn = reportOver
   if (!warnAt) return false;
   const over = bytesOver({ ...measure, budget: warnAt });
   if (over.minified === 0 && over.gzipped === 0) return false;
-  warn({ ...measure, budget: warnAt, over }, env);
+  warn({ ...measure, budget: warnAt, level: "where its warning starts", over }, env);
   return true;
 }
 
@@ -123,7 +123,8 @@ export function overSentence(measure, over = bytesOver(measure)) {
   const by = [over.minified > 0 ? `${n(over.minified)} B minified` : null, over.gzipped > 0 ? `${n(over.gzipped)} B gzipped` : null].filter(Boolean).join(" and ");
   const measured = measure.gzipped === undefined ? `${n(measure.minified)} B` : measure.budget.minified === undefined ? `${n(measure.gzipped)} B gzipped` : `${n(measure.minified)} / ${n(measure.gzipped)} B`;
   const may = measure.budget.gzipped === undefined ? `${n(measure.budget.minified)} B` : measure.budget.minified === undefined ? `${n(measure.budget.gzipped)} B gzipped` : `${n(measure.budget.minified)} / ${n(measure.budget.gzipped)} B`;
-  return `${measure.name} is ${by} over its budget: ${measured} against ${may}`;
+  // A size past where its warning starts says so, not that it is over its budget (`warnPast`).
+  return `${measure.name} is ${by} over ${measure.level ?? "its budget"}: ${measured} against ${may}`;
 }
 
 /**
@@ -153,7 +154,7 @@ export function holdBytes(measure, { env = process.env, warn = reportOver } = {}
 export function reportOver(record, env = process.env) {
   const over = record.over ?? bytesOver(record);
   if (env.GRAVIEW_BUDGET_REPORT) {
-    appendFileSync(env.GRAVIEW_BUDGET_REPORT, `${JSON.stringify({ name: record.name, minified: record.minified, gzipped: record.gzipped, budget: record.budget, over })}\n`);
+    appendFileSync(env.GRAVIEW_BUDGET_REPORT, `${JSON.stringify({ name: record.name, minified: record.minified, gzipped: record.gzipped, budget: record.budget, ...(record.level ? { level: record.level } : {}), over })}\n`);
   } else {
     process.stdout.write(`${annotation({ ...record, over })}\n`);
   }
@@ -196,7 +197,7 @@ export function oversMarkdown(overs) {
     "|---|---:|---:|---:|---:|",
   ];
   for (const one of overs) {
-    const pair = (a, b) => (b === undefined ? n(a) : `${n(a)} / ${n(b)}`);
+    const pair = (a, b) => (b === undefined || b === null ? n(a) : a === undefined || a === null ? `${n(b)} gzipped` : `${n(a)} / ${n(b)}`);
     lines.push(`| ${one.name} | ${n(one.over.minified)} | ${n(one.over.gzipped)} | ${pair(one.minified, one.gzipped)} | ${pair(one.budget.minified, one.budget.gzipped)} |`);
   }
   return `${lines.join("\n")}\n`;

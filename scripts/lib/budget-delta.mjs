@@ -33,6 +33,15 @@ import {
 import { bundleWorker, WORKER_BUDGET, WORKER_BUDGET_NAME } from "./import-cost.mjs";
 import { limitOf } from "./sizes.mjs";
 
+/** A limit, or none while a budget has no entry in `scripts/sizes.json` yet, so `write-sizes.mjs --add` can measure it to count one. */
+const limitOrNone = (limit) => {
+  try {
+    return limit();
+  } catch {
+    return undefined;
+  }
+};
+
 /** The hosted page before each face draws, as `a-hosted-page-keeps-to-its-budget.test.ts` names it. */
 export const beforeFaceName = (face) => `a hosted page before its ${face} face draws`;
 export const COMPOSER_DOOR_NAME = "the composer a hosted page fetches";
@@ -60,7 +69,7 @@ const row = (name, holds, size, { upFront, later, budget } = {}) => ({
   gzipped: size.gzipped ?? null,
   upFront: upFront ? { minified: upFront.minified, gzipped: upFront.gzipped ?? null } : null,
   later: later ? { minified: later.minified, gzipped: later.gzipped ?? null } : null,
-  budget: budget ? { minified: budget.minified, gzipped: budget.gzipped ?? null } : null,
+  budget: budget ? { minified: budget.minified ?? null, gzipped: budget.gzipped ?? null } : null,
 });
 
 /** Every entry of `BUDGET_ENTRY_NAMES`, measured from this checkout (the worker from `dist/`, so after `pnpm build`). */
@@ -79,14 +88,14 @@ export async function measureEveryBudget(repo, { log = () => {} } = {}) {
   rows.push(row(HOSTED_BUDGET_NAMES[0], "up front", hosted.upFront, { upFront: hosted.upFront, later: hosted.whenAsked, budget: HOSTED_PAGE_BUDGET }));
   rows.push(row(HOSTED_BUDGET_NAMES[1], "up front", handed.upFront, { upFront: handed.upFront, later: handed.whenAsked, budget: HOSTED_PAGE_COMPILED_BUDGET }));
   for (const [face, one] of Object.entries(hosted.beforeDrawn)) {
-    rows.push(row(beforeFaceName(face), "up front and the face", one, { upFront: hosted.upFront, later: { minified: one.fetched }, budget: beforeDrawnLimit(face) }));
+    rows.push(row(beforeFaceName(face), "up front and the face", one, { upFront: hosted.upFront, later: { minified: one.fetched }, budget: limitOrNone(() => beforeDrawnLimit(face)) }));
   }
 
   log(COMPOSER_DOOR_NAME);
   const door = await measureComposerDoor(repo);
   rows.push(row(COMPOSER_DOOR_NAME, "behind its door", door.door, { upFront: door.upFront, later: door.door, budget: COMPOSER_BUDGET.door }));
   log(COMPOSER_ALONE_NAME);
-  rows.push(row(COMPOSER_ALONE_NAME, "in all", await measureComposerAlone(repo), { budget: limitOf(COMPOSER_ALONE_NAME) }));
+  rows.push(row(COMPOSER_ALONE_NAME, "in all", await measureComposerAlone(repo), { budget: limitOrNone(() => limitOf(COMPOSER_ALONE_NAME)) }));
 
   log(WORKER_BUDGET_NAME);
   const dir = mkdtempSync(join(tmpdir(), "graview-budget-delta-"));
