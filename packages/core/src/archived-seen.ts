@@ -244,9 +244,9 @@ function judgesPublishing(store: Store<AnySchema>): void {
  * its own. An archive with a gap and no such epoch after it is refused,
  * since what the gap held could not be judged.
  */
-export function archivedSeenBy<S extends AnySchema>(store: Store<S>, archive: ArchivedOps, principal: Principal, range: { readonly from: number; readonly to: number }): ArchivedSeen {
+export function archivedSeenBy<S extends AnySchema>(store: Store<S>, archive: ArchivedOps, principal: Principal, range: { readonly from: number; readonly to: number }, options: ArchivedSeenOptions = {}): ArchivedSeen {
   const seat = seatOf(store);
-  if (seat) return archivedSeenBy(seat.store, archive, principal, range);
+  if (seat) return archivedSeenBy(seat.store, archive, principal, range, options);
   const { from, to } = range;
   if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < from) throw new RangeError(`No range from seq ${from} to seq ${to}`);
   judgesPublishing(store as unknown as Store<AnySchema>);
@@ -265,7 +265,7 @@ export function archivedSeenBy<S extends AnySchema>(store: Store<S>, archive: Ar
   const epochs = past ? view.log.epochs().filter((epoch) => epoch.seq >= from && epoch.seq < to && reaches(epoch)) : [];
   if (from >= begins || !past) return { ops: ops.slice(at(from), at(to)), epochs, ...(from < begins ? { keptFrom: begins } : {}) };
   // Behind where the archive begins, what was kept as Busy is known only from the epoch it begins at: one that does not say it holds every record kept so (`Epoch.keptBusyWhole`) serves a seat but the owner's and the host's nothing there.
-  if (!busyExempt(principal) && whole.log.horizonEpoch()?.keptBusyWhole !== true) return { ops: ops.slice(at(from), at(to)), epochs, keptFrom: begins };
+  if (!busyExempt(principal) && whole.log.horizonEpoch()?.keptBusyWhole !== true && !neverKeptBusy(store, whole, archive, options)) return { ops: ops.slice(at(from), at(to)), epochs, keptFrom: begins };
   // A reader served behind where the archive begins is served the epoch its beginning kept of the last publish (`Epoch.published`) once.
   const held = new Set(epochs.map((epoch) => epoch.seq));
   const earlier = (archive.epochs ?? [])
@@ -273,6 +273,28 @@ export function archivedSeenBy<S extends AnySchema>(store: Store<S>, archive: Ar
     .sort((a, b) => a.seq - b.seq)
     .flatMap((epoch) => servedAlone(store, whole, epoch, principal, published) ?? []);
   return { ops: ops.slice(at(from), at(to)), epochs: [...earlier, ...epochs], keptFrom: begins };
+}
+
+/** What a host says of an app when it serves its archive (`archivedSeenBy`). */
+export interface ArchivedSeenOptions {
+  /**
+   * THE HOST'S WORD THAT THE APP NEVER KEPT A RECORD AS BUSY: no
+   * connection or transport of the host's own ever said a record of it was
+   * busy (`RemoteChange.busy`), and what came in from another app came
+   * with what that app kept so. Behind where an archive begins at an epoch that does not say it
+   * holds every record kept so (`Epoch.keptBusyWhole`), a seat is then
+   * served the epochs there as the owner is, judged by its own sight. It is
+   * not taken where anything the archive or the store holds kept a record
+   * so; and without it, such a seat is served nothing there.
+   */
+  readonly keptBusyNever?: boolean;
+}
+
+/** Whether the host says the app never kept a record as Busy, and nothing the store, its whole history or the archive holds says otherwise. */
+function neverKeptBusy(store: object, whole: object, archive: ArchivedOps, options: ArchivedSeenOptions): boolean {
+  if (options.keptBusyNever !== true) return false;
+  if (holdsBusy(store as Store<AnySchema>) || holdsBusy(whole as Store<AnySchema>) || archive.ops.some((op) => op != null && keepsBusy(op))) return false;
+  return !(archive.epochs ?? []).some((epoch) => (epoch?.keptBusy?.length ?? 0) > 0);
 }
 
 /** Part of an archive a host reads a chunk at a time, where it is too large to hold whole (`archiveWindowSeenBy`). */
@@ -295,6 +317,10 @@ export interface ArchiveWindow {
    * horizon is served to a seat but the owner's and the host's only where
    * this is the horizon now; one read up to an earlier horizon, or that does
    * not say, is refused.
+   *
+   * The horizon is a seq, not the log it was read from: a host that
+   * restores the app from a backup, or replaces its log, where the horizon
+   * lands on the same seq, walks to it again before naming it.
    */
   readonly keptBusyThrough?: number;
 }
@@ -375,7 +401,10 @@ function windowMarks<S extends AnySchema>(store: Store<S>, window: ArchiveWindow
  * moved back to the start of the gesture it would split, as a checkpoint
  * is (`store.checkpoint`); the epoch says where it landed. At the horizon
  * it is the store's own checkpoint made again from the archive — how a
- * host mends a checkpoint written before it kept `removed` and `writers`.
+ * host mends a checkpoint written before it kept `removed` and `writers`,
+ * and, over an archive that holds every op from seq 0, one written before
+ * it said it holds every record kept as Busy (`Epoch.keptBusyWhole`): a
+ * store opened on the epoch it makes says so of each checkpoint after.
  * Before the epoch an archive begins at, what made the records is gone,
  * and it is refused.
  */

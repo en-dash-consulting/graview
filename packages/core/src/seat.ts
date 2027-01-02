@@ -22,7 +22,7 @@
  * types (`AppPlace`, `Beginning`, `KindBeginning`) stay on `@graview/core`.
  */
 export { answerSeenBy } from "./answer-seen.js";
-export { archivedSeenBy, archiveFrom, archiveWindowSeenBy, type ArchivedSeen, type ArchiveWindow } from "./archived-seen.js";
+export { archivedSeenBy, archiveFrom, archiveWindowSeenBy, type ArchivedSeen, type ArchivedSeenOptions, type ArchiveWindow } from "./archived-seen.js";
 export { beginning } from "./beginning.js";
 export { placesFrom, placesOf, viewPlaceOf } from "./app-places.js";
 export { forgetSeatView } from "./seen.js";
