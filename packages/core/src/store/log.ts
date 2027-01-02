@@ -185,7 +185,7 @@ export const LOG_METHODS = {
     // Each record as the ops behind it keep it, one kept again after it too; and what the store was lent, behind it.
     const holds = holdsBusy(this);
     const busyPart = holds ? busyPieceFor(this) : undefined;
-    const busyBehind = busyPart ? busyMarksBehindOf(busyPart, this as unknown as Store<AnySchema>, seq) : [];
+    const busyBehind = busyPart ? busyMarksBehindOf(busyPart, this as unknown as Store<AnySchema>, ops, seq) : [];
     // Whether those are every record kept so behind it: read, over a checkpoint that said its own were (`keptBusyWhole`).
     // Not where the store was lent a mark through it or later: what that mark stands for behind it is read from no op.
     const busyWhole = (!holds || (busyPart !== undefined && !lentPast(busyPart, this as unknown as Store<AnySchema>, seq))) && (this.log.horizon === 0 || this.log.horizonEpoch()?.keptBusyWhole === true);
@@ -225,9 +225,9 @@ export const LOG_METHODS = {
  * carried as it was kept behind it, since the change after it may keep
  * less — and each mark the store was lent whose change is behind it.
  */
-function busyMarksBehindOf(part: BusyPiece, store: Store<AnySchema>, seq: number): BusyMark[] {
+function busyMarksBehindOf(part: BusyPiece, store: Store<AnySchema>, ops: readonly Operation[], seq: number): BusyMark[] {
   const log = store.log;
-  const behind = new Map(part.busyMarksBehind(part.busyMarksIn({ all: () => log.all().slice(0, Math.max(0, seq - log.horizon)), epochs: () => log.epochs().filter((epoch) => epoch.seq <= seq) }), seq).map((mark) => [mark.id, mark]));
+  const behind = new Map(part.busyMarksBehind(part.busyMarksIn({ all: () => ops.slice(0, Math.max(0, seq - log.horizon)), epochs: () => log.epochs().filter((epoch) => epoch.seq <= seq) }), seq).map((mark) => [mark.id, mark]));
   for (const mark of lentMarks(part, store).values()) if (mark.through < seq) behind.set(mark.id, part.mergedMark(behind.get(mark.id), mark));
   return [...behind.values()];
 }
