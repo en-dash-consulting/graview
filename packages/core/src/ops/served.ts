@@ -1,4 +1,5 @@
 import { isUnset, splicedRecord, UNSET, type Primitive } from "../graph/primitives.js";
+import { untouched } from "../graph/touched.js";
 import { edgeId, type AnyGraphNode, type GraphEdge } from "../graph/types.js";
 import { actingAs } from "../permissions/policy.js";
 import type { Principal } from "../permissions/types.js";
@@ -30,6 +31,12 @@ import type { Writers } from "./writers.js";
  * there. The graph as it stands now is the store's; the walk takes the
  * log's ops back from the end to the first op asked about, then forward,
  * reading and writing only an overlay of what differs from now.
+ *
+ * Every record the walk holds is held without the four the fold stamps
+ * (`touched.ts`): a record read from the graph now, or put back as a
+ * removal carried it, says no more than one folded forward from its add.
+ * A walk begun at any op then judges each record as a walk from the start
+ * does, and serves each op the same.
  */
 
 /** The graph as it stands now, read by the walk. */
@@ -89,6 +96,8 @@ class Moment {
   private seq = Number.MAX_SAFE_INTEGER;
   /** Who wrote the fields the op under way has written so far. */
   private readonly wrote = new Map<string, string | undefined>();
+  /** Each record read from the graph now, without the four: read once, so the same record is the same object every time it is asked for. */
+  private readonly bare = new WeakMap<AnyGraphNode, AnyGraphNode>();
 
   constructor(
     private readonly present: Present,
@@ -124,11 +133,15 @@ class Moment {
 
   node(id: string): AnyGraphNode | undefined {
     if (this.nodes.has(id)) return this.nodes.get(id) ?? undefined;
-    return this.present.getNode(id);
+    const now = this.present.getNode(id);
+    if (!now) return undefined;
+    let bare = this.bare.get(now);
+    if (!bare) this.bare.set(now, (bare = untouched(now)));
+    return bare;
   }
 
   setNode(id: string, node: AnyGraphNode | null): void {
-    this.nodes.set(id, node);
+    this.nodes.set(id, node && untouched(node));
   }
 
   setEdge(edge: GraphEdge, there: boolean): void {
@@ -273,7 +286,7 @@ function serveOne(primitive: Primitive, moment: Moment, judge: ServedJudge, by: 
       .incident(id)
       .filter((edge) => judge.edgeClean(edge) && endServed(edge.from === id ? edge.to : edge.from))
       .map((edge) => ({ op: "add-edge", edge }));
-    const faithful = primitive.op === "add-node" && after === primitive.node && links.length === 0;
+    const faithful = primitive.op === "add-node" && after === now && links.length === 0;
     return { primitives: faithful ? [primitive] : [{ op: "add-node", node: after }, ...links], faithful };
   }
   if (before && !after) {

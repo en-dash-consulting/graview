@@ -1,5 +1,5 @@
 import { isUnset, UNSET, type Primitive } from "../graph/primitives.js";
-import { edgeId, type AnyGraphNode } from "../graph/types.js";
+import type { AnyGraphNode } from "../graph/types.js";
 import { actingAs } from "../permissions/policy.js";
 import type { Principal } from "../permissions/types.js";
 import type { Lineage } from "./lineage.js";
@@ -63,7 +63,6 @@ export function noteLatest(latest: Latest, op: Operation, at: number): Set<numbe
     if (primitive.op === "add-node") take(latest.adds, primitive.node.id);
     else if (primitive.op === "patch-node") for (const field of Object.keys(primitive.after)) take(latest.fields, `${primitive.id}\u0000${field}`);
     else if (primitive.op === "splice-text") take(latest.fields, `${primitive.id}\u0000${primitive.field}`);
-    else if ((primitive.op === "add-edge" || primitive.op === "remove-edge") && latest.edges) take(latest.edges, edgeId(primitive.edge));
   }
   return was;
 }

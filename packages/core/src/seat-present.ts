@@ -320,8 +320,9 @@ export function presentBase(base: GraphSnapshot, lens: SeatLens): GraphSnapshot 
  * a seat served nothing of the past. What is now moves only by an op: as
  * the served log grows, an op before is served again only where a new op
  * takes from it the last write of a field or a record (`noteLatest`), or
- * touches a record it touched, and a suggestion it is or votes on stops or
- * starts waiting; the new ones are served, and nothing else.
+ * touches a record it touched, or takes away or makes again a link it
+ * made, and a suggestion it is or votes on stops or starts waiting; the
+ * new ones are served, and nothing else.
  */
 interface PresentHeld {
   readonly from: readonly Operation[];
@@ -330,6 +331,8 @@ interface PresentHeld {
   readonly latest: Latest;
   /** Where each record id is touched in `from`: the ops to serve again when one is taken away or put back. */
   readonly at: Map<string, number[]>;
+  /** Where each link is made in `from`: every op that made it is served again when a later one takes it away or makes it again. */
+  readonly made: Map<string, number[]>;
   /** Where each suggestion, and each vote on one, is in `from`. */
   readonly suggested: Map<string, number[]>;
   waiting: ReadonlySet<string>;
@@ -346,7 +349,7 @@ export function presentServed(store: Judged, principal: Principal, ops: readonly
   if (held && (held.from !== ops || held.length > ops.length)) held = undefined;
   const waiting = waitingIn(store.log);
   if (!held) {
-    held = { from: ops, length: 0, out: [], latest: { fields: new Map(), adds: new Map(), edges: new Map() }, at: new Map(), suggested: new Map(), waiting };
+    held = { from: ops, length: 0, out: [], latest: { fields: new Map(), adds: new Map() }, at: new Map(), made: new Map(), suggested: new Map(), waiting };
     keepSeat(seats, key, held);
   }
   if (held.length === ops.length && held.waiting === waiting) return held.out;
@@ -367,6 +370,14 @@ export function presentServed(store: Judged, principal: Principal, ops: readonly
       else if (primitive.op === "patch-node" || primitive.op === "splice-text") {
         const added = held.latest.adds.get(primitive.id);
         if (added !== undefined && added !== at) again.add(added);
+      } else {
+        const link = edgeId(primitive.edge);
+        let list = held.made.get(link);
+        for (const was of list ?? []) again.add(was);
+        if (primitive.op === "add-edge") {
+          if (!list) held.made.set(link, (list = []));
+          if (list.at(-1) !== at) list.push(at);
+        }
       }
     }
     for (const id of touchedIds([op])) {
