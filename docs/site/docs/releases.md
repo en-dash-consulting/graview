@@ -169,7 +169,7 @@ Security and reliability fixes across what an app serves its visitors and its me
 - **Security and reliability fixes.** Several, across what an app serves its visitors and its members. Take this version promptly.
 - **A sighted seat's log grows at the cost of the change, not of the app.** Where a sight can move without its record being touched, serving a seat the log after a change read every id it had ever been judged by; now it reads only the records of the kinds the change can move. A change and its serving at 100,000 ops went from 65 ms to 1.5 ms. Each seat is served what it was before.
 - **The keyboard stays where a person puts it.** A phone's keyboard put away after a send stays away, and Escape or Cancel in a view's confirm dialog gives the keyboard back to the view.
-- **Graview Cloud's worker wins back about 4.5 KB**, which leaves room under its limit for the fixes above.
+- **Graview Cloud's worker wins back about 4.5 KB** by loading what it reaches at once instead of wrapping it to load later; the fixes above add back a little more than that.
 
 **Before you upgrade:** Breaks: nothing a host calls. Some of what an app serves its visitors and its members changes; details follow in the release notes. Additive: `StoreOptions.knownSeats`, the seats the host knows are its members (a host that opens its own store should pass its members' account seats; `createStoreHandler` passes the ids of `people` where the host gives them as a list), and `keptAsWritten` on `@graview/core`.
 
