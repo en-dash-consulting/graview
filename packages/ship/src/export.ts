@@ -112,7 +112,8 @@ export function exportBundle<S extends AnySchema>(
   const log = asWritten(store, options.log ?? store.log.all());
   const hostKinds = hostKindsOf(app);
   // Who made or touched each record as the store keeps it, the seat, as an op's author is kept; the checkpoint's own map of bindings (`Epoch.bound`) stays in the installation, and the person each such seat is, is said once, as `seatPeople`.
-  const withoutBindings = ({ bound: _bound, ...epoch }: Epoch): Epoch => epoch;
+  // Whether it holds every record kept as Busy is the store's to say of a checkpoint it made, never a bundle's (`Epoch.keptBusyWhole`).
+  const withoutBindings = ({ bound: _bound, keptBusyWhole: _whole, ...epoch }: Epoch): Epoch => epoch;
   const bundle = (log: readonly Operation[], horizon: number, checkpoint?: Epoch): AppBundle => {
     // No record says whose a person is: the mark that binds one stays in the installation (Roadmap f-invite-binds-existing-person).
     const snapshot = unseatedSnapshot(touchedAsWritten(store, store.snapshot() as GraphSnapshot), { touched: "kept" });
@@ -234,6 +235,8 @@ export function assertBundle<S extends AnySchema>(app: GraviewApp<S>, bundle: Ap
     const held = nodes.find((node) => hosted.has(node.kind));
     if (held) throw new Error(`This bundle holds ${held.kind} records, which ${app.name}'s host keeps: the app never restores them.`);
   }
+  // A checkpoint restored says nothing of holding every record kept as Busy: the store that made it says that, and a bundle never does (`Epoch.keptBusyWhole`).
+  if (bundle.checkpoint && Object.hasOwn(bundle.checkpoint, "keptBusyWhole")) throw new Error("This bundle's checkpoint says it holds every record kept as Busy, which only the store that made it says: export it again, then import.");
   if (bundle.version > (app.version ?? 1)) {
     throw new Error(
       `Bundle is at version ${bundle.version}; this declaration only reaches ${app.version ?? 1}. ` +
