@@ -250,7 +250,7 @@ export class PortHistory<S extends AnySchema = AnySchema> {
     }
     const done = (ops: readonly Operation[]): PortHistoryPage => ({ ops, asOf: head, horizon, reached: floor, ...(from > floor ? { earlier: from } : {}), ...(to < head ? { later: to } : {}) });
     // What is kept as Busy, under no session's batch but the seat's own, as the memory store serves it (`busyBatchesApart`).
-    // And what the archive's ops from the page to the horizon keep as Busy, over what the port keeps.
+    // The records kept as Busy: the port's marks, and the archive's ops from the page to the horizon.
     const marks = this.busyFor(seat, from < to && from < horizon && archive ? () => this.keepingBehind(archive, from, horizon) : undefined);
     const apart = (given: readonly Operation[], served: readonly Operation[]): readonly Operation[] => (marks && !servesPast(seat) ? busyBatchesApart(this.store.apart, seat, given, served, busyOps(given, marks)) : served);
     if (from >= to) return done([]);
@@ -510,7 +510,7 @@ export class PortHistory<S extends AnySchema = AnySchema> {
 
   /**
    * What the port keeps as Busy, for a seat served it as it read once kept so: undefined for the owner and the host, or where nothing is. Read once a head.
-   * With `behind`, the archive's ops from a page to the horizon that keep a record as Busy: those too, each record as the seat is served it now.
+   * With `behind`, the archive's ops from a page to the horizon that keep a record as Busy: those too, each record as the seat is served it now (one made open again since reads as it is now, up to the change that kept it so).
    */
   private busyFor(seat: Principal, behind?: () => readonly Operation[]): BusyMarks | undefined {
     if (busyExempt(seat)) return undefined;

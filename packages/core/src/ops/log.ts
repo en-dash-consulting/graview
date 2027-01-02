@@ -134,7 +134,10 @@ export interface Epoch {
    * said it goes to the archive with the ops before it, and without this a
    * store opened on the checkpoint would serve what the archive holds of
    * the record as it was before. Written by `store.checkpoint`, carried from
-   * the checkpoint before; never served to a seat but the owner's.
+   * the checkpoint before; never served to a seat but the owner's. An empty
+   * list where it keeps none; absent where what is kept behind it is not
+   * known (a checkpoint written before it kept them, or over one that did
+   * not), which a seat but the owner's is served nothing behind.
    */
   readonly keptBusy?: readonly BusyMark[];
   /**

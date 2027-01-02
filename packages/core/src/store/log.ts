@@ -181,8 +181,11 @@ export const LOG_METHODS = {
     if (linkWriters) for (const [id, wrote] of Object.entries(linkWriters)) (writers as Record<string, Record<string, string>>)[id] = { ...(writers as Record<string, Record<string, string>>)[id], ...wrote };
     const kept = (map: object | undefined) => map && Object.keys(map).length > 0;
     // What is kept as Busy goes behind it with the ops that kept it so, read through `@graview/core/serving/busy` (`busyPieceFor`).
-    const busyPart = logHoldsBusy(this.log) ? busyPieceFor(this) : undefined;
+    const holds = logHoldsBusy(this.log);
+    const busyPart = holds ? busyPieceFor(this) : undefined;
     const busyBehind = busyPart ? busyPart.busyMarksBehind(busyPart.busyMarksIn(this.log), seq) : [];
+    // Said whole, an empty list where nothing is, where every mark behind it is read: the log's own, over a checkpoint that said its own whole.
+    const busyWhole = (!holds || busyPart !== undefined) && (this.log.horizon === 0 || this.log.horizonEpoch()?.keptBusy !== undefined);
     // What people declined, so the undo or unlink that said it can go to the archive and the actor still not make it again.
     const carried = this.log.horizonEpoch()?.declines;
     const declines = DECLINES.kept ? DECLINES.kept(ops, this.actMeanings(), carried) : carried;
@@ -205,7 +208,7 @@ export const LOG_METHODS = {
       ...given("enabledModules", ops.slice(0, seq - this.log.horizon).reverse().find((op) => op.enabledModules)?.enabledModules ?? this.log.horizonEpoch()?.enabledModules),
       ...given("publishedThrough", PUBLISHING.seq?.(this, seq)),
       // Each record kept as Busy by a change behind it, so what the archive holds of it is still served as it read once kept so.
-      ...(busyBehind.length > 0 && { keptBusy: busyBehind }),
+      ...((busyBehind.length > 0 || busyWhole) && { keptBusy: busyBehind }),
       // Every part above written where there was something to keep: one absent kept nothing. Not where what was removed behind it is not known (a store opened on a checkpoint that did not keep it).
       ...(removed && { whole: true as const }),
     };
