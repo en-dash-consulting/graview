@@ -779,6 +779,8 @@ function mountOnce<S extends AnySchema>(element: HTMLElement, options: MountWork
       return;
     }
     if (awaySince === undefined) return;
+    /* Shown again from now, a stop this very moment included. */
+    shownAgain = at;
     /* What its hidden clock has not counted since its last tick is counted now, as a tick would: a spell with no tick in it counts too. */
     const over = countHidden(at);
     if (over) return hiddenTooLong(over, at);
@@ -787,7 +789,6 @@ function mountOnce<S extends AnySchema>(element: HTMLElement, options: MountWork
       one.since = at;
     }
     awaySince = undefined;
-    shownAgain = at;
     ticked = at;
   };
   /*
@@ -807,13 +808,17 @@ function mountOnce<S extends AnySchema>(element: HTMLElement, options: MountWork
     return undefined;
   };
   const hiddenAllowed = () => Math.max(AWAY_MS, limits.pushMs);
-  const hiddenTooLong = (one: Waiting, at: number) =>
+  /* A stop by the hidden clock: the view had its whole minute while away, and is not started again for it. */
+  let byHiddenClock = false;
+  const hiddenTooLong = (one: Waiting, at: number): void => {
+    byHiddenClock = true;
     fail("slow", `It took longer than the ${hiddenAllowed().toLocaleString("en-US")} ms a view may take while its page is hidden to draw what it was shown.`, {
       waitedMs: exact(at - one.sentAt),
       awayMs: exact(awayOf(one, at)),
       hidden: true,
       limitMs: hiddenAllowed(),
     });
+  };
   const froze = () => {
     const at = window.performance.now();
     /* Hidden already, what passed since its last tick is counted before it sleeps. */
@@ -886,7 +891,8 @@ function mountOnce<S extends AnySchema>(element: HTMLElement, options: MountWork
     failed = true;
     stop();
     /* Stopped by its clocks soon after its page was shown again: started once more, in a worker of its own, the plain face not drawn. */
-    if (again && RETRIED.has(reason) && shownMs !== undefined && shownMs <= RETRY_WITHIN_MS) {
+    /* Not one resting off its page: that one is let go, as ever, and drawn anew where its page is gone back to. */
+    if (again && !resting && !byHiddenClock && RETRIED.has(reason) && shownMs !== undefined && shownMs <= RETRY_WITHIN_MS) {
       heights?.disconnect();
       unfollowPanel();
       drawing?.dispose();

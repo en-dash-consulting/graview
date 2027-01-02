@@ -1041,7 +1041,6 @@ export function createGuestHost<S extends AnySchema>(given: GuestHostOptions<S>)
     }
     owed = false;
     pushes += 1;
-    if (options.oneAtATime) inHand = pushes;
     /* What it is handed now may really be taller: a height asked for after a push is judged afresh. */
     growth.pushed();
     unanswered.add(pushes);
@@ -1052,6 +1051,8 @@ export function createGuestHost<S extends AnySchema>(given: GuestHostOptions<S>)
     handed = new Set([...(now.node ? [now.node.id] : []), ...(now.nodes ?? []).map((node) => node.id)]);
     for (const node of [...(now.node ? [now.node] : []), ...(now.nodes ?? [])]) kindsHanded.add(node.kind);
     options.send({ type: "props", props: options.hand ? options.hand(now) : now, push: pushes, ...(heres > 0 ? { heres } : {}) });
+    /* In its hands once sent: a push that could not be made leaves the next change free to push. */
+    if (options.oneAtATime) inHand = pushes;
   };
 
   /* A change to a record it was handed, or to one of a kind it has been handed, whatever its manifest says it reads: a face may hand it more. */
@@ -1429,12 +1430,12 @@ export function createGuestHost<S extends AnySchema>(given: GuestHostOptions<S>)
         options.onGestures(data.bound.slice(0, 32));
         return;
       }
+      /* What changed while it drew this one goes now, before the answer is heard: it is not drawn until that is answered too. */
+      if (answers && data.push === inHand) {
+        inHand = undefined;
+        if (owed) push();
+      }
       if (data.type === "pushed" && typeof data.push === "number" && typeof data.ms === "number" && options.onPushed) {
-        /* What changed while it drew this one goes now, before the answer is heard: it is not drawn until that is answered too. */
-        if (answers && data.push === inHand) {
-          inHand = undefined;
-          if (owed) push();
-        }
         options.onPushed(data.push, data.ms);
         return;
       }
