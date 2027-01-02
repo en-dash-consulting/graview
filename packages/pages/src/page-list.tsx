@@ -19,6 +19,7 @@ import {
   type Arrangement,
   type Condition,
   type NodeOfSchema,
+  type Principal,
   offersTouches,
   kindListOf,
   hostWindowStateOf,
@@ -366,7 +367,7 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
     [store, facts],
   );
   // An act no role can take is a note for whoever may change the app, and nobody else's.
-  const withheld = withheldToldTo(context, principal, facts.actions.withheld);
+  const withheld = withheldToldTo(context, principal ?? (store as { readonly seenFor?: Principal }).seenFor, facts.actions.withheld);
   /*
    * WHICH BEGINNINGS STAND OPEN, per kind: every one where there is nothing
    * yet, none otherwise, and a kind followed from another starts over.

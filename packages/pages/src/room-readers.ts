@@ -1,5 +1,5 @@
-import { talkOfSchema, type AnySchema, type GraviewApp, type Principal, type Store } from "@graview/core";
-import { isRoomsOwn, mayReadRoom, ROOMS_GRANT, type ResolvedRoom } from "@graview/core/rooms";
+import { sightedKinds, sightReaches, talkOfSchema, type AnySchema, type GraviewApp, type Principal, type Store } from "@graview/core";
+import { ANY_RECORD, isFrameworkActName, isRoomsOwn, mayReadRoom, ROOMS_GRANT, type ResolvedRoom } from "@graview/core/rooms";
 
 /*
  * WHO READS WHAT IS SAID HERE, BEYOND THE APP'S MEMBERS (Graview HQ
@@ -18,8 +18,8 @@ export const MEMBERS_POST = "Only the app's members may post here.";
 /** The seat the declaration's word stands for, where the host says nothing: somebody signed out, holding no role. */
 const SIGNED_OUT: Principal = { kind: "human", roles: [], shared: true };
 
-/** Whether a grant's acts are only the framework's own talk: what its grant to post gives. */
-const onlyTalk = (mutations: readonly string[] | "*"): boolean => mutations !== "*" && ROOMS_GRANT.mutations !== "*" && mutations.every((name) => (ROOMS_GRANT.mutations as readonly string[]).includes(name));
+/** Whether a grant's acts are only the framework's own: what its grant to post gives, and its `graview:` acts (acting as another, say). */
+const onlyFramework = (mutations: readonly string[] | "*"): boolean => mutations !== "*" && mutations.length > 0 && mutations.every((name) => isFrameworkActName(name) || (ROOMS_GRANT.mutations as readonly string[]).includes(name));
 
 /**
  * WHETHER THE DECLARATION SAYS PEOPLE COME IN BY THE APP'S LINK, where its
@@ -30,7 +30,7 @@ const onlyTalk = (mutations: readonly string[] | "*"): boolean => mutations !== 
  */
 export function declarationLetsLinkIn(store: Store<AnySchema>, app: GraviewApp<AnySchema> | undefined): boolean {
   // The framework's own grant to post says visitors so each room's rules reach them; it lets nobody in, though a seat's view hands it on copied.
-  if ((store.policy?.grants ?? []).some((grant) => grant.roles === "*" && grant.visitors === true && !isRoomsOwn(grant) && !onlyTalk(grant.mutations))) return true;
+  if ((store.policy?.grants ?? []).some((grant) => grant.roles === "*" && grant.visitors === true && !isRoomsOwn(grant) && !onlyFramework(grant.mutations))) return true;
   if ((talkOfSchema(store.schema)?.visitors ?? false) !== false) return true;
   const pages = app?.pages as { readonly site?: unknown } | undefined;
   if (pages?.site !== undefined && pages.site !== false) return true;
@@ -51,11 +51,16 @@ export function linkSeatOf(store: Store<AnySchema>, app: GraviewApp<AnySchema> |
 /**
  * WHETHER PEOPLE WHO CAME BY THE APP'S LINK READ WHAT IS SAID IN A ROOM: the
  * seat they are served as may read it (its `read`, as the room's sight
- * reads it). A record's thread is judged by its room alone: a seat's view
- * cannot ask what another seat sees, and a notice said where a record is
- * kept from them errs the safe way. A room to the owners is read by
+ * reads it), and for a thread on a kind, some sight of that kind reaches
+ * that seat. Judged by roles, never by another seat's view: which of the
+ * kind's records they see is not asked, and a notice said where one record
+ * is kept from them errs the safe way. A room to the owners is read by
  * whoever began each conversation and the owners alone.
  */
-export function readByLink(room: ResolvedRoom, seat: Principal | undefined): boolean {
-  return seat !== undefined && room.to !== "owners" && mayReadRoom(room, seat.roles);
+export function readByLink(store: Store<AnySchema>, room: ResolvedRoom, seat: Principal | undefined): boolean {
+  if (seat === undefined || room.to === "owners" || !mayReadRoom(room, seat.roles)) return false;
+  const kind = room.about;
+  const policy = store.policy;
+  if (kind === undefined || kind === ANY_RECORD || !sightedKinds(policy).has(kind)) return true;
+  return (policy?.sees ?? []).some((sight) => sight.kinds.includes(kind) && sightReaches(policy, sight, seat, kind));
 }

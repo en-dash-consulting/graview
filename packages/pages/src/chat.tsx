@@ -531,7 +531,7 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
     );
   }
   // Read by people who came by the app's link, as the host serves them, or as the declaration lets them in: said before anybody posts.
-  const readers = !reply && readByLink(room, linkSeatOf(context.store, context.app, context.linkSeat));
+  const readers = !reply && readByLink(context.store, room, linkSeatOf(context.store, context.app, context.linkSeat));
   const pictures = attaching.on ? attaching.pictures : [];
   // Something to send: words, or a picture; never while a picture is still on its way to the host.
   const ready = (text.trim() !== "" || pictures.length > 0) && attaching.busy === null;

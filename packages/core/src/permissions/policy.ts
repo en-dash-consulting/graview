@@ -746,7 +746,7 @@ export function permits(
         wouldNeed,
         message: said(policy, names, kind, who, words),
         ...(ridden && !shared ? { onlyWhatYouMade: true as const } : {}),
-        ...(!shared && !ridden && who === none ? { noRoleCan: true as const } : {}),
+        ...(wouldNeed.length === 0 && who === none ? { noRoleCan: true as const } : {}),
       },
     };
   }
@@ -778,7 +778,7 @@ export function permits(
       ...(kind === undefined ? {} : { kind }),
       wouldNeed,
       message: said(policy, [mutation], kind, who, words),
-      ...(who === NO_ROLE_CAN ? { noRoleCan: true as const } : {}),
+      ...(wouldNeed.length === 0 && who === NO_ROLE_CAN ? { noRoleCan: true as const } : {}),
     },
   };
 }

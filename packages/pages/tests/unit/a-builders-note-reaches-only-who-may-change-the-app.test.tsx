@@ -7,6 +7,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { PagesApp, type PageContext } from "../../src/index.js";
+import { withheldToldTo } from "../../src/withheld-acts.js";
 
 /*
  * A BUILDER'S NOTE REACHES ONLY WHO MAY CHANGE THE APP. An act no role can
@@ -59,6 +60,22 @@ describe("a builder's note reaches only who may change the app", () => {
       expect(verdict.refusal.message).toMatch(NOTE);
       expect(verdict.refusal.noRoleCan).toBe(true);
     }
+  });
+
+  it("a refusal where some role could act is no gap of the declaration's", () => {
+    const store = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations as never, policy: { grants: [{ roles: ["planner"], mutations: "*" }] }, snapshot: { nodes: [{ id: "v-florist", kind: "vendor", label: "The florist" }], edges: [] } as never });
+    const verdict = store.permits({ name: "remove-vendor", args: { id: "v-florist" } } as never, visitor);
+    expect(verdict.ok).toBe(false);
+    if (!verdict.ok) expect(verdict.refusal.noRoleCan).toBeUndefined();
+  });
+
+  it("an owner the declaration lets change the app is told it too", async () => {
+    // Every act to the planner but one: whoever is given every act changes the app, and a grant that excepts one does not.
+    const store = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations as never, policy: { grants: [{ roles: ["owner"], mutations: "*" }, { roles: ["planner"], mutations: [] }] }, snapshot: { nodes: [{ id: "v-florist", kind: "vendor", label: "The florist" }], edges: [] } as never });
+    const judged = withheldToldTo({ store }, { kind: "human", id: "p-ana", roles: ["owner"] }, [{ refusal: { mutation: "remove-vendor", wouldNeed: [], message: "no role can", noRoleCan: true } }]);
+    expect(judged.length).toBe(1);
+    expect(withheldToldTo({ store }, { kind: "human", id: "p-bo", roles: ["planner"] }, judged)).toEqual([]);
+    expect(withheldToldTo({ store, studio: <span /> }, visitor, judged)).toEqual([]);
   });
 
   it("a visitor's record page carries no declaration finding", async () => {
