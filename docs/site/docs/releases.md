@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.4.21`](https://graview.dev/docs/releases.html#v0-4-21)
 - [`0.4.20`](https://graview.dev/docs/releases.html#v0-4-20)
 - [`0.4.19`](https://graview.dev/docs/releases.html#v0-4-19)
 - [`0.4.18`](https://graview.dev/docs/releases.html#v0-4-18)
@@ -160,9 +161,25 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.4.20
+## 0.4.21
 
 Published January 2, 2027 · the current version
+
+Security and reliability fixes, a comment box that says who will read it, and a reader who sees a publish the moment it lands. Take this version promptly.
+
+- **Security and reliability fixes.** Several, across what an app serves its visitors and its members, and what a host serving through its storage port serves. Take this version promptly.
+- **A comment box says who will read it.** Where people who open the app’s link may read a room, its composer, a record’s thread, a reply’s box and Talk’s composer say “People who open this app’s link can read this, with your name.” above the box, and the field is described by it. An agent posting there is told the same.
+- **A reader sees a publish without a reload.** An open page draws what its app publishes as soon as everything waiting is published.
+- **Graview Cloud’s worker carries 8.6 KB less** (2,533,660 to 2,524,902 bytes minified, 6.1 KB less gzipped), by loading at once what it reaches instead of wrapping it to load later.
+- **Every byte limit is one entry in one file.** `scripts/sizes.json` holds each budget’s limit and what it measured at each release; a hosted page’s first load is held to 2% over what it measured at 0.4.18, and the other pages to 5% or 8 KB. A host serving through its storage port (98% of its limit) and the composer a hosted page fetches (98%) are the two nearest theirs.
+
+**Before you upgrade:** Breaks: nothing a host calls. Some of what an app serves its visitors and its members changes; details follow in the release notes. Additive: `linkSeat`, the seats that come by an app’s link (or `null` when only members get in), on a page’s context, `mount`’s and `<Embed>`’s options, the preview’s options and the tool runtime’s options, with `LinkSeat` and `readByLink` on `@graview/core`; a host that passes nothing gets the notice wherever a room might be read by the link. post-message’s answer may carry `readers`. A withheld op on the wire, in `/graview/state` and `/graview/since`, and in a seat’s view of the log may now carry `publishedThrough` where the op it stands for is a publish. Stored data, the wire format, declarations and derived tool names are otherwise unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.4.21) · [The full changelog for 0.4.21](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0421)
+
+## 0.4.20
+
+Published January 2, 2027
 
 Security and reliability fixes across what an app serves its visitors and its members, and a sighted seat's log grows at the cost of the change. Take this version promptly.
 

@@ -1,5 +1,30 @@
 # @graview/ship
 
+## 0.4.21
+
+### Patch Changes
+
+- 1bcf528: Security and reliability fixes
+  
+  Compatibility: Some of what an app serves changes; details follow in the release notes.
+- 603c1e3: A composer says who reads what is sent, above its box and before the first word: where people who open the app's link may read the room, the room's composer, a record's thread, a reply's box and Talk's composer say "People who open this app's link can read this, with your name.", and the field is described by it. The host says who comes by the link as `linkSeat` on the page's context and on `mount`'s options (`LinkSeat` from `@graview/core`: the seat signed-out visitors share, the seat of a signed-in person on the link with the role the link gives, a list of both, or `null` where only members come in), and the notice follows it and the declaration as either changes. Unsaid, it errs toward telling: the framework's own rule is that the link's people read, so only a room whose readers the link's seats hold no role of, a thread on a kind no sight shows them, and a room to the owners say nothing. `graview preview` hands its page `null` on this machine alone and says nothing where other machines reach it (`linkSeat` on its options). An agent that posts for a member into such a room is told so in the act's answer (`readers`, one line; `linkSeat` on the tool runtime's options).
+  
+  A composer closed to the seat no longer says "Only  may post here." to a visitor: a visitor, a person on the link whatever role it gives, or a room that names no roles, is told "Only the app's members may post here." A page handed only its seat's view judges that seat. A member kept out of a room is still told who may post.
+  
+  An act no role can take is marked on its refusal (`Refusal.noRoleCan`), and a record's and a list's page, a problem's repairs, the Inspector's struck acts and the first screen's way in say it only to a seat that may change the app (one the declaration lets, or a member the host handed the studio's door). A refusal names the roles that could take an act to members only: a visitor or a person on the link is told "only the app's members may", in the words and in the struck act's mark (`data-withheld="members"`).
+  
+  Compatibility: stored data, the wire and declarations are unchanged; the derived tool names and input schemas are unchanged, and the answer to post-message may carry `readers`. `linkSeat` is a new optional field on a page's context, `mount`'s and the preview's options and the tool runtime's options, and a refusal that carries `noRoleCan` says the same sentence as before.
+- 7cff602: The names Graview Cloud's worker imports come to 8,758 bytes fewer minified (2,533,660 to 2,524,902), and 6,233 fewer gzipped (870,037 to 863,804). A Worker bundles one file, so an `import()` in it fetches nothing, and esbuild wraps the fetched module and every module it reaches in a lazy initializer: the seat's tools fetched the describer, the rule lines, the bounded reads, the drafter, one act on several records and the subscriptions, its responders fetched where a question goes and the model's turn, and a compiled app fetched the compiler, and together those wrapped 144 of the worker's modules. Each is now reached through its package's own `imports` (`#graview-tools/tool-parts`, `#graview-tools/conversation-parts`, `#graview-tools/model-parts`, `#graview-core/compiler`), which import them up front under the `workerd` condition a Worker's bundler resolves with, and fetch them as before everywhere else. No page loads more up front: a hosted page handed a compiled app loads 5 bytes less, and an embed with the studio handed in 8 less. `sourceAliases` resolves a package's own imports to their sources too, so an app running the framework from a checkout never reaches a built copy beside them.
+  
+  Compatibility: nothing changes for a host but the bytes its Worker carries; a page and Node fetch each part when it is first asked for, as before.
+- Updated dependencies [36b482f]
+- Updated dependencies [6717dfc]
+- Updated dependencies [1bcf528]
+- Updated dependencies [603c1e3]
+- Updated dependencies [d5f17ca]
+- Updated dependencies [7cff602]
+  - @graview/core@0.4.21
+
 ## 0.4.20
 
 ### Patch Changes

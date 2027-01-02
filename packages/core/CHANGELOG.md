@@ -1,5 +1,32 @@
 # @graview/core
 
+## 0.4.21
+
+### Patch Changes
+
+- 36b482f: A hosted page's first load is held to 2% over what it measured at 0.4.18, in `scripts/sizes.json`, where every byte limit now is, counted once and kept there: the limit of `a hosted page` rises 18.0 KB (6.0 KB gzipped), from 962,921 to 981,317 bytes minified, and that of `a hosted page handed a compiled app` 16.9 KB (5.5 KB gzipped), from 911,788 to 929,112. The composer's door, `the composer a hosted page fetches`, is held to 5% over its 0.4.18 size, 9.5 KB more (2.4 KB gzipped), from 464,700 to 474,456. What a page loads did not grow with this: at 0.4.20 a hosted page measures 946,317 bytes up front and one handed a compiled app 891,661, each under the limit it had.
+  
+  Compatibility: nothing changes for a host but the room a page's first load is held to.
+- 6717dfc: A reader's open page draws what its app publishes as soon as everything waiting is published, with no reload. A reader kept from who made a change (a signed-out visitor, or a person on the app's link who is not a member) is served the publish withheld, and a withheld op said nothing of how far readers are served, so the reader's page held the published records and went on drawing the app as it stood before. A withheld publish now keeps `publishedThrough`, the point in the log readers are served through, and nothing else of the publish: no author, call, sentence or count of what it published. What is still a draft is served to no reader, before a publish or after one.
+  
+  Compatibility: a withheld op on the wire, in `/graview/state` and `/graview/since`, and in a seat's view of the log may now carry `publishedThrough`, where the op it stands for is a publish. No other field of a withheld op changes, and no op a seat was not served before is served to it.
+- 1bcf528: Security and reliability fixes
+  
+  Compatibility: Some of what an app serves changes; details follow in the release notes.
+- 603c1e3: A composer says who reads what is sent, above its box and before the first word: where people who open the app's link may read the room, the room's composer, a record's thread, a reply's box and Talk's composer say "People who open this app's link can read this, with your name.", and the field is described by it. The host says who comes by the link as `linkSeat` on the page's context and on `mount`'s options (`LinkSeat` from `@graview/core`: the seat signed-out visitors share, the seat of a signed-in person on the link with the role the link gives, a list of both, or `null` where only members come in), and the notice follows it and the declaration as either changes. Unsaid, it errs toward telling: the framework's own rule is that the link's people read, so only a room whose readers the link's seats hold no role of, a thread on a kind no sight shows them, and a room to the owners say nothing. `graview preview` hands its page `null` on this machine alone and says nothing where other machines reach it (`linkSeat` on its options). An agent that posts for a member into such a room is told so in the act's answer (`readers`, one line; `linkSeat` on the tool runtime's options).
+  
+  A composer closed to the seat no longer says "Only  may post here." to a visitor: a visitor, a person on the link whatever role it gives, or a room that names no roles, is told "Only the app's members may post here." A page handed only its seat's view judges that seat. A member kept out of a room is still told who may post.
+  
+  An act no role can take is marked on its refusal (`Refusal.noRoleCan`), and a record's and a list's page, a problem's repairs, the Inspector's struck acts and the first screen's way in say it only to a seat that may change the app (one the declaration lets, or a member the host handed the studio's door). A refusal names the roles that could take an act to members only: a visitor or a person on the link is told "only the app's members may", in the words and in the struck act's mark (`data-withheld="members"`).
+  
+  Compatibility: stored data, the wire and declarations are unchanged; the derived tool names and input schemas are unchanged, and the answer to post-message may carry `readers`. `linkSeat` is a new optional field on a page's context, `mount`'s and the preview's options and the tool runtime's options, and a refusal that carries `noRoleCan` says the same sentence as before.
+- d5f17ca: Security and reliability fixes
+  
+  Compatibility: Some of what an app serves changes; details follow in the release notes.
+- 7cff602: The names Graview Cloud's worker imports come to 8,758 bytes fewer minified (2,533,660 to 2,524,902), and 6,233 fewer gzipped (870,037 to 863,804). A Worker bundles one file, so an `import()` in it fetches nothing, and esbuild wraps the fetched module and every module it reaches in a lazy initializer: the seat's tools fetched the describer, the rule lines, the bounded reads, the drafter, one act on several records and the subscriptions, its responders fetched where a question goes and the model's turn, and a compiled app fetched the compiler, and together those wrapped 144 of the worker's modules. Each is now reached through its package's own `imports` (`#graview-tools/tool-parts`, `#graview-tools/conversation-parts`, `#graview-tools/model-parts`, `#graview-core/compiler`), which import them up front under the `workerd` condition a Worker's bundler resolves with, and fetch them as before everywhere else. No page loads more up front: a hosted page handed a compiled app loads 5 bytes less, and an embed with the studio handed in 8 less. `sourceAliases` resolves a package's own imports to their sources too, so an app running the framework from a checkout never reaches a built copy beside them.
+  
+  Compatibility: nothing changes for a host but the bytes its Worker carries; a page and Node fetch each part when it is first asked for, as before.
+
 ## 0.4.20
 
 ### Patch Changes

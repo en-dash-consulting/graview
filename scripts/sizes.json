@@ -1,8 +1,8 @@
 {
   "about": "Every byte budget: its limit and why, the size it is counted from (base: measured at the commit npm published as 0.4.18), and what the last two releases measured (measured, previous). The release step writes measured and previous (scripts/write-sizes.mjs) and never a limit. A limit past the rule is written as raised: { limit, why, by }, approved by the owner, with a changeset that names the entry and says the bytes.",
   "base": "0.4.18",
-  "measured": "0.4.20",
-  "previous": "0.4.18",
+  "measured": "0.4.21",
+  "previous": "0.4.20",
   "sizes": {
     "the pages face alone": {
       "limit": {
@@ -15,12 +15,12 @@
         "gzipped": 405548
       },
       "measured": {
-        "minified": 1117672,
-        "gzipped": 405984
+        "minified": 1119808,
+        "gzipped": 406741
       },
       "previous": {
-        "minified": 1118721,
-        "gzipped": 405548
+        "minified": 1117672,
+        "gzipped": 405984
       }
     },
     "a visitor's form alone": {
@@ -34,12 +34,12 @@
         "gzipped": 151432
       },
       "measured": {
-        "minified": 431389,
-        "gzipped": 152003
+        "minified": 432562,
+        "gzipped": 152417
       },
       "previous": {
-        "minified": 430101,
-        "gzipped": 151432
+        "minified": 431389,
+        "gzipped": 152003
       }
     },
     "a visitor's form handed a compiled app": {
@@ -53,12 +53,12 @@
         "gzipped": 192410
       },
       "measured": {
-        "minified": 539062,
-        "gzipped": 191775
+        "minified": 540238,
+        "gzipped": 192220
       },
       "previous": {
-        "minified": 541261,
-        "gzipped": 192410
+        "minified": 539062,
+        "gzipped": 191775
       }
     },
     "embed without the studio": {
@@ -72,12 +72,12 @@
         "gzipped": 244151
       },
       "measured": {
-        "minified": 680555,
-        "gzipped": 238138
+        "minified": 682237,
+        "gzipped": 238795
       },
       "previous": {
-        "minified": 696311,
-        "gzipped": 244151
+        "minified": 680555,
+        "gzipped": 238138
       }
     },
     "every face": {
@@ -91,12 +91,12 @@
         "gzipped": 1591490
       },
       "measured": {
-        "minified": 4396110,
-        "gzipped": 1593360
+        "minified": 4401031,
+        "gzipped": 1595268
       },
       "previous": {
-        "minified": 4393547,
-        "gzipped": 1591490
+        "minified": 4396110,
+        "gzipped": 1593360
       }
     },
     "embed with the studio handed in": {
@@ -110,12 +110,12 @@
         "gzipped": 921911
       },
       "measured": {
-        "minified": 2622900,
-        "gzipped": 922644
+        "minified": 2625168,
+        "gzipped": 923576
       },
       "previous": {
-        "minified": 2624843,
-        "gzipped": 921911
+        "minified": 2622900,
+        "gzipped": 922644
       }
     },
     "the offline embed handed a compiled app, as one file": {
@@ -129,12 +129,12 @@
         "gzipped": 925661
       },
       "measured": {
-        "minified": 2720799,
-        "gzipped": 926675
+        "minified": 2723599,
+        "gzipped": 927774
       },
       "previous": {
-        "minified": 2718303,
-        "gzipped": 925661
+        "minified": 2720799,
+        "gzipped": 926675
       }
     },
     "a guest view in a frame": {
@@ -186,12 +186,12 @@
         "gzipped": 48019
       },
       "measured": {
-        "minified": 113914,
-        "gzipped": 48076
+        "minified": 113919,
+        "gzipped": 48075
       },
       "previous": {
-        "minified": 114175,
-        "gzipped": 48019
+        "minified": 113914,
+        "gzipped": 48076
       }
     },
     "the guest host, registering a worker view": {
@@ -205,12 +205,12 @@
         "gzipped": 61869
       },
       "measured": {
-        "minified": 156711,
-        "gzipped": 61918
+        "minified": 156716,
+        "gzipped": 61921
       },
       "previous": {
-        "minified": 156946,
-        "gzipped": 61869
+        "minified": 156711,
+        "gzipped": 61918
       }
     },
     "the guest host, drawing a worker": {
@@ -225,11 +225,11 @@
       },
       "measured": {
         "minified": 92815,
-        "gzipped": 37109
+        "gzipped": 37118
       },
       "previous": {
-        "minified": 92919,
-        "gzipped": 36896
+        "minified": 92815,
+        "gzipped": 37109
       }
     },
     "the guest host, drawing a worker view on the open kit": {
@@ -244,11 +244,11 @@
       },
       "measured": {
         "minified": 477101,
-        "gzipped": 183965
+        "gzipped": 183961
       },
       "previous": {
-        "minified": 476263,
-        "gzipped": 183346
+        "minified": 477101,
+        "gzipped": 183965
       }
     },
     "a worker view's runtime": {
@@ -282,7 +282,7 @@
       },
       "measured": {
         "minified": 63586,
-        "gzipped": 23334
+        "gzipped": 23335
       },
       "previous": {
         "minified": 63586,
@@ -301,7 +301,7 @@
       },
       "measured": {
         "minified": 666845,
-        "gzipped": 180993
+        "gzipped": 180994
       },
       "previous": {
         "minified": 666845,
@@ -320,11 +320,11 @@
       },
       "measured": {
         "minified": 85046,
-        "gzipped": 30849
+        "gzipped": 30853
       },
       "previous": {
         "minified": 85046,
-        "gzipped": 30851
+        "gzipped": 30849
       }
     },
     "a host's bar and its menu": {
@@ -339,11 +339,11 @@
       },
       "measured": {
         "minified": 116229,
-        "gzipped": 42566
+        "gzipped": 42574
       },
       "previous": {
-        "minified": 116197,
-        "gzipped": 42556
+        "minified": 116229,
+        "gzipped": 42566
       }
     },
     "a host serving through its storage port": {
@@ -357,12 +357,12 @@
         "gzipped": 177098
       },
       "measured": {
-        "minified": 518959,
-        "gzipped": 180344
+        "minified": 523659,
+        "gzipped": 182151
       },
       "previous": {
-        "minified": 510497,
-        "gzipped": 177098
+        "minified": 518959,
+        "gzipped": 180344
       }
     },
     "a hosted page": {
@@ -376,12 +376,12 @@
         "gzipped": 334564
       },
       "measured": {
-        "minified": 946317,
-        "gzipped": 328394
+        "minified": 948016,
+        "gzipped": 329043
       },
       "previous": {
-        "minified": 962075,
-        "gzipped": 334564
+        "minified": 946317,
+        "gzipped": 328394
       }
     },
     "a hosted page handed a compiled app": {
@@ -395,12 +395,12 @@
         "gzipped": 316875
       },
       "measured": {
-        "minified": 891661,
-        "gzipped": 309487
+        "minified": 893347,
+        "gzipped": 310185
       },
       "previous": {
-        "minified": 910894,
-        "gzipped": 316875
+        "minified": 891661,
+        "gzipped": 309487
       }
     },
     "a hosted page before its scene face draws": {
@@ -412,10 +412,10 @@
         "minified": 1471448
       },
       "measured": {
-        "minified": 1469325
+        "minified": 1471282
       },
       "previous": {
-        "minified": 1471448
+        "minified": 1469325
       }
     },
     "a hosted page before its pages face draws": {
@@ -427,10 +427,10 @@
         "minified": 1495858
       },
       "measured": {
-        "minified": 1490027
+        "minified": 1492158
       },
       "previous": {
-        "minified": 1495858
+        "minified": 1490027
       }
     },
     "the composer a hosted page fetches": {
@@ -444,12 +444,12 @@
         "gzipped": 152600
       },
       "measured": {
-        "minified": 463640,
-        "gzipped": 158122
+        "minified": 463619,
+        "gzipped": 158102
       },
       "previous": {
-        "minified": 451862,
-        "gzipped": 152600
+        "minified": 463640,
+        "gzipped": 158122
       }
     },
     "the composer, bundled alone": {
@@ -463,12 +463,12 @@
         "gzipped": 214277
       },
       "measured": {
-        "minified": 643624,
-        "gzipped": 214271
+        "minified": 643736,
+        "gzipped": 214305
       },
       "previous": {
-        "minified": 644435,
-        "gzipped": 214277
+        "minified": 643624,
+        "gzipped": 214271
       }
     },
     "Cloud's worker": {
@@ -484,12 +484,12 @@
         "gzipped": 867509
       },
       "measured": {
-        "minified": 2534143,
-        "gzipped": 870255
+        "minified": 2529578,
+        "gzipped": 865713
       },
       "previous": {
-        "minified": 2529254,
-        "gzipped": 867509
+        "minified": 2534143,
+        "gzipped": 870255
       }
     }
   }
