@@ -52,7 +52,7 @@ import { allUnits, missedByTheWhole, PART_ENV, partOf, partPath, PARTS, splitUni
 import { claimBlocks, defaultJobs, lockBlock, longestFirst, POOL_BASES, runPool } from "./lib/pool.mjs";
 import { keepFirstLook, missedClaims, recordFlakes } from "./lib/second-look.mjs";
 import { groupsUnder, holds, limitFor, NO_TIME_LEFT, spell, stillLeading, stopClaim, stopOf, stoppedVerdict, timesFrom, tookFrom } from "./lib/stopped-browser.mjs";
-import { lookWithRestart, resultsOf, secondLooksFor, writtenThisLook } from "./lib/looks.mjs";
+import { lookWithRestart, resultsOf, secondLooksFor, watchesNow, writtenThisLook } from "./lib/looks.mjs";
 import { described, holders, listeners, serving } from "./lib/serve.mjs";
 import { cpuOf, readTimingLines, stampVerdicts, summarizeTiming, TIMING_ENV } from "./lib/timing.mjs";
 import { watchFile } from "./lib/watch.mjs";
@@ -585,7 +585,18 @@ const CHILD_KEYS = { ANTHROPIC_API_KEY: "", XAI_API_KEY: "", OPENAI_API_KEY: "",
 const scriptName = (file) => file.replace(/\.mjs$/, "");
 const verdictOwner = (name, file) => [name, scriptName(file).replace(/^verify-/, "")];
 let looks = 0;
+/* How many units that time something are running now: while any is, the chain reads no process table and starts no server (lib/looks.mjs's watchesNow). */
+let timingNow = 0;
 const runOne = async (unit, worker, { kind = "first", limit = limitOf(unit) } = {}) => {
+  const times = TIMING.has(splitUnit(unit).name);
+  if (times) timingNow += 1;
+  try {
+    return await runLook(unit, worker, { kind, limit });
+  } finally {
+    if (times) timingNow -= 1;
+  }
+};
+const runLook = async (unit, worker, { kind, limit }) => {
   const again = kind !== "first";
   const { name, part } = splitUnit(unit);
   const file = CHAIN.find(([known]) => known === name)[1];
@@ -620,7 +631,7 @@ const runOne = async (unit, worker, { kind = "first", limit = limitOf(unit) } = 
       stdio: ["ignore", "pipe", "pipe", "pipe"],
     });
     running.add(child);
-    const sampling = process.platform === "win32" ? null : setInterval(() => sample(child.pid), SAMPLE_MS);
+    const sampling = process.platform === "win32" ? null : setInterval(() => watchesNow({ timingNow }) && sample(child.pid), SAMPLE_MS);
     sampling?.unref();
     let output = "";
     let times = "";
@@ -761,6 +772,8 @@ const lookAt = async (unit, worker) => {
    * names are stopped, and warmUp starts them again for the restart.
    */
   const freshServers = async () => {
+    // Started again only once nothing that times something runs beside it: a dev server starting is load a frame budget reads.
+    while (!watchesNow({ timingNow })) await new Promise((done) => setTimeout(done, 1_000));
     const file = CHAIN.find(([known]) => known === splitUnit(unit).name)[1];
     for (const app of appsOf(file)) {
       warm[worker].get(app)?.stop();

@@ -64,3 +64,14 @@ export function resultsOf(units, firsts, seconds) {
 
 /** Whether a part file was written by the look that began at `began` (ms): an earlier look's is not this one's. */
 export const writtenThisLook = (mtimeMs, began) => typeof mtimeMs === "number" && mtimeMs >= began - 1000;
+
+/**
+ * Whether the chain may read the process table or start a server now:
+ * never while a unit that times something runs (`timingNow`, how many).
+ * A `ps` of every process took 60 ms of a core each time it was read, every
+ * ten seconds, and scene-at-scale's drag, measured beside it, came out over
+ * its main-thread budget on both looks (1,677 ms against 1,423 ms) where it
+ * held on every Nightly before. A unit that times something is read only
+ * when its limit runs out, when the frames no longer matter.
+ */
+export const watchesNow = ({ timingNow = 0 } = {}) => timingNow === 0;

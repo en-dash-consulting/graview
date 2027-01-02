@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 // @ts-expect-error — a plain .mjs module, typed by its use here.
 import { afterFirstLook, deadlineAt, FLOOR_SECONDS, groupsUnder, holds, judgeRestart, limitFor, NO_TIME_LEFT, restartLimit, stillLeading, stopOf, stoppedVerdict, timesFrom, timeToRestart, tookFrom } from "../scripts/lib/stopped-browser.mjs";
 // @ts-expect-error — a plain .mjs module, typed by its use here.
-import { lookWithRestart, resultsOf, secondLooksFor, writtenThisLook } from "../scripts/lib/looks.mjs";
+import { lookWithRestart, resultsOf, secondLooksFor, watchesNow, writtenThisLook } from "../scripts/lib/looks.mjs";
 // @ts-expect-error — a plain .mjs module, typed by its use here.
 import { mergeParts, PARTS, unitsOf } from "../scripts/lib/parts.mjs";
 // @ts-expect-error — a plain .mjs module, typed by its use here.
@@ -321,5 +321,21 @@ describe("an error thrown in a live page is a claim, not a stopped browser", () 
     const output = '  "aChangeAskedInADeckStandsOverItUntilItIsAnswered": {\n  "ok": false,\n  "stopped": "TimeoutError: frame.click: Timeout 30000ms exceeded."\nwrote docs/present.json';
     expect(stopOf({ code: 1, output, verdicts: [verdict] })).toBeNull();
     expect(afterFirstLook(look(1, output))).toBe("second-look");
+  });
+});
+
+describe("the chain's own watch adds no load to a harness that times frames", () => {
+  it("reads no process table and starts no server while a unit that times something runs", () => {
+    expect(watchesNow({ timingNow: 1 })).toBe(false);
+    expect(watchesNow({ timingNow: 2 })).toBe(false);
+    expect(watchesNow({ timingNow: 0 })).toBe(true);
+  });
+
+  it("holds the chain to it: the sampling and the restart's servers both ask first", async () => {
+    const { readFileSync } = await import("node:fs");
+    const chain = readFileSync(new URL("../scripts/verify-all.mjs", import.meta.url), "utf8");
+    expect(chain).toMatch(/setInterval\(\(\) => watchesNow\(\{ timingNow \}\) && sample\(child\.pid\), SAMPLE_MS\)/);
+    expect(chain).toMatch(/const freshServers = async \(\) => \{[^}]*while \(!watchesNow\(\{ timingNow \}\)\)/);
+    expect(chain).toMatch(/const times = TIMING\.has\(splitUnit\(unit\)\.name\);\s*if \(times\) timingNow \+= 1;/);
   });
 });
