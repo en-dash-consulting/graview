@@ -31,7 +31,9 @@
  *   "a visitor via the RSVP form", a visitor minted per page, and nothing
  *   of the records already there is drawn or sent to the page;
  *   and the same RSVP declared on-publish: a visitor's answer lands, and a
- *   table the hosts add reaches a reader only once they publish;
+ *   table the hosts add reaches a reader only once they publish, and a
+ *   reader's open page (signed out, and on the link as no member) draws it
+ *   then, without a reload, and never one still a draft;
  *   and the org given an opening screen (`brand.splash`, Roadmap
  *   f-splash-in-document) opens on it — in the first HTML, on the page
  *   before the app's code ran, gone once the place has drawn; and the
@@ -501,9 +503,56 @@ try {
       };
     } catch (error) {
       report.checks.aReaderIsServedWhatWasPublished = { error: String(error?.stack ?? error), ok: false };
-    } finally {
-      publishingServer.kill();
-      rmSync(dir, { recursive: true, force: true });
+    }
+    /*
+     * ---- A reader's open page draws a publish live: the page sits as a reader — signed out, and signed in on the link
+     * and no member — the document's seat said so, and the state and views it carried for the preview's own seat left
+     * for the page to ask as the reader, its socket open. A table the hosts add is not drawn; once they publish it is,
+     * without a reload; one they add after is not.
+     */
+    try {
+      const { principal: host } = await (await fetch(`${publishingBase}/graview/document`)).json();
+      const post = async (body) => (await fetch(`${publishingBase}/graview/ops`, { method: "POST", headers: { ...seatHeaders(host), "content-type": "application/json" }, body: JSON.stringify(body) })).json();
+      const readers = {
+        signedOut: { kind: "human", id: "anonymous", name: "A reader", roles: [], shared: true },
+        linkVisitor: { kind: "human", id: "acct-link-visitor", name: "A link visitor", roles: [], linkVisitor: true },
+      };
+      const seats = {};
+      for (const [who, readerSeat] of Object.entries(readers)) {
+        const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, colorScheme: "light" });
+        page.on("pageerror", (error) => errors.push(`the ${who} reader's page that publishes: ${error.message}`));
+        await page.route(/\/graview\/document(\?|$)/, async (route) => {
+          const response = await route.fetch();
+          const { state: _state, views: _views, ...rest } = await response.json();
+          await route.fulfill({ response, json: { ...rest, principal: readerSeat } });
+        });
+        await page.goto(`${publishingBase}/`, { waitUntil: "load" });
+        await page.waitForFunction(() => window.__graviewReady === true || typeof window.__graviewFailed === "string", null, { timeout: 60_000 });
+        const drawn = (name) => page.evaluate((name) => document.body.innerText.includes(name), name);
+        await page.waitForFunction(() => document.body.innerText.includes("Rose table"), null, { timeout: 15_000 });
+        await page.evaluate(() => (window.__notReloaded = true));
+        const published = `Table published live for the ${who} reader`;
+        const draft = `Table still a draft for the ${who} reader`;
+        await post({ calls: [{ name: "add-table", args: { name: published } }] });
+        await page.waitForTimeout(600);
+        const draftNotDrawn = !(await drawn(published));
+        await post({ calls: [{ name: "publish", args: {} }] });
+        const began = Date.now();
+        const publishedDrawn = await page
+          .waitForFunction((name) => document.body.innerText.includes(name), published, { timeout: 5_000 })
+          .then(() => true)
+          .catch(() => false);
+        const drawnInMs = Date.now() - began;
+        await post({ calls: [{ name: "add-table", args: { name: draft } }] });
+        await page.waitForTimeout(600);
+        const laterDraftNotDrawn = !(await drawn(draft));
+        const notReloaded = await page.evaluate(() => window.__notReloaded === true);
+        await page.close();
+        seats[who] = { draftNotDrawn, publishedDrawn, drawnInMs, laterDraftNotDrawn, notReloaded, ok: draftNotDrawn && publishedDrawn && laterDraftNotDrawn && notReloaded };
+      }
+      report.checks.aReadersOpenPageDrawsAPublishWithoutAReload = { ...seats, ok: Object.values(seats).every((one) => one.ok) };
+    } catch (error) {
+      report.checks.aReadersOpenPageDrawsAPublishWithoutAReload = { error: String(error?.stack ?? error), ok: false };
     }
   }
 
