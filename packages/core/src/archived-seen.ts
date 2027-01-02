@@ -265,7 +265,7 @@ export function archivedSeenBy<S extends AnySchema>(store: Store<S>, archive: Ar
   const epochs = past ? view.log.epochs().filter((epoch) => epoch.seq >= from && epoch.seq < to && reaches(epoch)) : [];
   if (from >= begins || !past) return { ops: ops.slice(at(from), at(to)), epochs, ...(from < begins ? { keptFrom: begins } : {}) };
   // Behind where the archive begins, what was kept as Busy is known only from the epoch it begins at: one that does not say it holds every record kept so (`Epoch.keptBusyWhole`) serves a seat but the owner's and the host's nothing there.
-  if (!busyExempt(principal) && whole.log.horizonEpoch()?.keptBusyWhole !== true && !neverKeptBusy(whole, archive, options)) return { ops: ops.slice(at(from), at(to)), epochs, keptFrom: begins };
+  if (!busyExempt(principal) && whole.log.horizonEpoch()?.keptBusyWhole !== true && !neverKeptBusy(store, whole, archive, options)) return { ops: ops.slice(at(from), at(to)), epochs, keptFrom: begins };
   // A reader served behind where the archive begins is served the epoch its beginning kept of the last publish (`Epoch.published`) once.
   const held = new Set(epochs.map((epoch) => epoch.seq));
   const earlier = (archive.epochs ?? [])
@@ -279,8 +279,9 @@ export function archivedSeenBy<S extends AnySchema>(store: Store<S>, archive: Ar
 export interface ArchivedSeenOptions {
   /**
    * THE HOST'S WORD THAT THE APP NEVER KEPT A RECORD AS BUSY: no
-   * connection that keeps one so (a calendar's private events) was ever
-   * on. Behind where an archive begins at an epoch that does not say it
+   * connection or transport of the host's own ever said a record of it was
+   * busy (`RemoteChange.busy`), and what came in from another app came
+   * with what that app kept so. Behind where an archive begins at an epoch that does not say it
    * holds every record kept so (`Epoch.keptBusyWhole`), a seat is then
    * served the epochs there as the owner is, judged by its own sight. It is
    * not taken where anything the archive or the store holds kept a record
@@ -289,10 +290,10 @@ export interface ArchivedSeenOptions {
   readonly keptBusyNever?: boolean;
 }
 
-/** Whether the host says the app never kept a record as Busy, and nothing the archive or the store holds says otherwise. */
-function neverKeptBusy(whole: object, archive: ArchivedOps, options: ArchivedSeenOptions): boolean {
+/** Whether the host says the app never kept a record as Busy, and nothing the store, its whole history or the archive holds says otherwise. */
+function neverKeptBusy(store: object, whole: object, archive: ArchivedOps, options: ArchivedSeenOptions): boolean {
   if (options.keptBusyNever !== true) return false;
-  if (holdsBusy(whole as Store<AnySchema>) || archive.ops.some((op) => op !== undefined && keepsBusy(op))) return false;
+  if (holdsBusy(store as Store<AnySchema>) || holdsBusy(whole as Store<AnySchema>) || archive.ops.some((op) => op != null && keepsBusy(op))) return false;
   return !(archive.epochs ?? []).some((epoch) => (epoch?.keptBusy?.length ?? 0) > 0);
 }
 

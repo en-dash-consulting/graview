@@ -391,6 +391,49 @@ describe("an archive read a chunk at a time", () => {
     expect(carries(seen)).toEqual([]);
   });
 
+  /** A record kept as Busy, its store compacted at the horizon and opened on its checkpoint bare, and the epochs of its archive. */
+  async function keptThenCompacted() {
+    const { app, store, edited, keeping } = await keptBusy();
+    const early = store.checkpoint({ seq: edited + 1 })!;
+    const checkpoint = store.checkpoint({ seq: store.log.length })!;
+    const whole = store.compact(checkpoint);
+    const from = archiveFrom(store, whole, keeping + 2);
+    const bare = (epoch: Epoch) => {
+      const { keptBusy: _marks, keptBusyWhole: _whole, ...rest } = epoch;
+      return rest as Epoch;
+    };
+    return { app, early, checkpoint, whole, from, bare, keeping, opened: openedOn(app, bare(checkpoint)) };
+  }
+
+  it("a host's word that the app never kept a record as Busy is not taken where an op behind where its archive begins kept one", async () => {
+    const { early, whole, from, bare, keeping, opened } = await keptThenCompacted();
+    const begins = from.epochs[0]!;
+    expect(begins.seq).toBe(keeping + 2);
+    // Every op up to the one that kept it, then a gap, then the epoch it begins at saying nothing of what it kept.
+    const archive = { ops: [...whole.ops.filter((op) => op.seq <= keeping), ...from.ops], epochs: [early, bare(begins), ...from.epochs.slice(1)] };
+    const seen = archivedSeenBy(opened, archive, member, { from: 0, to: opened.log.horizon }, { keptBusyNever: true });
+    expect(seen.epochs.filter((epoch) => epoch.seq < begins.seq)).toEqual([]);
+    expect(carries(seen)).toEqual([]);
+  });
+
+  it("a host's word that the app never kept a record as Busy is not taken where an epoch behind where its archive begins kept one", async () => {
+    const { early, from, bare, opened, checkpoint } = await keptThenCompacted();
+    const begins = from.epochs[0]!;
+    const archive = { ops: from.ops.filter((op) => !keepsBusy(op)), epochs: [{ ...early, keptBusy: checkpoint.keptBusy }, bare(begins), ...from.epochs.slice(1)] };
+    const seen = archivedSeenBy(opened, archive, member, { from: 0, to: opened.log.horizon }, { keptBusyNever: true });
+    expect(seen.epochs.filter((epoch) => epoch.seq < begins.seq)).toEqual([]);
+    expect(carries(seen)).toEqual([]);
+  });
+
+  it("a host's word that the app never kept a record as Busy is not taken where the store's own checkpoint kept one", async () => {
+    const { app, early, checkpoint, bare } = await keptThenCompacted();
+    // The archive begins at the store's horizon, its copy of the checkpoint saying nothing of what it kept.
+    const opened = openedOn(app, (({ keptBusyWhole: _whole, ...rest }) => rest)(checkpoint) as Epoch);
+    const seen = archivedSeenBy(opened, { ops: [], epochs: [early, bare(checkpoint)] }, member, { from: 0, to: opened.log.horizon }, { keptBusyNever: true });
+    expect(seen.epochs.filter((epoch) => epoch.seq < checkpoint.seq)).toEqual([]);
+    expect(carries(seen)).toEqual([]);
+  });
+
   it("a checkpoint made again over an archive that holds every op from seq 0 says it holds every record kept as Busy, and a member is served the epochs behind it", async () => {
     const { app, store, edited } = await keptBusy();
     const early = store.checkpoint({ seq: edited + 1 })!;
