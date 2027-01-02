@@ -51,7 +51,7 @@ import { ownedBy, writtenSince } from "./lib/on-github.mjs";
 import { allUnits, missedByTheWhole, PART_ENV, partOf, partPath, PARTS, splitUnit, unitsOf, writeMerged } from "./lib/parts.mjs";
 import { claimBlocks, defaultJobs, lockBlock, longestFirst, POOL_BASES, runPool } from "./lib/pool.mjs";
 import { keepFirstLook, missedClaims, recordFlakes } from "./lib/second-look.mjs";
-import { groupsUnder, holds, limitFor, spell, stopClaim, stopOf, stoppedVerdict, timesFrom, tookFrom } from "./lib/stopped-browser.mjs";
+import { groupsUnder, holds, limitFor, NO_TIME_LEFT, spell, stillLeading, stopClaim, stopOf, stoppedVerdict, timesFrom, tookFrom } from "./lib/stopped-browser.mjs";
 import { lookWithRestart, resultsOf, secondLooksFor, writtenThisLook } from "./lib/looks.mjs";
 import { described, holders, listeners, serving } from "./lib/serve.mjs";
 import { cpuOf, readTimingLines, stampVerdicts, summarizeTiming, TIMING_ENV } from "./lib/timing.mjs";
@@ -514,13 +514,16 @@ const limitOf = (unit) =>
  * WHAT A STOPPED LOOK LEFT RUNNING. Playwright starts each browser as the
  * leader of a process group of its own, which the harness's group does not
  * reach, and a harness killed outright never closes it: a hung browser
- * would run on beside the restart. The groups under the harness are read
- * before it is stopped (lib/stopped-browser.mjs's groupsUnder), and once it
- * has ended, any still there are stopped and waited for.
+ * would run on beside the restart. The groups led under the harness are
+ * read while it runs and once more before it is stopped past its limit
+ * (lib/stopped-browser.mjs's groupsUnder); once a look whose browser
+ * stopped has ended, those still led by the same process (stillLeading, read
+ * just before) are stopped and waited for.
  */
+const SAMPLE_MS = 10_000;
 const psTable = () => {
   try {
-    return execFileSync("ps", ["-A", "-o", "pid=,ppid=,pgid="], { encoding: "utf8" });
+    return execFileSync("ps", ["-A", "-o", "pid=,ppid=,pgid=,command="], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
   } catch {
     return "";
   }
@@ -533,7 +536,8 @@ const groupAlive = (pgid) => {
     return error?.code === "EPERM";
   }
 };
-const putAway = async (groups) => {
+const putAway = async (seen) => {
+  const groups = stillLeading(psTable(), seen).filter((pgid) => pgid !== process.pid);
   for (const pgid of groups) {
     try {
       process.kill(-pgid, "SIGKILL");
@@ -604,7 +608,10 @@ const runOne = async (unit, worker, { kind = "first", limit = limitOf(unit) } = 
   if (base === null) delete env.GRAVIEW_PORT_BASE;
   else env.GRAVIEW_PORT_BASE = String(base);
   let overLimit = false;
-  let left = [];
+  const left = new Map();
+  const sample = (root) => {
+    for (const group of groupsUnder(psTable(), root)) left.set(group.pgid, group);
+  };
   const { code, output, cpu } = await new Promise((done) => {
     const child = spawn("bash", ["-c", 'node "$@" 3>&-; code=$?; times >&3; exit $code', "harness", resolve(repoRoot, "scripts", file), ...(piece?.args ?? []), ...(TAKES_AN_APP.has(name) ? appPaths : [])], {
       cwd: repoRoot,
@@ -613,6 +620,8 @@ const runOne = async (unit, worker, { kind = "first", limit = limitOf(unit) } = 
       stdio: ["ignore", "pipe", "pipe", "pipe"],
     });
     running.add(child);
+    const sampling = process.platform === "win32" ? null : setInterval(() => sample(child.pid), SAMPLE_MS);
+    sampling?.unref();
     let output = "";
     let times = "";
     /*
@@ -625,7 +634,7 @@ const runOne = async (unit, worker, { kind = "first", limit = limitOf(unit) } = 
      */
     const stopped = setTimeout(() => {
       overLimit = true;
-      left = groupsUnder(psTable(), child.pid);
+      sample(child.pid);
       output += `\nstopped after ${spell(limit)}: ${unit} passed its limit, three times what it took last within its harness's (lib/stopped-browser.mjs; GRAVIEW_HARNESS_MINUTES sets every unit's)\n`;
       try {
         process.kill(-child.pid, "SIGTERM");
@@ -650,6 +659,7 @@ const runOne = async (unit, worker, { kind = "first", limit = limitOf(unit) } = 
      */
     child.on("exit", (code) => {
       clearTimeout(stopped);
+      if (sampling) clearInterval(sampling);
       const finish = () => {
         if (!running.has(child)) return;
         running.delete(child);
@@ -718,7 +728,7 @@ const runOne = async (unit, worker, { kind = "first", limit = limitOf(unit) } = 
   });
   const stop = stopOf({ code: failed, output: [output, ...verdictText].join("\n"), overLimit, limit, verdicts: verdicts.filter(Boolean) });
   // What the stopped look left running is put away before anything runs on these ports again.
-  if (stop && left.length > 0) await putAway(left);
+  if (stop && left.size > 0) await putAway([...left.values()]);
   const cost = `${String(took).padStart(4)}s${cpu ? ` ${String(Math.round(cpu.total)).padStart(4)}s cpu` : ""}`;
   say(`${failed === 0 ? "ok  " : stop ? "stop" : kind === "second" ? "FAIL" : strict ? "FAIL" : "miss"} ${unit.padEnd(14)} ${cost}  ${stop ? stopClaim(stop).slice(0, 110) : said}\n`);
   return { name: unit, harness: name, file, code: failed, took, began: new Date(began).toISOString(), gist: stop ? stopClaim(stop) : said, output, timing, stop, written: written.map((one) => one.path), coverage: readRecorded(coverageFile) };
@@ -744,7 +754,7 @@ say(`${order.length} harness${order.length === 1 ? "" : "es"} and parts, ${bases
  * never run again here; that is the second look's, below.
  */
 const lookAt = async (unit, worker) => {
-  const looked = await lookWithRestart(unit, { look: (one, { kind, limit }) => runOne(one, worker, { kind, limit }), limitOf, ceilingOf, say });
+  const looked = await lookWithRestart(unit, { look: (one, { kind, limit }) => runOne(one, worker, { kind, limit }), limitOf, ceilingOf, say, deadline: process.env.GRAVIEW_CHAIN_DEADLINE ?? null });
   const judged = looked.restarted;
   if (!judged) return looked;
   const { name, part } = splitUnit(unit);
@@ -816,7 +826,8 @@ const broken = [...results.filter((one) => !holds(one.verdict)), ...failedWhole]
 const flakes = recordFlakes(repoRoot, results.filter((one) => one.verdict === "flaky" || one.verdict === "restarted"));
 for (const one of results.filter((result) => result.stops?.length > 0)) {
   const held = one.verdict === "restarted";
-  const words = { stopped: "stopped twice in one run, which fails it", restarted: "stopped once and held when started again" }[one.verdict] ?? "stopped once, and a claim came out false when started again";
+  const noTime = one.missed?.includes(NO_TIME_LEFT);
+  const words = noTime ? `stopped, with ${NO_TIME_LEFT} before the job's end, which fails it` : ({ stopped: "stopped twice in one run, which fails it", restarted: "stopped once and held when started again" }[one.verdict] ?? "stopped once, and a claim came out false when started again");
   say(`${held ? "again" : "STOP "} ${one.name.padEnd(12)} its browser ${words}: ${one.stops.map((stop) => stop.said).join("; ").slice(0, 160)}\n`);
   if (process.env.GITHUB_ACTIONS) say(`::${held ? "warning" : "error"} title=A browser stopped: ${one.name}::${words} (${one.stops.map((stop) => stop.reason).join(", ")}); docs/watch/last-run.json\n`);
 }

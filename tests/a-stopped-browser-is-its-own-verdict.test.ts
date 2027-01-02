@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error — a plain .mjs module, typed by its use here.
-import { afterFirstLook, FLOOR_SECONDS, groupsUnder, holds, judgeRestart, limitFor, restartLimit, stopOf, stoppedVerdict, timesFrom, tookFrom } from "../scripts/lib/stopped-browser.mjs";
+import { afterFirstLook, deadlineAt, FLOOR_SECONDS, groupsUnder, holds, judgeRestart, limitFor, NO_TIME_LEFT, restartLimit, stillLeading, stopOf, stoppedVerdict, timesFrom, timeToRestart, tookFrom } from "../scripts/lib/stopped-browser.mjs";
 // @ts-expect-error — a plain .mjs module, typed by its use here.
 import { lookWithRestart, resultsOf, secondLooksFor, writtenThisLook } from "../scripts/lib/looks.mjs";
 // @ts-expect-error — a plain .mjs module, typed by its use here.
@@ -161,8 +161,10 @@ describe("a time recorded wrong sets no limit for good", () => {
     expect(timesFrom(results)).toEqual([["quiet.webkit-steady", 95], ["playback.webkit", 49]]);
   });
 
-  it("gives a restart after a look past its limit the harness's own ceiling", () => {
-    expect(restartLimit({ reason: "limit" }, { limit: 600, ceiling: 3600 })).toBe(3600);
+  it("gives a restart after a look past its limit twice that limit, up to the harness's ceiling", () => {
+    // quiet's ceiling is an hour: a part stopped at ten minutes is given twenty, not sixty, so Nightly's job can hold both.
+    expect(restartLimit({ reason: "limit" }, { limit: 600, ceiling: 3600 })).toBe(1200);
+    expect(restartLimit({ reason: "limit" }, { limit: 1000, ceiling: 1500 })).toBe(1500);
     expect(restartLimit({ reason: "closed" }, { limit: 600, ceiling: 3600 })).toBe(600);
   });
 });
@@ -183,10 +185,10 @@ describe("the looks a unit gets, put together", () => {
     };
   };
 
-  it("restarts a look past its limit once, with the ceiling, after putting away what it left", async () => {
+  it("restarts a look past its limit once, with twice its limit, after putting away what it left", async () => {
     const run = looking(look(143, "", { overLimit: true, limit: 600 }), look(0));
     const looked = await lookWithRestart("quiet.firefox-steady", run.options);
-    expect(run.asked).toEqual([{ kind: "first", limit: 600 }, { kind: "restart", limit: 3600 }]);
+    expect(run.asked).toEqual([{ kind: "first", limit: 600 }, { kind: "restart", limit: 1200 }]);
     expect(run.put).toEqual(["away"]);
     expect(looked.restarted.verdict).toBe("restarted");
   });
@@ -223,9 +225,68 @@ describe("the looks a unit gets, put together", () => {
 });
 
 describe("a stopped look leaves no browser running beside its restart", () => {
+  // The shell 100 leads its group; node 101 is in it; the browser 200 leads a group of its own, its renderer 201 in it.
+  const table = ["  1     0     1 /sbin/launchd", "100    50   100 bash -c node", "101   100   100 node scripts/verify-playback.mjs", "200   101   200 /ms-playwright/webkit/pw_run.sh", "201   200   200 WebKitWebProcess", "300     1   300 vim"].join("\n");
+
   it("finds the process groups a browser leads under the harness's shell", () => {
-    // The shell 100 leads its group; node 101 is in it; the browser 200 leads a group of its own, its renderer 201 in it.
-    const table = ["  1     0     1", "100    50   100", "101   100   100", "200   101   200", "201   200   200", "300     1   300"].join("\n");
-    expect(groupsUnder(table, 100)).toEqual([200]);
+    expect(groupsUnder(table, 100)).toEqual([{ pgid: 200, command: "/ms-playwright/webkit/pw_run.sh" }]);
+  });
+
+  it("stops only a group still led by the process that led it, once the harness has ended", () => {
+    const seen = groupsUnder(table, 100);
+    // The harness ended: the browser is no longer under it, and is still its group's leader.
+    expect(stillLeading(["  1     0     1 /sbin/launchd", "200     1   200 /ms-playwright/webkit/pw_run.sh"].join("\n"), seen)).toEqual([200]);
+    // The browser is gone and a new process took its number: not ours to stop.
+    expect(stillLeading(["200   300   200 vim notes.txt"].join("\n"), seen)).toEqual([]);
+    expect(stillLeading("", seen)).toEqual([]);
+  });
+});
+
+describe("a restart that would outlast the job is not started", () => {
+  const options = (asked: string[]) => ({
+    look: async (_unit: string, how: { kind: string }) => (asked.push(how.kind), how.kind === "first" ? look(143, "", { overLimit: true, limit: 600 }) : look(0)),
+    limitOf: () => 600,
+    ceilingOf: () => 3600,
+  });
+
+  it("records the unit stopped, with no time left to start it again, when the restart cannot end before the job's deadline", async () => {
+    const asked: string[] = [];
+    const now = Date.parse("2027-01-02T03:00:00Z");
+    const looked = await lookWithRestart("quiet.firefox-steady", { ...options(asked), deadline: String(now + 15 * 60_000), now: () => now });
+    expect(asked).toEqual(["first"]);
+    expect(looked.restarted.verdict).toBe("stopped");
+    expect(holds(looked.restarted.verdict)).toBe(false);
+    expect(looked.restarted.missed).toContain(NO_TIME_LEFT);
+  });
+
+  it("starts the restart when it can end before the deadline, and whenever there is none", async () => {
+    const now = Date.parse("2027-01-02T03:00:00Z");
+    const asked: string[] = [];
+    await lookWithRestart("quiet.firefox-steady", { ...options(asked), deadline: new Date(now + 25 * 60_000).toISOString(), now: () => now });
+    expect(asked).toEqual(["first", "restart"]);
+    expect(timeToRestart({ limit: 1200, deadline: null })).toBe(true);
+    expect(deadlineAt("not a time")).toBeNull();
+  });
+});
+
+describe("a browser that closed under playback's engine is a stop, though its claims read false", () => {
+  // What verify-playback.mjs wrote for WebKit on 0.4.20's first Nightly: the run's error, and every claim false because a run had one.
+  const webkit = {
+    at: "2027-01-02T03:05:42.685Z",
+    quick: false,
+    engines: ["webkit"],
+    runs: [{ engine: "webkit", errors: [], error: "Error: page.evaluate: Target page, context or browser has been closed" }],
+    checks: { theTimelineOpensFromARowOfActivity: false, aTickPerChangeMarkedByWhoMadeIt: false, noPageErrors: true },
+    ok: false,
+  };
+  const output = "✗ theTimelineOpensFromARowOfActivity\n\nwebkit: Error: page.evaluate: Target page, context or browser has been closed\nwrote docs/playback.part-webkit.json";
+
+  it("restarts the engine whose every run ended with its browser gone", () => {
+    expect(stopOf({ code: 1, output, verdicts: [webkit] })).toMatchObject({ reason: "closed" });
+  });
+
+  it("leaves the claims of a run that finished to the second look", () => {
+    const whole = { ...webkit, engines: ["chromium", "webkit"], runs: [{ engine: "chromium", errors: [] }, ...webkit.runs] };
+    expect(stopOf({ code: 1, output, verdicts: [whole] })).toBeNull();
   });
 });

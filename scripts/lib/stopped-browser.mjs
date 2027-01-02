@@ -73,7 +73,7 @@ export function stopOf({ code, output = "", overLimit = false, limit = null, ver
   if (code === 0) return null;
   // A claim its own deadline stopped (lib/deadline.mjs) came out false first, and the browser was closed after it: that is the second look's.
   if (DEADLINE_STOPPED.test(String(output))) return null;
-  if (verdicts.some((verdict) => claimsFalseIn(verdict).length > 0)) return null;
+  if (verdicts.some((verdict) => claimsFalseIn(verdict).length > 0 && !everyRunWent(verdict))) return null;
   for (const line of String(output).split("\n")) if (BROWSER_WENT.some((pattern) => pattern.test(line))) return { reason: "closed", said: line.trim().slice(0, 200) };
   return null;
 }
@@ -95,12 +95,55 @@ export function claimsFalseIn(verdict) {
   return found;
 }
 
+const went = (text) => typeof text === "string" && BROWSER_WENT.some((pattern) => pattern.test(text));
+
 /**
- * The limit a restart is given: the harness's own ceiling after a look
- * that ran past its limit, since the limit may be what was wrong (a time
- * recorded short); the same limit after a browser that closed.
+ * Whether every run a verdict says it made ended with its browser gone
+ * (`runs[].error`, as verify-playback.mjs writes one an engine): a harness
+ * that marks every claim false when a run has an error then says nothing
+ * of the app, since no run it made finished. One run that finished is
+ * enough for its false claims to be the app's.
  */
-export const restartLimit = (stop, { limit, ceiling }) => (stop?.reason === "limit" ? Math.max(limit, ceiling) : limit);
+export function everyRunWent(verdict) {
+  const runs = Array.isArray(verdict?.runs) ? verdict.runs : [];
+  return runs.length > 0 && runs.every((run) => went(run?.error));
+}
+
+/**
+ * The limit a restart is given: after a look that ran past its limit,
+ * twice that limit, up to the harness's own ceiling, since the limit may be
+ * what was wrong (a time recorded short); the same limit after a browser
+ * that closed. Twice, not the ceiling: quiet's is an hour, and a part
+ * stopped at ten minutes and restarted for sixty outlasts Nightly's job.
+ */
+export const restartLimit = (stop, { limit, ceiling }) => (stop?.reason === "limit" ? Math.max(limit, Math.min(ceiling, limit * 2)) : limit);
+
+/** What a unit missed when its browser stopped and there was no time left in the job to start it again. */
+export const NO_TIME_LEFT = "no time left to start it again";
+
+/**
+ * Whether a restart given `limit` seconds can end before the chain's
+ * deadline (GRAVIEW_CHAIN_DEADLINE: the job's start plus its timeout, less a
+ * margin, as epoch ms or an ISO time). No deadline is all the time there is.
+ */
+export function timeToRestart({ limit, deadline = null, now = Date.now() }) {
+  const at = deadlineAt(deadline);
+  return at === null || now + limit * 1000 <= at;
+}
+
+/** GRAVIEW_CHAIN_DEADLINE read: epoch ms, or an ISO time; null when unset or unreadable. */
+export function deadlineAt(said) {
+  if (said === null || said === undefined || String(said).trim() === "") return null;
+  const text = String(said).trim();
+  const at = /^\d+$/.test(text) ? Number(text) : Date.parse(text);
+  return Number.isFinite(at) ? at : null;
+}
+
+/** A unit whose browser stopped and that the job had no time to start again: stopped, failing the run, and said so. */
+export const stoppedWithNoTime = (first) => {
+  const stops = [{ ...first.stop, look: 1 }];
+  return { ...first, code: first.code || 1, verdict: "stopped", stops, timing: { ...(first.timing ?? {}), stops }, missed: [stopClaim(first.stop), NO_TIME_LEFT] };
+};
 
 /**
  * What a unit took last, for this run's limit and order: a whole run reads
@@ -121,26 +164,41 @@ export const tookFrom = (recorded, { quick = false } = {}) =>
  */
 export const timesFrom = (results) => results.filter((one) => holds(one.verdict)).map((one) => [one.name, one.timing?.wall ?? one.took]).filter(([, seconds]) => typeof seconds === "number");
 
+/** `ps -A -o pid=,ppid=,pgid=,command=` read as rows. */
+const rowsOf = (table) =>
+  String(table)
+    .split("\n")
+    .map((line) => /^\s*(\d+)\s+(\d+)\s+(\d+)\s*(.*)$/.exec(line))
+    .filter(Boolean)
+    .map(([, pid, ppid, pgid, command]) => ({ pid: Number(pid), ppid: Number(ppid), pgid: Number(pgid), command: command.trim() }));
+
 /**
- * The process groups a stopped look leaves to put away: every process
- * under `root` (the shell the chain spawned) and the group each leads.
- * Playwright starts each browser detached, the leader of a group of its
- * own, so stopping the harness's group does not reach it, and a harness
- * killed outright never closes it. `table` is `ps -A -o pid=,ppid=,pgid=`,
- * read before the harness is stopped.
+ * The process groups a look leads under `root` (the shell the chain
+ * spawned), each as its leader `{ pgid, command }`. Playwright starts each
+ * browser detached, the leader of a group of its own, so stopping the
+ * harness's group does not reach it, and a harness killed outright never
+ * closes it. `table` is `ps -A -o pid=,ppid=,pgid=,command=`, read while
+ * the harness runs: once it has ended, its browsers are no longer under it.
  */
 export function groupsUnder(table, root) {
-  const rows = String(table)
-    .split("\n")
-    .map((line) => line.trim().split(/\s+/).map(Number))
-    .filter((row) => row.length === 3 && row.every(Number.isInteger));
+  const rows = rowsOf(table);
   const under = new Set([root]);
   for (let grew = true; grew; ) {
     grew = false;
-    for (const [pid, ppid] of rows) if (under.has(ppid) && !under.has(pid)) (under.add(pid), (grew = true));
+    for (const { pid, ppid } of rows) if (under.has(ppid) && !under.has(pid)) (under.add(pid), (grew = true));
   }
-  under.delete(root);
-  return [...new Set(rows.filter(([pid]) => under.has(pid)).map(([, , pgid]) => pgid))].filter((pgid) => pgid !== root && pgid > 1);
+  return rows.filter(({ pid, pgid }) => pid !== root && under.has(pid) && pid === pgid && pgid > 1).map(({ pgid, command }) => ({ pgid, command }));
+}
+
+/**
+ * The groups of `seen` to stop now, read from `table` just before: only a
+ * group still led by the same process that led it (its pid, as the group's
+ * leader, with the same command), never one whose number a new process has
+ * taken since.
+ */
+export function stillLeading(table, seen) {
+  const rows = rowsOf(table);
+  return seen.filter(({ pgid, command }) => rows.some((row) => row.pid === pgid && row.pgid === pgid && row.command === command)).map(({ pgid }) => pgid);
 }
 
 /** A limit in words: minutes, or seconds under two minutes. */
