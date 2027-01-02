@@ -33,7 +33,7 @@ import { cloneElement, isValidElement, memo, useCallback, useId, useLayoutEffect
 import { Link, useParams, useSearchParams } from "react-router";
 import { kindFacts, kindMap } from "./facts.js";
 import { DerivedForm } from "./form.js";
-import { WithheldActs } from "./withheld-acts.js";
+import { WithheldActs, withheldToldTo } from "./withheld-acts.js";
 import { TalkBadge, useTalkCounts } from "./talk-door.js";
 import { kindOfSlug, pluralSlug, recordPath } from "./registry.js";
 import { type PageContext, useStoreTick } from "./page-context.js";
@@ -365,7 +365,8 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
         ),
     [store, facts],
   );
-  const withheld = facts.actions.withheld;
+  // An act no role can take is a note for whoever may change the app, and nobody else's.
+  const withheld = withheldToldTo(context, principal, facts.actions.withheld);
   /*
    * WHICH BEGINNINGS STAND OPEN, per kind: every one where there is nothing
    * yet, none otherwise, and a kind followed from another starts over.

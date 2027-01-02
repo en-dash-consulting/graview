@@ -117,6 +117,10 @@ Talk a host turns on for an app that declares no room, requests and
 reports to the owners, a link's visitors, "Chat with …" its own staff and
 turning chat off are the host's, not the declaration's:
 `examples/host-talk.md`.
+A room people who open the app's link may read says so in its
+composer ("People who open this app's link can read this, with your
+name."): hand the page `linkSeat`, the seat they are served as, or
+`null` where only members come in; unsaid, the declaration's word.
 
 ## Then find out whether it worked
 

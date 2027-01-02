@@ -306,6 +306,18 @@ export interface PageContext<S extends AnySchema> {
    */
   readonly signIn?: SignIn;
   /**
+   * THE SEAT A PERSON WHO OPENS THE APP'S LINK IS SERVED AS, where the link
+   * lets people in who are not members (the seat signed-out visitors share,
+   * roles and all); `null` where it lets nobody in but members. Handed to
+   * every seat, a member's too, and handed again when the app is opened up
+   * or closed: a room such a seat may read says so in its composer, before
+   * anybody posts ("People who open this app's link can read this, with
+   * your name."). Unsaid, the declaration's word: an app that lets people
+   * in by its link (a grant with `visitors: true`, talk that lets visitors
+   * in, a site, `findable`) is read as somebody signed out holding no role.
+   */
+  readonly linkSeat?: Principal | null;
+  /**
    * THE QUICK ASK on every page (Roadmap f-quick-ask-framework): ⌘K's bar
    * beside what the page is about, and its answer cards. On by default
    * where `ai` gives a model; `false` draws none — the same setting the

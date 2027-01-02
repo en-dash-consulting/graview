@@ -15,6 +15,7 @@ import { supportRowLabel, supportThreadOf, useSupportHere, useSupportThread, typ
 import { AttachButton, AttachedPictures, usePictureAttach } from "./chat-pictures.js";
 import { MentionButton, useMentionPicker } from "./mention-picker.js";
 import { roomHeightOnThePage } from "./room-fit.js";
+import { linkSeatOf, MEMBERS_POST, READ_BY_LINK, readByLink } from "./room-readers.js";
 
 /*
  * A ROOM, DRAWN (Graview HQ feature:f-chat-rooms): what was said, live as
@@ -517,16 +518,20 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
   useGrows(area, text);
   // The @ picker (Graview HQ feature:f-mention-any-marked-kind-and-act-as): where the room reads mentions.
   const picking = useMentionPicker({ context, field: area, text, setText, on: room.mentions, room, ...(about !== undefined ? { about } : {}) });
+  const reply = replyTo !== undefined;
   // A read-only store takes no message, and says nothing of it (Graview HQ feature:f-embed-read-only-mount).
   if (context.store.readOnly) return null;
   if (!mayPostIn(room, principal.roles, visitorTalk(context))) {
-    const who = room.post ?? room.read ?? [];
+    // The roles a room names are a member's to be told; a visitor, or a room that names none, is told only that members may.
+    const who = talksAsVisitor(context.principal) ? [] : (room.post ?? room.read ?? []);
     return (
       <p data-testid="composer-closed" style={{ ...quiet, margin: 0, ...style }}>
-        Only {who.join(", ")} may post here.
+        {who.length > 0 ? `Only ${who.join(", ")} may post here.` : MEMBERS_POST}
       </p>
     );
   }
+  // Read by people who came by the app's link, as the host serves them, or as the declaration lets them in: said before anybody posts.
+  const readers = !reply && readByLink(room, linkSeatOf(context.store, context.app, context.linkSeat));
   const pictures = attaching.on ? attaching.pictures : [];
   // Something to send: words, or a picture; never while a picture is still on its way to the host.
   const ready = (text.trim() !== "" || pictures.length > 0) && attaching.busy === null;
@@ -600,7 +605,6 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
       setSaid(refusalWords(error));
     }
   };
-  const reply = replyTo !== undefined;
   return (
     <form
       data-testid={reply ? "reply-composer" : "composer"}
@@ -627,7 +631,7 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
           className="gv-field"
           data-testid="composer-field"
           aria-label={label}
-          {...(reply ? {} : { "aria-describedby": hint })}
+          {...(reply ? {} : { "aria-describedby": readers ? `${hint}-readers ${hint}` : hint })}
           {...picking.fieldProps}
           value={text}
           maxLength={LONGEST_MESSAGE}
@@ -657,6 +661,11 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
           <SendIcon />
         </button>
       </div>
+      {readers ? (
+        <span id={`${hint}-readers`} data-testid="composer-readers" className="gv-readers">
+          {READ_BY_LINK}
+        </span>
+      ) : null}
       {reply ? null : (
         <span id={hint} data-testid="composer-hint" className="gv-hint">
           {room.mentions ? "Enter to send · @ to mention" : "Enter to send"}

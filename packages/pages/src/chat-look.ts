@@ -93,7 +93,7 @@ export const CHAT_CSS = `
 [data-graview-chat] .gv-attached-off{position:absolute;inset-block-start:-8px;inset-inline-end:-8px;min-width:24px;width:24px;height:24px;padding:0;border-radius:50%;background:var(--graview-panel,var(--graview-ground));border:1px solid var(--graview-edge-bright)}
 [data-graview-chat] .gv-attached-said{margin:0;font-size:.75rem;color:var(--graview-ink-muted)}
 [data-graview-chat] .gv-pictures{max-width:420px;margin-top:6px}
-[data-graview-chat] .gv-hint{display:block;margin:4px 2px 0;font-size:.75rem;color:var(--graview-ink-muted)}
+[data-graview-chat] :is(.gv-hint,.gv-readers){display:block;margin:4px 2px 0;font-size:.75rem;color:var(--graview-ink-muted)}
 @media (hover:none){[data-graview-chat] .gv-hint{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 [data-graview-chat] .gv-edit-keys{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:4px;font-size:.75rem;color:var(--graview-ink-muted)}
 [data-graview-chat] .gv-edit-keys button{box-shadow:none;border:none;background:none;padding:6px 2px;color:var(--graview-accent);font:inherit;font-weight:600;cursor:pointer}

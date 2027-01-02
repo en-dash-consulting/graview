@@ -696,6 +696,16 @@ export interface FrameOptions<S extends AnySchema = AnySchema> {
    */
   readonly signIn?: SignIn;
   /**
+   * THE SEAT A PERSON WHO OPENS THE APP'S LINK IS SERVED AS, on the routed
+   * face: the seat signed-out visitors share, roles and all, where the link
+   * lets people in who are not members; `null` where it lets in only
+   * members. Handed to every seat and again when the app is opened up or
+   * closed: a room that seat may read says so in its composer ("People who
+   * open this app's link can read this, with your name."). Unsaid, the
+   * declaration's word (`PageContext.linkSeat`).
+   */
+  readonly linkSeat?: Principal | null;
+  /**
    * SECTIONS OF THE CONTEXT MENU beside its acts, on either face: each is
    * told what the menu was opened on (`MenuTarget`) and answers rows or what
    * it draws (`MenuSection`), or nothing.
