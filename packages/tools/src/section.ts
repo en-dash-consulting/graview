@@ -1,7 +1,7 @@
 import type { HostAi, ThinkingProvider, ThinkingReply } from "./ai.js";
 import { thinkingOf } from "./inline-ai.js";
 
-export { mayChangeDeclaration } from "./agent/declaration.js";
+export { mayChangeDeclaration, withheldToldTo, withheldWho } from "./agent/declaration.js";
 import { DRAFT_WITHIN_MS, inTime, repairTries } from "./page-better.js";
 import { couldNotKeep, cssFindings } from "./draft-check.js";
 

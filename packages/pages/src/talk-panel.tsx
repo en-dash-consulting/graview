@@ -2,6 +2,8 @@ import {
   excerpt,
   labelOf,
   layer,
+  READ_BY_LINK,
+  readByLink,
   roomsOfSchema,
   seatKeyOf,
   servedAsker,
@@ -1187,6 +1189,9 @@ function TalkComposer({
   const way: Way | null =
     [picked, ownWay, chosen ? null : lastSent, first].find(mayUse) ?? null;
   const target = way ? ways.find((one) => one.way === way)! : null;
+  // Where it goes is read by people who came by the app's link (Graview HQ feature:f-chat-rooms): said before it is sent, as a room's composer says it.
+  const readers = target !== null && target.why === undefined && target.room !== undefined && readByLink(store.policy, target.room, context.linkSeat);
+  const readersId = `${hint}-readers`;
 
   /* THE GUESS: what the words sound like — the host's, where it lends a guesser and has answered, else the app's own — only ever a suggestion. */
   const guessContext = useMemo(() => ({ acts }), [acts]);
@@ -1392,6 +1397,12 @@ function TalkComposer({
         </div>
       ) : null}
       <AttachedPictures attaching={attaching} field={field} />
+      {/* Above the box, as a room's composer says it. */}
+      {readers ? (
+        <p id={readersId} data-testid="composer-readers" className="gv-readers">
+          {READ_BY_LINK}
+        </p>
+      ) : null}
       <div className="gv-box">
         <AttachButton attaching={attaching} />
         <MentionButton picking={picking} />
@@ -1402,7 +1413,7 @@ function TalkComposer({
           aria-label={
             target ? `Say something — ${target.label}` : "Say something"
           }
-          aria-describedby={hint}
+          aria-describedby={readers ? `${readersId} ${hint}` : hint}
           {...picking.fieldProps}
           value={text}
           maxLength={LONGEST_MESSAGE}

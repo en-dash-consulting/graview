@@ -4,7 +4,7 @@ import { failureWords } from "@graview/core/words";
 import { linkProvenance, provenanceWords } from "@graview/core/provenance";
 import { edgeOfSelection, kindsOf } from "@graview/layout/view";
 import { POPOVER_STYLE, prepareAffordances, useAffordances, useApplyAffordance, useGraview, useMenuSections, usePopover, useSelection, type AffordancesAsked, type AiDesk, type MenuSection, type MenuTarget } from "@graview/react";
-import { loadPins, togglePin, type Affordance, type HostAi, type PinOverrides } from "@graview/tools";
+import { loadPins, togglePin, withheldToldTo, withheldWho, type Affordance, type HostAi, type PinOverrides } from "@graview/tools";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { AnswerArgs, nameOf } from "./answer-args.js";
 import { VISUALLY_HIDDEN } from "../primitives/index.js";
@@ -271,8 +271,10 @@ function Pane({ placement }: { readonly placement: InspectorPlacement }) {
    * never how to get the right. A member lacking one role is still told
    * who could (FR-16).
    */
-  const gain = signInInstead(struck, signIn);
-  const withheld = gain ? NOTHING_WITHHELD : struck;
+  // An act no role can take is a note for whoever may change the app, and nobody else's.
+  const told = useMemo(() => withheldToldTo(store, principal, struck), [store, principal, struck]);
+  const gain = signInInstead(told, signIn);
+  const withheld = gain ? NOTHING_WITHHELD : told;
   /*
    * THE MENU'S OTHER SECTIONS, beside the acts: the face's own (the routed
    * face's "Open", "Change the date") and the host's (`menuSections`), each
@@ -1638,7 +1640,7 @@ function Pane({ placement }: { readonly placement: InspectorPlacement }) {
                 disabled
                 data-affordance={action.id}
                 data-rank={action.rank}
-                data-withheld={action.refusal.wouldNeed.join(",") || "nobody"}
+                data-withheld={withheldWho(principal, action.refusal)}
                 style={{
                   padding: "4px 10px",
                   fontSize: "0.875rem",

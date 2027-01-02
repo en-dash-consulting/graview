@@ -11,7 +11,7 @@ import { useRef, useState } from "react";
 import { blankWritable, rankedRepairs, recordFacts } from "./facts.js";
 import { fileFieldsOf } from "@graview/core/blocks";
 import { DerivedForm } from "./form.js";
-import { WithheldActs } from "./withheld-acts.js";
+import { WithheldActs, withheldToldTo } from "./withheld-acts.js";
 import { recordPath } from "./registry.js";
 import { SceneLink, type PageContext, useStoreTick } from "./page-context.js";
 import { pathOfPlace, placeKey, placesOf } from "./page-places.js";
@@ -121,6 +121,8 @@ export function DefaultRecordPage<S extends AnySchema>({ context }: { context: P
    */
   const asking = principal ?? (store as { readonly seenFor?: Principal }).seenFor;
   const proposable = asking ? facts.actions.withheld.filter((affordance) => affordance.provider !== "invariant" && store.mayPropose({ name: affordance.mutation, args: { ...affordance.args } }, asking)) : [];
+  // What it may not, as it is told: an act no role can take is a note for whoever may change the app, and nobody else's.
+  const told = withheldToldTo(context, asking, facts.actions.withheld.filter((affordance) => !proposable.includes(affordance)));
   /*
    * THE KIND'S OWN PAGE VIEW, AT THE HEAD (FR-35). A view the app gave the
    * kind at one × full — a component, or a spec's `page` — is drawn under
@@ -351,7 +353,7 @@ export function DefaultRecordPage<S extends AnySchema>({ context }: { context: P
         <FactSheet<S> context={context} id={id} facts={facts} fields={fields} relations={relations} inPlace={inPlace} style={rule} fold={fold} emptyFiles={emptyFiles} files={(keys) => <Files as="unfilled" nodeId={id} skip={fileFields.filter((key) => !keys.includes(key))} labelStyle={LABEL} style={{ gap: 4 }} />} />
       ) : null}
 
-      {!whole && (offered.length > 0 || facts.actions.withheld.length > 0) ? (
+      {!whole && (offered.length > 0 || told.length > 0) ? (
         <section style={{ ...rule, display: "grid", gap: 14 }} data-testid="record-actions">
           <h2 style={h2} ref={actsHeading} tabIndex={-1}>What can be done</h2>
           {/* A QUIET LIST, NOT A WALL OF BUTTONS (Roadmap f-facts-by-type): what the facts cannot say, one under another. */}
@@ -458,7 +460,7 @@ export function DefaultRecordPage<S extends AnySchema>({ context }: { context: P
               style={{ ...button, ...quiet, justifySelf: "start" }}
             />
           ) : null}
-          <WithheldActs context={context} withheld={facts.actions.withheld.filter((affordance) => !proposable.includes(affordance))} />
+          <WithheldActs context={context} withheld={told} />
         </section>
       ) : null}
 

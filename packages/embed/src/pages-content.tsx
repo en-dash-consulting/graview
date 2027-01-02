@@ -120,6 +120,8 @@ export function PagesContent<S extends AnySchema>({
             whileAway: props.whileAway,
             /* What a visitor could gain (FR-183): the host's way in, on this face as on the scene. */
             ...(props.signIn ? { signIn: props.signIn } : {}),
+            /* Who reads a room beyond the members (Graview HQ feature:f-chat-rooms): the host's word, on this face. */
+            ...(props.linkSeat !== undefined ? { linkSeat: props.linkSeat } : {}),
             /* The quick ask as the app set it, on this face as on the scene. */
             ...(quickAsk !== undefined ? { quickAsk } : {}),
           }}

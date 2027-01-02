@@ -19,6 +19,7 @@ import {
   resolveProposal,
   validateProposals,
   without,
+  withheldToldTo,
   type Affordance,
   type AffordanceSet,
   type Plan,
@@ -297,7 +298,10 @@ function BeginInside<S extends AnySchema>({ whenFull, frame, title = "Begin", he
   return held(frame ? frame(door) : door);
 }
 function BeginHere({ kind, derived }: { readonly kind: string; readonly derived: AffordanceSet }) {
-  const { affordances, withheld } = derived;
+  const { store, principal } = useGraview<AnySchema>();
+  // An act no role can take is a note for whoever may change the app, and nobody else's.
+  const { affordances } = derived;
+  const withheld = withheldToldTo(store, principal, derived.withheld);
   const { apply } = useApplyAffordance();
   const [asking, setAsking] = useState<Affordance | null>(null);
 

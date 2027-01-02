@@ -455,6 +455,13 @@ export interface Refusal {
    */
   readonly onlyWhatYouMade?: true;
   /**
+   * Refused because no role can take it at all: no grant reaches it, or no
+   * declared act creates or changes what it changes. The declaration's own
+   * gap, a note for whoever builds the app: a face says it only to a seat
+   * that may change the app, never to a reader who could do nothing of it.
+   */
+  readonly noRoleCan?: true;
+  /**
    * Refused because no act is taken in this store at all
    * (`StoreOptions.readOnly`, Graview HQ feature:f-embed-read-only-mount):
    * nothing anybody could gain, so a face draws nothing of it — no struck

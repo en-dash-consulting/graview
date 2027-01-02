@@ -1,5 +1,6 @@
 import { brokenWords, labelOf, pluralLabel, violationsTouching, type AnySchema, type Brand, type Principal, type Repair, type Store, type Violation } from "@graview/core";
 import { failureWords } from "@graview/core/words";
+import { withheldToldTo, withheldWho } from "@graview/tools/derive";
 import { ownSentence, problemTitle, RuleLineView, useLined, useRuleLines } from "@graview/primitives/pages";
 import { Link, useSearchParams } from "react-router";
 import { useRef, useState, type ReactNode } from "react";
@@ -213,12 +214,14 @@ export function Repairs<S extends AnySchema>({
           const verdict = store.permits({ name: repair.mutation, args: { ...repair.args } }, principal);
           // A read-only store offers no repair and says nothing of it (Graview HQ feature:f-embed-read-only-mount).
           if (!verdict.ok && verdict.refusal.readOnly) return null;
+          // A repair no role can take is a note for whoever may change the app, and nobody else's.
+          if (!verdict.ok && withheldToldTo(store, principal, [verdict]).length === 0) return null;
           if (!verdict.ok) {
             return (
               <p
                 key={at}
                 data-testid="withheld"
-                data-withheld={verdict.refusal.wouldNeed.join(",") || "nobody"}
+                data-withheld={withheldWho(principal, verdict.refusal)}
                 style={{ ...quiet, margin: 0 }}
               >
                 <s>{repair.label}</s> — {verdict.refusal.message}
