@@ -43,6 +43,7 @@ import type { Principal } from "./permissions/types.js";
 import type { AnySchema } from "./schema/schema.js";
 import { seatOf } from "./seat-of.js";
 import { visitorsApart } from "./visitors-apart.js";
+import { sameSeats } from "./ops/same-seats.js";
 import type { Store, StoreOptions } from "./store.js";
 
 /** What `archivedSeenBy` answers: a valid `HistoryHost.archived` answer, every op of the range in its place and the epochs in it, judged for one seat. */
@@ -130,7 +131,7 @@ function wholeOf<S extends AnySchema>(store: Store<S>, archive: ArchivedOps, val
   let kept = WHOLE.get(archive);
   if (!kept) WHOLE.set(archive, (kept = new WeakMap()));
   const held = kept.get(store);
-  if (held && held.length === log.length && held.horizon === horizon && held.last === tail.at(-1) && held.validate === validate) return held.store as unknown as Store<S>;
+  if (held && held.length === log.length && held.horizon === horizon && held.last === tail.at(-1) && held.validate === validate && sameSeats(held.store.knownSeats, store.knownSeats)) return held.store as unknown as Store<S>;
 
   const begins = beginningOf(archive, horizon);
   const ops: Operation[] = [];
