@@ -48,8 +48,6 @@ export type { AiDoor, ConversationShare, FrameworkRoom } from "./rooms/shape.js"
 export { EDIT_MESSAGE, LONGEST_MESSAGE, LONGEST_ROOM_TITLE, MESSAGE_KIND, MOST_PICTURES, MOST_ROOMS, POST_MESSAGE, REMOVE_MESSAGE, REOPEN_THREAD, RESOLVE_THREAD, ARCHIVE_THREAD, UNARCHIVE_THREAD, ROOM_ACTS, ROOMS_READ_STATE, roomKey, THREAD_ACTS } from "./rooms/shape.js";
 export type { AppRooms, MessageRecord, RoomDeclaration } from "./rooms/shape.js";
 export { isKeptTalk, keptTalkIn, KEPT_TALK_TAKEN } from "./rooms/held.js";
-export { linkSeatsOf, READ_BY_LINK, readByLink } from "./rooms/link-readers.js";
-export type { LinkSeat } from "./rooms/link-readers.js";
 export { aiRoomActs, foldedAppOfSchema, foldRooms, editorRolesOf, frameworkRoomSights, OWNER_ROLE, ownerRolesOf, isPlaceless, messageKind, roomActs, roomSights, isRoomsOwn, roomsFolded, roomsPolicy, ROOMS_GRANT, SIGN_IN_TO_ASK, unfoldedApp, withoutTalk, withRooms, mentionsOnIn } from "./rooms/kind.js";
 export { allMessages, answersRequests, appRooms, askerSeenAs, conversationsOf, hasRooms, isThreadArchived, isResolved, isSetAside, isVisitorPrincipal, mayAttachPictures, mayEdit, messageGist, mayPostIn, mayReadToOwners, mayReadShared, talkSeenBy, talksAsVisitor, mayReadAiTurn, mayReadRoom, mayRemove, mayResolve, mentionsIn, messagesIn, readUpToOf, roomsOf, roomWords, speakerOf, talkAbout, threadKey, threadOf, threadRootOf, talkSeatOf, threadsIn, threadsOf, unreadFor } from "./rooms/read.js";
 export type { Conversation, ConversationsOptions, MessageThread, ReadUpTo, ResolvedRoom, TalkSeat, Unread } from "./rooms/read.js";

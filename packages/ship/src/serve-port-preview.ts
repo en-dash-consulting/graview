@@ -14,7 +14,7 @@ import { LIVE_PATH, type LiveConnection, type LiveSocket } from "./live.js";
 import { serverBatchIds } from "./live/batches.js";
 import { portLiveProtocol, type PortLiveProtocol, type PortPeer } from "./live/port-protocol.js";
 import { keyedAddress, linkSeatHanded, LOOPBACK, previewPrincipal } from "./serve-preview.js";
-import type { LinkSeat } from "@graview/core/rooms";
+import type { LinkSeat } from "@graview/core";
 import { serveStore, type ServedStore } from "./serve.js";
 import type { GraphSnapshot } from "./snapshot.js";
 

@@ -2,6 +2,8 @@ import {
   excerpt,
   labelOf,
   layer,
+  READ_BY_LINK,
+  readByLink,
   roomsOfSchema,
   seatKeyOf,
   servedAsker,
@@ -37,8 +39,6 @@ import {
   type RequestStatus,
   type ResolvedRoom,
   speakerOf,
-  READ_BY_LINK,
-  readByLink,
 } from "@graview/core/rooms";
 import { HOST_GUESS_PAUSE_MS, useIntentGuess } from "./intent-guess.js";
 import { openQuickAsk, useQuickAskDrawn } from "@graview/primitives/pages";

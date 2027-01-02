@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createSchema, defineApp, defineNode, Store, z, type AnySchema, type Principal } from "@graview/core";
-import { READ_BY_LINK } from "@graview/core/rooms";
+import { createSchema, defineApp, defineNode, READ_BY_LINK, Store, z, type AnySchema, type Principal } from "@graview/core";
 import { createToolRuntime } from "../../src/index.js";
 
 /*

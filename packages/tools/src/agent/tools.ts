@@ -52,6 +52,9 @@ import {
   accountAsker,
   personOf,
   roomsOfSchema,
+  READ_BY_LINK,
+  readByLink,
+  type LinkSeat,
   type AnySchema,
   type GraphDiff,
   type GraviewApp,
@@ -72,7 +75,6 @@ import {
 // A reader of an app that publishes is served the last publish (Roadmap f-publishing-lifecycle).
 import { publishMutation, publishRefusal } from "@graview/core/publishing";
 import { answerSeenBy } from "@graview/core/seat";
-import { POST_MESSAGE, READ_BY_LINK, readByLink, type LinkSeat } from "@graview/core/rooms";
 import { acceptSuggestion, declineSuggestion, isProposal, propose, proposedMutations, suggest, suggestions } from "@graview/core/tidying";
 import { search, type SearchRanker } from "@graview/core/search";
 import { argumentsNeverShown, mutationToolSchema, type JsonSchema } from "@graview/core/json-schema";
@@ -1193,7 +1195,7 @@ export function createToolRuntime<S extends AnySchema>(
             resolves: result.resolves.map(withoutLine),
             ...(named.resolved.length > 0 ? { resolved: named.resolved } : {}),
             // Posted where people who came by the app's link read it, with the name of whom it was said for.
-            ...(act === POST_MESSAGE && postedWhereTheLinkReads(store, named.args, options.linkSeat) ? { readers: READ_BY_LINK } : {}),
+            ...(act === POSTED && postedWhereTheLinkReads(store, named.args, options.linkSeat) ? { readers: READ_BY_LINK } : {}),
           },
           diff: result.diff,
         };
@@ -1560,6 +1562,14 @@ function withoutSeats<T>(value: T, said?: <N extends object>(node: N) => N): T {
   }
   return (out ?? value) as T;
 }
+
+/**
+ * The rooms' act to post (`POST_MESSAGE`), said here by its name: a value
+ * from `@graview/core/rooms` in this module joins the rooms entry to the
+ * menu's lazy part, and a menu that missed the network once could not be
+ * fetched again in Firefox (`pnpm verify offline`).
+ */
+const POSTED = "post-message";
 
 /** Whether a message posted with these arguments goes into a room people who came by the app's link read (`readByLink`). */
 function postedWhereTheLinkReads<S extends AnySchema>(store: Store<S>, args: Record<string, unknown>, linkSeat: LinkSeat | undefined): boolean {

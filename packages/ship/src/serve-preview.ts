@@ -3,7 +3,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { ANY_APP, createMemoryAdapter, isBounded, lensViewsOfDocument, linkedRelations, viewsOfDocument, memoryViews, placeSlug, type AnySchema, type GraviewApp, type DeclaredViewEdit, type PersistenceAdapter, type Principal, type RemovedView, type Store, type StoreOptions } from "@graview/core";
 import { editDocument, upgradeDocument } from "@graview/core/document";
-import type { LinkSeat } from "@graview/core/rooms";
+import type { LinkSeat } from "@graview/core";
 import { formVisitor } from "@graview/core/forms";
 import { randomUUID } from "node:crypto";
 import { compileDocument } from "@graview/core/check";

@@ -290,10 +290,15 @@ async function setUp(browser, entry, declaration) {
         const permitted = new Set(store.permittedMutations(sat).map((mutation) => mutation.name));
         const hidden = store.kindsKeptFrom(sat);
         const refused = store.allMutations().filter((mutation) => !permitted.has(mutation.name));
-        // A refusal that is this seat's, before one that is everybody's (an act no grant names).
+        /*
+         * A refusal that is this seat's, and never one that is everybody's:
+         * an act no grant names is the declaration's gap, said to whoever may
+         * change the app ("no role can") and to no seat that may not — a
+         * member is not told of it, so it is no act to be told is not theirs.
+         */
         const granted = (mutation) => (store.policy?.grants ?? []).some((grant) => grant.mutations === "*" || grant.mutations.includes(mutation.name));
-        const rank = (mutation) => (!granted(mutation) ? 3 : wanted.includes(mutation.name) ? 0 : /^(edit|remove)-|^add:/.test(mutation.name) ? 2 : 1);
-        for (const mutation of refused.sort((a, b) => rank(a) - rank(b))) {
+        const rank = (mutation) => (wanted.includes(mutation.name) ? 0 : /^(edit|remove)-|^add:/.test(mutation.name) ? 2 : 1);
+        for (const mutation of refused.filter(granted).sort((a, b) => rank(a) - rank(b))) {
           if (mutation.subject) {
             const kinds = mutation.subject.kinds === "*" ? store.schema.kinds : mutation.subject.kinds;
             const node = store.graph.allNodes().find((one) => kinds.includes(one.kind) && !hidden.has(one.kind) && window.__journeyName(store, one));
@@ -310,7 +315,7 @@ async function setUp(browser, entry, declaration) {
         break;
       }
     }
-    if (!setup.refusal) setup.refusalWhy = seats.length === 0 ? "the bar offers no other seat to sit in" : "no seat the bar offers is refused anything it can see";
+    if (!setup.refusal) setup.refusalWhy = seats.length === 0 ? "the bar offers no other seat to sit in" : "no seat the bar offers is refused anything it can see that another seat may do";
     setup.preps["refused"] = setup.refusal ?? { skip: setup.refusalWhy };
   }
 
