@@ -1,14 +1,13 @@
-import type { AnyGraphNode } from "../graph/types.js";
 import type { Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
 import { toldTouches } from "../seen.js";
 import { dayZoneOf } from "../store/day-zone.js";
 import { isoToday } from "../days.js";
 import { arrangedPage, declaredListOf } from "./arranged-page.js";
-import type { Key, KeyRange } from "./key.js";
 import { layout } from "./layouts.js";
 import { cursorAfter, cursorKey } from "./seams.js";
-import { memoOf, type ArrangedListsPart, type Lead, type PortStore, type Read, type SeatPageAsk } from "./port-store.js";
+import type { ArrangedListsPart, PortStore, Read, SeatPageAsk } from "./port-store.js";
+import { servedWholeOf } from "./port-narrowed.js";
 
 /*
  * LISTS IN THEIR DECLARED ORDER AND GROUPS, THROUGH THE PORT, AS A PART A
@@ -22,11 +21,6 @@ import { memoOf, type ArrangedListsPart, type Lead, type PortStore, type Read, t
 
 /** How many reads of a kind's budget an arranged list reads on through before it is arranged within what it read. */
 const ARRANGED_READS = 16;
-
-type Held = { readonly shown: readonly { readonly node: AnyGraphNode; readonly key: Key }[]; readonly ranges: readonly KeyRange[]; readonly led: Lead["by"]; readonly cut: boolean };
-
-/** The records each seat is served of a kind for its arranged lists, read once a head and an instant, by store. */
-const arrangedReads = new WeakMap<object, { readonly head: number; readonly instant: number; readonly held: Map<string, Held> }>();
 
 /**
  * A SEAT'S PAGE OF A KIND'S LIST IN ITS DECLARED ORDER AND GROUPS
@@ -54,21 +48,7 @@ function readArranged<S extends AnySchema>(store: PortStore<S>, seat: Principal,
    * budgets of rows the list is arranged within what was read.
    */
   const instant = store.wallNow();
-  let reads = arrangedReads.get(store);
-  if (reads?.head !== asOf || reads.instant !== instant || reads.held.size >= 256) arrangedReads.set(store, (reads = { head: asOf, instant, held: new Map() }));
-  const served = memoOf(reads.held, JSON.stringify([seat, kind, store.budget]), () => {
-    let whole = store.read(seat, { kind, limit: store.budget });
-    const items = [...whole.page.items];
-    const ranges = [...whole.ranges, ...(whole.counted ?? [])];
-    for (let read = 1; whole.page.cursor && items.length < store.budget && read < ARRANGED_READS; read++) {
-      whole = store.read(seat, { kind, limit: store.budget - items.length, after: whole.page.cursor });
-      items.push(...whole.page.items);
-      ranges.push(...whole.ranges, ...(whole.counted ?? []));
-    }
-    const records = store.load(items.map((node) => node.id));
-    const shown = items.flatMap((node, at) => (records[at] ? [{ node, key: store.kindKey(kind, records[at]!) }] : []));
-    return { shown, ranges, led: whole.page.led, cut: whole.page.cursor !== undefined || whole.page.partly === true };
-  });
+  const served = servedWholeOf(store, seat, kind, ARRANGED_READS);
   const zone = dayZoneOf(store.options);
   const today = isoToday(zone, instant);
   // A kind the seat sees none of is answered as a kind the app does not declare: nothing of its list's declaration is said.

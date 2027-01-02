@@ -138,6 +138,18 @@ export interface PortLiveProtocol<S extends AnySchema> {
 const MOST_MESSAGE = 256 * 1024;
 /** The most acts one call or undo may carry. */
 const MOST_CALLS = 64;
+/** How a list a page asks for is narrowed and put in order, as it sent them: the door judges them. */
+const narrowingOf = (asked: Readonly<Record<string, unknown>>): { where?: unknown; order?: unknown } => ({ ...(asked["where"] !== undefined ? { where: asked["where"] } : {}), ...(asked["order"] !== undefined ? { order: asked["order"] } : {}) });
+
+/** Whether a part asks the list its window holds narrowed and ordered alike. */
+const sameNarrowing = (had: Readonly<Record<string, unknown>>, asked: Readonly<Record<string, unknown>>): boolean => {
+  try {
+    return JSON.stringify([had["where"] ?? null, had["order"] ?? null]) === JSON.stringify([asked["where"] ?? null, asked["order"] ?? null]);
+  } catch {
+    return false;
+  }
+};
+
 /** The most parts a list window may hold. */
 const MOST_PARTS = 1_000;
 /** How many asks past the app's limits in a row close a socket. */
@@ -489,7 +501,7 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
     if (!isRecord(asked) || (asked["window"] !== "list" && asked["window"] !== "record")) return say(peer, { t: "closed", wid, ...(part !== undefined ? { part } : {}), reason: "invalid", sentence: "A window is a list of a kind or a record and its links." });
     const had = connection.windows.get(wid);
     // A part names a page of the list the window holds: of the same list, its kind, size and order.
-    if (part !== undefined && had && (had.kind !== asked["window"] || (had.kind === "list" && (had.ask["kind"] !== asked["kind"] || had.ask["limit"] !== asked["limit"] || had.ask["arrangement"] !== asked["arrangement"])))) {
+    if (part !== undefined && had && (had.kind !== asked["window"] || (had.kind === "list" && (had.ask["kind"] !== asked["kind"] || had.ask["limit"] !== asked["limit"] || had.ask["arrangement"] !== asked["arrangement"] || !sameNarrowing(had.ask, asked))))) {
       return say(peer, { t: "closed", wid, part, reason: "invalid", sentence: "A part of a window is a page of the same list: open the window again under another id." });
     }
     // Opened again under an id it holds: the window it replaces is closed first, or, where a part is named, that part alone.
@@ -506,7 +518,7 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
       const caught = held ? (answer as RecordWindowCaughtUp) : undefined;
       return say(peer, recordWindowOf(wid, String(ask.id), answer, caught ? { entered: caught.entered, changed: caught.changed, left: caught.left } : {}));
     }
-    const ask = { kind: asked["kind"], limit: asked["limit"], ...(asked["arrangement"] !== undefined ? { arrangement: asked["arrangement"] } : {}) };
+    const ask = { kind: asked["kind"], limit: asked["limit"], ...(asked["arrangement"] !== undefined ? { arrangement: asked["arrangement"] } : {}), ...narrowingOf(asked) };
     const opening = { ...ask, ...(asked["after"] !== undefined ? { after: asked["after"] } : {}) };
     const answer = held ? connection.socket.catchUp(opening, held) : connection.socket.open(opening);
     counted(peer, connection, answer, held !== undefined);
@@ -546,13 +558,13 @@ export function portLiveProtocol<S extends AnySchema>(options: PortLiveProtocolO
     const body = isRecord(q) ? q : {};
     switch (question) {
       case "count": {
-        const answer = socket.count(body["kind"]);
+        const answer = socket.count(body["kind"], body["where"]);
         counted(peer, connection, answer);
         return answer.ok ? say(peer, { t: "answer", cid, q: "count", ...answer }) : no(answer);
       }
       case "page": {
         const asked = isRecord(body["window"]) ? body["window"] : undefined;
-        const answer = socket.page(asked && asked["window"] === "list" ? { kind: asked["kind"], limit: asked["limit"], ...(asked["after"] !== undefined ? { after: asked["after"] } : {}), ...(asked["arrangement"] !== undefined ? { arrangement: asked["arrangement"] } : {}) } : undefined);
+        const answer = socket.page(asked && asked["window"] === "list" ? { kind: asked["kind"], limit: asked["limit"], ...(asked["after"] !== undefined ? { after: asked["after"] } : {}), ...(asked["arrangement"] !== undefined ? { arrangement: asked["arrangement"] } : {}), ...narrowingOf(asked) } : undefined);
         counted(peer, connection, answer);
         return answer.ok ? say(peer, { t: "answer", cid, q: "page", ok: true, items: answer.items, ...(answer.cursor !== undefined ? { cursor: answer.cursor } : {}), count: answer.count, asOf: answer.asOf, ...(answer.partly ? { partly: true as const } : {}) }) : no(answer);
       }
