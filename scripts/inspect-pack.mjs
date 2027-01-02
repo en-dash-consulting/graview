@@ -117,6 +117,8 @@ for (const name of readdirSync(packagesDir).sort()) {
     else if (value && typeof value === "object") Object.values(value).forEach(walk);
   };
   walk(manifest.exports ?? {});
+  // A package's own imports too: one under the `workerd` condition alone (`#graview-tools/tool-parts`) fails only in a Worker.
+  walk(manifest.imports ?? {});
   walk(manifest.main ?? "");
   walk(manifest.types ?? "");
   for (const bin of Object.values(manifest.bin ?? {})) walk(bin);

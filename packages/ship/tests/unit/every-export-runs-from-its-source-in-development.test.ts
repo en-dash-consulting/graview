@@ -60,6 +60,15 @@ describe("the framework's sources, one alias per export", () => {
     expect(resolveLike("@graview/core/document.schema.json")).toBe(existsSync(schema) ? schema : undefined);
   });
 
+  it("resolves each package's own imports to their sources, so a source file never reaches a built copy of the modules they name", () => {
+    expect(resolveLike("#graview-tools/tool-parts")).toBe(join(root, "packages/tools/src/agent/fetched-parts.ts"));
+    expect(resolveLike("#graview-tools/conversation-parts")).toBe(join(root, "packages/tools/src/fetched-conversation-parts.ts"));
+    expect(resolveLike("#graview-tools/model-parts")).toBe(join(root, "packages/tools/src/fetched-model-parts.ts"));
+    expect(resolveLike("#graview-core/compiler")).toBe(join(root, "packages/core/src/fetched-compiler.ts"));
+    // Named for its package, so a product's own `#` import is never answered.
+    expect(resolveLike("#parts")).toBeUndefined();
+  });
+
   it("lists subpaths before bare names, for an app that adds prefix aliases after them", () => {
     const depth = aliases.map((alias) => alias.find.source.split("\\/").length);
     expect(depth).toEqual([...depth].sort((a, b) => b - a));
