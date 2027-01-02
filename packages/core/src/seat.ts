@@ -7,7 +7,9 @@
  * made in (`beginning`), which the seeding, the scene's empty ground and the
  * seat's plans read — and the archive behind the undo horizon as one seat
  * may see it (`archivedSeenBy`, FR-198), which a host answers
- * `HistoryHost.archived` with, and the archive from an epoch a host keeps
+ * `HistoryHost.archived` with, and one chunk of an archive too large to hold,
+ * as a seat from whom nothing else is kept may see it (`archiveWindowSeenBy`),
+ * and the archive from an epoch a host keeps
  * when it keeps a plan's window of history (`archiveFrom`, FR-214) — and a
  * seat's views let go of after a run that made the seat up (`forgetSeatView`)
  * — and whether a seat may run an act on a record, answered by the store's
@@ -20,7 +22,7 @@
  * types (`AppPlace`, `Beginning`, `KindBeginning`) stay on `@graview/core`.
  */
 export { answerSeenBy } from "./answer-seen.js";
-export { archivedSeenBy, archiveFrom, type ArchivedSeen } from "./archived-seen.js";
+export { archivedSeenBy, archiveFrom, archiveWindowSeenBy, type ArchivedSeen, type ArchiveWindow } from "./archived-seen.js";
 export { beginning } from "./beginning.js";
 export { placesFrom, placesOf, viewPlaceOf } from "./app-places.js";
 export { forgetSeatView } from "./seen.js";

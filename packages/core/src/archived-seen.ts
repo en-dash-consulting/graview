@@ -28,10 +28,13 @@
  * view's modules — it makes the whole store with the store's own class.
  */
 import { servesPast } from "./seat-past.js";
-import { lendBusyOf } from "./ops/busy-held.js";
+import { holdsBusy, keepsBusy, lendBusyOf, type BusyMarks } from "./ops/busy-held.js";
+import { presentOnly, redactSighted } from "./ops/withheld.js";
+import { busyPiece } from "./serving-part.js";
+import type { GraphSnapshot } from "./graph/types.js";
 import type { ArchivedOps } from "./history.js";
 import { onPublish, readsPublished } from "./publish.js";
-import { servesReaders, touchesRebound } from "./seen.js";
+import { busyExempt, hidesFrom, seatLens, servesReaders, touchesRebound } from "./seen.js";
 import type { EvaluateOptions, InvariantDefinition } from "./invariants/types.js";
 import type { ModuleMap } from "./modules.js";
 import { epochForExport, type Epoch, type LogArchive } from "./ops/log.js";
@@ -168,7 +171,7 @@ function wholeOf<S extends AnySchema>(store: Store<S>, archive: ArchivedOps, val
 }
 
 /** An epoch behind where the archive begins, as the seat is served it: judged on its own, as a store opened on it alone judges it. One that keeps no `removed` cannot be, and is left out. */
-function servedAlone<S extends AnySchema>(store: Store<S>, epoch: Epoch, principal: Principal, published: Published): Epoch | undefined {
+function servedAlone<S extends AnySchema>(store: Store<S>, whole: Store<S>, epoch: Epoch, principal: Principal, published: Published): Epoch | undefined {
   if (epoch.removed === undefined) return undefined;
   // A reader of an app that publishes is served an epoch only where the last publish reaches it, which publishes all it holds (Roadmap f-publishing-lifecycle).
   if (published.reader && (published.seq === undefined || epoch.seq > published.seq)) return undefined;
@@ -191,8 +194,8 @@ function servedAlone<S extends AnySchema>(store: Store<S>, epoch: Epoch, princip
     // The present's sight clock: what a seat may see is judged as of now, at every moment (Graview HQ feature:f-sights-say-a-control-plane).
     sightClock: () => store.wallClock(),
   });
-  // What the store keeps as Busy, which an epoch alone does not hold.
-  lendBusyOf(alone, store);
+  // What the store keeps as Busy, which an epoch alone does not hold: as the whole history reads it, the archive's own ops with the store's.
+  lendBusyOf(alone, whole);
   // What only the store judges by is never the seat's, whether or not its view is kept from anything (FR-199).
   const served = epochForExport(unmarked(alone.seenBy(principal).log.epochs()[0]!) as Epoch) as Epoch;
   // Who made or touched each record, as the store now binds them: a store opened on that epoch alone knows none of the bindings made since.
@@ -263,8 +266,80 @@ export function archivedSeenBy<S extends AnySchema>(store: Store<S>, archive: Ar
   const earlier = (archive.epochs ?? [])
     .filter((epoch) => Number.isInteger(epoch?.seq) && epoch.seq >= from && epoch.seq < Math.min(to, begins) && epoch.base && !held.has(epoch.seq))
     .sort((a, b) => a.seq - b.seq)
-    .flatMap((epoch) => servedAlone(store, epoch, principal, published) ?? []);
+    .flatMap((epoch) => servedAlone(store, whole, epoch, principal, published) ?? []);
   return { ops: ops.slice(at(from), at(to)), epochs: [...earlier, ...epochs], keptFrom: begins };
+}
+
+/** Part of an archive a host reads a chunk at a time, where it is too large to hold whole (`archiveWindowSeenBy`). */
+export interface ArchiveWindow {
+  /** The seq it begins at. */
+  readonly from: number;
+  /** The app as it stood at `from`, as the host folded it back from its checkpoint. */
+  readonly base: GraphSnapshot;
+  /** Every op the host read from `from` on, oldest first, each at its seq: at least the chunk's, and as far toward the horizon as it read. */
+  readonly ops: readonly Operation[];
+  /**
+   * Where `ops` stop short of the horizon: every op between their end and
+   * the horizon that kept a record as Busy (`Operation.keptBusy`), as the
+   * host read them on an earlier walk. Undefined where it did not read
+   * them; a window that stops short with neither is refused.
+   */
+  readonly keptBusyAfter?: readonly Operation[];
+}
+
+/**
+ * A CHUNK OF AN ARCHIVE TOO LARGE TO HOLD, AS ONE SEAT MAY SEE IT: for seqs
+ * from `window.from` up to but not including `to`, its ops and the app as
+ * it stood where it begins, served as the seat's lens serves its live ops —
+ * for a seat from whom nothing else is kept (`hidesFrom` false, no reader
+ * of an app that publishes). A seat from whom anything is kept is judged
+ * over the whole history (`archivedSeenBy`), and is refused here.
+ *
+ * What a connection kept as Busy is read from the ops the window holds and
+ * those it names after them, over what the store keeps, so the chunk is
+ * served as the whole history serves it. A window that reaches neither the
+ * horizon nor says what after it kept a record as Busy is refused, since a
+ * record kept so later could not be judged.
+ */
+export function archiveWindowSeenBy<S extends AnySchema>(store: Store<S>, window: ArchiveWindow, principal: Principal, to: number): ArchivedSeen {
+  const seat = seatOf(store);
+  if (seat) return archiveWindowSeenBy(seat.store, window, principal, to);
+  const { from, ops, base } = window;
+  const horizon = store.log.horizon;
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < from) throw new RangeError(`No range from seq ${from} to seq ${to}`);
+  if (!Array.isArray(ops) || !ops.every((op, at) => op !== null && typeof op === "object" && op.seq === from + at)) throw new RangeError(`The window's changes are not each in their place from seq ${from}`);
+  const reached = from + ops.length;
+  if (to > reached || reached > horizon) throw new RangeError(`The window holds the changes from seq ${from} to seq ${reached}, behind the horizon at seq ${horizon}: no range to seq ${to} in it`);
+  const after = window.keptBusyAfter;
+  if (reached < horizon && after === undefined) throw new RangeError(`The window stops at seq ${reached}, short of the horizon at seq ${horizon}, and does not say what after it kept a record as Busy: a record kept so later could not be judged`);
+  judgesPublishing(store as unknown as Store<AnySchema>);
+  if (readsPublished(store.publishing, principal) || hidesFrom(store, principal)) throw new RangeError("What is kept from this seat is judged over the whole history: read its archive with archivedSeenBy");
+  const lens = seatLens(store, principal);
+  const chunk = ops.slice(0, to - from);
+  const marks = busyExempt(principal) ? undefined : windowMarks(store, window, after ?? []);
+  const piece = marks ? busyPiece() : undefined;
+  // Judged by the seat's sight alone, then what is kept as Busy, as the seat's own log is served (`redact`).
+  const judged = redactSighted(chunk, lens, { busy: false });
+  const served = visitorsApart(principal, presentOnly(piece ? [...piece.busyOps(judged, marks)] : judged, lens, undefined, chunk));
+  if (!servesPast(principal)) return { ops: served, epochs: [] };
+  const at = piece ? piece.busyBase(base, from, marks) : base;
+  const nodes = at.nodes.flatMap((node) => lens.served(node as never) ?? []) as GraphSnapshot["nodes"];
+  const ids = new Set(nodes.map((node) => node.id));
+  const graph = { nodes, edges: at.edges.filter((edge) => ids.has(edge.from) && ids.has(edge.to)) } as GraphSnapshot;
+  return { ops: served, epochs: [{ seq: from, base: graph } as unknown as Epoch] };
+}
+
+/** What a window is served as kept as Busy: the store's marks, those its ops keep from the app where it begins, and those it names after them as the record reads now. Undefined where nothing is. */
+function windowMarks<S extends AnySchema>(store: Store<S>, window: ArchiveWindow, after: readonly Operation[]): BusyMarks | undefined {
+  const reads = window.ops.some(keepsBusy) || after.some(keepsBusy);
+  if (!reads && !holdsBusy(store)) return undefined;
+  const piece = busyPiece();
+  const own = holdsBusy(store) ? piece.busyMarksOf(store) : undefined;
+  const over = reads ? piece.busyMarksOver(window.ops, window.base, own) : own;
+  const graph = store.graph;
+  const now = (id: string) => ({ node: graph.getNode(id as never) as Readonly<Record<string, unknown>> | undefined, links: graph.outEdges(id as never) });
+  const marks = after.length > 0 ? piece.busyMarksSaidNow(after, now, over) : over;
+  return marks && marks.size > 0 ? marks : undefined;
 }
 
 /**

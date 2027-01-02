@@ -9,11 +9,13 @@
  * `piece: "busy"`).
  */
 import { SERVING } from "./serving-part.js";
-import { busyAll, busyAt, busyBase, busyLinkShown, busyMarksBehind, busyMarksIn, busyMarksOf, busyNode, busyOps, takesBackBusy } from "./ops/kept-busy.js";
+import { busyAll, busyAt, busyBase, busyLinkShown, busyMarksBehind, busyMarksIn, busyMarksOf, busyMarksOver, busyMarksSaidNow, busyNode, busyOps, takesBackBusy } from "./ops/kept-busy.js";
 
 SERVING.busy = {
   busyMarksOf: (store) => busyMarksOf(store as never),
   busyMarksIn,
+  busyMarksOver,
+  busyMarksSaidNow,
   busyAll,
   busyOps,
   busyBase,
