@@ -157,6 +157,7 @@
       "ok": true,
       "measured": {
         "dropped": {
+          "entersAndLeaves": "only what changed; every record still held is sent again as it is served now, by design",
           "heardAway": 0,
           "frames": 1,
           "entered": 1,
@@ -169,6 +170,7 @@
           "renamed": true
         },
         "resubscribed": {
+          "told": "by the page's own socket while the server still held its windows: a preview never sleeps, so the server's wake is held by the unit tests",
           "frames": 1,
           "entered": 0,
           "left": 0,
@@ -214,21 +216,5 @@
     "chromium: no page errors": {
       "ok": true
     }
-  },
-  "timing": {
-    "wall": 4,
-    "cpu": 6.3,
-    "serverStartup": 0,
-    "servers": [],
-    "beforeFirstBrowser": 3234,
-    "browsers": 1,
-    "browserLaunch": 108,
-    "fixedWaits": 0,
-    "fixedWaitCount": 0,
-    "fixedWaitSites": [],
-    "settledWaits": 0,
-    "settledWaitCount": 0,
-    "settledWaitSites": [],
-    "worker": 0
   }
 }

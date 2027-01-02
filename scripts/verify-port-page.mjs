@@ -16,8 +16,8 @@
  * The claims, in each engine:
  *
  *   no request for /graview/state, /since or a poll is ever made (the
- *   network log: nothing over HTTP but the page and its script, and one
- *   socket at a time on the live path);
+ *   network log: nothing over HTTP but the page and its script, and every
+ *   socket on the live path);
  *   each seat's first page and count match what windowAskOf answers for
  *   that seat, computed in Node (a kind it sees, and one it does not);
  *   the next page follows its cursor;
@@ -146,7 +146,8 @@ const socket = (url, _headers, protocols) => {
   raw = made;
   return made;
 };
-const remote = openWindowed({ url: location.origin, principal: seat, socket, backoff: { min: 100, max: 400 }, idleMs: 0 });
+window.__wireErrors = [];
+const remote = openWindowed({ url: location.origin, principal: seat, socket, backoff: { min: 100, max: 400 }, idleMs: 0, onError: (sentence) => window.__wireErrors.push(sentence) });
 remote.cache.subscribe((change) => changes.push(change));
 const handles = {};
 const list = document.getElementById("list");
@@ -249,7 +250,7 @@ async function startPreview() {
     } catch {
       // Not listening yet.
     }
-    if (Date.now() - began > 60_000 || server.exitCode !== null) {
+    if (Date.now() - began > 60_000 || server.exitCode !== null || server.signalCode !== null) {
       server.kill();
       throw new Error(`graview preview --port-store did not start:\n${said}`);
     }
@@ -261,7 +262,7 @@ async function startPreview() {
     said: () => said,
     stop: () =>
       new Promise((done) => {
-        if (server.exitCode !== null) return done();
+        if (server.exitCode !== null || server.signalCode !== null) return done();
         server.once("exit", () => done());
         server.kill("SIGTERM");
         setTimeout(() => server.exitCode === null && server.kill("SIGKILL"), 5_000).unref();
@@ -303,14 +304,14 @@ const unnamed = (frame) => {
   return rest;
 };
 
-const script = await bundle();
 let loopbackJudged = false;
 
 try {
+  const script = await bundle();
   for (const engine of engines) {
     const preview = await startPreview();
-    const mirror = await replica();
-    const browser = await launchEngine(engine, { headless: true });
+    let mirror;
+    let browser;
     const errors = [];
     /** Every request each page made over HTTP, and every socket it opened. */
     const requests = [];
@@ -318,12 +319,16 @@ try {
     const pages = {};
     const label = (text) => `${engine}: ${text}`;
     try {
+      mirror = await replica();
+      browser = await launchEngine(engine, { headless: true });
       if (!loopbackJudged) {
         loopbackJudged = true;
         const first = preview.said().split("\n").find((line) => line.startsWith("graview preview:")) ?? "";
         const elsewhere = [];
         for (const address of outward()) if (await answers(address, PORT)) elsewhere.push(address);
-        claim("the preview that believes seat headers listens on loopback alone", first.includes(`on ${BASE},`) && elsewhere.length === 0 && (await answers("127.0.0.1", PORT)), { said: first.replace(/\s+$/, ""), reachedElsewhere: elsewhere.length, triedElsewhere: outward().length });
+        // On a runner, an address of its own other machines reach must be there to try, or the claim would hold by trying nothing.
+        const tried = outward().length > 0 || !process.env["CI"];
+        claim("the preview that believes seat headers listens on loopback alone", first.includes(`on ${BASE},`) && elsewhere.length === 0 && tried && (await answers("127.0.0.1", PORT)), { said: first.replace(/\s+$/, ""), reachedElsewhere: elsewhere.length, triedElsewhere: outward().length });
       }
 
       for (const name of Object.keys(SEATS)) {
@@ -390,7 +395,7 @@ try {
         const reached = {};
         for (const name of Object.keys(SEATS)) {
           reached[name] = await pages[name]
-            .waitForFunction(([id, wanted]) => window.__port.record(id)?.title === wanted && document.querySelector(`[data-record="${id}"]`)?.textContent === wanted, [target, title], { timeout: 5_000 })
+            .waitForFunction(([id, wanted]) => window.__port.record(id)?.title === wanted && document.querySelector(`[data-record="${id}"]`)?.textContent === wanted, [target, title], { timeout: WAIT })
             .then(() => true, () => false);
         }
         claim(label("another seat's act reaches the open window"), acked.ok && Object.values(reached).every(Boolean), { acked: acked.ok ? true : acked.sentence, reached });
@@ -407,14 +412,14 @@ try {
         let ok = acked.ok;
         for (const name of ["reader", "visitor"]) {
           const left = await pages[name]
-            .waitForFunction((id) => window.__port.record(id) === null && !window.__port.cacheIds().includes(id) && !window.__port.windowIds().includes(id) && !document.querySelector(`[data-record="${id}"]`), closed, { timeout: 5_000 })
+            .waitForFunction((id) => window.__port.record(id) === null && !window.__port.cacheIds().includes(id) && !window.__port.windowIds().includes(id) && !document.querySelector(`[data-record="${id}"]`), closed, { timeout: WAIT })
             .then(() => true, () => false);
           const count = (await on(name, () => window.__port.state("tasks"))).count.count;
           const purged = (await on(name, () => window.__port.changes())).some((change) => change.purged.includes(closed));
           ok &&= left && purged && count === before[name] - 1;
           measured[name] = { left, purged, count, was: before[name] };
         }
-        const kept = await pages.keeper.waitForFunction((id) => window.__port.record(id)?.status === "done", closed, { timeout: 5_000 }).then(() => true, () => false);
+        const kept = await pages.keeper.waitForFunction((id) => window.__port.record(id)?.status === "done", closed, { timeout: WAIT }).then(() => true, () => false);
         measured.keeper = { holdsItDone: kept };
         claim(label("a task the keeper closes leaves the reader's and the visitor's caches"), ok && kept, measured);
       }
@@ -491,7 +496,7 @@ try {
           purged.includes(shut) &&
           same(drawn, wanted) &&
           value === title;
-        measured.dropped = { heardAway, frames: caught.length, entered: frame?.entered.length ?? null, enteredWanted: enteredWanted.length, left: frame?.left ?? null, resent: frame?.changed.length ?? null, purged: [...new Set(purged)].length, renamed: value === title };
+        measured.dropped = { entersAndLeaves: "only what changed; every record still held is sent again as it is served now, by design", heardAway, frames: caught.length, entered: frame?.entered.length ?? null, enteredWanted: enteredWanted.length, left: frame?.left ?? null, resent: frame?.changed.length ?? null, purged: [...new Set(purged)].length, renamed: value === title };
         // A resubscribe: the server says it holds none of the socket's windows; nothing changed meanwhile, so nothing enters, leaves or is let go of.
         const again = await on("reader", () => window.__port.framesSeen());
         const againChanges = await on("reader", () => window.__port.changesSeen());
@@ -511,7 +516,7 @@ try {
           purgedAgain.length === 0 &&
           same(cacheAfter, cacheBefore) &&
           same((await on("reader", () => window.__port.state("watch"))).ids, heldNow);
-        measured.resubscribed = { frames: resaid.length, entered: resaid[0]?.entered.length ?? null, left: resaid[0]?.left.length ?? null, resent: resaid[0]?.changed.length ?? null, purged: purgedAgain.length, cacheKept: same(cacheAfter, cacheBefore) };
+        measured.resubscribed = { told: "by the page's own socket while the server still held its windows: a preview never sleeps, so the server's wake is held by the unit tests", frames: resaid.length, entered: resaid[0]?.entered.length ?? null, left: resaid[0]?.left.length ?? null, resent: resaid[0]?.changed.length ?? null, purged: purgedAgain.length, cacheKept: same(cacheAfter, cacheBefore) };
         claim(label("a dropped socket and a resubscribe catch up only what changed"), dropped && resubscribed, measured);
       }
 
@@ -544,12 +549,14 @@ try {
         claim(label("no request for /graview/state, /since or a poll is ever made"), whole.length === 0 && otherThanThePage.length === 0 && socketsOff.length === 0 && sockets.length >= 3, { requests: requests.length, whole: whole.map((one) => one.url), other: otherThanThePage, sockets: sockets.length, socketsOff: socketsOff.map((one) => one.url) });
       }
 
+      // What the server said went wrong, or the page could not read, with nobody waiting on it: an error too.
+      for (const name of Object.keys(pages)) for (const sentence of await pages[name].evaluate(() => window.__wireErrors)) errors.push(`${name}, on the wire: ${sentence}`);
       claim(label("no page errors"), errors.length === 0, errors.length === 0 ? undefined : errors);
     } catch (error) {
       claim(label("the run reached its end"), false, String(error?.stack ?? error).split("\n").slice(0, 4).join(" | "));
     } finally {
-      await browser.close().catch(() => undefined);
-      await mirror.close().catch(() => undefined);
+      await browser?.close().catch(() => undefined);
+      await mirror?.close().catch(() => undefined);
       await preview.stop();
     }
   }
