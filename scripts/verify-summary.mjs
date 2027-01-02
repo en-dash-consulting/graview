@@ -17,6 +17,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { copyInto, summarizeShard, summaryMarkdown, writtenSince } from "./lib/on-github.mjs";
+import { holds } from "./lib/stopped-browser.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const out = resolve(process.argv[2] ?? "verdicts");
@@ -38,6 +39,6 @@ writeFileSync(join(out, "verify-summary.json"), `${JSON.stringify(summary, null,
 const markdown = summaryMarkdown(summary);
 process.stdout.write(markdown);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown);
-for (const one of harnesses.filter((harness) => harness.verdict !== "held" && harness.verdict !== "flaky")) {
+for (const one of harnesses.filter((harness) => !holds(harness.verdict))) {
   process.stdout.write(`::error title=${one.name} failed::${one.claims.join("; ").replace(/\r?\n/g, " ").slice(0, 900)}\n`);
 }

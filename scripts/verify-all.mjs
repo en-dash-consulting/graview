@@ -51,6 +51,7 @@ import { ownedBy, writtenSince } from "./lib/on-github.mjs";
 import { allUnits, missedByTheWhole, PART_ENV, partOf, partPath, PARTS, splitUnit, unitsOf, writeMerged } from "./lib/parts.mjs";
 import { claimBlocks, defaultJobs, lockBlock, longestFirst, POOL_BASES, runPool } from "./lib/pool.mjs";
 import { judge, keepFirstLook, missedClaims, recordFlakes } from "./lib/second-look.mjs";
+import { afterFirstLook, holds, judgeRestart, limitFor, spell, stopClaim, stopOf, stoppedVerdict } from "./lib/stopped-browser.mjs";
 import { described, holders, listeners, serving } from "./lib/serve.mjs";
 import { cpuOf, readTimingLines, stampVerdicts, summarizeTiming, TIMING_ENV } from "./lib/timing.mjs";
 import { watchFile } from "./lib/watch.mjs";
@@ -493,6 +494,20 @@ const HARNESS_MINUTES = Number(process.env.GRAVIEW_HARNESS_MINUTES ?? 25);
  */
 const LONGER = { quiet: 60, "one-face": 35 };
 const minutesFor = (name) => Math.max(HARNESS_MINUTES, process.env.GRAVIEW_HARNESS_MINUTES ? 0 : (LONGER[name] ?? 0));
+/*
+ * A LIMIT OF ITS OWN (lib/stopped-browser.mjs): three times what the unit
+ * took the last time it ran, at least ten minutes, and never more than the
+ * harness's limit above, which a unit never timed keeps. A part of quiet
+ * that took 144 s was given the whole harness's sixty minutes, and sat them
+ * out when Firefox stopped under it.
+ */
+const limitOf = (unit) =>
+  limitFor({
+    took: tookBefore.get(unit) ?? null,
+    slow: Number(process.env.GRAVIEW_SLOW ?? 1),
+    ceiling: minutesFor(splitUnit(unit).name) * 60,
+    said: process.env.GRAVIEW_HARNESS_MINUTES ? HARNESS_MINUTES * 60 : null,
+  });
 
 /*
  * EACH HARNESS IN A PROCESS GROUP OF ITS OWN, under a shell that says what
@@ -552,6 +567,8 @@ const runOne = async (unit, worker, again = false) => {
   };
   if (base === null) delete env.GRAVIEW_PORT_BASE;
   else env.GRAVIEW_PORT_BASE = String(base);
+  const limit = limitOf(unit);
+  let overLimit = false;
   const { code, output, cpu } = await new Promise((done) => {
     const child = spawn("bash", ["-c", 'node "$@" 3>&-; code=$?; times >&3; exit $code', "harness", resolve(repoRoot, "scripts", file), ...(piece?.args ?? []), ...(TAKES_AN_APP.has(name) ? appPaths : [])], {
       cwd: repoRoot,
@@ -571,7 +588,8 @@ const runOne = async (unit, worker, again = false) => {
      * on. Each harness also fails its own stuck claim sooner (lib/deadline.mjs).
      */
     const stopped = setTimeout(() => {
-      output += `\nstopped after ${minutesFor(name)} minutes: ${name} wrote no verdict in time (GRAVIEW_HARNESS_MINUTES)\n`;
+      overLimit = true;
+      output += `\nstopped after ${spell(limit)}: ${unit} passed its limit, three times what it took last within its harness's (lib/stopped-browser.mjs; GRAVIEW_HARNESS_MINUTES sets every unit's)\n`;
       try {
         process.kill(-child.pid, "SIGTERM");
       } catch {
@@ -584,7 +602,7 @@ const runOne = async (unit, worker, again = false) => {
           // Gone.
         }
       }, 15_000).unref();
-    }, minutesFor(name) * 60_000);
+    }, limit * 1000);
     child.stdout.on("data", (chunk) => (output += chunk));
     child.stderr.on("data", (chunk) => (output += chunk));
     child.stdio[3].on("data", (chunk) => (times += chunk));
@@ -639,9 +657,18 @@ const runOne = async (unit, worker, again = false) => {
     ? [{ path: partPath(PARTS[name].verdict, part) }].filter((one) => existsSync(resolve(repoRoot, one.path)))
     : writtenSince(repoRoot, began - 1000).filter((one) => one.path.endsWith(".json") && !one.path.startsWith("docs/watch/") && !one.path.startsWith("docs/first-look/") && !one.path.includes(".part-") && owners.some((owner) => ownedBy(owner, one.path)));
   stampVerdicts(repoRoot, written.map((one) => one.path), timing);
+  // A browser that closed under the harness, or a harness stopped past its limit: its own verdict, not a claim (lib/stopped-browser.mjs).
+  const verdictText = written.map((one) => {
+    try {
+      return readFileSync(resolve(repoRoot, one.path), "utf8");
+    } catch {
+      return "";
+    }
+  });
+  const stop = stopOf({ code: failed, output: [output, ...verdictText].join("\n"), overLimit, limit });
   const cost = `${String(took).padStart(4)}s${cpu ? ` ${String(Math.round(cpu.total)).padStart(4)}s cpu` : ""}`;
-  say(`${failed === 0 ? "ok  " : again ? "FAIL" : strict ? "FAIL" : "miss"} ${unit.padEnd(14)} ${cost}  ${said}\n`);
-  return { name: unit, harness: name, file, code: failed, took, began: new Date(began).toISOString(), gist: said, output, timing, coverage: readRecorded(coverageFile) };
+  say(`${failed === 0 ? "ok  " : stop ? "stop" : again ? "FAIL" : strict ? "FAIL" : "miss"} ${unit.padEnd(14)} ${cost}  ${stop ? stopClaim(stop).slice(0, 110) : said}\n`);
+  return { name: unit, harness: name, file, code: failed, took, began: new Date(began).toISOString(), gist: stop ? stopClaim(stop) : said, output, timing, stop, written: written.map((one) => one.path), coverage: readRecorded(coverageFile) };
 };
 
 const started = Date.now();
@@ -656,7 +683,34 @@ const timesSomething = new Set(units.filter((unit) => TIMING.has(splitUnit(unit)
 const order = longestFirst(units, { took: tookBefore, guess: (unit) => (timesSomething.has(unit) ? 300 : 60) });
 const timingCount = order.filter((unit) => timesSomething.has(unit)).length;
 say(`${order.length} harness${order.length === 1 ? "" : "es"} and parts, ${bases.length} at a time on ${bases.map((base) => base ?? PORT_FLOOR).join(", ")}${timingCount > 0 ? `; ${timingCount} that time something, one at a time beside the rest` : ""}${quick ? ", quick" : ""}\n`);
-const firsts = await runPool(order, { jobs: bases.length, timing: timesSomething, run: (unit, worker) => runOne(unit, worker) });
+/*
+ * A BROWSER THAT STOPPED IS STARTED AGAIN ONCE, at once, on the same
+ * worker (lib/stopped-browser.mjs): `restarted` when that holds, `stopped`
+ * when it stops again, which fails the run. A claim that came out false is
+ * never run again here; that is the second look's, below.
+ */
+const restarts = new Map();
+const lookAt = async (unit, worker) => {
+  const first = await runOne(unit, worker);
+  if (afterFirstLook(first) !== "restart") return first;
+  say(`again ${unit}: ${stopClaim(first.stop).slice(0, 120)}\n`);
+  const judged = judgeRestart(first, await runOne(unit, worker, true));
+  restarts.set(unit, judged);
+  const { name, part } = splitUnit(unit);
+  if (judged.verdict === "stopped" && part && PARTS[name]) {
+    // A part stopped twice says so in its verdict, which a part the chain stopped never wrote: the whole says which part, not a claim of the app's (lib/parts.mjs).
+    const path = resolve(repoRoot, partPath(PARTS[name].verdict, part));
+    let verdict = null;
+    try {
+      verdict = Date.parse(judged.began) <= statSync(path).mtimeMs ? JSON.parse(readFileSync(path, "utf8")) : null;
+    } catch {
+      // None written this look.
+    }
+    writeFileSync(path, `${JSON.stringify({ ...(verdict ?? stoppedVerdict(judged.stops)), browserStopped: judged.stops, timing: judged.timing }, null, 2)}\n`);
+  } else stampVerdicts(repoRoot, judged.written ?? [], judged.timing);
+  return { ...first, restarted: judged };
+};
+const firsts = await runPool(order, { jobs: bases.length, timing: timesSomething, run: lookAt });
 /*
  * THE SECOND LOOK (lib/second-look.mjs): what failed is run again once the
  * first pass is over, with nothing of it beside it. Failing twice fails the
@@ -670,7 +724,7 @@ const firsts = await runPool(order, { jobs: bases.length, timing: timesSomething
  * minutes of a run whose first pass took twenty-five.
  * GRAVIEW_SECOND_LOOKS=1 looks at each one alone.
  */
-const missed = strict ? [] : firsts.filter((one) => one.code !== 0);
+const missed = strict ? [] : firsts.filter((one) => afterFirstLook(one) === "second-look");
 const lookWidth = Math.min(bases.length, Math.max(1, Number(process.env.GRAVIEW_SECOND_LOOKS) || Math.min(4, Math.ceil(bases.length / 3))));
 if (missed.length > 0) say(`\nsecond look, ${lookWidth === 1 ? "alone" : `${lookWidth} at a time`}: ${missed.map((one) => one.name).join(", ")}\n`);
 const seconds = new Map();
@@ -687,7 +741,8 @@ const results = [];
 // In the chain's order, as the record always was.
 for (const unit of units) {
   const one = firsts.find((first) => first.name === unit);
-  if (one) results.push({ ...judge(one, seconds.get(unit)), timing: (seconds.get(unit) ?? one).timing, firstTiming: seconds.has(unit) ? one.timing : undefined });
+  if (one?.restarted) results.push({ ...one.restarted, firstTiming: one.timing });
+  else if (one) results.push({ ...judge(one, seconds.get(unit)), timing: (seconds.get(unit) ?? one).timing, firstTiming: seconds.has(unit) ? one.timing : undefined });
 }
 /*
  * A HARNESS RUN IN PARTS, MADE WHOLE: once every part ran, its verdict is
@@ -703,7 +758,7 @@ for (const name of Object.keys(PARTS)) {
   const byDesign = quick && !asked.some((one) => splitUnit(one).part);
   const path = writeMerged(repoRoot, name, { whole: whole || byDesign, since: started, only: byDesign ? ran.map((one) => splitUnit(one.name).part) : null });
   // Every part held and the whole does not: a claim no part made, or one only the whole can judge. It fails by the harness's own name.
-  const missed = path && ran.every((one) => one.verdict !== "failed") ? missedByTheWhole(repoRoot, name) : [];
+  const missed = path && ran.every((one) => holds(one.verdict)) ? missedByTheWhole(repoRoot, name) : [];
   if (missed.length > 0)
     failedWhole.push({ name, harness: name, file: ran[0].file, code: 1, took: 0, began: ran[0].began, verdict: "failed", missed, gist: `made of its parts: ${missed.join(", ")}`, output: missed.map((claim) => `FAIL ${claim}`).join("\n") });
   if (path) stampVerdicts(repoRoot, [path], { wall: ran.reduce((sum, one) => sum + (one.timing?.wall ?? 0), 0), cpu: ran.reduce((sum, one) => sum + (one.timing?.cpu ?? 0), 0), parts: Object.fromEntries(ran.map((one) => [splitUnit(one.name).part, one.timing])) });
@@ -711,9 +766,14 @@ for (const name of Object.keys(PARTS)) {
 for (const servers of warm) for (const server of servers.values()) server?.stop();
 const wall = Math.round((Date.now() - started) / 1000);
 
-const broken = [...results.filter((one) => one.verdict === "failed"), ...failedWhole];
-const flakes = recordFlakes(repoRoot, results.filter((one) => one.verdict === "flaky"));
-for (const flake of flakes) {
+const broken = [...results.filter((one) => !holds(one.verdict)), ...failedWhole];
+const flakes = recordFlakes(repoRoot, results.filter((one) => one.verdict === "flaky" || one.verdict === "restarted"));
+for (const one of results.filter((result) => result.stops?.length > 0)) {
+  const twice = one.verdict === "stopped";
+  say(`${twice ? "STOP " : "again"} ${one.name.padEnd(12)} its browser stopped${twice ? " twice, which fails the run" : " and it held once started again"}: ${one.stops.map((stop) => stop.said).join("; ").slice(0, 160)}\n`);
+  if (process.env.GITHUB_ACTIONS) say(`::${twice ? "error" : "warning"} title=A browser stopped: ${one.name}::${twice ? "stopped twice in one run" : "stopped once and held when started again"} (${one.stops.map((stop) => stop.reason).join(", ")}); docs/watch/last-run.json\n`);
+}
+for (const flake of flakes.filter((one) => results.find((result) => result.name === one.harness)?.verdict !== "restarted")) {
   const claims = flake.missed.length > 0 ? flake.missed.join(", ") : "no claim named";
   say(`flaky ${flake.harness.padEnd(12)} failed beside the others (${claims}) and held alone — docs/flakes.json\n`);
   if (process.env.GITHUB_ACTIONS) say(`::warning title=Flaky harness: ${flake.harness}::failed once (${claims}) and held when run again alone; fix its wait (docs/flakes.json)\n`);
@@ -776,7 +836,7 @@ if (keepCoverage) {
     }
     return fileSeen.get(path);
   };
-  const failedHarnesses = new Set(results.filter((result) => result.verdict === "failed").map((result) => result.harness));
+  const failedHarnesses = new Set(results.filter((result) => !holds(result.verdict)).map((result) => result.harness));
   for (const one of results.filter((result) => !failedHarnesses.has(result.harness))) {
     const first = firsts.find((result) => result.name === one.name);
     const read = new Set([...(ran.get(one.harness) ?? []), ...(first?.coverage ?? []), ...(seconds.get(one.name)?.coverage ?? [])]);
@@ -819,7 +879,7 @@ writeFileSync(
     {
       at: new Date().toISOString(),
       run: { wall, harnessTime: spent, workers: bases.length, quick, ...(selection ? { changed: { from: selection.from, files: selection.changes, ran: chain.length, of: CHAIN.length } } : {}), servers: serverTimes.map(({ worker, app, ms }) => ({ worker, app, ms })), slowest },
-      results: [...results, ...failedWhole].map(({ name, file, code, took, began, verdict, gist: said, missed, output, timing, firstTiming }) => ({
+      results: [...results, ...failedWhole].map(({ name, file, code, took, began, verdict, gist: said, missed, output, timing, firstTiming, stops }) => ({
         name,
         file,
         code,
@@ -828,6 +888,7 @@ writeFileSync(
         verdict,
         timing,
         ...(firstTiming ? { firstTiming } : {}),
+        ...(stops?.length > 0 ? { stops: stops.map((stop) => ({ ...stop, said: scrubbed(stop.said) })) } : {}),
         ...(verdict === "held" ? {} : { gist: scrubbed(said), missed: (missed ?? missedClaims(output ?? "")).map(scrubbed) }),
       })),
     },
@@ -837,8 +898,9 @@ writeFileSync(
 );
 for (const release of releases) release();
 rmSync(scratch, { recursive: true, force: true });
+const restartedCount = results.filter((one) => one.verdict === "restarted").length;
 say(`\nslowest: ${slowest.slice(0, 6).map((one) => `${one.name} ${one.wall}s`).join(", ")}\n`);
 say(
-  `\n${results.length - broken.length + failedWhole.length} of ${results.length} harnesses hold${failedWhole.length > 0 ? `, and ${failedWhole.map((one) => one.name).join(", ")} made of its parts does not` : ""}${flakes.length > 0 ? `, ${flakes.length} on a second look` : ""} (${Math.floor(wall / 60)}m${String(wall % 60).padStart(2, "0")}s, ${Math.round(spent / 60)}m of harness time, ${bases.length} at a time)\n`,
+  `\n${results.length - broken.length + failedWhole.length} of ${results.length} harnesses hold${failedWhole.length > 0 ? `, and ${failedWhole.map((one) => one.name).join(", ")} made of its parts does not` : ""}${flakes.length > restartedCount ? `, ${flakes.length - restartedCount} on a second look` : ""}${restartedCount > 0 ? `, ${restartedCount} once its browser was started again` : ""} (${Math.floor(wall / 60)}m${String(wall % 60).padStart(2, "0")}s, ${Math.round(spent / 60)}m of harness time, ${bases.length} at a time)\n`,
 );
 process.exit(broken.length > 0 ? 1 : 0);

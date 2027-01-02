@@ -39,6 +39,7 @@ import { arriveWithoutWebfonts, ENGINES, launchEngine } from "./lib/engine.mjs";
 import { serving } from "./lib/serve.mjs";
 import { at, portFor } from "./lib/ports.mjs";
 import { oneFaceArrived, openActivity } from "./lib/bar.mjs";
+import { partPath } from "./lib/parts.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const asked = process.argv.find((arg) => arg.startsWith("--engine="))?.slice("--engine=".length);
@@ -592,9 +593,10 @@ report.checks = {
 };
 report.ok = Object.values(report.checks).every(Boolean) && !report.error;
 mkdirSync(resolve(repoRoot, "docs"), { recursive: true });
-writeFileSync(resolve(repoRoot, "docs/playback.json"), `${JSON.stringify(report, null, 2)}\n`);
+// An engine a part (lib/parts.mjs): a part writes beside the harness's verdict, which the chain makes from the parts.
+writeFileSync(partPath(resolve(repoRoot, "docs/playback.json")), `${JSON.stringify(report, null, 2)}\n`);
 for (const [name, ok] of Object.entries(report.checks)) process.stdout.write(`${ok ? "✓" : "✗"} ${name}\n`);
 if (report.error) process.stdout.write(`\n${report.error}\n`);
 for (const run of report.runs) if (run.error) process.stdout.write(`\n${run.engine}: ${run.error}\n`);
-process.stdout.write("wrote docs/playback.json\n");
+process.stdout.write(`wrote ${partPath("docs/playback.json")}\n`);
 process.exit(report.ok ? 0 : 1);

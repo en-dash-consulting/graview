@@ -34,6 +34,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { askedHarnesses, downloadEach, runHeld, SHARD_OWN, shardUnits, terminalLines, tokenFor, withoutAVerdict } from "./lib/on-github.mjs";
 import { missedByTheWhole, PARTS, splitUnit, writeMerged } from "./lib/parts.mjs";
+import { holds } from "./lib/stopped-browser.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const WORKFLOW = "verify.yml";
@@ -220,7 +221,7 @@ try {
     // Made whole here, or by the one shard that ran every part: what the whole says and no part did.
     if (merged || brought.includes(PARTS[name].verdict)) {
       const parts = harnesses.filter((one) => splitUnit(one.name).name === name);
-      if (parts.every((one) => one.verdict === "held" || one.verdict === "flaky")) {
+      if (parts.every((one) => holds(one.verdict))) {
         const missed = missedByTheWhole(repoRoot, name);
         if (missed.length > 0) failedWhole.push({ name, verdict: "failed", took: null, claims: missed, files: [PARTS[name].verdict] });
       }
@@ -240,6 +241,6 @@ for (const line of terminalLines(ordered)) say(line);
 // A failure is a job that failed or a verdict that says so; a verdict not downloaded is said, and left to its job's conclusion.
 const held = runHeld(ordered, view.conclusion);
 const unread = ordered.filter((one) => one.verdict === "not downloaded").length;
-const broken = ordered.filter((one) => one.verdict !== "held" && one.verdict !== "flaky" && one.verdict !== "not downloaded").length;
+const broken = ordered.filter((one) => !holds(one.verdict) && one.verdict !== "not downloaded").length;
 say(`\n${ordered.length - broken - unread} of ${ordered.length} harnesses hold${unread > 0 ? `, ${unread} not downloaded` : ""}; the run ${view.conclusion}: ${run.url}`);
 process.exit(held ? 0 : 1);
