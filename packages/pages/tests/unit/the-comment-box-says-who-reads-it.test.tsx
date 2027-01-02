@@ -83,6 +83,35 @@ describe("the comment box says who reads it", () => {
     expect(notice(page)).toBe(READ);
   });
 
+  it("a reply's composer carries it too, wired to its field: on a phone it is the one box a person sees", async () => {
+    const store = open();
+    store.apply({ name: "post-message", args: { room: "household", body: "Who has the van keys?" } }, { author: sam });
+    const first = (store.graph.nodesOfKind("message" as never) as unknown as readonly { readonly id: string }[])[0]!.id;
+    const page = await draw({ store, principal: sam, linkSeat: visitor }, "/~rooms/household");
+    await act(async () => page.querySelector<HTMLButtonElement>(`[data-message-id="${first}"] [data-testid="message-reply"]`)!.click());
+    await settle();
+    const reply = page.querySelector('[data-testid="reply-composer"]')!;
+    expect(reply).not.toBeNull();
+    const readers = reply.querySelector('[data-testid="composer-readers"]');
+    expect(readers?.textContent).toBe(READ);
+    expect(reply.querySelector('[data-testid="composer-field"]')!.getAttribute("aria-describedby")!.split(" ")).toContain(readers!.id);
+    // Its id is its own, not the room composer's.
+    expect(page.querySelectorAll(`[id="${readers!.id}"]`)).toHaveLength(1);
+  });
+
+  it("a reply's composer in a room only members read carries none", async () => {
+    const store = open();
+    store.apply({ name: "post-message", args: { room: "staff", body: "Rota is up." } }, { author: sam });
+    const first = (store.graph.nodesOfKind("message" as never) as unknown as readonly { readonly id: string }[])[0]!.id;
+    const page = await draw({ store, principal: sam, linkSeat: visitor }, "/~rooms/staff");
+    await act(async () => page.querySelector<HTMLButtonElement>(`[data-message-id="${first}"] [data-testid="message-reply"]`)!.click());
+    await settle();
+    const reply = page.querySelector('[data-testid="reply-composer"]')!;
+    expect(reply).not.toBeNull();
+    expect(reply.querySelector('[data-testid="composer-readers"]')).toBeNull();
+    expect(reply.querySelector('[data-testid="composer-field"]')!.hasAttribute("aria-describedby")).toBe(false);
+  });
+
   it("a members-only room's composer carries no notice", async () => {
     const page = await draw({ store: open(), principal: sam, linkSeat: visitor }, "/~rooms/staff");
     expect(page.querySelector('[data-testid="composer"]')).not.toBeNull();

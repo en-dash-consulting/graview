@@ -540,7 +540,8 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
     );
   }
   // Read by people who came by the app's link, as the host serves them, or as the declaration lets them in: said before anybody posts.
-  const readers = !reply && readByLink(context.store.policy, room, context.linkSeat);
+  // A reply's box too: on a phone the thread's sheet covers the room's composer, and the reply is the one box a person sees.
+  const readers = readByLink(context.store.policy, room, context.linkSeat);
   const pictures = attaching.on ? attaching.pictures : [];
   // Something to send: words, or a picture; never while a picture is still on its way to the host.
   const ready = (text.trim() !== "" || pictures.length > 0) && attaching.busy === null;
@@ -646,7 +647,7 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
           className="gv-field"
           data-testid="composer-field"
           aria-label={label}
-          {...(reply ? {} : { "aria-describedby": readers ? `${hint}-readers ${hint}` : hint })}
+          {...(reply ? (readers ? { "aria-describedby": `${hint}-readers` } : {}) : { "aria-describedby": readers ? `${hint}-readers ${hint}` : hint })}
           {...picking.fieldProps}
           value={text}
           maxLength={LONGEST_MESSAGE}
