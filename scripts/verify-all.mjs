@@ -654,7 +654,14 @@ const runOne = async (unit, worker, again = false) => {
   // Kept with the verdict, too: what it cost beside what it claims.
   const owners = verdictOwner(name, file);
   const written = part
-    ? [{ path: partPath(PARTS[name].verdict, part) }].filter((one) => existsSync(resolve(repoRoot, one.path)))
+    ? [{ path: partPath(PARTS[name].verdict, part) }].filter((one) => {
+        // Only this look's: an earlier look's part file is not what this one wrote.
+        try {
+          return statSync(resolve(repoRoot, one.path)).mtimeMs >= began - 1000;
+        } catch {
+          return false;
+        }
+      })
     : writtenSince(repoRoot, began - 1000).filter((one) => one.path.endsWith(".json") && !one.path.startsWith("docs/watch/") && !one.path.startsWith("docs/first-look/") && !one.path.includes(".part-") && owners.some((owner) => ownedBy(owner, one.path)));
   stampVerdicts(repoRoot, written.map((one) => one.path), timing);
   // A browser that closed under the harness, or a harness stopped past its limit: its own verdict, not a claim (lib/stopped-browser.mjs).
@@ -689,13 +696,11 @@ say(`${order.length} harness${order.length === 1 ? "" : "es"} and parts, ${bases
  * when it stops again, which fails the run. A claim that came out false is
  * never run again here; that is the second look's, below.
  */
-const restarts = new Map();
 const lookAt = async (unit, worker) => {
   const first = await runOne(unit, worker);
   if (afterFirstLook(first) !== "restart") return first;
   say(`again ${unit}: ${stopClaim(first.stop).slice(0, 120)}\n`);
   const judged = judgeRestart(first, await runOne(unit, worker, true));
-  restarts.set(unit, judged);
   const { name, part } = splitUnit(unit);
   if (judged.verdict === "stopped" && part && PARTS[name]) {
     // A part stopped twice says so in its verdict, which a part the chain stopped never wrote: the whole says which part, not a claim of the app's (lib/parts.mjs).
@@ -769,9 +774,10 @@ const wall = Math.round((Date.now() - started) / 1000);
 const broken = [...results.filter((one) => !holds(one.verdict)), ...failedWhole];
 const flakes = recordFlakes(repoRoot, results.filter((one) => one.verdict === "flaky" || one.verdict === "restarted"));
 for (const one of results.filter((result) => result.stops?.length > 0)) {
-  const twice = one.verdict === "stopped";
-  say(`${twice ? "STOP " : "again"} ${one.name.padEnd(12)} its browser stopped${twice ? " twice, which fails the run" : " and it held once started again"}: ${one.stops.map((stop) => stop.said).join("; ").slice(0, 160)}\n`);
-  if (process.env.GITHUB_ACTIONS) say(`::${twice ? "error" : "warning"} title=A browser stopped: ${one.name}::${twice ? "stopped twice in one run" : "stopped once and held when started again"} (${one.stops.map((stop) => stop.reason).join(", ")}); docs/watch/last-run.json\n`);
+  const held = one.verdict === "restarted";
+  const words = { stopped: "stopped twice in one run, which fails it", restarted: "stopped once and held when started again" }[one.verdict] ?? "stopped once, and a claim came out false when started again";
+  say(`${held ? "again" : "STOP "} ${one.name.padEnd(12)} its browser ${words}: ${one.stops.map((stop) => stop.said).join("; ").slice(0, 160)}\n`);
+  if (process.env.GITHUB_ACTIONS) say(`::${held ? "warning" : "error"} title=A browser stopped: ${one.name}::${words} (${one.stops.map((stop) => stop.reason).join(", ")}); docs/watch/last-run.json\n`);
 }
 for (const flake of flakes.filter((one) => results.find((result) => result.name === one.harness)?.verdict !== "restarted")) {
   const claims = flake.missed.length > 0 ? flake.missed.join(", ") : "no claim named";
@@ -839,7 +845,8 @@ if (keepCoverage) {
   const failedHarnesses = new Set(results.filter((result) => !holds(result.verdict)).map((result) => result.harness));
   for (const one of results.filter((result) => !failedHarnesses.has(result.harness))) {
     const first = firsts.find((result) => result.name === one.name);
-    const read = new Set([...(ran.get(one.harness) ?? []), ...(first?.coverage ?? []), ...(seconds.get(one.name)?.coverage ?? [])]);
+    // A restart's own reading, not the look whose browser stopped part way.
+    const read = new Set([...(ran.get(one.harness) ?? []), ...((first?.restarted ?? first)?.coverage ?? []), ...(seconds.get(one.name)?.coverage ?? [])]);
     const used = new Set(appsOf(one.file));
     for (const path of read) if (path.startsWith("apps/")) used.add(path.split("/")[1]);
     for (const app of used) for (const path of readRecorded(serverCoverage(app))) read.add(path);
@@ -857,7 +864,8 @@ if (keepCoverage) {
   if (ran.size > 0) writeCoverage(mergeCoverage(readCoverage(repoRoot), ran, { sha: headSha(repoRoot) ?? "", whole }), repoRoot);
 }
 // And what each took, for the next run's order.
-for (const one of results) {
+// A unit whose browser stopped took what its limit gave it, not what it takes: its time would raise its next limit.
+for (const one of results.filter((result) => !(result.stops?.length > 0))) {
   const at = (recorded[one.name] ??= {});
   at[quick ? "quick" : "whole"] = one.timing?.wall ?? one.took;
 }

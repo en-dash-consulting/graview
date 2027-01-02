@@ -3,6 +3,7 @@
  * what got worse, the keyboard's claims, and one verdict made of several
  * parts' (lib/parts.mjs, which reads only this half of lib/journeys.mjs).
  */
+import { browserStoppedIn } from "./stopped-browser.mjs";
 
 /* ------------------------------------------------------------------ */
 /* Reading the verdict                                                 */
@@ -243,7 +244,9 @@ export function drivenOnly(report) {
  * @param {{ part: string, verdict: object | null }[]} parts
  */
 export function mergeJourneys(parts) {
-  const wrote = parts.filter((one) => one.verdict?.apps);
+  // A part whose browser stopped twice judged nothing of the apps (lib/stopped-browser.mjs): left out, and named.
+  const stopped = parts.filter((one) => browserStoppedIn(one.verdict));
+  const wrote = parts.filter((one) => one.verdict?.apps && !stopped.includes(one));
   const apps = {};
   for (const { verdict } of wrote) {
     for (const [app, result] of Object.entries(verdict.apps)) {
@@ -254,8 +257,9 @@ export function mergeJourneys(parts) {
     }
   }
   const counted = drivenOnly({ apps });
-  const missing = parts.filter((one) => !wrote.includes(one)).map((one) => one.part);
+  const missing = parts.filter((one) => !wrote.includes(one) && !stopped.includes(one)).map((one) => one.part);
   const checks = { ...keyboardChecks(counted), everyPartWroteAVerdict: { ok: missing.length === 0, ...(missing.length > 0 ? { missing } : {}) } };
+  if (stopped.length > 0) checks.noPartsBrowserStoppedTwice = { ok: false, stopped: Object.fromEntries(stopped.map((one) => [one.part, one.verdict.browserStopped])) };
   const regressions = [...new Set(wrote.flatMap((one) => one.verdict.regressions ?? []))];
   return {
     at: wrote.map((one) => one.verdict.at).filter(Boolean).sort().at(-1) ?? new Date().toISOString(),

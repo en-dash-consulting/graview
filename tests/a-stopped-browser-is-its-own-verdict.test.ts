@@ -114,3 +114,23 @@ describe("a part whose browser stopped leaves the other parts' claims as they ca
     expect(unitsOf(["playback"])).toEqual(["playback.chromium", "playback.webkit", "playback.firefox"]);
   });
 });
+
+describe("a claim its own deadline stopped is not a stopped browser", () => {
+  it("leaves a claim the deadline failed, and the close after it, to the second look", () => {
+    const output = "stopped at theMarkHasTwoStates: it did not finish in 180s\n\nwrote docs/navigation.json\npage.click: Target page, context or browser has been closed";
+    expect(stopOf({ code: 1, output })).toBeNull();
+    expect(afterFirstLook(look(1, output))).toBe("second-look");
+  });
+});
+
+describe("a journeys part whose browser stopped is named, not merged", () => {
+  it("fails the journeys by the stop and leaves the stopped part's apps out", async () => {
+    // @ts-expect-error — a plain .mjs module, typed by its use here.
+    const { mergeJourneys } = await import("../scripts/lib/journeys-verdict.mjs");
+    const merged = mergeJourneys([{ part: "todo", verdict: { ...stoppedVerdict([{ reason: "closed", said: "closed" }]), apps: { todo: { jobs: {} } } } }]);
+    expect(merged.checks.noPartsBrowserStoppedTwice.ok).toBe(false);
+    expect(merged.checks.everyPartWroteAVerdict.ok).toBe(true);
+    expect(merged.apps).toEqual({});
+    expect(merged.passed).toBe(false);
+  });
+});

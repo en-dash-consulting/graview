@@ -36,6 +36,9 @@ export const BROWSER_WENT = [
   /\bTarget closed\b/,
 ];
 
+/** What lib/deadline.mjs says when a claim did not finish in time, before it puts the browser away. */
+const DEADLINE_STOPPED = /^stopped at .+: it did not finish in \d+s$/m;
+
 /** The least a timed unit is given, and how many times what it took last. */
 export const FLOOR_SECONDS = 10 * 60;
 export const TIMES_RECORDED = 3;
@@ -63,6 +66,8 @@ export function limitFor({ took = null, slow = 1, ceiling, said = null }) {
 export function stopOf({ code, output = "", overLimit = false, limit = null }) {
   if (overLimit) return { reason: "limit", said: `ran past its limit of ${spell(limit ?? 0)}` };
   if (code === 0) return null;
+  // A claim its own deadline stopped (lib/deadline.mjs) came out false first, and the browser was closed after it: that is the second look's.
+  if (DEADLINE_STOPPED.test(String(output))) return null;
   for (const line of String(output).split("\n")) if (BROWSER_WENT.some((pattern) => pattern.test(line))) return { reason: "closed", said: line.trim().slice(0, 200) };
   return null;
 }
