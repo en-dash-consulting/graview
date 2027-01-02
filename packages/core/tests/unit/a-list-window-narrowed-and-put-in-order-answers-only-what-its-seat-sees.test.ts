@@ -177,7 +177,7 @@ describe.each(PORTS)("a list window narrowed and put in order through %s", (_, m
     const socket = door(store, reader);
     const answers = (key: string, ask: (key: string) => Record<string, unknown>) => {
       const before = store.rows.read;
-      const out = [socket.open({ kind: "task", limit: 10, ...ask(key) }), socket.page({ kind: "task", limit: 10, ...ask(key) }), socket.catchUp({ kind: "task", limit: 10, ...ask(key) }, { from: 0, held: [] })];
+      const out: unknown[] = [socket.open({ kind: "task", limit: 10, ...ask(key) }), socket.page({ kind: "task", limit: 10, ...ask(key) }), socket.catchUp({ kind: "task", limit: 10, ...ask(key) }, { from: 0, held: [] })];
       if ("where" in ask(key)) out.push(socket.count("task", ask(key)["where"]));
       return { said: said(out).replaceAll(`"${key}"`, '"X"').replaceAll(`\\"${key}\\"`, '\\"X\\"'), rows: store.rows.read - before };
     };

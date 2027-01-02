@@ -79,7 +79,6 @@ const app = defineApp({ name: "ledger", schema, mutations: [addTasks, addTask, a
 
 const keeper: Principal = { kind: "human", id: "user:kay", name: "Kay", roles: ["keeper"] };
 const reader: Principal = { kind: "human", id: "user:rea", name: "Rea", roles: ["reader"] };
-const visitor: Principal = { kind: "human", id: "anonymous", name: "Visitor", roles: ["reader"], shared: true };
 const SYSTEM: Principal = { kind: "system" };
 const NOW = "2026-12-30T10:00:00.000Z";
 const TASKS = 60;
@@ -125,7 +124,6 @@ async function say(protocol: ReturnType<typeof portLiveProtocol>, peer: Page, me
   return peer.said.slice(from);
 }
 const hello = { t: "hello", windows: WINDOWS_WIRE };
-const tasks = (limit = 10) => ({ window: "list", kind: "task", limit });
 
 /** A window message alone, without what only says which socket it went down. */
 const shape = (message: WindowedServerMessage | undefined) => {
@@ -181,7 +179,7 @@ describe.each(PORTS)("a list window narrowed and put in order over the live sock
     await say(protocol, socket, hello);
     const [answer] = await say(protocol, socket, { t: "ask", cid: "p", q: { q: "page", window: { window: "list", kind: "task", limit: 3, where: { status: ["open", "closed"] }, order: "-label" } } });
     expect(answer).toMatchObject({ t: "answer", q: "page", ok: true, count: { count: TASKS / 2, exact: true } });
-    expect((answer as { items: { status: string }[] }).items.every((node) => node.status === "open")).toBe(true);
+    expect((answer as unknown as { items: { status: string }[] }).items.every((node) => node.status === "open")).toBe(true);
     const hidden = await say(protocol, socket, { t: "open", wid: "x", window: { window: "list", kind: "secret", limit: 10, where: { label: "Vault code" }, order: "label" } });
     const absent = await say(protocol, socket, { t: "open", wid: "x", window: { window: "list", kind: "nothing-like-it", limit: 10, where: { label: "Vault code" }, order: "label" } });
     expect(hidden.map(shape)).toEqual(absent.map(shape));
