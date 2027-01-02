@@ -166,7 +166,6 @@ export class WindowCache {
   private readonly byKey = new Map<string, Held>();
   private readonly records = new Map<string, Kept>();
   private readonly listeners = new Set<(change: CacheChange) => void>();
-  private readonly resetListeners = new Set<() => void>();
   private held = 0;
   private next = 0;
   private readonly now: () => number;
@@ -219,16 +218,6 @@ export class WindowCache {
   peek(asked: WindowAsked): WindowState | undefined {
     const held = this.byKey.get(windowKeyOf(this.clamped(asked)));
     return held ? this.stateOf(held) : undefined;
-  }
-
-  /**
-   * Told the moment everything is let go of — the seat changed, or the
-   * cache was cleared — before any window's reader is told, so what a
-   * reader keeps beside the windows (a count it asked) is let go of first.
-   */
-  onReset(listener: () => void): () => void {
-    this.resetListeners.add(listener);
-    return () => void this.resetListeners.delete(listener);
   }
 
   /** Told of every record let go of and every record changed. */
@@ -445,7 +434,6 @@ export class WindowCache {
    * seat before is shown for the seat after.
    */
   reset(): void {
-    this.toldReset();
     const purged = [...this.records.keys()];
     this.records.clear();
     this.held = 0;
@@ -476,7 +464,6 @@ export class WindowCache {
 
   /** Lets go of everything, for good: every reader still holding a window is told it holds nothing now, in `sentence`. */
   clear(sentence = "This page closed its connection to the app."): void {
-    this.toldReset();
     const purged = [...this.records.keys()];
     const readers = [...this.windows.values()];
     for (const held of readers) {
@@ -495,10 +482,6 @@ export class WindowCache {
     this.held = 0;
     for (const held of readers) this.notify(held);
     if (purged.length > 0) for (const listener of [...this.listeners]) listener({ purged, changed: [] });
-  }
-
-  private toldReset(): void {
-    for (const listener of [...this.resetListeners]) listener();
   }
 
   private clamped(asked: WindowAsked): WindowAsked {

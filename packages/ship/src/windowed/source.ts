@@ -1,7 +1,7 @@
 import type { AnyGraphNode } from "@graview/core";
-import type { KindCount, WindowAsk, WindowHandle, WindowSource, WindowState } from "@graview/core/kind-pages";
+import type { WindowAsk, WindowHandle, WindowSource, WindowState } from "@graview/core/kind-pages";
 import type { WindowMayRun, WindowPreview } from "@graview/core/storage/windows";
-import type { WindowAsked, WindowQuestion } from "../live/windows-wire.js";
+import type { WindowAsked } from "../live/windows-wire.js";
 import type { CacheChange, WindowHandle as CacheHandle, WindowState as CacheState } from "./cache.js";
 import type { WindowedAcked, WindowedCall, WindowedRemote } from "./open-windowed.js";
 
@@ -19,10 +19,11 @@ import type { WindowedAcked, WindowedCall, WindowedRemote } from "./open-windowe
  *   nothing and StrictMode's replay keeps the one window it had.
  * - What a window holds is what the cache holds, read as it is read: a
  *   record the cache lets go of is gone from every reader's next draw.
- * - A count (a list asked at page size 0) is the server's `count` question,
- *   asked again when a window's records change, after a reset and once the
- *   page is online again. A count answered as the seat before a reset is
- *   never shown as the seat after.
+ * - A count (a list asked at page size 0) is read from a window of one
+ *   record of the kind, not the server's `count` question: a question is
+ *   answered once, and a window is told each time its count moves, so a
+ *   count stays live with no list of its kind open; and it is the cache's,
+ *   emptied with everything else when the seat changes.
  * - A list narrowed (`where`) or put in order (`order`) is refused in a
  *   sentence: the wire does not carry them yet.
  *
@@ -51,11 +52,12 @@ function askedOf(ask: WindowAsk, neighbors: number): WindowAsked | undefined {
 }
 
 /** A cache window's state as a view reads it. */
-function readOf(state: CacheState): WindowState {
+function readOf(state: CacheState, countOnly: boolean): WindowState {
   const asOf = state.asOf ?? 0;
+  if (countOnly) return { items: [], count: state.count ?? { count: 0, exact: false, asOf }, more: false, loading: state.loading, asOf, ...(state.closed ? { refused: state.closed.sentence } : {}) };
   if (state.asked.window === "record") {
     const record = state.record;
-    return { items: record ? [record] : [], count: state.count ?? { count: record ? 1 : 0, exact: true, asOf }, more: false, loading: state.loading, asOf, ...(state.closed ? { refused: state.closed.sentence } : {}) };
+    return { items: record ? [record] : [], count: state.count ?? { count: record ? 1 : 0, exact: record !== undefined, asOf }, more: false, loading: state.loading, asOf, ...(state.closed ? { refused: state.closed.sentence } : {}) };
   }
   return {
     items: state.items,
@@ -68,7 +70,7 @@ function readOf(state: CacheState): WindowState {
 }
 
 /** A handle on one window of the cache, held while something reads it. */
-function windowHandle(remote: WindowedRemote, asked: WindowAsked): WindowHandle {
+function windowHandle(remote: WindowedRemote, asked: WindowAsked, countOnly = false): WindowHandle {
   const listeners = new Set<() => void>();
   let inner: CacheHandle | undefined;
   let stop: (() => void) | undefined;
@@ -76,7 +78,8 @@ function windowHandle(remote: WindowedRemote, asked: WindowAsked): WindowHandle 
   /** The last cache state read, and what it read as: the same object while it is the same. */
   let seen: CacheState | undefined;
   let read: WindowState | undefined;
-  const loading = nothing(0, true);
+  /* Nothing known yet: counted as "at least none", never as exactly none. */
+  const loading: WindowState = { ...nothing(0, true), count: { count: 0, exact: false, asOf: 0 } };
   const tell = (): void => {
     for (const listener of [...listeners]) listener();
   };
@@ -105,7 +108,7 @@ function windowHandle(remote: WindowedRemote, asked: WindowAsked): WindowHandle 
       if (!now) return loading;
       if (now !== seen) {
         seen = now;
-        read = readOf(now);
+        read = readOf(now, countOnly);
       }
       return read!;
     },
@@ -127,88 +130,6 @@ function windowHandle(remote: WindowedRemote, asked: WindowAsked): WindowHandle 
   };
 }
 
-/** A count, asked of the server and asked again when what it counts may have changed. */
-function countHandle(remote: WindowedRemote, kind: string): WindowHandle {
-  const listeners = new Set<() => void>();
-  let held: WindowState = nothing(0, true);
-  /** Which seat the answer is for: a reset moves it on, and an answer asked before it is not shown. */
-  let epoch = 0;
-  let asking = false;
-  let again = false;
-  const stops: (() => void)[] = [];
-  const tell = (): void => {
-    for (const listener of [...listeners]) listener();
-  };
-  const set = (next: WindowState): void => {
-    held = next;
-    tell();
-  };
-  const ask = (): void => {
-    if (listeners.size === 0) return;
-    if (asking) {
-      again = true;
-      return;
-    }
-    asking = true;
-    const asked = epoch;
-    const question = { q: "count", kind } as const satisfies WindowQuestion;
-    remote.ask(question).then(
-      (answer) => {
-        asking = false;
-        if (asked === epoch && listeners.size > 0) set({ ...nothing(answer.count.asOf, false), count: answer.count as KindCount });
-        if (again || asked !== epoch) {
-          again = false;
-          ask();
-        }
-      },
-      (error: unknown) => {
-        asking = false;
-        if (asked === epoch && listeners.size > 0) set(nothing(held.asOf, false, error instanceof Error ? error.message : String(error)));
-        if (asked !== epoch) ask();
-      },
-    );
-  };
-  const start = (): void => {
-    stops.push(
-      // The seat changed: the count it was answered is let go of before any window's reader is told.
-      remote.cache.onReset(() => {
-        epoch++;
-        again = false;
-        held = nothing(0, true);
-        tell();
-        ask();
-      }),
-      // A record a window holds entered, changed or left: what it counts may have too.
-      remote.cache.subscribe((change: CacheChange) => {
-        if (change.changed.length > 0 || change.purged.length > 0) ask();
-      }),
-      remote.onStatus((status) => {
-        if (status === "online") ask();
-      }),
-    );
-    ask();
-  };
-  const stopAll = (): void => {
-    for (const stop of stops.splice(0)) stop();
-  };
-  return {
-    state: () => held,
-    subscribe(listener) {
-      listeners.add(listener);
-      if (listeners.size === 1 && stops.length === 0) start();
-      return () => {
-        listeners.delete(listener);
-        if (listeners.size === 0) queueMicrotask(() => listeners.size === 0 && stopAll());
-      };
-    },
-    more() {},
-    close() {
-      listeners.clear();
-      queueMicrotask(() => listeners.size === 0 && stopAll());
-    },
-  };
-}
-
 /** A handle that holds nothing and never will: an ask refused, or a record asked by no id. */
 function fixedHandle(state: WindowState): WindowHandle {
   return { state: () => state, subscribe: () => () => {}, more() {}, close() {} };
@@ -224,7 +145,8 @@ export function cacheWindows(remote: WindowedRemote, limits: CacheWindowsLimits 
   return {
     open(ask) {
       if (ask.window === "list" && (ask.where !== undefined || ask.order !== undefined)) return fixedHandle(nothing(0, false, NARROWED_NOT_YET));
-      if (ask.window === "list" && ask.limit === 0) return countHandle(remote, ask.kind);
+      // A count is a window of one record, read for its count alone: the server tells a window each time its count moves, and two counts of a kind share it.
+      if (ask.window === "list" && ask.limit === 0) return windowHandle(remote, { window: "list", kind: ask.kind, limit: 1 }, true);
       const asked = askedOf(ask, neighbors);
       if (!asked) return fixedHandle(nothing(0, false));
       return windowHandle(remote, asked);

@@ -4,7 +4,7 @@ import { useCount, useKind, useRecord, WindowSourceContext, type WindowSource } 
 import { act, StrictMode, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cacheWindows, NARROWED_NOT_YET, WholeReadRefused, WindowCache, windowedStore, type WindowedRemote } from "../../src/browser.js";
+import { cacheWindows, NARROWED_NOT_YET, WholeReadRefused, windowedStore, type WindowedRemote } from "../../src/browser.js";
 import { Host, keeper, ledger, PORTS, reader, TASKS, visitor } from "../support/windowed-ledger.js";
 
 /*
@@ -146,11 +146,12 @@ describe.each(PORTS)("a page's reads over its window cache, through %s", (_, mak
       </StrictMode>,
     );
     await until(() => draws.at(-1)?.tasks.length === 10 && draws.at(-1)!.record === "task-0002" && !draws.at(-1)!.countLoading);
-    // A list of tasks, a list of secrets and a record: three windows, each opened once and never closed.
-    expect(rea.cache.size().windows).toBe(3);
+    // A list of tasks, a list of secrets, a record and the two counts' windows of one: five windows, each opened once and never closed.
+    expect(rea.cache.size().windows).toBe(5);
     const opened = host.received.filter((one) => one["t"] === "open");
-    expect(new Set(opened.map((one) => one["wid"])).size).toBe(3);
-    expect(opened).toHaveLength(3);
+    expect(new Set(opened.map((one) => one["wid"])).size).toBe(5);
+    expect(opened).toHaveLength(5);
+    expect(host.received.filter((one) => one["t"] === "ask")).toEqual([]);
     expect(host.received.filter((one) => one["t"] === "close")).toEqual([]);
     await act(async () => root.unmount());
     await act(async () => {
@@ -250,34 +251,43 @@ describe("a page's reads over its window cache, refused", () => {
     rea.close();
   });
 
-  it("never shows a count answered for the seat before a reset, even when its answer lands after it", async () => {
-    const cache = new WindowCache({ open() {}, more() {}, close() {} }, { idleMs: 0 });
-    const answers: ((count: number) => void)[] = [];
-    const remote = {
-      cache,
-      open: (asked: never) => cache.open(asked),
-      ask: () => new Promise((resolve) => answers.push((count) => resolve({ count: { count, exact: true, asOf: 1 } }))),
-      onStatus: () => () => {},
-    } as unknown as WindowedRemote;
-    const handle = cacheWindows(remote).open({ window: "list", kind: "secret", limit: 0 });
-    const shown: number[] = [];
-    handle.subscribe(() => shown.push(handle.state().count.count));
-    expect(answers).toHaveLength(1);
-    // The seat changes while the first seat's count is on its way, and that answer lands after.
-    cache.reset();
-    expect(handle.state()).toMatchObject({ loading: true, count: { count: 0 } });
-    answers[0]!(2);
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(handle.state().count.count).toBe(0);
-    expect(shown).not.toContain(2);
-    // Asked again as the seat it is now, and that answer is shown.
-    expect(answers).toHaveLength(2);
-    answers[1]!(0);
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(handle.state()).toMatchObject({ loading: false, count: { count: 0 } });
-    handle.close();
+  it("keeps a count live with no list of its kind open, and never shows a count kept for the seat before to the seat after", async () => {
+    const host = new Host(ledger(PORTS[0]![1]()));
+    const kay = host.page("kay", keeper);
+    const page = host.page("tab", keeper, { idleMs: 60_000 });
+    const counts: number[] = [];
+    let shown = true;
+    function Badge() {
+      const tasks = useCount("task");
+      counts.push(tasks.loading ? -1 : tasks.count);
+      return null;
+    }
+    function Maybe() {
+      return shown ? <Badge /> : null;
+    }
+    const source = cacheWindows(page);
+    const root = await mountAt(under(source, <Maybe />));
+    await until(() => counts.at(-1) === TASKS);
+    // Another seat adds a task: this page has no task list open, and its count moves all the same.
+    void windowedStore(kay).act({ name: "add-task", args: { label: "Counted" } });
+    await until(() => counts.at(-1) === TASKS + 1);
+    // Hidden, the badge lets go of its window, which the cache keeps idle; the seat changes meanwhile.
+    shown = false;
+    await act(async () => root.render(under(source, <Maybe />)));
+    host.seats.set("tab", reader);
+    host.protocol.rebound(host.peers);
+    let resets = 0;
+    page.onReset(() => resets++);
+    await until(() => resets > 0);
+    const before = counts.length;
+    shown = true;
+    await act(async () => root.render(under(source, <Maybe />)));
+    // Its first draw again counts nothing of the keeper's: loading, or the reader's count the kept window was told afresh.
+    expect([-1, TASKS / 2 + 1]).toContain(counts[before]);
+    await until(() => counts.at(-1) === TASKS / 2 + 1);
+    expect(counts.slice(before).filter((one) => one === TASKS + 1)).toEqual([]);
+    kay.close();
+    page.close();
   });
 
   it("empties every read once the page closes its connection", async () => {
