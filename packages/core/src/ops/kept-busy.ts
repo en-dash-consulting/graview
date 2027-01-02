@@ -317,6 +317,8 @@ export function busyOp(op: Operation, marks: BusyMarks): Operation {
     writes: op.writes,
     at: op.at,
     ...(op.undoes !== undefined ? { undoes: op.undoes } : {}),
+    // How far readers are served, as `withhold` keeps it.
+    ...(op.publishedThrough !== undefined ? { publishedThrough: op.publishedThrough } : {}),
     ...(op.stamps === false ? { stamps: false as const } : {}),
     withheld: true,
   };
