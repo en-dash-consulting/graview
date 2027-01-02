@@ -29,8 +29,11 @@ const owner: Principal = { kind: "human", id: "acct-olive", name: "Olive Owner",
 const signedOut: Principal = { kind: "human", id: "visitor:v1", shared: true, visitorKey: "v1" };
 const linkVisitor: Principal = { kind: "human", id: "acct-lina", name: "Lina", linkVisitor: true };
 
-const published = () => {
-  const store = new Store({ schema, mutations: app.mutations ?? [], policy: app.policy!, publishing: app.publishing!, snapshot: { nodes: [], edges: [] } as never });
+/** The same app with a sight declared: a seat's view of the log is judged by it, and a publish withheld through `withhold`. */
+const sighted = { ...app.policy!, sees: [{ roles: "*" as const, kinds: ["task"] }] };
+
+const published = (policy = app.policy!) => {
+  const store = new Store({ schema, mutations: app.mutations ?? [], policy, publishing: app.publishing!, snapshot: { nodes: [], edges: [] } as never });
   store.apply({ name: "add", args: { id: "t1", label: "One" } }, { author: owner });
   store.apply({ name: "add", args: { id: "t2", label: "Two" } }, { author: owner });
   store.apply({ name: PUBLISH, args: {} }, { author: owner });
@@ -47,16 +50,18 @@ describe("a withheld publish says how far readers are served", () => {
     expect(JSON.stringify(kept)).not.toMatch(/acct-olive|Olive|owner|Publish/);
   });
 
-  for (const [who, reader] of [["a signed-out reader", signedOut], ["a signed-in link visitor", linkVisitor]] as const) {
-    it(`is how ${who} is served the publish, and its copy of the log says the same seq the store does`, () => {
-      const store = published();
-      const served = store.seenBy(reader).log.all();
-      const publish = served.find((op) => op.seq === 2)!;
-      expect(publish).toMatchObject({ withheld: true, publishedThrough: 3 });
-      expect(JSON.stringify(publish)).not.toMatch(/acct-olive|Olive|owner|Publish/);
-      const copy = new Store({ schema, mutations: app.mutations ?? [], policy: app.policy!, publishing: app.publishing!, snapshot: store.seenBy(reader).snapshot() as never, log: served });
-      expect(copy.publishedSeq).toBe(store.publishedSeq);
-      expect(copy.seenBy(reader).graph.allNodes().map((node) => node.id).sort()).toEqual(["t1", "t2"]);
-    });
+  for (const [sight, policy] of [["", app.policy!], [", with a sight declared", sighted]] as const) {
+    for (const [who, reader] of [["a signed-out reader", signedOut], ["a signed-in link visitor", linkVisitor]] as const) {
+      it(`is how ${who} is served the publish${sight}, and its copy of the log says the same seq the store does`, () => {
+        const store = published(policy);
+        const served = store.seenBy(reader).log.all();
+        const publish = served.find((op) => op.seq === 2)!;
+        expect(publish).toMatchObject({ withheld: true, publishedThrough: 3 });
+        expect(JSON.stringify(publish)).not.toMatch(/acct-olive|Olive|owner|Publish/);
+        const copy = new Store({ schema, mutations: app.mutations ?? [], policy, publishing: app.publishing!, snapshot: store.seenBy(reader).snapshot() as never, log: served });
+        expect(copy.publishedSeq).toBe(store.publishedSeq);
+        expect(copy.seenBy(reader).graph.allNodes().map((node) => node.id).sort()).toEqual(["t1", "t2"]);
+      });
+    }
   }
 });

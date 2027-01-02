@@ -521,6 +521,13 @@ try {
       for (const [who, readerSeat] of Object.entries(readers)) {
         const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, colorScheme: "light" });
         page.on("pageerror", (error) => errors.push(`the ${who} reader's page that publishes: ${error.message}`));
+        // What the server sent the page, frame by frame, and the seat the page asked its state as: the server's judgment, not only the page's.
+        const frames = [];
+        page.on("websocket", (socket) => socket.on("framereceived", ({ payload }) => frames.push(String(payload))));
+        const stateSeats = [];
+        page.on("request", (request) => {
+          if (/\/graview\/state(\?|$)/.test(new URL(request.url()).pathname + new URL(request.url()).search)) stateSeats.push(request.headers()["x-graview-seat"] ?? null);
+        });
         await page.route(/\/graview\/document(\?|$)/, async (route) => {
           const response = await route.fetch();
           const { state: _state, views: _views, ...rest } = await response.json();
@@ -548,11 +555,38 @@ try {
         const laterDraftNotDrawn = !(await drawn(draft));
         const notReloaded = await page.evaluate(() => window.__notReloaded === true);
         await page.close();
-        seats[who] = { draftNotDrawn, publishedDrawn, drawnInMs, laterDraftNotDrawn, notReloaded, ok: draftNotDrawn && publishedDrawn && laterDraftNotDrawn && notReloaded };
+        const opsSent = frames.flatMap((text) => {
+          try {
+            const message = JSON.parse(text);
+            return Array.isArray(message.ops) ? message.ops : [];
+          } catch {
+            return [];
+          }
+        });
+        const servedAsAReader = opsSent.some((op) => op.withheld === true && typeof op.publishedThrough === "number");
+        const draftNeverSent = frames.length > 0 && !frames.some((text) => text.includes(draft));
+        const stateAskedAsTheReader = stateSeats.length > 0 && stateSeats.every((seat) => seat === readerSeat.id);
+        const drawnWithinASecond = publishedDrawn && drawnInMs <= 1_000;
+        seats[who] = {
+          draftNotDrawn,
+          publishedDrawn,
+          drawnInMs,
+          drawnWithinASecond,
+          laterDraftNotDrawn,
+          notReloaded,
+          servedAsAReader,
+          draftNeverSent,
+          stateSeats,
+          frames: frames.length,
+          ok: draftNotDrawn && drawnWithinASecond && laterDraftNotDrawn && notReloaded && servedAsAReader && draftNeverSent && stateAskedAsTheReader,
+        };
       }
       report.checks.aReadersOpenPageDrawsAPublishWithoutAReload = { ...seats, ok: Object.values(seats).every((one) => one.ok) };
     } catch (error) {
       report.checks.aReadersOpenPageDrawsAPublishWithoutAReload = { error: String(error?.stack ?? error), ok: false };
+    } finally {
+      publishingServer.kill();
+      rmSync(dir, { recursive: true, force: true });
     }
   }
 

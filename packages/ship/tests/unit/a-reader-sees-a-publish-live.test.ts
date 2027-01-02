@@ -154,6 +154,7 @@ describe("a reader sees a publish live", () => {
       await olive.remote.send([{ name: PUBLISH, args: { through } }]);
       await olive.remote.send([{ name: "add", args: { id: "t3", label: "Third, a draft" } }]);
       await new Promise((done) => setTimeout(done, 50));
+      // What this holds is that no draft leaks. That the published t1 is not drawn yet is a known gap, filed as a follow-up: the publish op lies past what the reader is served, so its marker never reaches the page.
       for (const one of [visitor, await page(reader)]) {
         expect(one.drawn()).not.toContain("t2");
         expect(one.remote.store.graph.getNode("t2")).toBeUndefined();
